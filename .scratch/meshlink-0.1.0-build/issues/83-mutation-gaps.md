@@ -1,6 +1,6 @@
 # Close the test gaps the mutflow prototype found
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 
 ## Behavior
@@ -17,9 +17,9 @@ Found by the mutflow prototype (ticket 67, [ADR 0022](../../../docs/adr/0022-no-
 
 ## Acceptance criteria
 
-- [ ] A `ReassemblyTest` case shows that 8192 bytes stay small and uncharged and 8193 bytes are charged; it fails with the bound changed to 8193 (hand mutant, reverted).
-- [ ] A `RadioRegistryTest` case shows that the holder's release frees the radio; it fails with the body of `release` removed (hand mutant, reverted).
-- [ ] Kover stays at 100 %, detekt clean.
+- [x] A `ReassemblyTest` case shows that 8192 bytes stay small and uncharged and 8193 bytes are charged; it fails with the bound changed to 8193 (hand mutant, reverted).
+- [x] A `RadioRegistryTest` case shows that the holder's release frees the radio; it fails with the body of `release` removed (hand mutant, reverted).
+- [x] Kover stays at 100 %, detekt clean.
 
 ## Proof commands
 
