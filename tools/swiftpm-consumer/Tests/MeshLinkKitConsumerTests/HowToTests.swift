@@ -118,10 +118,78 @@ final class HowToTests: XCTestCase {
         XCTAssertFalse(report.contains("How-to mesh"), report)
     }
 
+    func testBobReceivesWhatAliceSends() async throws {
+        // Arrange
+        let (mesh, alice, bob) = try await fakeMesh()
+
+        // Act
+        let (status, text) = try await deliver(mesh, alice, bob)
+
+        // Assert
+        XCTAssertEqual(status, .delivered)
+        XCTAssertEqual(text, "Hello")
+    }
+
+    func testAMessageSentWhileApartIsHeldThenDeliveredOnceTogetherAgain() async throws {
+        // Arrange
+        let (mesh, alice, bob) = try await fakeMesh()
+
+        // Act
+        let (apart, together) = try await loseLink(mesh, alice, bob)
+
+        // Assert
+        XCTAssertEqual(apart, .held)
+        XCTAssertEqual(together, .delivered)
+    }
+
     private func chat() throws -> MeshLinkConfig {
         try meshLinkConfig(preset: Preset.OfflineChat.shared, securityProfile: SecurityProfileClassical.shared) {
             $0.meshId = "How-to mesh"
         }.build()
+    }
+
+    private func fakeMesh() async throws -> (FakeMesh, FakeMeshNode, FakeMeshNode) {
+        // region fake-mesh
+        let mesh = FakeMesh()
+        let config = try meshLinkConfig(preset: Preset.OfflineChat.shared, securityProfile: SecurityProfileClassical.shared) {
+            $0.meshId = "Test mesh"
+        }.build()
+        let alice = mesh.node("Alice", config: config)
+        let bob = mesh.node("Bob", config: config)
+        mesh.connect(alice, bob)
+        try await alice.start()
+        try await bob.start()
+        // endregion
+        return (mesh, alice, bob)
+    }
+
+    private func deliver(_ mesh: FakeMesh, _ alice: FakeMeshNode, _ bob: FakeMeshNode) async throws -> (MeshDeliveryStatus, String) {
+        // region deliver
+        guard case .accepted(let message) = try alice.send(Data("Hello".utf8), to: bob.id) else {
+            throw CancellationError()
+        }
+        var inbox = bob.receivedMessages.makeAsyncIterator()
+        let received = await inbox.next()
+        let text = String(decoding: received!.payload, as: UTF8.self)
+        let status = message.status
+        // endregion
+        return (status, text)
+    }
+
+    private func loseLink(_ mesh: FakeMesh, _ alice: FakeMeshNode, _ bob: FakeMeshNode) async throws -> (MeshDeliveryStatus, MeshDeliveryStatus) {
+        // region lost-link
+        mesh.disconnect(alice, bob)
+        guard case .accepted(let message) = try alice.send(Data("Are you there?".utf8), to: bob.id) else {
+            throw CancellationError()
+        }
+        let whileApart = message.status
+
+        mesh.connect(alice, bob)
+        var inbox = bob.receivedMessages.makeAsyncIterator()
+        _ = await inbox.next()
+        let onceTogether = message.status
+        // endregion
+        return (whileApart, onceTogether)
     }
 
     private func linkedPair() async throws -> (FakeMeshNode, FakeMeshNode) {

@@ -89,6 +89,7 @@ Every document with its type, its authority and its status. When two documents d
 | [`docs/how-to/run-in-the-background.md`](../how-to/run-in-the-background.md) | Run in the background | how-to | 6 | current |
 | [`docs/how-to/send-messages.md`](../how-to/send-messages.md) | Send messages and read receipts | how-to | 6 | current |
 | [`docs/how-to/set-up-self-hosted-runner.md`](../how-to/set-up-self-hosted-runner.md) | Set up the self-hosted macOS runner | how-to | 6 | current |
+| [`docs/how-to/test-your-app.md`](../how-to/test-your-app.md) | Test your app without phones | how-to | 6 | current |
 | [`docs/how-to/troubleshoot-high-battery-use.md`](../how-to/troubleshoot-high-battery-use.md) | Troubleshoot high battery use | how-to | 6 | current |
 | [`docs/how-to/troubleshoot-messages-not-delivered.md`](../how-to/troubleshoot-messages-not-delivered.md) | Troubleshoot messages that aren't delivered | how-to | 6 | current |
 | [`docs/how-to/troubleshoot-peers-not-found.md`](../how-to/troubleshoot-peers-not-found.md) | Troubleshoot peers that aren't found | how-to | 6 | current |

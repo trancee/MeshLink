@@ -1,6 +1,6 @@
 # Teach MeshLink with a tutorial and how-tos
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 Blocked by: 55, 56 (done); the testing how-to also by 80
 
@@ -36,16 +36,16 @@ A new Kotlin or Swift developer follows one tutorial from an empty app to two no
 
 - [x] `checkDocRegions` in `build-logic/` is wired into `check`. It fails when a fenced block tied to a region marker differs from that region in a Kotlin `commonTest` file or a Swift XCTest file. Its own tests prove a match passes and a changed line, a missing region and an orphan marker each fail.
 - [x] `docs/tutorials/get-started.md` takes a reader from adding the dependency (Gradle and SwiftPM) through `meshLinkConfig`, `start()`, `peers`, `send`, `messages` and `close()`. Its Kotlin regions run in `:meshlink-testing`'s `commonTest` on `VirtualAir`. Its Swift regions run against `MeshLinkTesting` in the SwiftPM consumer tests.
-- [ ] How-tos in `docs/how-to/`, each with Kotlin and Swift regions: choose and customize a preset; request permissions and leave `Blocked`; send with receipts and handle `QueueFull`; broadcast to the mesh; test an app with `meshlink-testing` and `MeshLinkTesting`; export diagnostics.
+- [x] How-tos in `docs/how-to/`, each with Kotlin and Swift regions: choose and customize a preset; request permissions and leave `Blocked`; send with receipts and handle `QueueFull`; broadcast to the mesh; test an app with `meshlink-testing` and `MeshLinkTesting`; export diagnostics.
 - [x] `docs/how-to/run-in-the-background.md` gives the per-preset recommendations of ADR 0011 decision 13. It states at the top that 0.1.0 has not verified background behavior on devices. No page documents a Live Activity setup.
 - [x] `@sample` functions in `commonTest` cover `meshLinkConfig`, `send`, `broadcast` and `diagnostics.export()`, and Dokka renders them.
 - [x] The troubleshooting pages from ticket 54 are linked from the tutorial's last step and from every how-to whose task can fail.
 - [x] The troubleshooting pages (ticket 54e) link the export-diagnostics how-to from their "Collect the evidence" and "If the problem stays" sections.
 - [x] A root `README.md` says what MeshLink is, its 0.1.0 status, the Maven and SwiftPM coordinates of ADR 0011's 2026-11-13 amendment, and links to `docs/README.md`, the tutorial and the API reference URL of ADR 0006.
 - [x] `docs/README.md` is reorganized by reader task with "Learn", "Do a task", "Look up a contract" and "Understand the design". It no longer says that no library code exists.
-- [ ] Kover stays at 100%. `./gradlew check`, `./gradlew iosSimulatorArm64Test`, `tools/swiftpm-consumer/test.sh` and every docs check pass.
+- [x] Kover stays at 100%. `./gradlew check`, `./gradlew iosSimulatorArm64Test`, `tools/swiftpm-consumer/test.sh` and every docs check pass.
 
-PR 1 (branch `docs/tutorial-and-how-tos`) delivered the tutorial, the README files and `checkDocRegions`. PR 2 (branch `docs/how-tos`) delivers every how-to except testing, the background how-to, the `@sample`s and the troubleshooting links; the how-to item stays open for the testing how-to of PR 3. The Android-only region `platform-android` comes from a Robolectric test in `meshlink/src/androidHostTest`, and the Swift `create-ios` region runs against the real framework on the simulator (ADR 0006 amendment of 2026-11-28).
+PR 1 (branch `docs/tutorial-and-how-tos`) delivered the tutorial, the README files and `checkDocRegions`. PR 2 (branch `docs/how-tos`) delivers every how-to except testing, the background how-to, the `@sample`s and the troubleshooting links; the how-to item stayed open for the testing how-to of PR 3. PR 3 (branch `docs/testing-how-to`) delivers `docs/how-to/test-your-app.md` on ticket 80's `VirtualMesh` and the Swift `FakeMesh`. The Android-only region `platform-android` comes from a Robolectric test in `meshlink/src/androidHostTest`, and the Swift `create-ios` region runs against the real framework on the simulator (ADR 0006 amendment of 2026-11-28).
 
 ## Proof commands
 
