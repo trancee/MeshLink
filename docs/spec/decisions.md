@@ -202,7 +202,7 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 ### D-28 Route request and reply
 
 - **Question:** what fields do route discovery frames carry, and which nodes may reply?
-- **Decision:** request: target tag, origin tag, origin sequence, target sequence (0 = unknown), hop count; reply: target tag, target sequence, hop count. One `u32` sequence per node, RFC 1982 comparison. Intermediate replies allowed for fresh routes. No route error. Request expiry is `message-lifetime-min` ahead.
+- **Decision:** request: target tag, origin tag, origin sequence, target sequence (0 = unknown), hop count; reply: target tag, target sequence, hop count. One `u32` sequence per node, RFC 1982 comparison. Intermediate replies allowed for fresh routes. No route error ([D-66](#d-66-no-route-error-frame)). Request expiry is `message-lifetime-min` ahead.
 - **Evidence:** ADR 0008 decision 4 (AODV-style hop count and sequence numbers); v1 parameters (route lifetimes, radius 64).
 - **Alternatives:** RERR messages (more traffic; simulation used expiry); destination-only replies (slower).
 
@@ -524,6 +524,25 @@ Each decision gives the question, the decision, the evidence or rationale, and t
   Without loss, delivery latency was the same. A 1.0 margin at 50 kB/s sent 1.72 copies per hop.
 - **Consequences:** a rate set too low only costs recovery latency after a loss; one set too high brings back the duplicate copies. The lapse rule is unchanged; the longer intervals keep it from firing.
 - **Alternatives:** keep fixed timers (above); scale by the airtime measured from the origin's writes (`VirtualAir` writes return at once, so this could not be judged in simulation; left for ticket 62's devices).
+
+### D-66 No route-error frame
+
+- **Question:** a relay with no route for a large message drops it silently, so the origin learns of the break only when its timed retry gets no receipt (ticket 72). Should relays report broken routes with a route-error frame, as AODV's RERR does ([RFC 3561](https://www.rfc-editor.org/rfc/rfc3561) §6.11)?
+- **Decision:** no. v1 keeps no route-error frame; D-58's per-retry search with D-65's timers stays. Owner decision 2026-11-29 (ticket 72).
+- **Evidence:** the prototype sent a unicast error to the dropped frame's source tag, with `hop_limit` = the hops the frame traveled, once per message attempt per relay, for large messages only; the origin resent with a new search on the first error. Seeded `VirtualAir` (prototype branch `prototype/route-error`, commit `8b9338f1`):
+
+  On the `LargeMessageTest` diamond, a 131,072 B message whose route broke one hop ahead arrived after 25.5–29.3 s with D-58 and 6.7–10.7 s with the error at 50 kB/s (34.0 s and 19.5 s at 20 kB/s), with one search either way.
+
+  n50-low, 32,768 B messages, 50,000 B/s airtime, seeds 1–5 summed, latencies the median over seeds:
+
+  | Rule | Delivered | p50 | p95 | Route searches | Bytes |
+  |---|---|---|---|---|---|
+  | D-58 (kept) | 722/754 | 9.2 s | 91.0 s | 3,080 | 695 MB |
+  | Error, resend with a new search | 728/754 | 7.1 s | 76.4 s | 5,245 | 933 MB |
+  | Error, and timed retries keep their route | 739/760 | 7.0 s | 80.7 s | 4,984 | 888 MB |
+
+- **Consequences:** under link churn each error starts a full resend of the large message and a flooded route request, many of which break again; the gain of about one delivery point and 16–23 % latency costs 28–34 % more bytes and 70 % more searches at low density. Recovery after a break waits for the next timed retry.
+- **Alternatives:** the two error variants above.
 
 ## Conflicts resolved
 
