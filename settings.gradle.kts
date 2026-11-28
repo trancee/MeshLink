@@ -23,3 +23,6 @@ include(":meshlink-core", ":meshlink-crypto-sodium", ":meshlink", ":meshlink-tes
 include(":labapp-shared", ":labapp-android")
 project(":labapp-shared").projectDir = file("labapp/shared")
 project(":labapp-android").projectDir = file("labapp/android")
+
+// PROTOTYPE (ticket 67): the JVM-only mutation module, only with -Pmutflow. Never merge.
+if (providers.gradleProperty("mutflow").isPresent) include(":meshlink-mutation")

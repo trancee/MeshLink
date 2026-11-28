@@ -1,5 +1,7 @@
 plugins {
     id("meshlink.internal-library")
+    // PROTOTYPE (ticket 67): mutflow only with -Pmutflow; never merge.
+    id("io.github.anschnapp.mutflow") version "1.7.1" apply false
 }
 
 description =
@@ -40,4 +42,13 @@ tasks.register<JavaExec>("fuzz") {
             providers.gradleProperty("fuzz.seeds").orNull?.let { rootProject.file(it).path },
         ),
     )
+}
+
+// PROTOTYPE (ticket 67): a test-only jvm() target with mutflow, only with -Pmutflow.
+if (providers.gradleProperty("mutflow").isPresent) {
+    kotlin { jvm() }
+    apply(plugin = "io.github.anschnapp.mutflow")
+    extensions.configure<io.github.anschnapp.mutflow.gradle.MutflowExtension> {
+        targets.set(providers.gradleProperty("mutflow.targets").getOrElse("ch.trancee.meshlink.internal.Reassembly").split(","))
+    }
 }
