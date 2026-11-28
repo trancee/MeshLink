@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 class RadioRegistryTest {
@@ -43,5 +44,18 @@ class RadioRegistryTest {
 
             // Assert
             assertSame(holder, RadioRegistry.holder(port).first())
+        }
+
+    @Test
+    fun aReleaseByTheHolderFreesTheRadio() =
+        runTest {
+            // Arrange
+            RadioRegistry.tryAcquire(port, holder)
+
+            // Act
+            RadioRegistry.release(port, holder)
+
+            // Assert
+            assertNull(RadioRegistry.holder(port).first())
         }
 }

@@ -97,6 +97,19 @@ class ReassemblyTest {
     }
 
     @Test
+    fun aStreamIsChargedOnlyOnceItExceedsFrameSmallMax() {
+        val reassembly = Reassembly(budget, clock)
+        val pieces = Reassembly.FRAME_SMALL_MAX / HALF_KIB
+        val atSmallMax = List(pieces) { LinkFrame.Fragment(STREAM, it, false, ByteArray(HALF_KIB)) }
+
+        feed(reassembly, *atSmallMax.toTypedArray())
+        val usedAtSmallMax = budget.used
+        reassembly.accept(LinkFrame.Fragment(STREAM, pieces, false, ByteArray(1)))
+
+        assertEquals(listOf(0, Reassembly.FRAME_SMALL_MAX + 1), listOf(usedAtSmallMax, budget.used))
+    }
+
+    @Test
     fun aSecondLargeStreamOnOneLinkIsRefused() {
         val reassembly = Reassembly(budget, clock)
         val largeAt = Reassembly.FRAME_SMALL_MAX / DATA
@@ -189,6 +202,7 @@ class ReassemblyTest {
 
     private companion object {
         const val DATA = 1_004
+        const val HALF_KIB = 512
         const val STREAM = 7
         const val SOME = 5_000
         const val LARGE = 20_000
