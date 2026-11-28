@@ -131,6 +131,7 @@ How the origin sends depends on its local density class. These are local choices
 - **Low class:** send with `hop_limit` 255 (flood).
 - **Medium and high class:** with an active route, send on it. Without one, send with `hop_limit` `u6-flood-radius` and at once send a `ROUTE_REQUEST` with `hop_limit` `route-request-radius`.
 - After its first send on a route, if no delivery receipt arrives within `resend-base` + `resend-per-hop` × the route's hop count, send the message once more by a new search. A route learned from a frame's source tag has no hop count and counts as 0.
+- For a large message, both waits grow with its transit time: `large-transit-margin` × its payload size × the hop count of the route it last went on (1 on a direct link) ÷ `large-transit-rate`. The resend delay adds the transit time, and every retry interval is at least twice it [D-65].
 - When a route to a destination is found, a medium or high class origin sends each message waiting for that destination on it, once that message's last send is at least `route-flush-gap` old, so the earlier flooded copy has settled. A low class origin floods and does not use found routes.
 - Then retry with doubling intervals: from `retry-min-low` to `retry-max-low` in the low class, from `retry-min-medium` to `retry-max-medium` in the medium class, and from `retry-min-high` to `retry-max-high` in the high class [D-62]. Retries at the maximum interval go on until the message expires. Low and medium also retry on each new link, at most once per destination within `link-retry-gap`.
 - A retry keeps `message_id`, `expiry`, the commitment and the container, but uses the destination's and the origin's tags for the current epoch. Relays cannot re-tag (ADR 0014 decision 7).
@@ -154,6 +155,8 @@ A large message never floods, in any class:
 | route-request-radius | 64 | hops | - |
 | resend-base | 1,000 | ms | - |
 | resend-per-hop | 200 | ms | - |
+| large-transit-rate | 20,000 | B/s | D-65 |
+| large-transit-margin | 150 | % | D-65 |
 | route-flush-gap | 1,200 | ms | - |
 | retry-min-low | 5 | s | D-62 |
 | retry-max-low | 60 | s | D-62 |

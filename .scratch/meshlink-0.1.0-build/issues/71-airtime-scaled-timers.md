@@ -1,6 +1,6 @@
 # Decide whether large-message timers scale with airtime
 
-Status: ready-for-agent
+Status: done
 Type: HITL
 Blocked by: 50
 
@@ -14,6 +14,15 @@ Questions for the owner:
 - What is the measure: frame size × hops ÷ an assumed rate, or a per-link rate measured from writes?
 - Does a slower first retry cost delivery latency for large messages that relays dropped?
 
+## Answers
+
+Owner decision 2026-11-29, recorded as [D-65](../../../docs/spec/decisions.md#d-65-large-message-transit-timers) and the ADR 0008 amendment of 2026-11-29; built in ticket 82:
+
+- Large messages only: the resend delay adds the transit time, 1.5 × payload size × hops ÷ 20,000 B/s, and each retry interval is at least twice it. The lapse rule stays; the longer intervals keep it from firing.
+- The measure is an assumed rate. A rate measured from writes can't be judged in `VirtualAir`, whose writes return at once; ticket 62's devices tune the rate.
+- Yes: recovery after a lost first copy slows (41.6 s to 68.2 s at 20 kB/s), the accepted cost of fewer copies (1.38 to 1.03 per hop) and no lapses.
+- Prototype: branch `prototype/large-message-timers`, commit `b72a500a` (never merged).
+
 ## Spec and ADR references
 
 - [routing.md, Origin behavior](../../../docs/spec/routing.md#origin-behavior); [D-57](../../../docs/spec/decisions.md#d-57-one-copy-of-a-large-message-at-a-time), [D-58](../../../docs/spec/decisions.md#d-58-fresh-routes-for-large-messages).
@@ -22,9 +31,9 @@ Questions for the owner:
 
 ## Acceptance criteria
 
-- [ ] Seeded `VirtualAir` runs with `airtimeBytesPerSecond` set measure copies per link, delivery latency and lapses for 131,072 B messages on the 5-node line, with fixed and with scaled timers.
-- [ ] The owner decides; the decision is recorded as a D-nn entry and, if the timers change, in the spec and an ADR 0008 amendment.
-- [ ] If the timers change, an AFK ticket implements them.
+- [x] Seeded `VirtualAir` runs with `airtimeBytesPerSecond` set measure copies per link, delivery latency and lapses for 131,072 B messages on the 5-node line, with fixed and with scaled timers.
+- [x] The owner decides; the decision is recorded as a D-nn entry and, if the timers change, in the spec and an ADR 0008 amendment.
+- [x] If the timers change, an AFK ticket implements them.
 
 ## Proof commands
 

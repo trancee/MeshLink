@@ -407,7 +407,7 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Question:** a large frame takes seconds per hop. Retries and found routes queue new copies while one is still being written, and every copy costs full airtime on every hop. How are copies limited?
 - **Decision:** a link skips a frame of the node's own message that has finished or passed its `expiry` when the frame reaches the head of its queue. An origin makes no new copy of a message while one of its copies is being written; a copy still waiting in a link's queue is replaced in place. Relays still forward a retry's copy. Owner decision 2026-11-25 (ticket 50).
 - **Evidence:** seeded `VirtualAir` 5-node line, 131,072 B: before the change each link carried several copies of the message; after, two (the delivered copy and one retry sent while relays still carried the first).
-- **Alternatives:** scale the retry and resend timers by measured airtime (left for a follow-up; the timers stay fixed); cancel a copy mid-write (the receiver discards the partial frame anyway, but needs a new frame type to stop early).
+- **Alternatives:** scale the retry and resend timers by measured airtime (D-65 scales them by an assumed rate instead); cancel a copy mid-write (the receiver discards the partial frame anyway, but needs a new frame type to stop early).
 
 ### D-58 Fresh routes for large messages
 
@@ -507,6 +507,23 @@ Each decision gives the question, the decision, the evidence or rationale, and t
   The adopted rule had the lower busiest node on every seed (4,074 to 4,277 B/s). On seed 1, + 1 and + 4 wrote 4,528 and 4,368 B/s.
 - **Consequences:** a receipt whose message reached its destination by a long detour, while the way back is shorter, still carries the longer count; one whose path back is more than two hops longer than the message's is lost and the origin retries. The rule overestimates, never underestimates, when the origin used a smaller hop limit. The same route-loss flood on low-class messages is tracked separately.
 - **Alternatives:** a 30 s reverse route (more writes); capping only receipts that start as wide floods (about 60 per run, no effect); + 1, + 3 and + 4 hops (above); clamping receipts at relays (D-61, lost a message).
+
+### D-65 Large-message transit timers
+
+- **Question:** a large message takes seconds per hop on the air, but its resend and retry timers were fixed, so the origin sent a new copy before the last one arrived (ticket 71). Should the timers scale with the message's transit time, and from what rate?
+- **Decision:** a large message's transit time is `large-transit-margin` (150 %) × its payload size × the hop count of the route it last went on (1 on a direct link) ÷ `large-transit-rate` (20,000 B/s). Its resend delay adds the transit time, and every retry interval is at least twice it. Small messages keep the fixed timers. Ticket 62's devices tune the rate. Owner decision 2026-11-29 (ticket 71).
+- **Evidence:** seeded `VirtualAir` `Classical` 5-node line, A to E over 4 hops, seeds 1–5, 3 messages of 131,072 B each (prototype branch `prototype/large-message-timers`, commit `b72a500a`):
+
+  | Timers | Air rate | Copies per hop | Session lapses | Recovery after a lost first copy |
+  |---|---|---|---|---|
+  | Fixed (before) | 20 kB/s | 1.38 | 1 per 1–3 messages | 41.6 s |
+  | Fixed (before) | 50 kB/s | 1.51 | 1 per 1–3 messages | 28.2 s |
+  | 1.5 × at 20,000 B/s (adopted) | 20 kB/s | 1.03 | 0 | 68.2 s |
+  | 1.5 × at 20,000 B/s (adopted) | 50 kB/s | 1.03 | 0 | 33.0 s |
+
+  Without loss, delivery latency was the same. A 1.0 margin at 50 kB/s sent 1.72 copies per hop.
+- **Consequences:** a rate set too low only costs recovery latency after a loss; one set too high brings back the duplicate copies. The lapse rule is unchanged; the longer intervals keep it from firing.
+- **Alternatives:** keep fixed timers (above); scale by the airtime measured from the origin's writes (`VirtualAir` writes return at once, so this could not be judged in simulation; left for ticket 62's devices).
 
 ## Conflicts resolved
 

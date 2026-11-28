@@ -21,12 +21,13 @@ import kotlinx.coroutines.launch
 /**
  * The messages this node accepted and has not finished (ADR 0013 decisions 5, 6, 8 and 9; spec
  * "Origin behavior"). Each one is sent with [transmit] at once, then again after doubling intervals
- * for the node's [density] class until it expires, each of those a `retry`; in the low and medium
- * classes also on each new link, at most once per [LINK_RETRY_GAP_MILLIS] per destination. A
- * direct-only message is sent on each new link to its destination, in every class. A message is
- * `Delivered` when its receipt arrives, until its deadline, and holds its bytes in [capacity] until
- * it finishes. A message that asked for a read receipt is `Read` when it arrives, before or after
- * its delivery receipt; once delivered, [reads] watches for it.
+ * for the node's [density] class until it expires, each of those a `retry`, a large message's at
+ * least twice its [Entry.transitMillis] apart (D-65); in the low and medium classes also on each new
+ * link, at most once per [LINK_RETRY_GAP_MILLIS] per destination. A direct-only message is sent on
+ * each new link to its destination, in every class. A message is `Delivered` when its receipt
+ * arrives, until its deadline, and holds its bytes in [capacity] until it finishes. A message that
+ * asked for a read receipt is `Read` when it arrives, before or after its delivery receipt; once
+ * delivered, [reads] watches for it.
  *
  * Runs on [scope]'s serial dispatcher.
  */
@@ -161,7 +162,11 @@ internal class Outbox(
         while (true) {
             transmit(entry, retry)
             retry = true
-            delay(retryMillis(density(), doublings))
+            val interval = retryMillis(density(), doublings)
+            delay(interval)
+            // A large message's transit time is known only once it goes on a route, perhaps after the
+            // interval began; its retry waits at least twice that (D-65).
+            delay(2 * entry.transitMillis - interval)
             doublings = minOf(doublings + 1, DOUBLINGS_MAX)
             entry.retries++
         }
@@ -237,6 +242,22 @@ internal class Outbox(
         /** Whether this message waits to be sent on a route just found. */
         var flushing = false
 
+        /** The hop count of the route this message last went on, 1 on a direct link; 0 before its first send. */
+        var hops = 0
+
+        /**
+         * How long a large message is assumed to take to cross its [hops] (D-65): `large-transit-margin` ×
+         * its size ÷ `large-transit-rate` per hop; 0 for a small message.
+         */
+        val transitMillis: Long
+            get() =
+                if (large) {
+                    size.toLong() * hops * LARGE_TRANSIT_MARGIN_PERCENT * MILLIS_PER_SECOND /
+                        (PERCENT * LARGE_TRANSIT_RATE)
+                } else {
+                    0
+                }
+
         /** A write of this message succeeded. */
         fun sent() {
             status.value = status.value.then(DeliveryStatus.Sent)
@@ -258,6 +279,11 @@ internal class Outbox(
         const val LINK_RETRY_GAP_MILLIS: Long = 5_000
 
         private const val MILLIS_PER_SECOND = 1_000L
+
+        // large-transit-rate, in B/s, and large-transit-margin, in percent (D-65).
+        private const val LARGE_TRANSIT_RATE = 20_000L
+        private const val LARGE_TRANSIT_MARGIN_PERCENT = 150L
+        private const val PERCENT = 100L
 
         // retry-min-medium to retry-max-medium; the low and high classes share 5 s to 60 s (D-62).
         private val MEDIUM = 2_000L to 30_000L

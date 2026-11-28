@@ -56,13 +56,12 @@ class LargeMessageTest {
             val statuses = listOf(SMALLEST_LARGE, LARGEST).map { statuses(nodes[0].send(c, it)) }
             advanceTimeBy(LINE_MILLIS)
 
-            // Assert: no resend or retry copies the largest message while a copy is being written, so
-            // only the retry due at 6 s, which finds A's link free while B still relays the first copy,
-            // sends it again.
+            // Assert: the resend and retries of the largest message wait for its assumed transit time
+            // across both hops, by when its receipt is back, so each link carries one copy (D-65).
             assertEquals(listOf(SMALLEST_LARGE.size, LARGEST.size), inbox.map { it.size }.sorted())
             val delivered = listOf(DeliveryStatus.Queued, DeliveryStatus.Sent, DeliveryStatus.Delivered)
             assertEquals(listOf(delivered, delivered), statuses)
-            val copies = listOf(1, 2)
+            val copies = listOf(1, 1)
             assertEquals(copies, frameCounts(messages(platforms[0], platforms[1])))
             assertEquals(copies, frameCounts(messages(platforms[1], platforms[2])))
         }
@@ -112,7 +111,7 @@ class LargeMessageTest {
             air.move(c.radio, END_X, -END_OFFSET)
             advanceTimeBy(SETTLE_MILLIS)
             val status = statuses(nodes[0].send(to, LARGEST))
-            advanceTimeBy(LINE_MILLIS)
+            advanceTimeBy(RECOVERY_MILLIS)
             val viaY = messages(y, c).size
 
             // Assert: X dropped its copy, and holds none for C once C is back in its range.
@@ -222,5 +221,11 @@ class LargeMessageTest {
 
         /** Long enough for every copy of the largest message to cross a 2-hop line. */
         const val LINE_MILLIS = 15_000L
+
+        /**
+         * Long enough for the origin's resend of the largest message, due after its assumed transit time
+         * across 2 hops, about 21 s (D-65), to cross.
+         */
+        const val RECOVERY_MILLIS = 30_000L
     }
 }

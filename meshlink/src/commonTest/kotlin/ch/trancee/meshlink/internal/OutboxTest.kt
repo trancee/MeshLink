@@ -111,6 +111,24 @@ class OutboxTest {
         }
 
     @Test
+    fun aLargeMessageOnARouteRetriesAfterAtLeastTwiceItsTransitTime() =
+        runTest {
+            // Arrange: each send goes on a 4-hop route.
+            val outbox =
+                Outbox(SchedulerClock(testScheduler), backgroundScope, capacity, { density }) { entry, _ ->
+                    attempts += testScheduler.currentTime to entry.to
+                    entry.hops = 4
+                }
+            outbox.begin()
+
+            // Act
+            outbox.add(entry(size = LARGEST, lifetimeMillis = 3_600_000))
+
+            // Assert: 1.5 × 131,072 B × 4 hops ÷ 20,000 B/s is 39,321 ms, twice that 78,642 ms (D-65).
+            assertEquals(listOf(0L, 78_642, 157_284, 235_926), times(235_926))
+        }
+
+    @Test
     fun aMessageExpiresAtItsDeadlineStopsRetryingAndOnlyThenFreesItsBytes() =
         runTest {
             // Arrange
@@ -413,5 +431,6 @@ class OutboxTest {
         const val GAP_MILLIS = 1_200L
         const val AGAIN_MILLIS = 2_600L
         const val BEFORE_RETRY_MILLIS = 4_000L
+        const val LARGEST = 131_072
     }
 }

@@ -356,9 +356,10 @@ internal class Post(
  * classes"). A direct-only message, and a large one whose destination is linked, goes only to its
  * destination's lane; any other goes by [router]. After its first send on a route, a message is sent
  * once more by a new search if it is still unfinished `resend-base` + `resend-per-hop` × the route's
- * hop count later. A flooded small message in the medium and high classes, and a large message, which
- * is never flooded and waits for a route (D-55), are `Held` if no route turns up within `resend-base`
- * + `resend-per-hop` × `u6-flood-radius`. A frame of a finished message is not written (D-57).
+ * hop count, plus a large message's transit time (D-65), later. A flooded small message in the medium
+ * and high classes, and a large message, which is never flooded and waits for a route (D-55), are
+ * `Held` if no route turns up within `resend-base` + `resend-per-hop` × `u6-flood-radius`. A frame of
+ * a finished message is not written (D-57).
  */
 private class Origins(
     private val clock: Clock,
@@ -386,6 +387,7 @@ private class Origins(
         if (entry.directOnly || (entry.large && entry.to in lanes.peers)) {
             lanes.put(entry.to, parcel(1))
             entry.sentMillis = clock.monotonicMillis()
+            entry.hops = 1
         } else {
             val destination = end.destination(sealed)
             val hops = router.originate(destination, end.origin(sealed), reach, search, parcel)
@@ -393,16 +395,18 @@ private class Origins(
         }
     }
 
-    // A message sent on a route is sent once more by a new search if it is still unfinished in time.
+    // A message sent on a route is sent once more by a new search if it is still unfinished in time, a
+    // large one's time lengthened by its transit time (D-65).
     private fun routed(
         entry: Outbox.Entry,
         hops: Int,
         resend: () -> Unit,
     ) {
         entry.sentMillis = clock.monotonicMillis()
+        entry.hops = hops
         if (entry.resent) return
         entry.resent = true
-        outbox.after(entry, RESEND_BASE_MILLIS + RESEND_PER_HOP_MILLIS * hops) { resend() }
+        outbox.after(entry, RESEND_BASE_MILLIS + RESEND_PER_HOP_MILLIS * hops + entry.transitMillis) { resend() }
     }
 
     // A flooded message is sent now, a large one is not (D-55); in the medium and high classes either
