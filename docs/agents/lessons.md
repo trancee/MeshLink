@@ -212,6 +212,14 @@ Read this before any radio, device-lab, crypto-choice, gate or proof work (see [
 - Default methods in an interface compile to `$DefaultImpls` bridges that no test executes, so Kover drops below 100 % even when every implementation is covered. Keep interface members abstract (ADR 0004, 2026-11-15 amendment).
 - Every module shares the package `ch.trancee.meshlink.internal`, and on the JVM an `internal` class compiles to a public class file. Two modules' classes of the same name therefore clash on the test classpath without a compile error: one loads in place of the other, and nodes misbehave at run time (`meshlink-testing`'s first `Reach` beside `meshlink`'s `Router.kt` `Reach` made every delivery fail with `Stopped`). Grep `meshlink*/src` for a new top-level class name before adding it.
 
+## Mutation testing
+
+- No tool: mutflow was prototyped and rejected (ADR 0022; branch `prototype/mutflow`, `prototype-67/README.md`). Check new behavior with hand-written mutants: change the covered line, run the narrow test, see it fail, revert.
+- mutflow's plugin adds `mutflow-annotations` to `commonMain` and fails iOS dependency resolution; it only works behind a gate such as `-Pmutflow`, never in a publishing build.
+- `MutFlow.underTest` takes no `suspend` block. Wrapping a whole `runTest` works, because `runTest` blocks the calling thread on the JVM, but it also mutates the arrange step.
+- A mutant that removes progress from a coroutine loop (for example `isEmpty()` → `!isEmpty()` in `MeshLink.watch`) spins `runTest`'s scheduler, which ignores interrupts and `runTest(timeout)`. By hand, such a mutant hangs the run instead of failing it; mutate a caller instead, as with `KeyRing.prune` above (ticket 67, 2026-11-28).
+- Before calling a survivor a gap, check whether it is equivalent: `Reassembly`'s `it.charged > 0` → `> 1` can't change behavior, because `charged` is 0 or above 8192.
+
 ## Vector runner
 
 - Code: `meshlink-crypto-sodium/src/commonTest/kotlin/ch/trancee/meshlink/vectors/` (runner, handlers, sets, skips), `build-logic/.../SpecVectorsPlugin.kt` (embedding and checksums), `third_party/vectors/` (vendored sets).

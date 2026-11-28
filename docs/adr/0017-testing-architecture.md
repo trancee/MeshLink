@@ -1,6 +1,6 @@
 # 0017: Testing architecture
 
-Status: accepted (2026-11-08; ticket "What is the testing architecture?"). Version: 17 (amended 2026-11-13, release device evidence; 2026-11-13, errata; 2026-11-14, test timeouts; 2026-11-14, sans-IO enforcement; 2026-11-14, system clock; 2026-11-14, Android adapter tests; 2026-11-15, iOS adapter tests; 2026-11-15, lab tools; 2026-11-15, vector runner; 2026-11-16, production randomness; 2026-11-18, fuzzing; 2026-11-21, self-hosted runner; 2026-11-22, density suites; 2026-11-22, Fedora runners; 2026-11-28, reference scenarios; 2026-11-28, Kotlin fake mesh).
+Status: accepted (2026-11-08; ticket "What is the testing architecture?"). Version: 18 (amended 2026-11-13, release device evidence; 2026-11-13, errata; 2026-11-14, test timeouts; 2026-11-14, sans-IO enforcement; 2026-11-14, system clock; 2026-11-14, Android adapter tests; 2026-11-15, iOS adapter tests; 2026-11-15, lab tools; 2026-11-15, vector runner; 2026-11-16, production randomness; 2026-11-18, fuzzing; 2026-11-21, self-hosted runner; 2026-11-22, density suites; 2026-11-22, Fedora runners; 2026-11-28, reference scenarios; 2026-11-28, Kotlin fake mesh; 2026-11-28, mutation testing).
 
 ## Context
 
@@ -232,3 +232,7 @@ Inputs:
 2026-11-28, Kotlin fake mesh (0.1.0 backlog ticket "Give apps a public fake mesh in meshlink-testing", ticket 80):
 
 - **Apps' own tests (decision 3):** apps reach `VirtualAir` through the public `ch.trancee.meshlink.testing.VirtualMesh` (ADR 0007, 2026-11-28 Kotlin fake mesh); `VirtualAir` stays internal. `VirtualAir.setReachable(a, b, reachable)` takes a pair of radios out of reach whatever their places, and drops their links as `move` does; `VirtualMesh` uses it for `connect` and `disconnect`. MeshLink's own multi-node test harness, formerly the internal `VirtualMesh` in `commonTest`, is now `SeededMesh`, so the two names don't collide.
+
+2026-11-28, mutation testing (0.1.0 backlog ticket "Prototype mutation testing with mutflow and decide whether to adopt it", ticket 67):
+
+- **Coverage (T3):** 100% coverage stays the only automated measure of test strength. MeshLink adopts no mutation-testing tool; authors check new behavior with hand-written mutants ([ADR 0022](0022-no-mutation-testing-tool.md)).
