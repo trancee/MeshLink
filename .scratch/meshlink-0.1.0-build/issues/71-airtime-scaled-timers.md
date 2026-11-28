@@ -1,6 +1,6 @@
 # Decide whether large-message timers scale with airtime
 
-Status: needs-triage
+Status: ready-for-agent
 Type: HITL
 Blocked by: 50
 

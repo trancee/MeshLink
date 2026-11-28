@@ -57,6 +57,8 @@ private fun StepsBuilder.securedWhens(line: SecuredLine) {
 
     whenever("Alice sends {string} to Eve") { text: String -> line.send(line.id(EVE), text) }
 
+    whenever("Alice sends {string} to Carol") { text: String -> line.send(line.id(CAROL), text) }
+
     whenever(
         "Alice sends {string} to a node of another mesh, and then {string} to Eve",
     ) { first: String, second: String ->
@@ -101,6 +103,15 @@ private fun StepsBuilder.securedThens(line: SecuredLine) {
             assertTrue(messages.none { text in it.toHexString() }, "relay ${'A' + relay} saw the text")
         }
     }
+
+    then(
+        "Carol's delivery receipt reached Bob with hop limit {int} and Alice with hop limit {int}",
+    ) { bob: Int, alice: Int ->
+        assertEquals(setOf(bob), line.receipts(BOB).map { it.second.header.hopLimit }.toSet())
+        assertEquals(setOf(alice), line.receipts(ALICE).map { it.second.header.hopLimit }.toSet())
+    }
+
+    then("Dave received no delivery receipt") { assertEquals(emptyList(), line.receipts(DAVE)) }
 
     then("Alice's message {string} is still Queued") { text: String ->
         assertEquals(DeliveryStatus.Queued, line.latest.getValue(text))

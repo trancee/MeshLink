@@ -5,13 +5,15 @@ import kotlinx.coroutines.delay
 
 /**
  * What a secured end tells its node: whom it [heard] from, each route a route discovery [found], each
- * peer a session [opened] with, whose waiting messages go now, and each delivery or read receipt to [send].
+ * peer a session [opened] with, whose waiting messages go now, each delivery [receipt] and each [read] receipt
+ * to send.
  */
 internal class SecuredHooks(
     val heard: (sender: NodeId) -> Unit,
     val found: (tag: ByteArray) -> Unit,
     val opened: (peer: NodeId) -> Unit,
-    val send: (receipt: Outgoing) -> Unit,
+    val receipt: (receipt: Outgoing) -> Unit,
+    val read: (read: Outgoing) -> Unit,
 )
 
 /** How a delivery receipt goes back to the sender of a message: in the message's [conversation]. */
@@ -284,7 +286,7 @@ internal class SecuredEnd(
                 session ?: keys.current()?.let { codec ->
                     lookups.certificate(to)?.let { codec.readReceipt(it, messageIds, expiry) }
                 }
-            draft?.let { hooks.send(Outgoing(it, clock::epoch)) }
+            draft?.let { hooks.read(Outgoing(it, clock::epoch)) }
         }
 
         /**
@@ -316,7 +318,7 @@ internal class SecuredEnd(
                     Outgoing(conversation.destination(epoch), conversation.source(epoch), it.messageId) { hopLimit ->
                         conversation.frame(it, clock.epoch(), hopLimit)
                     }
-                hooks.send(outgoing)
+                hooks.receipt(outgoing)
             }
         }
 

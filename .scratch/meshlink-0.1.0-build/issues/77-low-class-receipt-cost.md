@@ -1,6 +1,6 @@
 # Bound the cost of low-class delivery receipts
 
-Status: needs-triage
+Status: done
 Type: HITL
 Blocked by: 76
 
@@ -14,6 +14,16 @@ Questions for the owner:
 - Should receipts batch longer, or ride on other frames toward the origin, in the low class?
 - Is the margin under the band enough, or should this wait for airtime-scaled timers (ticket 71)?
 
+## Answers
+
+Owner decisions 2026-11-28, recorded as [D-64](../../../docs/spec/decisions.md#d-64-low-class-receipt-hop-limit) and the ADR 0008 amendment of 2026-11-28:
+
+- The cost came from route loss, not from route choice: a relay whose route vanished with a closed link flooded the receipt with about 250 hops left (75 % of relayed receipt writes). A low-class receipt now carries the hops its message traveled, or its route's if more, plus 2; with neither known, 255.
+- Secured delivery receipts now follow D-61's route-else-wide rule too.
+- No batching or piggybacking; ticket 71 is not needed for the margin (worst seed 4,277 B/s).
+- The same route-loss flood on low-class messages is ticket 81.
+- Prototype and evidence: branch `prototype/low-receipt-cost`, commit `e0aa03dc`, `prototype-77/README.md`.
+
 ## Spec and ADR references
 
 - [routing.md, Origin behavior](../../../docs/spec/routing.md#origin-behavior); [D-61](../../../docs/spec/decisions.md#d-61-unicast-retry-attempt), [D-62](../../../docs/spec/decisions.md#d-62-low-class-retry-schedule).
@@ -21,8 +31,8 @@ Questions for the owner:
 
 ## Acceptance criteria
 
-- [ ] A seeded `VirtualAir` comparison at n200-low, seeds 1–5, of at least one receipt rule against D-62: busiest-node bytes, delivery and relay writes by frame type.
-- [ ] The owner decides; the decision is recorded as a D-nn entry with an ADR amendment.
+- [x] A seeded `VirtualAir` comparison at n200-low, seeds 1–5, of at least one receipt rule against D-62: busiest-node bytes, delivery and relay writes by frame type.
+- [x] The owner decides; the decision is recorded as a D-nn entry with an ADR amendment.
 
 ## Proof commands
 

@@ -492,6 +492,22 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Consequences:** an honest node that sends more than 20 broadcasts at once, or more than 4 a second for long, loses the rest beyond its neighbors. In `unsecured` one flooding member shares a link's broadcast budget with every honest origin behind it. An attacker with many signed identities is still capped by the link total.
 - **Alternatives:** per link 2/s, 10 (cut honest coverage); per origin only (no defense against new keys); per origin in `unsecured` (an origin field anyone can forge drains an honest origin's budget); dropping by priority instead of limiting (ticket 53: no measured benefit).
 
+### D-64 Low-class receipt hop limit
+
+- **Question:** after D-62 and D-63, low-class delivery receipts were still about 46 % of relay writes at n200-low (ticket 77). Most went on a route with `hop_limit` 255. When a relay's route vanished with a closed link, the relay flooded the receipt with about 250 hops left; these floods were 75 % of relayed receipt writes. How should a low-class receipt be bounded without losing delivery?
+- **Decision:** a low-class node's delivery receipt carries `hop_limit` = the hops the latest message from its destination tag traveled, or the hop count of the route it goes on if more, plus `receipt-hop-slack` 2, at most 255; with neither known it carries 255. This holds on a route and in a flood. A secured destination now sends its delivery receipts as D-61 says, on an active route else a wide flood, instead of with the message reach; read receipts keep the message reach. Owner decision 2026-11-28 (ticket 77).
+- **Evidence:** seeded `VirtualAir` n200-low, seeds 1–5, worst seed's busiest node in B/s (band 4,700); relay writes summed over the five seeds (prototype branch `prototype/low-receipt-cost`, commit `e0aa03dc`):
+
+  | Rule | Busiest B/s | Delivered | Receipt relays | Message relays | Resends |
+  |---|---|---|---|---|---|
+  | D-63 (before) | 4,596 | 2,032/2,034 | 2.66 M | 3.13 M | 15,681 |
+  | Traveled hops + 2 (adopted) | 4,277 | 2,034/2,035 | 1.58 M | 3.30 M | 16,796 |
+  | Traveled hops + 3 | 4,433 | 2,012/2,014 | 1.68 M | 3.20 M | 16,651 |
+
+  The adopted rule had the lower busiest node on every seed (4,074 to 4,277 B/s). On seed 1, + 1 and + 4 wrote 4,528 and 4,368 B/s.
+- **Consequences:** a receipt whose message reached its destination by a long detour, while the way back is shorter, still carries the longer count; one whose path back is more than two hops longer than the message's is lost and the origin retries. The rule overestimates, never underestimates, when the origin used a smaller hop limit. The same route-loss flood on low-class messages is tracked separately.
+- **Alternatives:** a 30 s reverse route (more writes); capping only receipts that start as wide floods (about 60 per run, no effect); + 1, + 3 and + 4 hops (above); clamping receipts at relays (D-61, lost a message).
+
 ## Conflicts resolved
 
 Each entry names the ADR text and the problem found while writing the specification, and how the owner resolved it on 2026-11-08.

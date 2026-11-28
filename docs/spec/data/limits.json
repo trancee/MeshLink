@@ -402,6 +402,13 @@
       "source": "ADR 0008 decision 3 and amendments"
     },
     {
+      "name": "receipt-hop-slack",
+      "value": 2,
+      "unit": "hops",
+      "decision": "D-64",
+      "source": "ADR 0008 amendment, low-class receipt hop limit"
+    },
+    {
       "name": "message-lifetime-min",
       "value": 120,
       "unit": "s",
