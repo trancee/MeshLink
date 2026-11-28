@@ -36,6 +36,7 @@ Every document with its type, its authority and its status. When two documents d
 | [`docs/adr/0019-release-versioning-and-api-compatibility.md`](../adr/0019-release-versioning-and-api-compatibility.md) | 0019: Release, versioning and API compatibility | adr | 4 | accepted |
 | [`docs/adr/0020-diagnostics-catalog.md`](../adr/0020-diagnostics-catalog.md) | 0020: Diagnostics catalog | adr | 4 | accepted |
 | [`docs/adr/0021-change-workflow-and-merge-gates.md`](../adr/0021-change-workflow-and-merge-gates.md) | 0021: Change workflow and merge gates | adr | 4 | accepted |
+| [`docs/adr/0022-no-mutation-testing-tool.md`](../adr/0022-no-mutation-testing-tool.md) | 0022: No mutation-testing tool | adr | 4 | accepted |
 | [`docs/adr/README.md`](../adr/README.md) | Architecture decision records | navigation | 5 | generated |
 | [`docs/agents/contract.md`](contract.md) | Contract reference | agents | 5 | generated |
 | [`docs/agents/domain.md`](domain.md) | Domain Docs | agents | 6 | current |

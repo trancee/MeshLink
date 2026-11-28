@@ -1,6 +1,6 @@
 # Prototype mutation testing with mutflow and decide whether to adopt it
 
-Status: ready-for-agent
+Status: done
 Type: HITL
 
 ## Behavior
@@ -21,6 +21,16 @@ Prototype questions:
 - Which suites can wrap their action: plain kotlin-test, cucumber step glue, Robolectric?
 - Survivors and run time on one real class, for example `RadioRegistry` and `MeshLink.watch()`.
 
+## Answers
+
+Owner decision 2026-11-28, recorded as [ADR 0022](../../../docs/adr/0022-no-mutation-testing-tool.md): adopt no mutation-testing tool; hand-written mutants stay the check.
+
+- Instrumenting `androidHostTest` is impossible: the plugin handles JVM and Native targets only. A gated `jvm()` target (shape A) works for pure `commonMain` logic in about 4.5 s per module. A gated JVM-only module over every `commonMain` (shape B) reaches `MeshLink` in about 20 s, but needs `// mutflow:ignore` in production code for mutants that spin `runTest`. Both need wrapped copies of the tests, and the plugin must stay gated, because it adds `mutflow-annotations` to `commonMain`.
+- Plain kotlin-test can wrap its action, but only in `jvmTest` copies; `suspend` actions need the whole `runTest` wrapped. Generated cucumber-kmp classes are never treated as mutation tests. Robolectric gets no mutated compilation.
+- `Reassembly`: 44 mutations, 42 killed, 1 real survivor (the `FRAME_SMALL_MAX` boundary) and 1 equivalent. `RadioRegistry`: `release()` removed survives `RadioRegistryTest`. `MeshLink` (4 lifecycle cases): 34 mutations, 21 killed, 13 survived, most covered by suites outside the wrapped set.
+- The toolkit adds agents that write the wrapped tests and an aggregate report, but inherits every mutflow limit; its installer stops on the `build-logic` convention plugins, and its report task needs `--no-configuration-cache`. The owner kept the reject.
+- Prototype: branch `prototype/mutflow`, commit `4b272182` (never merged), results in `prototype-67/README.md`. The two gaps became ticket 83.
+
 ## Spec and ADR references
 
 - [ADR 0017](../../../docs/adr/0017-testing-architecture.md) (testing architecture).
@@ -28,9 +38,9 @@ Prototype questions:
 
 ## Acceptance criteria
 
-- [ ] A throwaway prototype branch answers the prototype questions with measured numbers.
-- [ ] An ADR records adopt or reject, with the options and their costs; the owner approves it.
-- [ ] If adopted: mutflow is pinned, documented in the dependency list, and run by a documented Gradle task and CI job; `PROJECT.md` lists the command.
+- [x] A throwaway prototype branch answers the prototype questions with measured numbers.
+- [x] An ADR records adopt or reject, with the options and their costs; the owner approves it.
+- [x] If adopted (not adopted, so nothing to pin): mutflow is pinned, documented in the dependency list, and run by a documented Gradle task and CI job; `PROJECT.md` lists the command.
 
 ## Proof commands
 
