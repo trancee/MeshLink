@@ -161,7 +161,7 @@ internal class Outbox(
         while (true) {
             transmit(entry, retry)
             retry = true
-            delay(retryMillis(density(), doublings))
+            delay(maxOf(retryMillis(density(), doublings), 2 * Proto71.transit(entry)))
             doublings = minOf(doublings + 1, DOUBLINGS_MAX)
             entry.retries++
         }
@@ -193,6 +193,11 @@ internal class Outbox(
         val deadlineMillis: Long,
         options: SendOptions,
     ) {
+        /** PROTOTYPE 71: the hops of the route it last went on. */
+        var hops = Router.FLOOD_RADIUS
+        var placedAt = 0L
+        var hopMillis: Long? = null
+
         /** Whether only a link to [to] carries this message. */
         val directOnly: Boolean = options.directOnly
 
@@ -274,5 +279,20 @@ internal class Outbox(
             val (min, max) = if (density == DensityClass.Medium) MEDIUM else LOW_AND_HIGH
             return minOf(min shl doublings, max)
         }
+    }
+}
+
+/** PROTOTYPE 71 (throwaway): airtime-scaled timers and a lapse counter. */
+public object Proto71 {
+    public var rate: Int? = null
+    public var lapses: Int = 0
+    public var factor: Double = 1.0
+    public var measured: Boolean = false
+
+    internal fun transit(entry: Outbox.Entry): Long {
+        if (!entry.large) return 0
+        if (measured) return entry.hopMillis?.let { (it * entry.hops * factor).toLong() } ?: 0
+        val r = rate ?: return 0
+        return (entry.payload.size.toLong() * entry.hops * 1_000 * factor / r).toLong()
     }
 }

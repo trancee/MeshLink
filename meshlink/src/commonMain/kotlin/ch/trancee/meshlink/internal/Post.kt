@@ -379,8 +379,10 @@ private class Origins(
         val parcel = { hopLimit: Int ->
             Parcel(sealed.messageId, false, { end.frame(sealed, hopLimit) }, { !entry.quiet }, Parcel.Kind.MESSAGE) {
                 if (it == Settled.SENT) entry.sent()
+                if (it == Settled.SENT && entry.hopMillis == null) entry.hopMillis = clock.monotonicMillis() - entry.placedAt
             }
         }
+        if (entry.hopMillis == null) entry.placedAt = clock.monotonicMillis()
         // A direct-only message goes only to its destination's lane, which no node relays (ADR 0013
         // decision 8); so does a large message whose destination is linked.
         if (entry.directOnly || (entry.large && entry.to in lanes.peers)) {
@@ -400,9 +402,21 @@ private class Origins(
         resend: () -> Unit,
     ) {
         entry.sentMillis = clock.monotonicMillis()
+        entry.hops = maxOf(hops, 1)
         if (entry.resent) return
         entry.resent = true
-        outbox.after(entry, RESEND_BASE_MILLIS + RESEND_PER_HOP_MILLIS * hops) { resend() }
+        if (Proto71.measured && entry.large) return measuredResend(entry, hops, resend)
+        outbox.after(entry, RESEND_BASE_MILLIS + RESEND_PER_HOP_MILLIS * hops + Proto71.transit(entry)) { resend() }
+    }
+
+    private fun measuredResend(
+        entry: Outbox.Entry,
+        hops: Int,
+        resend: () -> Unit,
+    ) {
+        val hop = entry.hopMillis ?: return outbox.after(entry, POLL) { measuredResend(entry, hops, resend) }
+        val due = entry.placedAt + hop + RESEND_BASE_MILLIS + RESEND_PER_HOP_MILLIS * hops + Proto71.transit(entry)
+        outbox.after(entry, maxOf(0, due - clock.monotonicMillis())) { resend() }
     }
 
     // A flooded message is sent now, a large one is not (D-55); in the medium and high classes either
@@ -421,6 +435,8 @@ private class Origins(
     }
 
     private companion object {
+        const val POLL = 250L
+
         // resend-base.
         const val RESEND_BASE_MILLIS = 1_000L
 

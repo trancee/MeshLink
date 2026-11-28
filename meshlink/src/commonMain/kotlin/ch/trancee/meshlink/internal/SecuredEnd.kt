@@ -156,6 +156,7 @@ internal class SecuredEnd(
         retries: Int,
     ): Boolean {
         val conversation = (draft.sealer as? Conversation)?.takeIf { retries >= LAPSE_RETRIES }
+        conversation?.let { Proto71.lapses++ }
         conversation?.let(sessions::lapsed)
         return conversation != null
     }

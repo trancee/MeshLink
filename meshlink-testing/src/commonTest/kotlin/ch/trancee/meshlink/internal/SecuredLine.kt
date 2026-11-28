@@ -217,6 +217,14 @@ internal class SecuredLine(
 
     fun settle(millis: Long) = scope.testScheduler.advanceTimeBy(millis)
 
+    /** PROTOTYPE 71. */
+    fun move(index: Int, x: Double) = air.move(platforms[index].radio, x, 0.0)
+
+    /** PROTOTYPE 71. */
+    fun airtime(rate: Int?) {
+        air.airtimeBytesPerSecond = rate
+    }
+
     /** The `MESSAGE` frames the links carried to node [index], in order. */
     fun messages(index: Int): List<MessageFrame> = decoded(index) { MessageFrame.decode(it) }
 
