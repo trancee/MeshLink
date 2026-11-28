@@ -1,6 +1,6 @@
 # Decide whether relays report broken routes
 
-Status: ready-for-agent
+Status: done
 Type: HITL
 Blocked by: 50, 71
 
@@ -14,6 +14,14 @@ Questions for the owner:
 - Does it travel the reverse route only, and how is it rate-limited and authenticated against forged route breaks?
 - Does it replace D-58's per-retry search, or only shorten the wait?
 
+## Answers
+
+Owner decision 2026-11-29, recorded as [D-66](../../../docs/spec/decisions.md#d-66-no-route-error-frame): no route-error frame.
+
+- Privacy, path and authentication were prototyped as: unicast to the dropped frame's source tag, which relays on the reverse path already saw; `hop_limit` = hops traveled; once per message attempt per relay; no crypto, as only on-path nodes know the random message_id. Not adopted.
+- Neither variant is adopted. At n50-low the error gained about one delivery point and 16–23 % latency for 28–34 % more bytes and 70 % more route searches.
+- Prototype: branch `prototype/route-error`, commit `8b9338f1` (never merged), results in `prototype-72/README.md`.
+
 ## Spec and ADR references
 
 - [routing.md, Unicast forwarding](../../../docs/spec/routing.md#unicast-forwarding) (step 6) and [Origin behavior](../../../docs/spec/routing.md#origin-behavior); [D-58](../../../docs/spec/decisions.md#d-58-fresh-routes-for-large-messages).
@@ -22,9 +30,9 @@ Questions for the owner:
 
 ## Acceptance criteria
 
-- [ ] A seeded `VirtualAir` comparison of D-58's per-retry search against a prototype route-error frame: route requests sent, delivery latency after a break, and airtime, on the diamond of `LargeMessageTest` and a 50-node low-density run.
-- [ ] The owner decides; the decision is recorded as a D-nn entry and, if adopted, as a new frame in the spec with vectors and an ADR 0008 amendment.
-- [ ] If adopted, an AFK ticket implements it.
+- [x] A seeded `VirtualAir` comparison of D-58's per-retry search against a prototype route-error frame: route requests sent, delivery latency after a break, and airtime, on the diamond of `LargeMessageTest` and a 50-node low-density run.
+- [x] The owner decides; the decision is recorded as a D-nn entry and, if adopted, as a new frame in the spec with vectors and an ADR 0008 amendment.
+- [x] If adopted, an AFK ticket implements it.
 
 ## Proof commands
 
