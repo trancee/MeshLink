@@ -1,6 +1,6 @@
 # Give apps a public fake mesh in meshlink-testing
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 Blocked by: none
 
@@ -34,7 +34,7 @@ Add a small public facade, `ch.trancee.meshlink.testing.VirtualMesh`. `VirtualAi
 - [x] `VirtualMesh(scope: TestScope)` in `ch.trancee.meshlink.testing` with `node(config): MeshLink`, `connect(a, b)`, `disconnect(a, b)` and `advance(duration)`, each with KDoc. Names follow the Swift `FakeMesh` unless the owner decides otherwise during grilling.
 - [x] Tests in `meshlink-testing`'s `commonTest` show two nodes discovering each other and delivering a message, and `disconnect` stopping delivery.
 - [x] ADR 0007 and ADR 0017 amendments; the klib ABI dump and `docs/agents/contract.md` updated; Kover stays at 100%.
-- [ ] Ticket 57's testing how-to (its third pull request) uses it.
+- [x] Ticket 57's testing how-to (its third pull request) uses it.
 
 ## Proof commands
 

@@ -14,6 +14,7 @@ MeshLink is being built toward its first release, 0.1.0. This page lists the doc
 - [Broadcast to the mesh](how-to/broadcast-to-the-mesh.md)
 - [Run in the background](how-to/run-in-the-background.md)
 - [Export diagnostics for a bug report](how-to/export-diagnostics.md)
+- [Test your app without phones](how-to/test-your-app.md)
 - [Troubleshoot peers that aren't found](how-to/troubleshoot-peers-not-found.md)
 - [Troubleshoot messages that aren't delivered](how-to/troubleshoot-messages-not-delivered.md), or arrive late
 - [Troubleshoot high battery use](how-to/troubleshoot-high-battery-use.md)

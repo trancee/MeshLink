@@ -194,5 +194,6 @@ To build your own app, these pages each do one task:
 - [Send messages and read receipts](../how-to/send-messages.md)
 - [Broadcast to the mesh](../how-to/broadcast-to-the-mesh.md)
 - [Run in the background](../how-to/run-in-the-background.md)
+- [Test your app without phones](../how-to/test-your-app.md)
 
 To go further, see what each [preset](../reference/presets.md) sets and every [configuration](../reference/configuration.md) setting, or browse the [documentation](../README.md).
