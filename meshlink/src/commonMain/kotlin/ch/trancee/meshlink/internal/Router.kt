@@ -96,6 +96,7 @@ internal class Router(
     private val diagnose = handoff.diagnose
     private val limits = handoff.limits
     private val seen = MessageIds()
+    private val travelled = mutableMapOf<String, Int>()
     private val attempts = Attempts()
     private val delivered = MessageIds()
 
@@ -154,12 +155,22 @@ internal class Router(
             discovery.search(tag, origin, clock.wallClockMillis() / MILLIS_PER_SECOND)
         }
         if (reach == Reach.ROUTE && route == null) return null
-        val made = parcel(if (broadcast || route != null) HOP_LIMIT_MAX else FLOOD_RADIUS)
+        val slack = ProtoRetry.receiptSlack
+        val hops = travelled[tag.toHexString()]
+        val capped = if (slack != null && reach == Reach.ROUTE_OR_WIDE && route == null && hops != null) minOf(HOP_LIMIT_MAX, hops + slack) else null
+        if (reach == Reach.ROUTE_OR_WIDE && route == null) ProtoRetry.count("receipt.wide.${if (capped != null) "capped" else "uncapped"}", 1)
+        val all = ProtoRetry.receiptHops?.takeIf { reach == Reach.ROUTE_OR_WIDE }?.let { k ->
+            maxOf(hops ?: 0, route?.hops ?: 0).takeIf { it > 0 }?.let { minOf(HOP_LIMIT_MAX, it + k) }
+        }
+        if (reach == Reach.ROUTE_OR_WIDE) ProtoRetry.count("receipt.hops.${if (all != null) "capped" else "uncapped"}", 1)
+        val made = parcel(all ?: capped ?: if (broadcast || route != null) HOP_LIMIT_MAX else FLOOD_RADIUS)
         val attempt = attempts.next(made.messageId)
         seen.put(made.messageId + attempt.toByte(), now + SEEN_WINDOW_MILLIS)
         val render = { UnicastHeader.attempted(made.render(), attempt) }
         val sent = Parcel(made.messageId, made.relayed, render, made.wanted, made.kind, made.settle)
         val targets = if (route != null) listOf(route.peer) else lanes.peers
+        val how = if (route != null) "route" else "flood"
+        ProtoRetry.count("origin.${made.kind}.${if (attempt == 0) "first" else "again"}.$how", targets.size)
         targets.forEach { lanes.put(it, sent) }
         return route?.hops
     }
@@ -249,6 +260,36 @@ internal class Router(
         val targets = relayed?.let { targets(peer, frame, bytes.size, now) }
         if (relayed == null || targets == null) return
         seen.put(sighting, now + SEEN_WINDOW_MILLIS)
+        val name =
+            when (frame.type) {
+                MessageFrame.TYPE -> "MESSAGE"
+                DeliveryReceipt.TYPE -> "RECEIPT"
+                ReadReceipt.TYPE -> "READ"
+                RouteReply.TYPE -> "RREPLY"
+                else -> "OTHER"
+            }
+        val again = if (frame.header.attempt == 0) "first" else "again"
+        ProtoRetry.count("relay.$name.$again", targets.size)
+        if (frame.type == DeliveryReceipt.TYPE) {
+            val lapsed = routes.lapsedFor(frame.header.destinationTag, now)
+            val how =
+                when {
+                    routes.active(frame.header.destinationTag, now) != null -> "route"
+                    lapsed == null -> {
+                        val key = frame.header.destinationTag.toHexString()
+                        when (key) {
+                            in routes.unlinkedTags -> "flood.unlinked"
+                            in routes.everLearned -> "flood.evicted"
+                            else -> "flood.never"
+                        }
+                    }
+                    lapsed < 6_000 -> "flood.lapsed<6s"
+                    lapsed < 30_000 -> "flood.lapsed<30s"
+                    else -> "flood.lapsed>=30s"
+                }
+            ProtoRetry.count("relay.RECEIPT.$how", targets.size)
+            ProtoRetry.count("relay.RECEIPT.$how.frames", 1)
+        }
         val kind = if (frame.type == MessageFrame.TYPE) Parcel.Kind.MESSAGE else Parcel.Kind.OTHER
         targets.forEach { lanes.put(it, Parcel(frame.header.messageId, relayed = true, { relayed }, kind = kind) {}) }
         if (frame.type !in UNICAST_TYPES) diagnose(DiagnosticEvent.UnknownRoutedFrameRelayed(frame.type))
@@ -334,7 +375,10 @@ internal class Router(
         routes.learn(frame.header.sourceTag, peer, clock.monotonicMillis())
         handOver.flush(frame.header.sourceTag, peer)
         when (frame.type) {
-            MessageFrame.TYPE -> message(frame, bytes, nowSeconds)
+            MessageFrame.TYPE -> {
+                travelled[frame.header.sourceTag.toHexString()] = HOP_LIMIT_MAX - frame.header.hopLimit + 1
+                message(frame, bytes, nowSeconds)
+            }
             DeliveryReceipt.TYPE -> endpoint.acknowledger.acknowledged(bytes, nowSeconds)
             ReadReceipt.TYPE -> endpoint.acknowledger.read(bytes, nowSeconds)
         }
