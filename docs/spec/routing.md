@@ -107,6 +107,7 @@ The origin's retries reuse the `message_id` with a new `attempt`, so a retry pas
 | Name | Value | Unit | Decision |
 |---|---|---|---|
 | unicast-seen-window | 30,000 | ms | D-61 |
+| receipt-hop-slack | 2 | hops | D-64 |
 | route-active-timeout | 30 | s | - |
 | forward-route-timeout | 60 | s | - |
 | reverse-route-timeout | 6 | s | - |
@@ -118,7 +119,8 @@ The origin's retries reuse the `message_id` with a new `attempt`, so a retry pas
 - A node keeps at most `seen-ids-max` pairs of `message_id` and `attempt` it forwarded, and as many `message_id`s it processed, and at most `routes-max` routes. Past that, it forgets the oldest.
 - Each link queues at most `relay-queue-max` relayed frames; a frame that arrives at a full queue is dropped. A newer copy of a queued `message_id` replaces the queued one. The origin's own frames don't count toward this bound: the send-queue cap bounds them (ADR 0007).
 - A frame whose write fails because its link closed goes back to the front of that peer's queue, so another link to the same peer, if one is kept, writes it first. A frame the peer refuses with `BUSY` is not sent again on that hop by a relay; the origin's next retry carries the message again.
-- The delivery receipt travels the reverse route and refreshes the route on every hop (ADR 0008 amendment, "K2 delivery ack"). A low class destination sends it with `hop_limit` 255 on its active route to the sender, normally the reverse route the message left, and floods it with `hop_limit` 255 only without one. It sends no `ROUTE_REQUEST` for a receipt [D-61].
+- The delivery receipt travels the reverse route and refreshes the route on every hop (ADR 0008 amendment, "K2 delivery ack"). A low class destination, in either profile, sends it on its active route to the sender, normally the reverse route the message left, and floods it to every link only without one. It sends no `ROUTE_REQUEST` for a receipt [D-61].
+- A low class destination's delivery receipt carries `hop_limit` = the hops the latest message from the receipt's destination tag traveled (255 − its `hop_limit` on arrival + 1) or the hop count of the route it goes on, whichever is more, plus `receipt-hop-slack`, at most 255. It remembers these hops for at most `routes-max` source tags, forgetting the least recently heard first. Without either it uses 255. The cap bounds the flood a relay starts when the receipt's route has vanished with a closed link [D-64].
 
 ### Origin behavior
 

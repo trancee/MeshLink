@@ -35,3 +35,9 @@ Feature: Secured messages
     When Alice sends "Anyone there?" to a node of another mesh, and then "Hi" to Eve
     Then Eve receives "Hi" from Alice once
     And Alice's message "Anyone there?" is still Queued
+
+  Scenario: A low-class delivery receipt goes back on the message's route with two hops to spare
+    Given Alice to Eve are running in a classical line with links only between neighbors
+    When Alice sends "Hi" to Carol
+    Then Carol's delivery receipt reached Bob with hop limit 4 and Alice with hop limit 3
+    And Dave received no delivery receipt

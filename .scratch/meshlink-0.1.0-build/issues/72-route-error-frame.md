@@ -1,8 +1,8 @@
 # Decide whether relays report broken routes
 
-Status: needs-triage
+Status: ready-for-agent
 Type: HITL
-Blocked by: 50
+Blocked by: 50, 71
 
 ## Behavior
 

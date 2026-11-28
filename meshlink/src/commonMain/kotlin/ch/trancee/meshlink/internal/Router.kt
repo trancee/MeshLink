@@ -97,6 +97,7 @@ internal class Router(
     private val limits = handoff.limits
     private val seen = MessageIds()
     private val attempts = Attempts()
+    private val hopLimits = HopLimits()
     private val delivered = MessageIds()
 
     /** This node's hand-over of the unicasts it holds for others. */
@@ -154,7 +155,7 @@ internal class Router(
             discovery.search(tag, origin, clock.wallClockMillis() / MILLIS_PER_SECOND)
         }
         if (reach == Reach.ROUTE && route == null) return null
-        val made = parcel(if (broadcast || route != null) HOP_LIMIT_MAX else FLOOD_RADIUS)
+        val made = parcel(hopLimits.of(tag, reach, route?.hops))
         val attempt = attempts.next(made.messageId)
         seen.put(made.messageId + attempt.toByte(), now + SEEN_WINDOW_MILLIS)
         val render = { UnicastHeader.attempted(made.render(), attempt) }
@@ -334,9 +335,18 @@ internal class Router(
         routes.learn(frame.header.sourceTag, peer, clock.monotonicMillis())
         handOver.flush(frame.header.sourceTag, peer)
         when (frame.type) {
-            MessageFrame.TYPE -> message(frame, bytes, nowSeconds)
-            DeliveryReceipt.TYPE -> endpoint.acknowledger.acknowledged(bytes, nowSeconds)
-            ReadReceipt.TYPE -> endpoint.acknowledger.read(bytes, nowSeconds)
+            MessageFrame.TYPE -> {
+                hopLimits.heard(frame.header.sourceTag, frame.header.hopLimit)
+                message(frame, bytes, nowSeconds)
+            }
+
+            DeliveryReceipt.TYPE -> {
+                endpoint.acknowledger.acknowledged(bytes, nowSeconds)
+            }
+
+            ReadReceipt.TYPE -> {
+                endpoint.acknowledger.read(bytes, nowSeconds)
+            }
         }
     }
 
@@ -375,6 +385,9 @@ internal class Router(
 
         /** `u6-flood-radius`: the hop limit of a frame a medium- or high-class origin floods. */
         const val FLOOD_RADIUS: Int = 3
+
+        /** `receipt-hop-slack`: the hops a low-class receipt may go beyond its message's path (D-64). */
+        const val RECEIPT_HOP_SLACK: Int = 2
 
         /** `unicast-seen-window`: how long a `(message_id, attempt)` pair is remembered (D-61). */
         const val SEEN_WINDOW_MILLIS: Long = 30_000

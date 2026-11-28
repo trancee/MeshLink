@@ -35,6 +35,13 @@ private class SessionScenario(
 
     /** How many receipts Dave had relayed, and the inboxes of Alice and Eve, when the forgery came. */
     var receiptsBefore = 0
+
+    /** How many delivery receipts Eve had written to Dave and the stranger when the stranger passed a copy. */
+    var answersBefore = 0
+
+    /** Every delivery receipt Eve wrote to Dave and to the stranger so far. */
+    fun answers() = line.receipts(DAVE).map { it.second } + stranger.receipts()
+
     var inboxesBefore = 0 to 0
 
     /** The `message_id` of the forged frame, and the node next to its destination. */
@@ -271,6 +278,7 @@ private fun StepsBuilder.forgeryWhens(scenario: SessionScenario) {
     whenever("the stranger passes Alice's first message to Eve again") {
         val first = line.messages(DAVE).first { it.container is Container.IkInitiator }
         scenario.receiptsBefore = line.receipts(DAVE).size
+        scenario.answersBefore = scenario.answers().size
         scenario.stranger.write(first.encode())
     }
 
@@ -312,8 +320,10 @@ private fun StepsBuilder.forgeryWhens(scenario: SessionScenario) {
 private fun StepsBuilder.forgeryThens(scenario: SessionScenario) {
     val line = scenario.line
     then("Eve answered both copies with the same session answer, byte for byte") {
-        val answers = line.receipts(DAVE).map { it.second }.filter { it.container is Container.IkResponder }
-        assertEquals(scenario.receiptsBefore + 1, line.receipts(DAVE).size)
+        // Each answer goes back on the reverse route of the copy it answers: through Dave, then the stranger.
+        val all = scenario.answers()
+        val answers = all.filter { it.container is Container.IkResponder }
+        assertEquals(scenario.answersBefore + 1, all.size)
         assertEquals(2, answers.size)
         assertTrue(answers[0].container.encode().contentEquals(answers[1].container.encode()))
     }

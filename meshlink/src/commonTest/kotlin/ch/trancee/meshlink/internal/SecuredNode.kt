@@ -60,7 +60,8 @@ internal fun TestScope.securedNode(
             it is Reply.First
         }
     receipts.begin()
-    val hooks = SecuredHooks({ node.heard += it }, {}, { node.opened += it }) { node.replies += it }
+    val reply: (Outgoing) -> Unit = { node.replies += it }
+    val hooks = SecuredHooks({ node.heard += it }, {}, { node.opened += it }, reply, reply)
     node.end = SecuredEnd(crypto, clock, node.inbox, node.lookups, receipts, hooks)
     if (certified) node.end.keys.certify(node.keys)
     return node

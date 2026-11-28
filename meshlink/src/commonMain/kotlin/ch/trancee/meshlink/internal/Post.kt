@@ -177,7 +177,7 @@ internal class Post(
             inbox,
             certificates,
             securedReceipts,
-            SecuredHooks(routed::heard, releases::found, releases::arrived, posting::originate),
+            SecuredHooks(routed::heard, releases::found, releases::arrived, posting::receipt, posting::originate),
         )
     private val end: Origin = if (secured) securedEnd else unsecuredEnd
     private val codec = BroadcastCodec(crypto, secured, diagnostics::report)
@@ -443,9 +443,15 @@ private class ReceiptPost(
     private val router: () -> Router,
     private val density: () -> DensityClass,
 ) {
-    /** Sends [outgoing]. */
-    fun originate(outgoing: Outgoing) {
-        router().originate(outgoing.destination, outgoing.origin, Reach.of(density()), search = false) { hopLimit ->
+    /** Sends delivery receipt [outgoing] as a receipt goes (D-61). */
+    fun receipt(outgoing: Outgoing) = originate(outgoing, Reach.receipt(density()))
+
+    /** Sends [outgoing] with [reach]. */
+    fun originate(
+        outgoing: Outgoing,
+        reach: Reach = Reach.of(density()),
+    ) {
+        router().originate(outgoing.destination, outgoing.origin, reach, search = false) { hopLimit ->
             Parcel(outgoing.messageId, relayed = false, { outgoing.frame(hopLimit) }) {}
         }
     }

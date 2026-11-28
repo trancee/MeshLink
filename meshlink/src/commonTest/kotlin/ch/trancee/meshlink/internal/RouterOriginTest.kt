@@ -2,13 +2,16 @@ package ch.trancee.meshlink.internal
 
 import ch.trancee.meshlink.DensityClass
 import ch.trancee.meshlink.NodeId
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 // Router's origin rules (spec "Origin behavior" and "Size classes"), on lanes to three linked peers.
+@OptIn(ExperimentalCoroutinesApi::class)
 class RouterOriginTest {
     private val a = nodeId(1)
     private val b = nodeId(2)
@@ -23,14 +26,15 @@ class RouterOriginTest {
 
     private fun TestScope.nowSeconds() = SchedulerClock(testScheduler).wallClockMillis() / 1_000
 
-    // A message from [source] to [destination] that B relays here.
+    // A message from [source] to [destination] that B relays here with [hopLimit] left.
     private fun TestScope.message(
         id: Int,
         source: ByteArray,
         destination: ByteArray,
+        hopLimit: Int = 5,
     ) = unicast(
         MessageFrame.TYPE,
-        5,
+        hopLimit,
         messageId(id),
         nowSeconds() + 60,
         destination,
@@ -116,6 +120,26 @@ class RouterOriginTest {
                     frames.map { it[0].toInt() and 0xFF }
                 },
             )
+        }
+
+    @Test
+    fun aLowClassReceiptCarriesTheHopsItsSourcesLastMessageTraveledPlusTwo() =
+        runTest {
+            // Arrange: a message from tag 9 arrives here after 4 hops, leaving a reverse route through B.
+            val router = router()
+            router.received(b, message(id = 1, source = tag(9), destination = OWN, hopLimit = 252))
+            waiting()
+
+            // Act: one receipt on the route, one flooded after the route lapsed.
+            router.send(2, tag(9), Reach.receipt(DensityClass.Low))
+            val routed = waiting()
+            advanceTimeBy(Routes.ACTIVE_MILLIS + 1)
+            router.send(3, tag(9), Reach.receipt(DensityClass.Low))
+
+            // Assert
+            val hopLimits = routed.values.map { frames -> frames.map { it[0].toInt() and 0xFF } }
+            assertEquals(listOf(emptyList(), listOf(6), emptyList()), hopLimits)
+            assertEquals(listOf(6, 6, 6), waiting().values.map { it.single()[0].toInt() and 0xFF })
         }
 
     @Test

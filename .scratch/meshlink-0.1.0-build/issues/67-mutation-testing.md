@@ -1,6 +1,6 @@
 # Prototype mutation testing with mutflow and decide whether to adopt it
 
-Status: needs-triage
+Status: ready-for-agent
 Type: HITL
 
 ## Behavior
