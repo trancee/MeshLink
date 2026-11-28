@@ -38,6 +38,30 @@ class LargeMessageLineTest {
     fun inTheLowClassAPostQuantumLineCarriesEverySizeAndNeverFloodsALargeOne() =
         runTest(timeout = 10.minutes) { crosses(SecurityProfile.PostQuantum, medium = false) }
 
+    @Test
+    fun aSessionWhoseLargeMessagesTakeSecondsPerHopDoesNotLapse() =
+        runTest(timeout = 10.minutes) {
+            val line = SecuredLine(SEED)
+            try {
+                // Arrange: A's first message to E opens their session; then the links slow down.
+                line.start(SecurityProfile.Classical)
+                val e = line.id(E)
+                line.send(e, text(SMALL), from = A)
+                line.airtime(SLOW_BYTES_PER_SECOND)
+
+                // Act: two large messages, each taking seconds per hop over A's 4 hops to E.
+                val large = List(2) { 'a' + it }.map { it.toString().repeat(LARGEST) }
+                large.forEach { line.send(e, it, from = A, settleMillis = SLOW_SEND_MILLIS) }
+
+                // Assert: both arrive, and neither is sealed again as a first message (D-65).
+                assertEquals(large.associateWith { DeliveryStatus.Delivered }, line.latest - text(SMALL))
+                val firsts = line.messages(E).filter { it.container is Container.IkInitiator }
+                assertTrue(firsts.all { it.encode().size < LARGEST }, "a large message was sealed anew")
+            } finally {
+                line.close()
+            }
+        }
+
     // C sends each payload in turn to E; each send's writes from C to B show whether it flooded.
     private suspend fun TestScope.crosses(
         profile: SecurityProfile,
@@ -73,6 +97,7 @@ class LargeMessageLineTest {
 
     private companion object {
         const val SEED = 50L
+        const val A = 0
         const val B = 1
         const val C = 2
         const val E = 4
@@ -84,5 +109,11 @@ class LargeMessageLineTest {
 
         /** Long enough for every copy of the largest message to cross two hops. */
         const val SEND_MILLIS = 30_000L
+
+        /** A link rate at which the largest message takes about 6.5 s per hop. */
+        const val SLOW_BYTES_PER_SECOND = 20_000
+
+        /** Long enough for every copy of the largest message to cross four slow hops. */
+        const val SLOW_SEND_MILLIS = 120_000L
     }
 }

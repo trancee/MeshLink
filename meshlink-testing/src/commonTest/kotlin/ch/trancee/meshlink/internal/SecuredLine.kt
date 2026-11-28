@@ -217,6 +217,11 @@ internal class SecuredLine(
 
     fun settle(millis: Long) = scope.testScheduler.advanceTimeBy(millis)
 
+    /** From now on each chunk on the line's links takes its airtime at [bytesPerSecond]. */
+    fun airtime(bytesPerSecond: Int) {
+        air.airtimeBytesPerSecond = bytesPerSecond
+    }
+
     /** The `MESSAGE` frames the links carried to node [index], in order. */
     fun messages(index: Int): List<MessageFrame> = decoded(index) { MessageFrame.decode(it) }
 

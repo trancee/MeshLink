@@ -598,6 +598,20 @@
       "source": "v1-parameters"
     },
     {
+      "name": "large-transit-rate",
+      "value": 20000,
+      "unit": "B/s",
+      "decision": "D-65",
+      "source": "ADR 0008 amendment of 2026-11-29, large-message transit timers"
+    },
+    {
+      "name": "large-transit-margin",
+      "value": 150,
+      "unit": "%",
+      "decision": "D-65",
+      "source": "ADR 0008 amendment of 2026-11-29, large-message transit timers"
+    },
+    {
       "name": "route-flush-gap",
       "value": 1200,
       "unit": "ms",

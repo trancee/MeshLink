@@ -40,6 +40,8 @@
               "B",
               "s",
               "ms",
+              "B/s",
+              "%",
               "-",
               "epochs",
               "versions",
