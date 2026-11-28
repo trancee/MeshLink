@@ -112,7 +112,7 @@ internal class Post(
     private val outbox =
         Outbox(clock, scope, capacity, density, reading) { entry, retry ->
             // A large message's timed retry searches its route anew (D-58).
-            transmit(entry, search = retry && entry.large)
+            transmit(entry, search = retry && entry.large && !Proto72.replace)
         }
     private val posting = ReceiptPost(clock, scope, config, outbox, { router }, density)
     private val self = MutableStateFlow<NodeId?>(null)
@@ -404,9 +404,19 @@ private class Origins(
     ) {
         entry.sentMillis = clock.monotonicMillis()
         entry.hops = hops
+        if (Proto72.enabled && entry.large) protoRegister(entry, resend)
         if (entry.resent) return
         entry.resent = true
         outbox.after(entry, RESEND_BASE_MILLIS + RESEND_PER_HOP_MILLIS * hops + entry.transitMillis) { resend() }
+    }
+
+    // PROTOTYPE 72: a route error for this message's current draft resends it at once by a new search.
+    private fun protoRegister(
+        entry: Outbox.Entry,
+        resend: () -> Unit,
+    ) {
+        val id = entry.draft?.messageId ?: return
+        Proto72.resends[id.toHexString()] = { if (!entry.quiet) resend() }
     }
 
     // A flooded message is sent now, a large one is not (D-55); in the medium and high classes either

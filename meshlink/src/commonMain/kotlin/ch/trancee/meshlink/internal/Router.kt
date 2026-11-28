@@ -87,7 +87,7 @@ internal class Router(
     private val clock: Clock,
     private val lanes: Lanes,
     private val routes: Routes,
-    random: (size: Int) -> ByteArray,
+    private val random: (size: Int) -> ByteArray,
     private val endpoint: Endpoint,
     handoff: Handoff,
 ) {
@@ -171,6 +171,30 @@ internal class Router(
         limits.unlinked(peer)
     }
 
+    private val protoErrored = MessageIds()
+
+    private fun randomId(): ByteArray = random(MESSAGE_ID_SIZE)
+
+    // PROTOTYPE 72: tell the origin its large frame found no route here, once per (message_id, attempt).
+    private fun protoError(
+        peer: NodeId,
+        frame: UnicastFrame,
+        size: Int,
+    ) {
+        if (!Proto72.enabled || frame.type != MessageFrame.TYPE || size <= Reassembly.FRAME_SMALL_MAX) return
+        val now = clock.monotonicMillis()
+        val sighting = frame.header.messageId + frame.header.attempt.toByte()
+        if (protoErrored.has(sighting, now)) return
+        protoErrored.put(sighting, now + SEEN_WINDOW_MILLIS)
+        val traveled = HOP_LIMIT_MAX - frame.header.hopLimit + 1
+        val header =
+            UnicastHeader(traveled, randomId(), frame.header.expiry, frame.header.sourceTag, ByteArray(TAG))
+        val body = frame.header.messageId + frame.header.attempt.toByte() + frame.header.destinationTag
+        val bytes = UnicastFrame(Proto72.TYPE, header, body).encode()
+        Proto72.errorsSent++
+        lanes.put(peer, Parcel(header.messageId, relayed = true, { bytes }) {})
+    }
+
     // A frame that decodes, is timely and is carried by this mesh's profile; otherwise null.
     private fun admitted(
         bytes: ByteArray,
@@ -248,6 +272,7 @@ internal class Router(
         }
         val relayed = if (frame.header.hopLimit > 1) relayed(peer, frame, bytes) else null
         val targets = relayed?.let { targets(peer, frame, bytes.size, now) }
+        if (relayed != null && targets == null) protoError(peer, frame, bytes.size)
         if (relayed == null || targets == null) return
         seen.put(sighting, now + SEEN_WINDOW_MILLIS)
         val kind = if (frame.type == MessageFrame.TYPE) Parcel.Kind.MESSAGE else Parcel.Kind.OTHER
@@ -332,6 +357,15 @@ internal class Router(
         nowSeconds: Long,
     ) {
         if (frame.type == RouteReply.TYPE) return discovery.replied(peer, reply(bytes))
+        if (frame.type == Proto72.TYPE) {
+            Proto72.errorsHeard++
+            val id = frame.body.copyOfRange(0, MESSAGE_ID_SIZE).toHexString()
+            Proto72.resends.remove(id)?.let {
+                Proto72.errorResends++
+                it()
+            }
+            return
+        }
         routes.learn(frame.header.sourceTag, peer, clock.monotonicMillis())
         handOver.flush(frame.header.sourceTag, peer)
         when (frame.type) {
@@ -396,6 +430,8 @@ internal class Router(
         private const val FLOOD_MASK = 0xc0
         private const val FLOOD_TYPES = 0x80
         private const val BYTE = 0xff
+        private const val TAG = 8
+        private const val MESSAGE_ID_SIZE = 12
 
         // The unicast types this version knows.
         private val UNICAST_TYPES =

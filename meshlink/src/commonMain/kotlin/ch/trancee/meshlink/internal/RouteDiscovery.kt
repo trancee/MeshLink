@@ -25,6 +25,7 @@ internal class RouteDiscovery(
         origin: ByteArray,
         nowSeconds: Long,
     ) {
+        Proto72.searches++
         sequence = Sequence.next(sequence)
         val header = FloodHeader(RADIUS, random(MESSAGE_ID), (nowSeconds + LIFETIME_MIN_SECONDS).toUInt())
         val request = RouteRequest(header, targetTag, origin, sequence, routes.sequence(targetTag), 0).encode()

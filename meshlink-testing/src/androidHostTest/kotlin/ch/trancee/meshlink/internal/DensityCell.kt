@@ -134,11 +134,41 @@ private class CellRun(
     private val ids = arrayOfNulls<NodeId>(n)
     private val sent = mutableListOf<CellMessage>()
     private var rejected = 0
+    private var protoBytes = 0L
+
+    // PROTOTYPE 72: route searches, errors, bytes and delivery latency of the run's large unicasts.
+    private fun protoReport() {
+        val first = mutableMapOf<Int, Long>()
+        mesh.inboxes.forEach { inbox ->
+            inbox.forEach { arrival ->
+                val i = indexOf(arrival.message.payload)
+                first.merge(i, arrival.atMillis, ::minOf)
+            }
+        }
+        val reachable = sent.withIndex().filter { it.value.recipients.isNotEmpty() }
+        val latencies = reachable.mapNotNull { (i, m) -> first[i]?.let { it - m.atMillis } }.sorted()
+        fun pct(p: Double) = if (latencies.isEmpty()) -1 else latencies[((latencies.size - 1) * p).toInt()]
+        val line =
+            "variant=$PROTO seed=$seed sent=${sent.size} reachable=${reachable.size} delivered=${latencies.size} " +
+                "p50=${pct(0.5)} p95=${pct(0.95)} max=${latencies.lastOrNull()} searches=${Proto72.searches} " +
+                "errors_sent=${Proto72.errorsSent} error_resends=${Proto72.errorResends} bytes=$protoBytes"
+        println("PROTO72 $line")
+        val out = java.io.File(System.getProperty("density.out") ?: "build/density").apply { mkdirs() }
+        java.io.File(out, "proto72-$PROTO-seed$seed.txt").writeText(line + "\n")
+    }
 
     suspend fun run(): SeedRun {
         val started = TimeSource.Monotonic.markNow()
         val index = mesh.platforms.withIndex().associate { (i, platform) -> platform.radio to i }
-        mesh.air.onWrite = { radio, bytes -> if (counting) written[index.getValue(radio)] += bytes.size.toLong() }
+        if (PROTO != null) {
+            Proto72.enabled = PROTO != "base"
+            Proto72.replace = PROTO == "replace"
+            mesh.air.airtimeBytesPerSecond = PROTO_AIRTIME
+        }
+        mesh.air.onWrite = { radio, bytes ->
+            if (counting) written[index.getValue(radio)] += bytes.size.toLong()
+            protoBytes += bytes.size
+        }
         mesh.start()
         mesh.dropLinksAtRandom(DROP_MEAN_MILLIS)
         walk()
@@ -150,11 +180,14 @@ private class CellRun(
 
         written.fill(0)
         counting = true
+        Proto72.reset()
+        protoBytes = 0
         traffic(contacts)
         counting = false
         val busiest = written.max().toDouble() / (TRAFFIC_MILLIS / MILLIS)
 
         drain()
+        if (PROTO != null) protoReport()
         val (unicast, broadcast) = tally()
         mesh.close()
         return SeedRun(seed, started.elapsedNow().inWholeMilliseconds, unicast, broadcast, rejected, idleShare, busiest)
@@ -236,7 +269,7 @@ private class CellRun(
                 at += exponential(random, CHAT_GAP_MILLIS)
             }
         }
-        for (at in 0 until TRAFFIC_MILLIS step BROADCAST_GAP_MILLIS) events += at to BROADCAST
+        if (PROTO == null) for (at in 0 until TRAFFIC_MILLIS step BROADCAST_GAP_MILLIS) events += at to BROADCAST
         events.sortedBy { it.first }.forEach { (offset, from) ->
             scope.testScheduler.advanceTimeBy(start + offset - scope.testScheduler.currentTime)
             if (from == BROADCAST) broadcast() else chat(from, contacts[from].random(random))
@@ -269,7 +302,7 @@ private class CellRun(
 
     // A payload that starts with the index of its message, so arrivals map back to it.
     private fun payload(): ByteArray =
-        random.nextBytes(PAYLOAD_BYTES).also { bytes ->
+        random.nextBytes(if (PROTO != null) PROTO_PAYLOAD else PAYLOAD_BYTES).also { bytes ->
             val index = sent.size
             for (b in 0 until Int.SIZE_BYTES) bytes[b] = (index ushr (Byte.SIZE_BITS * b)).toByte()
         }
@@ -354,6 +387,9 @@ private class CellRun(
     }
 
     private companion object {
+        val PROTO: String? = System.getProperty("proto72")
+        const val PROTO_PAYLOAD = 32_768
+        const val PROTO_AIRTIME = 50_000
         const val TRAFFIC_SALT = 0x5EED_CE11L
         const val MILLIS = 1_000L
         const val WARM_UP_MILLIS = 120_000L

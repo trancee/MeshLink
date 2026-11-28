@@ -65,5 +65,6 @@ tasks.register<Test>("densityTest") {
         )
     }
     providers.gradleProperty("density.measureOnly").orNull?.let { systemProperty("density.measureOnly", it) }
+    providers.gradleProperty("proto72").orNull?.let { systemProperty("proto72", it) }
     testLogging { showStandardStreams = true }
 }
