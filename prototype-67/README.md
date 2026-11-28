@@ -21,9 +21,11 @@ mutation signal, and at what cost?
 `ReassemblyMutationTest` (a copy of `ReassemblyTest` with each action wrapped).
 
 - 44 mutations: 42 killed, 2 survived, 0 timed out.
-- Survivors, both real test gaps:
-  - `(Reassembly.kt:88) 8192 → 8193`: the `size > FRAME_SMALL_MAX` boundary.
-  - `(Reassembly.kt:94) 0 → 1`: `streams.values.any { it.charged > 0 }`.
+- Survivors:
+  - `(Reassembly.kt:88) 8192 → 8193`: a real gap; no test puts a stream at exactly
+    `FRAME_SMALL_MAX` + 1 bytes.
+  - `(Reassembly.kt:94) 0 → 1` in `streams.values.any { it.charged > 0 }`: equivalent. `charged` is
+    0 or the size of a large stream (above 8192), so `> 1` behaves the same.
 - About 4.3–4.5 s warm, the same as `testAndroidHostTest` (4.5 s).
 - Mutation tests must live in `jvmTest`: `commonTest` can't call `MutFlow.underTest` because
   `mutflow-runtime` doesn't resolve for Android and iOS.
