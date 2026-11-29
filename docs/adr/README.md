@@ -22,9 +22,9 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 | [0014](0014-store-and-forward.md) | Store-and-forward | accepted | 10 |
 | [0015](0015-message-size-and-compression.md) | Message size and compression | accepted | 4 |
 | [0016](0016-routing-metadata-exposure.md) | Routing metadata exposure | accepted | 4 |
-| [0017](0017-testing-architecture.md) | Testing architecture | accepted | 18 |
+| [0017](0017-testing-architecture.md) | Testing architecture | accepted | 19 |
 | [0018](0018-certificate-acquisition.md) | Certificate acquisition | accepted | 4 |
-| [0019](0019-release-versioning-and-api-compatibility.md) | Release, versioning and API compatibility | accepted | 3 |
+| [0019](0019-release-versioning-and-api-compatibility.md) | Release, versioning and API compatibility | accepted | 4 |
 | [0020](0020-diagnostics-catalog.md) | Diagnostics catalog | accepted | 8 |
 | [0021](0021-change-workflow-and-merge-gates.md) | Change workflow and merge gates | accepted | 4 |
 | [0022](0022-no-mutation-testing-tool.md) | No mutation-testing tool | accepted | 1 |

@@ -1,6 +1,6 @@
 # 0019: Release, versioning and API compatibility
 
-Status: accepted (2026-11-08; ticket "What is the release, versioning and API-compatibility process?"). Version: 3 (amended 2026-11-13, toolchain decision; 2026-11-13, errata).
+Status: accepted (2026-11-08; ticket "What is the release, versioning and API-compatibility process?"). Version: 4 (amended 2026-11-13, toolchain decision; 2026-11-13, errata; 2026-11-29, release workflow).
 
 ## Context
 
@@ -104,3 +104,13 @@ None: greenfield. The first release creates `CHANGELOG.md`, `docs/reference/comp
 
 - **Runner (decision 7):** the decision text now names `macos-26`, as the toolchain amendment above decided.
 - **Ticket number (decision 8):** "ticket 30" referred to the retired v1 map. The 0.1.0 backlog creates the App and the secrets in its release infrastructure ticket (58).
+
+2026-11-29, release workflow (ticket 60a; owner decisions 2026-11-29):
+
+- **Approvals (decision 7, step 2):** the `release` environment gates two jobs: the publish job (steps 3 and 4) and the swift job (step 6). The order of the steps is unchanged. A second approval lets the owner check the Central release and the GitHub Release before `meshlink-swift` moves.
+- **Gates (decision 7, step 1):** the tag run and every dry run rerun all gates on a clean `macos-26` image with Xcode 26.4.1, not on the self-hosted runners.
+- **Dry run:** `workflow_dispatch` with `dry_run: true` and pull requests touching the release files run steps 1, 3 (local signed publish with a throwaway key) and 4 (ZIP and checksum) without the environment, and render `meshlink-swift` against the local ZIP. They upload, tag, deploy and push nothing.
+- **Tag:** `meshlink-swift` tags the bare version (`0.1.0`), as SwiftPM expects; MeshLink keeps `v0.1.0`.
+- **Swift API baseline (decision 4):** `meshlink-swift` CI rebuilds the previous release tag in a worktree and dumps it, rather than storing a dump: workflow artifacts expire. `swift-api-digester -diagnose-sdk` exits 0 even when it reports a breaking change, so CI fails on any reported line unless the version bump allows the break (MAJOR, or MINOR while the major version is 0).
+- **Smoke (decision 7, step 7):** the smoke job waits up to 120 min for the artifacts to appear on Central, then runs `tools/release/verify_release.py`.
+- **App permissions (decision 8):** pushing `.github/workflows/ci.yml` to `meshlink-swift` needs the App's workflows write access, and waiting for its CI needs actions read, besides contents write. Ticket 58 sets them.

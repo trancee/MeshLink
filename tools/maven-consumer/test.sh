@@ -6,6 +6,10 @@
 # (ticket 65). The consumer's JVM host test then delivers one message between two VirtualMesh nodes
 # through the published meshlink-testing, which carries the libsodium host shim (ticket 84). Kotlin
 # and AGP versions come from gradle/libs.versions.toml. Needs ANDROID_HOME.
+#
+# MESHLINK_REPO names an existing Maven repository (a directory or an https URL such as Maven Central)
+# to consume instead of publishing; MESHLINK_VERSION names the version to consume (default: the
+# meshlink.version in gradle.properties). The release workflow uses both (ADR 0019 decision 7).
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -16,27 +20,50 @@ if [[ -z "${ANDROID_HOME:-}" ]]; then
 fi
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-repo="$work/repo"
 consumer="$work/consumer"
+version="${MESHLINK_VERSION:-$(sed -n 's/^meshlink\.version=//p' "$root/gradle.properties")}"
 
-# Gradle's mavenLocal() honors maven.repo.local, so publishToMavenLocal writes into $repo.
-"$root/gradlew" -p "$root" --quiet publishToMavenLocal "-Dmaven.repo.local=$repo"
+if [[ -n "${MESHLINK_REPO:-}" ]]; then
+    repo="$MESHLINK_REPO"
+    [[ "$repo" == *://* ]] || repo="$(cd "$repo" && pwd)"
+else
+    repo="$work/repo"
+    # Gradle's mavenLocal() honors maven.repo.local, so publishToMavenLocal writes into $repo.
+    "$root/gradlew" -p "$root" --quiet publishToMavenLocal "-Dmaven.repo.local=$repo"
+fi
 
-version="$(sed -n 's/^meshlink\.version=//p' "$root/gradle.properties")"
 python3 - "$repo" "$version" <<'PY'
 import sys
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-repo, version = Path(sys.argv[1]), sys.argv[2]
+repo, version = sys.argv[1].rstrip("/"), sys.argv[2]
+
+
+def read(location):
+    if "://" not in location:
+        path = Path(location)
+        return path.read_bytes() if path.is_file() else None
+    try:
+        with urllib.request.urlopen(location, timeout=60) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return None
+        raise
+
+
 ns = {"m": "http://maven.apache.org/POM/4.0.0"}
 errors = []
 for artifact in ("meshlink", "meshlink-core", "meshlink-crypto-sodium", "meshlink-testing"):
-    pom = repo / "ch/trancee/meshlink" / artifact / version / f"{artifact}-{version}.pom"
-    if not pom.is_file():
-        errors.append(f"{artifact}: no POM at {pom.relative_to(repo)}")
+    location = f"ch/trancee/meshlink/{artifact}/{version}/{artifact}-{version}.pom"
+    data = read(f"{repo}/{location}")
+    if data is None:
+        errors.append(f"{artifact}: no POM at {location}")
         continue
-    p = ET.parse(pom).getroot()
+    p = ET.fromstring(data)
     text = lambda path: (p.findtext(path, namespaces=ns) or "").strip()
     for field in ("m:name", "m:description", "m:url", "m:developers/m:developer/m:id", "m:scm/m:url"):
         if not text(field):

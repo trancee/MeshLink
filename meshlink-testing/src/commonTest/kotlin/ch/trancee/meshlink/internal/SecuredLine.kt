@@ -63,6 +63,10 @@ internal class SecuredLine(
 
     /** The latest status of each sent message, by its text. */
     val latest: Map<String, DeliveryStatus> get() = history.mapValues { it.value.last() }
+
+    /** The latest status of the sent message [text], without copying [history] as [latest] does. */
+    fun latestOf(text: String): DeliveryStatus = history.getValue(text).last()
+
     var sentAtMillis = 0L
 
     fun close() {

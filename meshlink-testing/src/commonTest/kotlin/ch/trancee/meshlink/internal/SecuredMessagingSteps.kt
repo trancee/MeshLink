@@ -114,7 +114,7 @@ private fun StepsBuilder.securedThens(line: SecuredLine) {
     then("Dave received no delivery receipt") { assertEquals(emptyList(), line.receipts(DAVE)) }
 
     then("Alice's message {string} is still Queued") { text: String ->
-        assertEquals(DeliveryStatus.Queued, line.latest.getValue(text))
+        assertEquals(DeliveryStatus.Queued, line.latestOf(text))
     }
 
     then("Alice lists Eve as a routed peer {int} hops away") { hops: Int ->

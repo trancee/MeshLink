@@ -86,6 +86,7 @@ Every document with its type, its authority and its status. When two documents d
 | [`docs/how-to/choose-and-customize-a-preset.md`](../how-to/choose-and-customize-a-preset.md) | Choose and customize a preset | how-to | 6 | current |
 | [`docs/how-to/export-diagnostics.md`](../how-to/export-diagnostics.md) | Export diagnostics for a bug report | how-to | 6 | current |
 | [`docs/how-to/maintain-fedora-runners.md`](../how-to/maintain-fedora-runners.md) | Maintain the Fedora runners | how-to | 6 | current |
+| [`docs/how-to/release-meshlink.md`](../how-to/release-meshlink.md) | Release MeshLink | how-to | 6 | current |
 | [`docs/how-to/request-permissions.md`](../how-to/request-permissions.md) | Request permissions | how-to | 6 | current |
 | [`docs/how-to/run-in-the-background.md`](../how-to/run-in-the-background.md) | Run in the background | how-to | 6 | current |
 | [`docs/how-to/send-messages.md`](../how-to/send-messages.md) | Send messages and read receipts | how-to | 6 | current |
@@ -94,6 +95,7 @@ Every document with its type, its authority and its status. When two documents d
 | [`docs/how-to/troubleshoot-high-battery-use.md`](../how-to/troubleshoot-high-battery-use.md) | Troubleshoot high battery use | how-to | 6 | current |
 | [`docs/how-to/troubleshoot-messages-not-delivered.md`](../how-to/troubleshoot-messages-not-delivered.md) | Troubleshoot messages that aren't delivered | how-to | 6 | current |
 | [`docs/how-to/troubleshoot-peers-not-found.md`](../how-to/troubleshoot-peers-not-found.md) | Troubleshoot peers that aren't found | how-to | 6 | current |
+| [`docs/reference/compatibility.md`](../reference/compatibility.md) | Compatibility | reference | 6 | current |
 | [`docs/reference/configuration.md`](../reference/configuration.md) | Configuration | reference | 5 | generated |
 | [`docs/reference/dependencies.md`](../reference/dependencies.md) | Dependency register | reference | 6 | current |
 | [`docs/reference/diagnostics-export.md`](../reference/diagnostics-export.md) | Diagnostics export | reference | 5 | generated |

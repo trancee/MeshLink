@@ -1,6 +1,6 @@
 # Release through a workflow, dry run first
 
-Status: ready-for-agent
+Status: split into [60a](60a-release-dry-run.md) and [60b](60b-release-live-wiring.md)
 Type: AFK
 Blocked by: 57, 58
 
