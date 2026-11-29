@@ -1,6 +1,6 @@
 # 0017: Testing architecture
 
-Status: accepted (2026-11-08; ticket "What is the testing architecture?"). Version: 18 (amended 2026-11-13, release device evidence; 2026-11-13, errata; 2026-11-14, test timeouts; 2026-11-14, sans-IO enforcement; 2026-11-14, system clock; 2026-11-14, Android adapter tests; 2026-11-15, iOS adapter tests; 2026-11-15, lab tools; 2026-11-15, vector runner; 2026-11-16, production randomness; 2026-11-18, fuzzing; 2026-11-21, self-hosted runner; 2026-11-22, density suites; 2026-11-22, Fedora runners; 2026-11-28, reference scenarios; 2026-11-28, Kotlin fake mesh; 2026-11-28, mutation testing).
+Status: accepted (2026-11-08; ticket "What is the testing architecture?"). Version: 19 (amended 2026-11-13, release device evidence; 2026-11-13, errata; 2026-11-14, test timeouts; 2026-11-14, sans-IO enforcement; 2026-11-14, system clock; 2026-11-14, Android adapter tests; 2026-11-15, iOS adapter tests; 2026-11-15, lab tools; 2026-11-15, vector runner; 2026-11-16, production randomness; 2026-11-18, fuzzing; 2026-11-21, self-hosted runner; 2026-11-22, density suites; 2026-11-22, Fedora runners; 2026-11-28, reference scenarios; 2026-11-28, Kotlin fake mesh; 2026-11-28, mutation testing; 2026-11-29, hosted release runner).
 
 ## Context
 
@@ -236,3 +236,7 @@ Inputs:
 2026-11-28, mutation testing (0.1.0 backlog ticket "Prototype mutation testing with mutflow and decide whether to adopt it", ticket 67):
 
 - **Coverage (T3):** 100% coverage stays the only automated measure of test strength. MeshLink adopts no mutation-testing tool; authors check new behavior with hand-written mutants ([ADR 0022](0022-no-mutation-testing-tool.md)).
+
+2026-11-29, hosted release runner (0.1.0 backlog ticket "Write the release workflow and prove it with a dry run", ticket 60a):
+
+- **Task timeout (decision 13):** the release workflow reruns every gate on GitHub-hosted `macos-26` (ADR 0019, 2026-11-29). There, `meshlink-testing`'s iOS simulator suite cannot finish in 10 minutes: alone on its runner it ran 380 of 458 tests in 10 minutes, against 7.5 minutes for the whole suite on the self-hosted Mac mini. Sharing the runner with `check`'s compilation, one CPU-heavy test also overran `runTest`'s 60 s. Decision: the Gradle property `meshlink.testTimeoutMinutes` replaces the 10-minute default on every test task; tasks with their own timeout, such as `densityTest`, keep it. Only `release.yml` passes it, with 30 minutes, in a job that runs `iosSimulatorArm64Test` alone; the gates job excludes those tests with `-x iosSimulatorArm64Test`, because on macOS `check` includes them. Local runs and `build.yml` keep 10 minutes, so a hang still fails them fast. Rejected (owner decision): sharding the suite across hosted jobs (a class list to maintain), running the gate on the self-hosted Mac mini (no clean image), and a paid larger runner.

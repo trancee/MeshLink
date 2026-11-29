@@ -162,10 +162,12 @@ jobs:
           name: host-shim-linux-x86_64
           path: build/host-shims/linux-x86_64
       - run: ./gradlew buildLibsodiumApple buildLibsodiumHostMacos buildLibsodiumAndroid
-      # The iOS simulator tests run in the ios-tests job: sharing this runner's three cores with check,
-      # meshlink-testing's simulator tests overran ADR 0017's 10-minute task timeout.
+      # check includes the iOS simulator tests on macOS; they run in the ios-tests job instead, because
+      # sharing this runner's three cores with compilation starves meshlink-testing's simulator tests.
       - name: Gradle gates
-        run: ./gradlew check checkKotlinAbi checkSodiumAppleSize :meshlink:checkFrameworkSymbols dokkaGenerate
+        run: >-
+          ./gradlew check checkKotlinAbi checkSodiumAppleSize :meshlink:checkFrameworkSymbols dokkaGenerate
+          -x iosSimulatorArm64Test
       - name: Swift overlay tests
         run: swift/test.sh
       - name: SwiftPM consumer
@@ -274,7 +276,9 @@ jobs:
       - *libsodium-cache
       - *konan-cache
       - run: ./gradlew buildLibsodiumApple buildLibsodiumHostMacos
-      - run: ./gradlew iosSimulatorArm64Test
+      # meshlink-testing's simulator suite needs about 13 minutes here (7.5 on the Mac mini), longer than
+      # ADR 0017's 10-minute default task timeout.
+      - run: ./gradlew iosSimulatorArm64Test -Pmeshlink.testTimeoutMinutes=30
 
   # Steps 2-4: the first approval, then Maven Central and the GitHub Release.
   publish:
