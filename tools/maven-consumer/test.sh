@@ -3,7 +3,9 @@
 # then generates a Kotlin Multiplatform consumer whose only MeshLink dependency is
 # ch.trancee.meshlink:meshlink and fails unless its Android runtime classpath and both iOS klib
 # compile classpaths resolve from that repository and contain meshlink-core and meshlink-crypto-sodium
-# (ticket 65). Kotlin and AGP versions come from gradle/libs.versions.toml. Needs ANDROID_HOME.
+# (ticket 65). The consumer's JVM host test then delivers one message between two VirtualMesh nodes
+# through the published meshlink-testing, which carries the libsodium host shim (ticket 84). Kotlin
+# and AGP versions come from gradle/libs.versions.toml. Needs ANDROID_HOME.
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -99,11 +101,16 @@ kotlin {
         namespace = "ch.trancee.meshlink.consumer"
         compileSdk { version = $compile_release }
         minSdk = $min_sdk
+        withHostTest {}
     }
     iosArm64()
     iosSimulatorArm64()
     sourceSets.commonMain.dependencies {
         implementation("ch.trancee.meshlink:meshlink:$version")
+    }
+    sourceSets.getByName("androidHostTest").dependencies {
+        implementation("ch.trancee.meshlink:meshlink-testing:$version")
+        implementation(kotlin("test"))
     }
 }
 
@@ -127,6 +134,45 @@ tasks.register("meshLinkClasspaths") {
     }
 }
 EOF
+mkdir -p "$consumer/src/androidHostTest/kotlin"
+cat > "$consumer/src/androidHostTest/kotlin/ConsumerDeliveryTest.kt" <<'EOF'
+import ch.trancee.meshlink.DeliveryStatus
+import ch.trancee.meshlink.Preset
+import ch.trancee.meshlink.ReceivedMessage
+import ch.trancee.meshlink.SecurityProfile
+import ch.trancee.meshlink.SendResult
+import ch.trancee.meshlink.meshLinkConfig
+import ch.trancee.meshlink.testing.VirtualMesh
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
+
+class ConsumerDeliveryTest {
+    @Test
+    fun deliversOneMessage() = runTest {
+        val mesh = VirtualMesh(this)
+        val config = meshLinkConfig(Preset.OfflineChat, SecurityProfile.Classical) { meshId = "Consumer mesh" }.build()
+        val alice = mesh.node(config)
+        val bob = mesh.node(config)
+        val inbox = mutableListOf<ReceivedMessage>()
+        backgroundScope.launch { bob.messages.collect { inbox += it } }
+        mesh.connect(alice, bob)
+        alice.start()
+        bob.start()
+        mesh.advance(30.seconds)
+
+        val result = alice.send(alice.peers.value.single().nodeId, "Hello".encodeToByteArray())
+        mesh.advance(30.seconds)
+
+        assertEquals(DeliveryStatus.Delivered, (result as SendResult.Accepted).message.status.value)
+        assertEquals("Hello", inbox.single().payload.decodeToString())
+        alice.close()
+        bob.close()
+    }
+}
+EOF
 echo "sdk.dir=$ANDROID_HOME" > "$consumer/local.properties"
 
 output="$("$root/gradlew" -p "$consumer" --quiet meshLinkClasspaths)"
@@ -145,3 +191,5 @@ for entry in androidRuntimeClasspath:android iosArm64CompileKlibraries:iosarm64 
 done
 [[ $missing -eq 0 ]] || exit 1
 echo "consumer OK: meshlink, meshlink-core and meshlink-crypto-sodium resolve on Android and both iOS targets"
+"$root/gradlew" -p "$consumer" --quiet testAndroidHostTest
+echo "consumer OK: a JVM host test delivered a message between two VirtualMesh nodes"

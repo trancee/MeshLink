@@ -32,7 +32,7 @@ internal actual fun sodiumXWingDecapsulate(
  */
 internal object SodiumKemsJni {
     init {
-        System.loadLibrary("meshlink_sodium")
+        SodiumLibrary.ensureLoaded()
     }
 
     external fun mlKem768KeyPair(seed: ByteArray): ByteArray

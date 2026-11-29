@@ -3,6 +3,7 @@ import java.time.Duration
 plugins {
     id("meshlink.published-library")
     id("meshlink.sodium-host-jni")
+    id("meshlink.sodium-host-shims")
     id("meshlink.spec-vectors")
     alias(libs.plugins.cucumber.kmp)
 }
