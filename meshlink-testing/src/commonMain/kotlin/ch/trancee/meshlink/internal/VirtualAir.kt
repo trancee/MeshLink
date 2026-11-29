@@ -665,7 +665,7 @@ internal class VirtualCentralEnd(
 private const val MILLIS_PER_SECOND = 1_000L
 
 /**
- * The bytes one end wrote, appended in amortised constant time: growing a `ByteArray` by `+=` copied the
+ * The bytes one end wrote, appended in amortized constant time: growing a `ByteArray` by `+=` copied the
  * whole transcript on every write, which made a long run quadratic.
  */
 private class Transcript {
