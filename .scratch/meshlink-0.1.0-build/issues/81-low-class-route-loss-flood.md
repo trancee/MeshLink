@@ -1,6 +1,6 @@
 # Bound the flood a low-class message starts when its route is lost
 
-Status: needs-triage
+Status: done
 Type: HITL
 Blocked by: 77
 
@@ -21,8 +21,8 @@ Questions for the owner:
 
 ## Acceptance criteria
 
-- [ ] A seeded `VirtualAir` comparison at n200-low, seeds 1–5, of at least one rule against D-64: busiest-node bytes, delivery and relay writes by frame type.
-- [ ] The owner decides; the decision is recorded as a D-nn entry with an ADR amendment.
+- [x] A seeded `VirtualAir` comparison at n200-low, seeds 1–5, of at least one rule against D-64: busiest-node bytes, delivery and relay writes by frame type.
+- [x] The owner decides; the decision is recorded as a D-nn entry with an ADR amendment.
 
 ## Proof commands
 
@@ -33,3 +33,7 @@ Questions for the owner:
 ## Devices needed
 
 None.
+
+## Outcome
+
+Owner decision 2026-11-29: keep the flood ([D-67](../../../docs/spec/decisions.md#d-67-low-class-message-flood-kept), ADR 0008 amendment). Prototype: branch `prototype/low-message-cost`, commit `db65a656`, `prototype-81/README.md`.

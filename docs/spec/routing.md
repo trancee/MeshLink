@@ -89,7 +89,7 @@ Total: 18 B.
 
 ## Unicast forwarding
 
-(ADR 0008 decisions 3 to 5 and amendments; ADR 0013 amendment to ADR 0008; [D-29]; [D-50]; [D-61].)
+(ADR 0008 decisions 3 to 5 and amendments; ADR 0013 amendment to ADR 0008; [D-29]; [D-50]; [D-61]; [D-67].)
 
 When a node receives a unicast frame:
 
@@ -99,6 +99,8 @@ When a node receives a unicast frame:
 4. If it has an active route to `destination_tag`, it forwards on that link only, and refreshes that route.
 5. Otherwise, if the frame is small, it forwards on every other link (flooding, bounded by the hop limit). It MAY also hold the frame ([Holding](#holding)).
 6. A large frame without a route is dropped.
+
+A relay forwards with `hop_limit` − 1 even when its route to `destination_tag` went with a closed link, so a frame that left its origin with 255 floods network-wide from there [D-67].
 
 The origin's retries reuse the `message_id` with a new `attempt`, so a retry passes relays at once, while the echoes of each send, which arrive over longer paths for seconds after it, are dropped [D-61]. A destination processes each `message_id` once until its `expiry` plus `clock-skew`, the last moment a copy can still arrive, but answers every copy with a delivery receipt (ADR 0013 decision 3).
 
