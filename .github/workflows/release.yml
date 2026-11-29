@@ -162,8 +162,10 @@ jobs:
           name: host-shim-linux-x86_64
           path: build/host-shims/linux-x86_64
       - run: ./gradlew buildLibsodiumApple buildLibsodiumHostMacos buildLibsodiumAndroid
+      # The iOS simulator tests run in the ios-tests job: sharing this runner's three cores with check,
+      # meshlink-testing's simulator tests overran ADR 0017's 10-minute task timeout.
       - name: Gradle gates
-        run: ./gradlew check iosSimulatorArm64Test checkKotlinAbi checkSodiumAppleSize :meshlink:checkFrameworkSymbols dokkaGenerate
+        run: ./gradlew check checkKotlinAbi checkSodiumAppleSize :meshlink:checkFrameworkSymbols dokkaGenerate
       - name: Swift overlay tests
         run: swift/test.sh
       - name: SwiftPM consumer
@@ -243,10 +245,41 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Step 1, continued: the iOS simulator tests on their own runner, as build.yml's Apple (simulator) phase.
+  ios-tests:
+    name: iOS simulator tests
+    runs-on: macos-26
+    timeout-minutes: 90
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          cache-read-only: true
+      - name: Use the image's JDKs
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_arm64,JAVA_HOME_25_arm64" >> ~/.gradle/gradle.properties
+          echo "JAVA_HOME=$JAVA_HOME_25_arm64" >> "$GITHUB_ENV"
+      - name: Install minisign
+        run: brew install minisign
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - *install-platform
+      - *toolchain
+      - *libsodium-cache
+      - *konan-cache
+      - run: ./gradlew buildLibsodiumApple buildLibsodiumHostMacos
+      - run: ./gradlew iosSimulatorArm64Test
+
   # Steps 2-4: the first approval, then Maven Central and the GitHub Release.
   publish:
     name: Publish to Maven Central and GitHub
-    needs: [linux-shim, build]
+    needs: [linux-shim, build, ios-tests]
     if: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
     runs-on: macos-26
     timeout-minutes: 90
