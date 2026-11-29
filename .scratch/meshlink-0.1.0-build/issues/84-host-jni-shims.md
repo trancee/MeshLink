@@ -3,7 +3,7 @@
 Status: done
 Type: AFK
 Blocked by: none
-Blocks: [60a](60a-release-dry-run.md)
+Blocks: 60a, the dry-run half of [60](60-release-workflow.md)
 
 ## Behavior
 
