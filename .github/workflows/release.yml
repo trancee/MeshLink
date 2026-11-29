@@ -276,7 +276,7 @@ jobs:
       - *libsodium-cache
       - *konan-cache
       - run: ./gradlew buildLibsodiumApple buildLibsodiumHostMacos
-      # meshlink-testing's simulator suite needs about 13 minutes here (7.5 on the Mac mini), longer than
+      # meshlink-testing's simulator suite needs about 11 minutes here (5.5 on the Mac mini), longer than
       # ADR 0017's 10-minute default task timeout.
       - run: ./gradlew iosSimulatorArm64Test -Pmeshlink.testTimeoutMinutes=30
 

@@ -35,7 +35,7 @@ Owner decisions 2026-11-29:
 - [x] `meshlink-swift` CI, kept in `swift/`, builds and tests the package on the iOS simulator, writes a `swift-api-digester -dump-sdk` dump of `MeshLink`, and diagnoses it against the previous release's dump. With no earlier release, it stores the dump as the baseline.
 - [x] `tools/release/verify_release.py --version <X.Y.Z>` (standard library only) downloads every Maven artifact from Central, checks its PGP signature against the fingerprint in `docs/reference/release-infrastructure.md` and its published checksums, resolves `meshlink-swift` at the tag in a fresh SwiftPM consumer under `build/`, recomputes the ZIP checksum, compares it with `Package.swift` and the GitHub Release, and runs `gh attestation verify`. Its parsing has unit tests against fixture files.
 - [x] The Gradle smoke consumer runs a `VirtualMesh` scenario from the published `meshlink-testing`.
-- [ ] Dry run: `workflow_dispatch` with `dry_run: true`, and `pull_request` runs touching the release files, use a throwaway signing key and no environment. They upload nothing, create no release or tag, deploy nothing and push nothing. They render the `meshlink-swift` update and build a consumer against the local ZIP. A dry run on this PR passes.
+- [x] Dry run: `workflow_dispatch` with `dry_run: true`, and `pull_request` runs touching the release files, use a throwaway signing key and no environment. They upload nothing, create no release or tag, deploy nothing and push nothing. They render the `meshlink-swift` update and build a consumer against the local ZIP. A dry run on this PR passes.
 - [x] Every action is pinned to its latest stable release by SHA with a version comment, verified when written, and registered. `actionlint` passes.
 
 ## Proof commands
