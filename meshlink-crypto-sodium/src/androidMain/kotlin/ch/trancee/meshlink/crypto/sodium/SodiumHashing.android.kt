@@ -26,7 +26,7 @@ internal actual fun sodiumHkdfSha256Expand(
  */
 internal object SodiumHashingJni {
     init {
-        System.loadLibrary("meshlink_sodium")
+        SodiumLibrary.ensureLoaded()
     }
 
     external fun blake2b(

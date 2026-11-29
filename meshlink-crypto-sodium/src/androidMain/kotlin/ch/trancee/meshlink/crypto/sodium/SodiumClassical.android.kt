@@ -42,7 +42,7 @@ internal actual fun sodiumChaCha20Poly1305Open(
  */
 internal object SodiumClassicalJni {
     init {
-        System.loadLibrary("meshlink_sodium")
+        SodiumLibrary.ensureLoaded()
     }
 
     external fun ed25519PublicKey(seed: ByteArray): ByteArray

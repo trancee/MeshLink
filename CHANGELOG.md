@@ -95,6 +95,7 @@ All notable changes to MeshLink are recorded here, in the [Keep a Changelog](htt
 
 ### Fixed
 
+- An app's Android JVM test that runs MeshLink with `meshlink-testing` no longer fails with `UnsatisfiedLinkError: no meshlink_sodium in java.library.path`. `meshlink-testing` now carries the libsodium host shims for macOS arm64 and Linux x86_64, and `meshlink-crypto-sodium` loads the matching one when the library isn't on `java.library.path`; other hosts get an error naming the supported ones. `tools/maven-consumer/test.sh` now runs a consumer's JVM test that delivers a message through the published artifacts. SemVer impact: none.
 - A secured session ended after a message sealed with it got no receipt by its second retry, then dropped that message from the session at once, so the session's keys were gone when the peer's late receipt arrived; the message was sealed and sent again as a first message. The ended session now keeps opening the peer's frames until each message it sealed is answered or expires, as the spec's "Sessions" section says. SemVer impact: none.
 - Spec: `large-reassembly-budget` is 512 KiB instead of 1 MiB (D-59, ADR 0015 amendment): at a link budget of at most 6 the old budget could never fill, so its `BUSY` reply was never sent. SemVer impact: none.
 - Spec: end-to-end Noise messages of large messages may exceed Noise's 65,535 B message limit, up to `frame-max` (D-56, ADR 0002 amendment). SemVer impact: none.

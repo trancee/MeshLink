@@ -65,6 +65,10 @@ gradlePlugin {
             id = "meshlink.sodium-host-jni"
             implementationClass = "ch.trancee.meshlink.buildlogic.SodiumHostJniPlugin"
         }
+        register("sodiumHostShims") {
+            id = "meshlink.sodium-host-shims"
+            implementationClass = "ch.trancee.meshlink.buildlogic.SodiumHostShimsPlugin"
+        }
         register("specVectors") {
             id = "meshlink.spec-vectors"
             implementationClass = "ch.trancee.meshlink.buildlogic.SpecVectorsPlugin"

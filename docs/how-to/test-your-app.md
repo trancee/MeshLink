@@ -14,6 +14,8 @@ dependencies {
 
 In a Kotlin Multiplatform module, put it in `commonTest.dependencies` instead.
 
+Android JVM tests (`test`, or `androidHostTest` in a Kotlin Multiplatform module) run MeshLink's crypto natively. `meshlink-testing` carries that native library for macOS on Apple silicon and for Linux x86_64 only; on another computer the test fails with an `UnsatisfiedLinkError` that names the supported hosts.
+
 In Swift, add the `MeshLinkTesting` library of the `https://github.com/trancee/meshlink-swift` package to your test target. Write the app code you test against the `MeshNode` protocol (`any MeshNode`), not against `MeshLink`, so a test can hand it a fake node.
 
 ## Build a mesh

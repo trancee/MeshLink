@@ -9,7 +9,7 @@ internal actual fun sodiumRandomBytes(count: Int): ByteArray = SodiumRandomJni.r
  */
 internal object SodiumRandomJni {
     init {
-        System.loadLibrary("meshlink_sodium")
+        SodiumLibrary.ensureLoaded()
     }
 
     external fun randomBytes(count: Int): ByteArray

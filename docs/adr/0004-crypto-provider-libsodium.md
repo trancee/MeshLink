@@ -1,6 +1,6 @@
 # 0004: libsodium as the crypto provider; Rust only as a test-only reference
 
-Status: accepted (2026-11-01; ticket "Which crypto provider is approved, and is Rust part of it?"). Version: 5 (amended 2026-11-03, iPhone SE (2016) benchmark; 2026-11-14, native gates; 2026-11-14, Swift export list; 2026-11-15, full binding).
+Status: accepted (2026-11-01; ticket "Which crypto provider is approved, and is Rust part of it?"). Version: 6 (amended 2026-11-03, iPhone SE (2016) benchmark; 2026-11-14, native gates; 2026-11-14, Swift export list; 2026-11-15, full binding; 2026-11-29, host-test shims).
 
 ## Context
 
@@ -112,3 +112,10 @@ Facts verified 2026-11-01:
 - **X-Wing vector scope.** The draft-ietf-hpke-pq-05 Appendix A.5.1 test covers only the KEM fields (seeds, keys, ciphertext, shared secret); the HPKE fields wait for the HPKE ticket. ML-KEM vectors come from ACVP-Server commit `975de31eb83d87039ec88934fdc47d8c312b892d`.
 - **One binding object per family.** `CryptoProvider` extends `Hashing`, `Signatures`, `KeyAgreement`, `Aead`, `KeyEncapsulation` and `RandomBytes`, and `SodiumCryptoProvider` delegates each to one internal object with its own `expect`/`actual` files and, on Android, its own JNI class (`SodiumHashingJni`, `SodiumClassicalJni`, `SodiumKemsJni`, `SodiumRandomJni`) registered in `JNI_OnLoad` and kept by the consumer R8 rules. This keeps every file, object and interface within detekt's `TooManyFunctions` limit without a suppression. The interfaces declare no default methods: Kotlin compiles them to `DefaultImpls` bridges that no test executes, which breaks Kover's 100 %.
 - **Measured size, 2026-11-15.** Android shim: arm64-v8a 201,672 B, armeabi-v7a 311,888 B, x86_64 295,520 B. iOS `libsodium.a`: unchanged at `ios-arm64` 235,397 B and `ios-arm64-simulator` 247,105 B. All stay below 1,000,000 B.
+
+2026-11-29, host-test shims (0.1.0 backlog ticket 84 "Ship the libsodium host shims for app JVM tests"):
+
+- **Problem.** An app's JVM host test that runs MeshLink through the published `meshlink-testing` failed with `UnsatisfiedLinkError: no meshlink_sodium in java.library.path`: the Android AAR carries only the Android ABIs' shims, and MeshLink's own host tests find theirs through the build's `java.library.path`.
+- **Where the shims ship.** `meshlink-testing`'s Android artifact carries the macOS arm64 and Linux x86_64 shims as Java resources under `ch/trancee/meshlink/crypto/sodium/host/<host>/`. They never go into `meshlink-crypto-sodium`'s AAR, because an AAR's Java resources are merged into the app's APK. The `meshlink.sodium-host-shims` build plugin packs them: the build's own host shim from `:meshlink-crypto-sodium`, plus the `<host>/` directories under `-Pmeshlink.hostShims=DIR`. With `meshlink.publish` set, a missing host fails the build, so the release's Linux job hands its shim to the macOS job.
+- **How they load.** One `SodiumLibrary` object loads the library once for all four JNI classes: first `System.loadLibrary("meshlink_sodium")`, then, on failure, the matching resource extracted to a temporary file and `System.load`. Another host, or no `meshlink-testing` on the classpath, throws `UnsatisfiedLinkError` that names the supported hosts or the missing dependency, with the original error as its cause.
+- **Proof.** `tools/maven-consumer/test.sh` runs a consumer's JVM host test that delivers one message between two `VirtualMesh` nodes from the published artifacts.
