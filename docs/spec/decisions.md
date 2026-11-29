@@ -505,7 +505,7 @@ Each decision gives the question, the decision, the evidence or rationale, and t
   | Traveled hops + 3 | 4,433 | 2,012/2,014 | 1.68 M | 3.20 M | 16,651 |
 
   The adopted rule had the lower busiest node on every seed (4,074 to 4,277 B/s). On seed 1, + 1 and + 4 wrote 4,528 and 4,368 B/s.
-- **Consequences:** a receipt whose message reached its destination by a long detour, while the way back is shorter, still carries the longer count; one whose path back is more than two hops longer than the message's is lost and the origin retries. The rule overestimates, never underestimates, when the origin used a smaller hop limit. The same route-loss flood on low-class messages is tracked separately.
+- **Consequences:** a receipt whose message reached its destination by a long detour, while the way back is shorter, still carries the longer count; one whose path back is more than two hops longer than the message's is lost and the origin retries. The rule overestimates, never underestimates, when the origin used a smaller hop limit. The same route-loss flood on low-class messages stays ([D-67](#d-67-low-class-message-flood-kept)).
 - **Alternatives:** a 30 s reverse route (more writes); capping only receipts that start as wide floods (about 60 per run, no effect); + 1, + 3 and + 4 hops (above); clamping receipts at relays (D-61, lost a message).
 
 ### D-65 Large-message transit timers
@@ -543,6 +543,22 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 
 - **Consequences:** under link churn each error starts a full resend of the large message and a flooded route request, many of which break again; the gain of about one delivery point and 16–23 % latency costs 28–34 % more bytes and 70 % more searches at low density. Recovery after a break waits for the next timed retry.
 - **Alternatives:** the two error variants above.
+
+### D-67 Low-class message flood kept
+
+- **Question:** a low-class message leaves its origin as a flood with `hop_limit` 255. A relay whose route to the destination went with a closed link floods it on with the hops it has left, about 250 (ticket 81). Should the origin or the relay bound that flood, as D-64 does for receipts?
+- **Decision:** no. A low-class origin keeps `hop_limit` 255, and a relay without a route keeps `hop_limit` − 1, as [Unicast forwarding](routing.md#unicast-forwarding) says. Owner decision 2026-11-29 (ticket 81).
+- **Evidence:** seeded `VirtualAir` n200-low, seeds 1–5, worst seed's busiest node in B/s (band 4,700); writes summed over the five seeds (prototype branch `prototype/low-message-cost`, commit `db65a656`). Of 3.30 M relayed message writes under D-64, 1.85 M were at relays that never had a route to the destination and 1.19 M at relays whose route went with a closed link.
+
+  | Rule | Busiest B/s | Delivered low | Message relays | Receipt relays | Origin resends | Route replies |
+  |---|---|---|---|---|---|---|
+  | D-64 (kept) | 4,277 | 2,034/2,035 | 3.30 M | 1.58 M | 16,796 | 40,141 |
+  | Relay without its route: at most 5 hops left | 3,847 | 1,988/1,989 | 2.48 M | 1.75 M | 38,702 | 71,032 |
+  | Relay without its route: at most 3 hops left | 3,994 | 2,033/2,035 | 2.15 M | 2.02 M | 48,906 | 82,005 |
+
+  An origin bound of the destination's traveled hops + 2, as D-64, changed nothing on seed 1 (4,254 against 4,074 B/s): an origin knew those hops for about 2 % of its low-class messages.
+- **Consequences:** a route loss mid-path still turns a low-class message into a network-wide flood. The 5-hop cap saved 10 % at the busiest node but made the first copy miss more often: origin resends rose 2.3 times and route replies 77 %, so delivery leans on the 60 s resends and is likely slower (the harness measures no latency). The busiest node stays 9 % under the band.
+- **Alternatives:** the two relay caps and the origin bound above.
 
 ## Conflicts resolved
 
