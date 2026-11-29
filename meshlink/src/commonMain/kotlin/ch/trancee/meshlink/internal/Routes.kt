@@ -11,6 +11,10 @@ import ch.trancee.meshlink.NodeId
 internal class Routes {
     private val byTag = LinkedHashMap<String, Route>()
 
+    /** PROTOTYPE (ticket 77): tags ever learned, and those whose route went with a closed link. */
+    val everLearned = HashSet<String>()
+    val unlinkedTags = HashSet<String>()
+
     /**
      * A frame from [tag] arrived from [peer] at [nowMillis]: a reverse route to [tag] through [peer],
      * without a sequence. It refreshes a live route on the same link, and never replaces a live
@@ -85,11 +89,16 @@ internal class Routes {
             it.expiry > nowMillis && (!discovered || (it.sequence != 0u && nowMillis - it.foundMillis < ACTIVE_MILLIS))
         }
 
+    /** PROTOTYPE (ticket 77): how long ago the route to [tag] lapsed, or null if none is known. */
+    fun lapsedFor(tag: ByteArray, nowMillis: Long): Long? = byTag[tag.toHexString()]?.let { nowMillis - it.expiry }
+
     /** The last sequence this node knows for [tag], even if its route expired; 0 if none. */
     fun sequence(tag: ByteArray): UInt = byTag[tag.toHexString()]?.sequence ?: 0u
 
     /** The link to [peer] closed: its routes go. */
     fun unlinked(peer: NodeId) {
+        byTag.entries.filter { it.value.peer == peer }.forEach { unlinkedTags += it.key }
+        ProtoRetry.count("routes.unlinked", byTag.values.count { it.peer == peer })
         byTag.values.removeAll { it.peer == peer }
     }
 
@@ -98,6 +107,8 @@ internal class Routes {
         key: String,
         route: Route,
     ) {
+        everLearned += key
+        unlinkedTags -= key
         byTag.remove(key)
         byTag[key] = route
         if (byTag.size > CAPACITY) byTag -= byTag.keys.first()
@@ -121,7 +132,7 @@ internal class Routes {
 
     companion object {
         /** `reverse-route-timeout`. */
-        const val REVERSE_MILLIS: Long = 6_000
+        val REVERSE_MILLIS: Long get() = if (ProtoRetry.rev30) 30_000 else 6_000
 
         /** `route-active-timeout`. */
         const val ACTIVE_MILLIS: Long = 30_000

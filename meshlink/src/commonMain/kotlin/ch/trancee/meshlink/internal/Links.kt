@@ -93,6 +93,7 @@ internal class Links(
     private val linked: () -> Map<NodeId, Link> = { table.toMap() }
     private val free: (Link) -> Unit = { conn ->
         views.backoff.coolDown(conn.link.peer)
+        ProtoRetry.count("link.freed", 1)
         scope.launch { conn.close(CloseReason.NORMAL) }
     }
     private val views = Views(clock, port.random, neighbors, linked, links, free)
@@ -749,6 +750,7 @@ internal class Links(
             diagnostics.report(closed)
         }
         if (id != null && table[id] === conn) {
+            ProtoRetry.count("link.closed.${conn.ended.closedReason()}.byPeer=${conn.byPeer}", 1)
             table.remove(id)
             mail.unlinked(id)
             neighbors.unlinked(id)

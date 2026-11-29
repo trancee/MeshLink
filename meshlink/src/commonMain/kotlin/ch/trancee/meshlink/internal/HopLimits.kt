@@ -31,6 +31,9 @@ internal class HopLimits {
         routeHops: Int?,
     ): Int {
         val hops = maxOf(traveled[tag.toHexString()] ?: 0, routeHops ?: 0)
+        val slack = ProtoRetry.messageSlack
+        if (reach == Reach.FLOOD) ProtoRetry.count("origin.flood.traveled.${if (hops > 0) "known" else "unknown"}", 1)
+        if (slack != null && reach == Reach.FLOOD && hops > 0) return minOf(Router.HOP_LIMIT_MAX, hops + slack)
         return when {
             reach == Reach.ROUTE_OR_WIDE && hops > 0 -> minOf(Router.HOP_LIMIT_MAX, hops + Router.RECEIPT_HOP_SLACK)
             reach == Reach.FLOOD || reach == Reach.ROUTE_OR_WIDE || routeHops != null -> Router.HOP_LIMIT_MAX

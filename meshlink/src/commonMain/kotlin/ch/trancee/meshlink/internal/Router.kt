@@ -161,6 +161,7 @@ internal class Router(
         val render = { UnicastHeader.attempted(made.render(), attempt) }
         val sent = Parcel(made.messageId, made.relayed, render, made.wanted, made.kind, made.settle)
         val targets = if (route != null) listOf(route.peer) else lanes.peers
+        ProtoRetry.count("origin.${made.kind}.${if (attempt == 0) "first" else "again"}.${if (route != null) "route" else "flood"}", targets.size)
         targets.forEach { lanes.put(it, sent) }
         return route?.hops
     }
@@ -246,10 +247,29 @@ internal class Router(
             val receipt = receipt(bytes)
             floods.tombstones.relayed(receipt.tombstones, receipt.header.expiry.toLong(), clock.wallClockMillis())
         }
-        val relayed = if (frame.header.hopLimit > 1) relayed(peer, frame, bytes) else null
+        val how = protoHow(frame.header.destinationTag, now)
+        val cap = if (ProtoRetry.relayCap != null && frame.type == MessageFrame.TYPE && how == "flood.unlinked") ProtoRetry.relayCap else null
+        val relayed = if (frame.header.hopLimit > 1) relayed(peer, frame, bytes, cap) else null
         val targets = relayed?.let { targets(peer, frame, bytes.size, now) }
         if (relayed == null || targets == null) return
         seen.put(sighting, now + SEEN_WINDOW_MILLIS)
+        val name =
+            when (frame.type) {
+                MessageFrame.TYPE -> "MESSAGE"
+                DeliveryReceipt.TYPE -> "RECEIPT"
+                ReadReceipt.TYPE -> "READ"
+                RouteReply.TYPE -> "RREPLY"
+                else -> "OTHER"
+            }
+        ProtoRetry.count("relay.$name.${if (frame.header.attempt == 0) "first" else "again"}", targets.size)
+        if (frame.type == MessageFrame.TYPE || frame.type == DeliveryReceipt.TYPE) {
+            val left = frame.header.hopLimit
+            val band = when { left > 200 -> "left>200"; left > 10 -> "left11-200"; left > 3 -> "left4-10"; else -> "left<=3" }
+            ProtoRetry.count("relay.$name.$how", targets.size)
+            ProtoRetry.count("relay.$name.$how.$band", targets.size)
+            ProtoRetry.count("relay.$name.$how.frames", 1)
+            if (cap != null) ProtoRetry.count("relay.$name.capped.frames", 1)
+        }
         val kind = if (frame.type == MessageFrame.TYPE) Parcel.Kind.MESSAGE else Parcel.Kind.OTHER
         targets.forEach { lanes.put(it, Parcel(frame.header.messageId, relayed = true, { relayed }, kind = kind) {}) }
         if (frame.type !in UNICAST_TYPES) diagnose(DiagnosticEvent.UnknownRoutedFrameRelayed(frame.type))
@@ -368,14 +388,32 @@ internal class Router(
         peer: NodeId,
         frame: UnicastFrame,
         bytes: ByteArray,
+        cap: Int? = null,
     ): ByteArray? {
         val header = frame.header
-        val hopLimit = header.hopLimit - 1
+        val hopLimit = (header.hopLimit - 1).let { if (cap != null) minOf(it, cap) else it }
         val (destination, source) = header.destinationTag to header.sourceTag
         val next = UnicastHeader(hopLimit, header.messageId, header.expiry, destination, source, header.attempt)
         if (frame.type != RouteReply.TYPE) return UnicastFrame(frame.type, next, frame.body).encode()
         return discovery.relaying(peer, reply(bytes))?.let {
             RouteReply(next, it.targetTag, it.targetSequence, it.hopCount).encode()
+        }
+    }
+
+    // PROTOTYPE (ticket 81): why a relay sends a frame for [tag] where it does.
+    private fun protoHow(
+        tag: ByteArray,
+        now: Long,
+    ): String {
+        val lapsed = routes.lapsedFor(tag, now)
+        val key = tag.toHexString()
+        return when {
+            routes.active(tag, now) != null -> "route"
+            lapsed == null && key in routes.unlinkedTags -> "flood.unlinked"
+            lapsed == null && key in routes.everLearned -> "flood.evicted"
+            lapsed == null -> "flood.never"
+            lapsed < 6_000 -> "flood.lapsed<6s"
+            else -> "flood.lapsed>=6s"
         }
     }
 
