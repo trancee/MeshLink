@@ -71,7 +71,7 @@ private class SessionScenario(
         line.settle(settleMillis)
     }
 
-    fun delivered(text: String) = assertEquals(DeliveryStatus.Delivered, line.latest.getValue(text), text)
+    fun delivered(text: String) = assertEquals(DeliveryStatus.Delivered, line.latestOf(text), text)
 }
 
 private fun StepsBuilder.sessionGivens(scenario: SessionScenario) {
@@ -142,7 +142,7 @@ private fun StepsBuilder.sessionWhens(scenario: SessionScenario) {
     whenever(
         "Alice sends {string} to Eve 5 hours 59 minutes after \"Hello\", and {string} 6 hours 1 minute after it",
     ) { before: String, after: String ->
-        assertEquals(DeliveryStatus.Delivered, line.latest.getValue("Hello"))
+        assertEquals(DeliveryStatus.Delivered, line.latestOf("Hello"))
         line.settle(BEFORE_MILLIS - DELIVERED_MILLIS)
         scenario.mark()
         line.send(line.id(EVE), before)

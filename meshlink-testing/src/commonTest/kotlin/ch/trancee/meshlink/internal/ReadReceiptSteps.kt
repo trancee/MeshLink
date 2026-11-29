@@ -40,7 +40,7 @@ private fun StepsBuilder.readGivens(line: SecuredLine) {
     given("Alice's {int} messages to Eve were Delivered") { count: Int ->
         repeat(count) { line.send(line.id(EVE), "Message ${it + 1}", settleMillis = 0) }
         line.settle(SETTLED_MILLIS)
-        repeat(count) { assertEquals(DeliveryStatus.Delivered, line.latest.getValue("Message ${it + 1}")) }
+        repeat(count) { assertEquals(DeliveryStatus.Delivered, line.latestOf("Message ${it + 1}")) }
     }
 }
 
@@ -82,7 +82,7 @@ private fun StepsBuilder.readWhens(line: SecuredLine) {
     whenever("Alice's {int} messages to Bob were Delivered, and Bob read none of them") { count: Int ->
         repeat(count) { line.send(line.id(BOB), "Message ${it + 1}", settleMillis = SPACED_MILLIS) }
         line.settle(SETTLED_MILLIS)
-        repeat(count) { assertEquals(DeliveryStatus.Delivered, line.latest.getValue("Message ${it + 1}")) }
+        repeat(count) { assertEquals(DeliveryStatus.Delivered, line.latestOf("Message ${it + 1}")) }
     }
 }
 
@@ -92,8 +92,8 @@ private fun StepsBuilder.readThens(line: SecuredLine) {
         first: String,
         second: String,
         ->
-        assertEquals(DeliveryStatus.Read, line.latest.getValue(read))
-        listOf(first, second).forEach { assertEquals(DeliveryStatus.Delivered, line.latest.getValue(it), it) }
+        assertEquals(DeliveryStatus.Read, line.latestOf(read))
+        listOf(first, second).forEach { assertEquals(DeliveryStatus.Delivered, line.latestOf(it), it) }
     }
 
     then("Eve received {string} asking for a read receipt and {string} not") { asked: String, notAsked: String ->
@@ -104,7 +104,7 @@ private fun StepsBuilder.readThens(line: SecuredLine) {
     mapOf("a first message" to Container.IkInitiator::class, "a session frame" to Container.Transport::class)
         .forEach { (kind, container) ->
             then("Alice's message {string} is Read, and Alice received the read receipt as $kind") { text: String ->
-                assertEquals(DeliveryStatus.Read, line.latest.getValue(text))
+                assertEquals(DeliveryStatus.Read, line.latestOf(text))
                 assertTrue(container.isInstance(line.reads(ALICE).single().container))
             }
         }
@@ -131,7 +131,7 @@ private fun StepsBuilder.readThens(line: SecuredLine) {
                 .toList(),
             evicted.messageId.toList(),
         )
-        assertEquals(DeliveryStatus.Delivered, line.latest.getValue("Message 1"))
+        assertEquals(DeliveryStatus.Delivered, line.latestOf("Message 1"))
     }
 }
 

@@ -460,16 +460,17 @@ internal class VirtualChannelEnd(
     private val pipe = air.Pipe()
     private var closed = false
 
+    private val transcript = Transcript()
+
     /** Every byte this end wrote, in order, while the air is [VirtualAir.recording]. */
-    var written: ByteArray = ByteArray(0)
-        private set
+    val written: ByteArray get() = transcript.toByteArray()
 
     override val incoming: Flow<ByteArray> = inbox.receiveAsFlow()
 
     override suspend fun write(bytes: ByteArray): RadioResult<Unit> {
         if (closed) return RadioResult.Failed(RadioFailure.LINK_CLOSED)
         air.onWrite(local, bytes)
-        if (air.recording) written += bytes
+        if (air.recording) transcript.append(bytes)
         val target = channel.oppositeOf(this)
         val copy = bytes.copyOf()
         pipe.send { target.inbox.trySend(copy) }
@@ -514,9 +515,10 @@ internal open class VirtualLinkEnd(
     /** Whether the link is still open at this end. */
     val open: Boolean get() = !closed
 
+    private val transcript = Transcript()
+
     /** Every byte this end wrote, in order, while the air is [VirtualAir.recording]. */
-    var written: ByteArray = ByteArray(0)
-        private set
+    val written: ByteArray get() = transcript.toByteArray()
 
     private val mutableWrites = mutableListOf<Pair<Long, ByteArray>>()
 
@@ -554,7 +556,7 @@ internal open class VirtualLinkEnd(
         if (closed) return RadioResult.Failed(RadioFailure.LINK_CLOSED)
         air.onWrite(local, bytes)
         if (air.recording) {
-            written += bytes
+            transcript.append(bytes)
             mutableWrites += air.clock.wallClockMillis() to bytes.copyOf()
         }
         val target = connection.oppositeOf(this)
@@ -661,3 +663,24 @@ internal class VirtualCentralEnd(
 }
 
 private const val MILLIS_PER_SECOND = 1_000L
+
+/**
+ * The bytes one end wrote, appended in amortised constant time: growing a `ByteArray` by `+=` copied the
+ * whole transcript on every write, which made a long run quadratic.
+ */
+private class Transcript {
+    private var bytes = ByteArray(INITIAL_CAPACITY)
+    private var size = 0
+
+    fun append(more: ByteArray) {
+        if (size + more.size > bytes.size) bytes = bytes.copyOf(maxOf(bytes.size * 2, size + more.size))
+        more.copyInto(bytes, size)
+        size += more.size
+    }
+
+    fun toByteArray(): ByteArray = bytes.copyOf(size)
+
+    private companion object {
+        const val INITIAL_CAPACITY = 256
+    }
+}
