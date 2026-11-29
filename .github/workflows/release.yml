@@ -1,0 +1,466 @@
+# Release (ADR 0019 decisions 7 and 8 and amendments, ADR 0011 decision 5; ticket 60a). Pushing a vX.Y.Z
+# tag on main runs every gate on GitHub's macos-26 image with Xcode 26.4.1, then, after the owner
+# approves in the release environment, publishes to Maven Central, creates the GitHub Release with the
+# attested XCFramework ZIP, deploys Pages, updates and tags meshlink-swift (a second approval), and runs
+# the smoke tests against what consumers download. A dry run (pull requests touching the release files,
+# or a manual run with dry_run) runs the same gates and every reversible step: it signs with a throwaway
+# key into a local Maven repository, verifies it, builds a consumer against it and against the local
+# ZIP, and renders the meshlink-swift update. It publishes, tags, deploys and pushes nothing; its only
+# output is this run's workflow artifacts. docs/how-to/release-meshlink.md is the procedure. Actions are
+# registered in docs/reference/dependencies.md ("CI tools").
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Run only the reversible steps (a run from a branch is always a dry run)
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - tools/release/**
+      - tools/maven-consumer/**
+      - swift/**
+      - build-logic/src/main/kotlin/ch/trancee/meshlink/buildlogic/ReleasePublishing.kt
+      - build-logic/src/main/kotlin/ch/trancee/meshlink/buildlogic/SodiumHostShimsPlugin.kt
+      - build-logic/src/main/kotlin/ch/trancee/meshlink/buildlogic/PackageSodiumHostShims.kt
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  # A tag push is live; a manual run from a tag is live unless dry_run is set.
+  LIVE: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
+  XCFRAMEWORK_ZIP: MeshLinkKit.xcframework.zip
+
+jobs:
+  # meshlink-testing carries the libsodium JNI shims of macOS arm64 and Linux x86_64 (ticket 84); the
+  # Linux one can only be built on Linux, so this job hands it to the macOS jobs.
+  linux-shim:
+    name: Linux host shim
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          cache-read-only: true
+      - name: Use the image's JDKs
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64" >> ~/.gradle/gradle.properties
+          echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+      - name: Install minisign
+        run: sudo apt-get install -y --no-install-recommends minisign
+      - run: ./gradlew :meshlink-crypto-sodium:buildSodiumJniLinuxX8664
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: host-shim-linux-x86_64
+          path: meshlink-crypto-sodium/build/libsodium/jni/linux-x86_64/
+          if-no-files-found: error
+          retention-days: 7
+
+  # Step 1: every gate, the release checks and every reversible release step, in both modes.
+  build:
+    name: Gates and release candidate
+    needs: [linux-shim]
+    runs-on: macos-26
+    timeout-minutes: 150
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The tag must be on main, and checkChangelog diffs against the merge base with origin/main.
+          fetch-depth: 0
+      - name: Check the release
+        id: check
+        run: |
+          mkdir -p build/release
+          if [ "$LIVE" = true ]; then
+            git merge-base --is-ancestor "$GITHUB_SHA" origin/main ||
+              { echo "::error::$GITHUB_REF_NAME is not on main"; exit 1; }
+            out="$(python3 tools/release/check_release.py --tag "$GITHUB_REF_NAME" --notes build/release/notes.md)" ||
+              { echo "$out"; exit 1; }
+          else
+            out="$(python3 tools/release/check_release.py --dry-run --notes build/release/notes.md)"
+          fi
+          echo "$out"
+          grep '^version=' <<< "$out" >> "$GITHUB_OUTPUT"
+      - name: Selected Xcode
+        run: |
+          test -d "$DEVELOPER_DIR" || { echo "::error::$DEVELOPER_DIR is not installed"; exit 1; }
+          xcodebuild -version
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          cache-read-only: true
+      # The user-home gradle.properties overrides the project's, so every build below, including the
+      # scripts' own Gradle runs, builds the release version (a dry run drops -SNAPSHOT).
+      - name: Use the image's JDKs and the release version
+        run: |
+          mkdir -p ~/.gradle
+          {
+            echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_arm64,JAVA_HOME_25_arm64"
+            echo "meshlink.version=$VERSION"
+          } >> ~/.gradle/gradle.properties
+          echo "JAVA_HOME=$JAVA_HOME_25_arm64" >> "$GITHUB_ENV"
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+      - name: Install minisign
+        run: brew install minisign
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - &install-ndk
+        name: Install the pinned NDK
+        run: |
+          ndk=$(sed -n 's/^android-ndk = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          test -f "$ANDROID_HOME/ndk/$ndk/source.properties" ||
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null
+          test -f "$ANDROID_HOME/ndk/$ndk/source.properties" || { echo "::error::NDK $ndk is missing"; exit 1; }
+      - &install-platform
+        name: Install the compileSdk platform
+        uses: ./.github/actions/android-platform
+      - &toolchain
+        id: toolchain
+        run: |
+          xcode=$(xcodebuild -version | tr -s '\n ' '-')
+          kotlin=$(sed -n 's/^kotlin = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          test -n "$kotlin" || { echo "::error::Kotlin version is missing"; exit 1; }
+          echo "id=$xcode-$kotlin" >> "$GITHUB_OUTPUT"
+      - &libsodium-cache
+        name: Restore the libsodium build
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            meshlink-crypto-sodium/build/libsodium/download
+            meshlink-crypto-sodium/build/libsodium/out
+          key: libsodium-release-${{ steps.toolchain.outputs.id }}-${{ hashFiles('meshlink-crypto-sodium/libsodium.properties', 'meshlink-crypto-sodium/native/build-libsodium.sh') }}
+      - &konan-cache
+        name: Restore Kotlin/Native dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.konan/dependencies
+          key: konan-release-${{ steps.toolchain.outputs.id }}
+      - &download-shim
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: host-shim-linux-x86_64
+          path: build/host-shims/linux-x86_64
+      - run: ./gradlew buildLibsodiumApple buildLibsodiumHostMacos buildLibsodiumAndroid
+      - name: Gradle gates
+        run: ./gradlew check iosSimulatorArm64Test checkKotlinAbi checkSodiumAppleSize :meshlink:checkFrameworkSymbols dokkaGenerate
+      - name: Swift overlay tests
+        run: swift/test.sh
+      - name: SwiftPM consumer
+        run: tools/swiftpm-consumer/test.sh
+      # The tag run signs with a throwaway key here too: this checks the signed publication before the
+      # approval gate; the publish job signs again with the release key.
+      - name: Sign into a local repository and verify it
+        run: |
+          export GNUPGHOME="$RUNNER_TEMP/gnupg"
+          mkdir -m 700 "$GNUPGHOME"
+          gpg --batch --passphrase '' --quick-gen-key "MeshLink release dry run <dry-run@invalid>" ed25519 sign 1d
+          fpr="$(gpg --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')"
+          gpg --armor --export "$fpr" > "$RUNNER_TEMP/dry-run-key.asc"
+          ORG_GRADLE_PROJECT_signingInMemoryKey="$(gpg --batch --pinentry-mode loopback --passphrase '' --armor --export-secret-keys "$fpr")" \
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword="" \
+            ./gradlew publishToMavenLocal -Pmeshlink.publish=signed -Pmeshlink.hostShims=build/host-shims \
+            "-Dmaven.repo.local=$PWD/build/release/m2"
+          python3 tools/release/verify_release.py --version "$VERSION" --repo build/release/m2 \
+            --fingerprint "$fpr" --key "$RUNNER_TEMP/dry-run-key.asc"
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+      - name: Maven consumer against the signed repository
+        run: tools/maven-consumer/test.sh
+        env:
+          MESHLINK_REPO: build/release/m2
+          MESHLINK_VERSION: ${{ steps.check.outputs.version }}
+      # Steps 4 and 6, reversible part: the ZIP, its SwiftPM checksum, and the meshlink-swift tree with the
+      # release URL. A copy rendered against the local ZIP runs the overlay's tests and the API dump.
+      - name: Build the ZIP and render meshlink-swift
+        run: |
+          xcframework=meshlink/build/XCFrameworks/release/MeshLinkKit.xcframework
+          test -f "$xcframework/Info.plist" || { echo "::error::$xcframework was not built"; exit 1; }
+          ditto -c -k --keepParent "$xcframework" "build/release/$XCFRAMEWORK_ZIP"
+          checksum="$(swift package compute-checksum "build/release/$XCFRAMEWORK_ZIP")"
+          echo "$checksum" > build/release/checksum.txt
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$XCFRAMEWORK_ZIP"
+          for out in build/release/meshlink-swift build/release/swift-local; do
+            mkdir -p "$out/.github/workflows"
+            cp -R swift/Sources swift/Tests "$out/"
+            cp swift/.github/workflows/ci.yml "$out/.github/workflows/"
+          done
+          python3 tools/release/render_swift_package.py --out build/release/meshlink-swift/Package.swift \
+            --version "$VERSION" --url "$url" --checksum "$checksum"
+          python3 tools/release/render_swift_package.py --out build/release/swift-local/Package.swift \
+            --version "$VERSION" --zip "../$XCFRAMEWORK_ZIP"
+          echo "$XCFRAMEWORK_ZIP SwiftPM checksum: \`$checksum\`" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+      - name: Test the rendered package against the local ZIP
+        run: |
+          destination="$(tools/ios-simulator-destination.sh build/release/swift-local MeshLink-Package)"
+          cd build/release/swift-local
+          xcodebuild test -scheme MeshLink-Package -destination "$destination" -derivedDataPath .build/DerivedData -quiet
+      # The same dump meshlink-swift CI writes (ADR 0019 decision 4), on the release toolchain.
+      - name: Dump the Swift API
+        run: |
+          cd build/release/swift-local
+          xcodebuild build -scheme MeshLink -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$PWD/.build/api" ARCHS=arm64 -quiet
+          products="$PWD/.build/api/Build/Products/Debug-iphonesimulator"
+          mkdir -p ../api
+          xcrun swift-api-digester -dump-sdk -module MeshLink -I "$products" -F "$products" \
+            -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target arm64-apple-ios15.0-simulator \
+            -o ../api/MeshLink.json
+      - name: Upload the release candidate
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-candidate
+          path: |
+            build/release/${{ env.XCFRAMEWORK_ZIP }}
+            build/release/checksum.txt
+            build/release/notes.md
+            build/release/meshlink-swift/
+            build/release/api/
+          # meshlink-swift/.github/workflows/ci.yml
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+  # Steps 2-4: the first approval, then Maven Central and the GitHub Release.
+  publish:
+    name: Publish to Maven Central and GitHub
+    needs: [linux-shim, build]
+    if: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
+    runs-on: macos-26
+    timeout-minutes: 90
+    environment: release
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          cache-read-only: true
+      - name: Use the image's JDKs
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_arm64,JAVA_HOME_25_arm64" >> ~/.gradle/gradle.properties
+          echo "JAVA_HOME=$JAVA_HOME_25_arm64" >> "$GITHUB_ENV"
+      - name: Install minisign
+        run: brew install minisign
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+      - *install-ndk
+      - *install-platform
+      - *toolchain
+      - *libsodium-cache
+      - *konan-cache
+      - *download-shim
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-candidate
+          path: build/release
+      - run: ./gradlew buildLibsodiumApple buildLibsodiumHostMacos buildLibsodiumAndroid
+      # Step 3: vanniktech signs every publication, uploads, and releases the deployment once Central
+      # has validated it (automaticRelease; ReleasePublishing.kt). Central versions are immutable, so a
+      # rerun after a later step failed skips the upload once the version is on Central.
+      - name: Sign and upload to Maven Central
+        run: |
+          if curl -sfIo /dev/null "https://repo1.maven.org/maven2/ch/trancee/meshlink/meshlink/$VERSION/meshlink-$VERSION.module"; then
+            echo "::notice::MeshLink $VERSION is already on Maven Central; skipping the upload"
+            exit 0
+          fi
+          ./gradlew publishToMavenCentral -Pmeshlink.publish=central -Pmeshlink.hostShims=build/host-shims
+        env:
+          ORG_GRADLE_PROJECT_mavenCentralUsername: ${{ secrets.MAVEN_CENTRAL_USERNAME }}
+          ORG_GRADLE_PROJECT_mavenCentralPassword: ${{ secrets.MAVEN_CENTRAL_PASSWORD }}
+          ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
+          ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
+      # Step 4: the ZIP the build job tested, unchanged.
+      - name: Check the ZIP checksum
+        run: |
+          test "$(swift package compute-checksum "build/release/$XCFRAMEWORK_ZIP")" = "$(cat build/release/checksum.txt)" ||
+            { echo "::error::$XCFRAMEWORK_ZIP differs from the tested release candidate"; exit 1; }
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: build/release/${{ env.XCFRAMEWORK_ZIP }}
+      # A rerun keeps an existing release only if its ZIP is the one this run tested.
+      - name: Create the GitHub Release
+        run: |
+          if digest="$(gh release view "$GITHUB_REF_NAME" --json assets --jq ".assets[] | select(.name == \"$XCFRAMEWORK_ZIP\") | .digest" 2>/dev/null)"; then
+            test "$digest" = "sha256:$(shasum -a 256 "build/release/$XCFRAMEWORK_ZIP" | cut -d' ' -f1)" ||
+              { echo "::error::release $GITHUB_REF_NAME exists with another $XCFRAMEWORK_ZIP"; exit 1; }
+            echo "::notice::release $GITHUB_REF_NAME already exists with this ZIP"
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" "build/release/$XCFRAMEWORK_ZIP" --verify-tag \
+            --title "MeshLink $VERSION" --notes-file build/release/notes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  # Step 5.
+  pages:
+    name: Pages
+    needs: [publish]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
+    with:
+      tag: ${{ github.ref_name }}
+
+  # Step 6: the second approval (decision 8 keeps the App key in the release environment), then push
+  # the rendered tree to meshlink-swift's main, wait for its CI, and tag the bare version there.
+  swift:
+    name: Update and tag meshlink-swift
+    needs: [build, pages]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: release
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      SWIFT_REPOSITORY: trancee/meshlink-swift
+    steps:
+      - id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: trancee
+          repositories: meshlink-swift
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-candidate
+          path: build/release
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ env.SWIFT_REPOSITORY }}
+          token: ${{ steps.app.outputs.token }}
+          path: meshlink-swift
+      # Only the paths swift/ owns change; README, LICENSE and other meshlink-swift files stay.
+      - name: Commit the rendered package
+        run: |
+          rendered=build/release/meshlink-swift
+          cp "$rendered/Package.swift" meshlink-swift/Package.swift
+          for dir in Sources Tests .github/workflows; do
+            mkdir -p "meshlink-swift/$dir"
+            rsync -a --delete "$rendered/$dir/" "meshlink-swift/$dir/"
+          done
+          bot="${APP_SLUG}[bot]"
+          id="$(gh api "/users/$bot" --jq .id)"
+          cd meshlink-swift
+          git config user.name "$bot"
+          git config user.email "$id+$bot@users.noreply.github.com"
+          git add -A
+          # A rerun after a failed CI or tag finds the package already committed.
+          if ! git diff --cached --quiet; then
+            git commit -m "MeshLink $VERSION"
+            git push origin HEAD:main
+          fi
+          echo "SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+        env:
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+      - name: Wait for meshlink-swift CI
+        run: |
+          for _ in $(seq 60); do
+            run="$(gh run list --repo "$SWIFT_REPOSITORY" --commit "$SHA" --workflow ci.yml --json databaseId --jq '.[0].databaseId')"
+            [ -n "$run" ] && break
+            sleep 10
+          done
+          test -n "$run" || { echo "::error::no meshlink-swift CI run for $SHA"; exit 1; }
+          gh run watch "$run" --repo "$SWIFT_REPOSITORY" --exit-status --interval 30
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+      - name: Tag meshlink-swift
+        working-directory: meshlink-swift
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$VERSION" > /dev/null; then
+            git fetch --quiet origin "refs/tags/$VERSION:refs/tags/$VERSION"
+            test "$(git rev-parse "$VERSION^{commit}")" = "$SHA" ||
+              { echo "::error::meshlink-swift tag $VERSION points at another commit"; exit 1; }
+            exit 0
+          fi
+          git tag -a "$VERSION" -m "MeshLink $VERSION"
+          git push origin "refs/tags/$VERSION"
+
+  # Step 7: what a consumer downloads, from Central and the meshlink-swift tag.
+  smoke:
+    name: Smoke tests
+    needs: [build, swift]
+    runs-on: macos-26
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      attestations: read
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
+      VERSION: ${{ needs.build.outputs.version }}
+      CENTRAL: https://repo1.maven.org/maven2
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          cache-read-only: true
+      - name: Use the image's JDKs
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_arm64,JAVA_HOME_25_arm64" >> ~/.gradle/gradle.properties
+          echo "JAVA_HOME=$JAVA_HOME_25_arm64" >> "$GITHUB_ENV"
+      - *install-platform
+      # Owner decision 2026-11-29: poll Central every minute for up to 120 minutes.
+      - name: Wait for Maven Central
+        run: |
+          for _ in $(seq 120); do
+            missing=0
+            for artifact in meshlink meshlink-core meshlink-crypto-sodium meshlink-testing; do
+              curl -sfIo /dev/null "$CENTRAL/ch/trancee/meshlink/$artifact/$VERSION/$artifact-$VERSION.module" || missing=1
+            done
+            [ "$missing" -eq 0 ] && exit 0
+            sleep 60
+          done
+          echo "::error::MeshLink $VERSION is not on Maven Central after 120 minutes; rerun this job later"
+          exit 1
+      - name: Verify the published release
+        run: python3 tools/release/verify_release.py --version "$VERSION" --checksums --swift
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Maven consumer from Central
+        run: tools/maven-consumer/test.sh
+        env:
+          MESHLINK_REPO: ${{ env.CENTRAL }}
+          MESHLINK_VERSION: ${{ env.VERSION }}
+      - name: SwiftPM consumer from the meshlink-swift tag
+        working-directory: build/release/${{ env.VERSION }}/swift-consumer
+        run: |
+          xcodebuild build -scheme ReleaseConsumer -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath .build/DerivedData ARCHS=arm64 -quiet

@@ -4,3 +4,5 @@ build/
 local.properties
 __pycache__/
 target/
+# Release credentials (Maven Central, PGP); never committed
+.env

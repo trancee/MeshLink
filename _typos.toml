@@ -24,6 +24,8 @@ extend-exclude = [
 udid = "udid"
 # Huawei model code (nova 9, NAM-LX9).
 NAM = "NAM"
+# GnuPG's `--with-colons` record type for a key fingerprint.
+fpr = "fpr"
 
 [default.extend-identifiers]
 # Apple's Core Bluetooth constant, spelled this way in the SDK.

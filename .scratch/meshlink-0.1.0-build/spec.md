@@ -221,10 +221,12 @@ Exit: 0.1.0 is on Maven Central and in `meshlink-swift`, its docs are on Pages, 
 | 58 | [Set up the release accounts, secrets and `meshlink-swift`](issues/58-release-infrastructure.md) | HITL | 05 |
 | 59 | [Publish the docs site on GitHub Pages](issues/59-pages-workflow.md) | AFK | 05 |
 | 60 | [Release through a workflow, dry run first](issues/60-release-workflow.md) | AFK | 57, 58 |
+| 60a | [Write the release workflow and prove its dry run](issues/60a-release-dry-run.md) | AFK | 57 |
+| 60b | [Wire the live release to its accounts](issues/60b-release-live-wiring.md) | HITL | 58, 60a |
 | 61 | [Fix the lab faults](issues/61-lab-faults.md) | HITL | 16 |
 | 62 | [Pass the 8-phone release evidence run](issues/62-release-evidence-run.md) | HITL | 43, 57, 61 |
 | 63 | [Pass the 15-phone fleet smoke run](issues/63-fleet-smoke-run.md) | HITL | 62 |
-| 64 | [Release 0.1.0](issues/64-release-0-1-0.md) | HITL | 59, 60, 63 |
+| 64 | [Release 0.1.0](issues/64-release-0-1-0.md) | HITL | 59, 60b, 63 |
 
 ### After 0.1.0
 

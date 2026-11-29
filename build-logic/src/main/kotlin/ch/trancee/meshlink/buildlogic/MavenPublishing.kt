@@ -11,7 +11,8 @@ import org.gradle.api.Project
  * Configures Maven publishing for a MeshLink module (ADR 0011 decision 1, ADR 0019 decision 1): groupId
  * `ch.trancee.meshlink`, the module name as artifact ID, one version from the root `meshlink.version`
  * Gradle property, and a complete POM under The Unlicense. The module's `description` becomes the POM
- * description. Signing and Maven Central upload are configured by the release process, not here.
+ * description. Signing and Maven Central upload follow the `meshlink.publish` property (see
+ * [configureReleasePublishing]).
  */
 internal fun Project.configureMavenPublishing(javadocJar: JavadocJar) {
     pluginManager.apply("com.vanniktech.maven.publish.base")
@@ -46,6 +47,7 @@ internal fun Project.configureMavenPublishing(javadocJar: JavadocJar) {
                 developerConnection.set("scm:git:$REPOSITORY.git")
             }
         }
+        configureReleasePublishing(this)
     }
 }
 

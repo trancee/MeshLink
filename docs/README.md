@@ -18,6 +18,7 @@ MeshLink is being built toward its first release, 0.1.0. This page lists the doc
 - [Troubleshoot peers that aren't found](how-to/troubleshoot-peers-not-found.md)
 - [Troubleshoot messages that aren't delivered](how-to/troubleshoot-messages-not-delivered.md), or arrive late
 - [Troubleshoot high battery use](how-to/troubleshoot-high-battery-use.md)
+- [Release MeshLink](how-to/release-meshlink.md)
 - [Set up the self-hosted macOS CI runner](how-to/set-up-self-hosted-runner.md) and [maintain the Fedora runners](how-to/maintain-fedora-runners.md)
 
 ## Look up a contract
@@ -32,6 +33,7 @@ MeshLink is being built toward its first release, 0.1.0. This page lists the doc
 | What relays and neighbors learn from routing messages | [What each observer learns](reference/observer-exposure.md) |
 | Swift overlay: the `MeshNode` protocol, its Swift value types and the `MeshLinkTesting` fake | [`swift/`](../swift/) ([ADR 0007](adr/0007-public-api-shape.md) amendment of 2026-11-28) |
 | Kotlin API of the latest release | `https://trancee.github.io/MeshLink/api/`, from the first release on; locally `./gradlew dokkaGeneratePublicationHtml` writes it to `build/dokka/html/` |
+| Which protocol versions each release speaks, and its artifacts | [Compatibility](reference/compatibility.md) |
 | Dependencies and tools, with their rationale | [Dependency register](reference/dependencies.md) |
 | Terms such as node, peer and security profile | [Glossary](../GLOSSARY.md) |
 | Engineering rules | [Constitution](../CONSTITUTION.md) and [Kotlin guidance](../KOTLIN.md) |

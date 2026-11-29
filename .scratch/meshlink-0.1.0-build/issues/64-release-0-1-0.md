@@ -2,7 +2,7 @@
 
 Status: ready-for-human
 Type: HITL
-Blocked by: 59, 60, 63
+Blocked by: 59, 60b, 63
 
 ## Behavior
 
