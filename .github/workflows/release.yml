@@ -181,7 +181,9 @@ jobs:
           gpg --batch --passphrase '' --quick-gen-key "MeshLink release dry run <dry-run@invalid>" ed25519 sign 1d
           fpr="$(gpg --with-colons --list-secret-keys | awk -F: '/^fpr:/ { print $10; exit }')"
           gpg --armor --export "$fpr" > "$RUNNER_TEMP/dry-run-key.asc"
-          ORG_GRADLE_PROJECT_signingInMemoryKey="$(gpg --batch --pinentry-mode loopback --passphrase '' --armor --export-secret-keys "$fpr")" \
+          SIGNING_KEY="$(gpg --batch --pinentry-mode loopback --passphrase '' --armor --export-secret-keys "$fpr")"
+          SIGNING_KEY="$SIGNING_KEY" SIGNING_KEY_PASSWORD="" python3 tools/release/check_signing_key.py --fingerprint "$fpr"
+          ORG_GRADLE_PROJECT_signingInMemoryKey="$SIGNING_KEY" \
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword="" \
             ./gradlew publishToMavenLocal -Pmeshlink.publish=signed -Pmeshlink.hostShims=build/host-shims \
             "-Dmaven.repo.local=$PWD/build/release/m2"
@@ -323,6 +325,13 @@ jobs:
           name: release-candidate
           path: build/release
       - run: ./gradlew buildLibsodiumApple buildLibsodiumHostMacos buildLibsodiumAndroid
+      # The release key and passphrase must sign as the fingerprint in release-infrastructure.md before
+      # anything is uploaded (ticket 60b).
+      - name: Check the signing key
+        run: python3 tools/release/check_signing_key.py
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
       # Step 3: vanniktech signs every publication, uploads, and releases the deployment once Central
       # has validated it (automaticRelease; ReleasePublishing.kt). Central versions are immutable, so a
       # rerun after a later step failed skips the upload once the version is on Central.

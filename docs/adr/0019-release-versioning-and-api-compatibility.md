@@ -1,6 +1,6 @@
 # 0019: Release, versioning and API compatibility
 
-Status: accepted (2026-11-08; ticket "What is the release, versioning and API-compatibility process?"). Version: 5 (amended 2026-11-13, toolchain decision; 2026-11-13, errata; 2026-11-29, release workflow; 2026-11-30, release infrastructure).
+Status: accepted (2026-11-08; ticket "What is the release, versioning and API-compatibility process?"). Version: 6 (amended 2026-11-13, toolchain decision; 2026-11-13, errata; 2026-11-29, release workflow; 2026-11-30, release infrastructure; 2026-11-30, live wiring).
 
 ## Context
 
@@ -119,3 +119,8 @@ None: greenfield. The first release creates `CHANGELOG.md`, `docs/reference/comp
 
 - **Signing key (decision 8):** releases reuse the owner's existing Ed25519 key `596A24955720DDF556C233F8C9E0F0E1681C9AF1`, which also signs the MeshLink-crypto releases. It has no expiry, unlike ticket 58's original criterion; a consumer pins one long-lived fingerprint. It is on `keyserver.ubuntu.com`, not on `keys.openpgp.org`.
 - **App permissions (decision 8):** the App `meshlink-release` has contents and workflows write, actions read and metadata read, installed on `meshlink-swift` only, as the 2026-11-29 amendment requires.
+
+2026-11-30, live wiring (ticket 60b; owner decision 2026-11-30):
+
+- **First `meshlink-swift` push (decision 7, step 6):** the 0.1.0 release's swift job makes it. Nothing is pushed earlier: `meshlink-swift` CI needs a `Package.swift` that names a released ZIP, the App key is reachable only from `v*` tags, and the rulesets keep any test branch forever. A failed first push leaves the Central release in place; the idempotent swift job is fixed and rerun.
+- **Signing key check (decision 8):** the publish job proves that `SIGNING_KEY` and `SIGNING_KEY_PASSWORD` sign as the recorded fingerprint before any upload.

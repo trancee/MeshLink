@@ -13,7 +13,7 @@ Release asset digest; `gh attestation verify` must accept the ZIP as built by re
 SwiftPM consumer under build/release/ must resolve the tag. Needs gh (authenticated) and swift.
 
 The release key's fingerprint comes from docs/reference/release-infrastructure.md unless --fingerprint
-names one; its public key comes from keys.openpgp.org unless --key names a file. Needs gpg; standard
+names one; its public key comes from keyserver.ubuntu.com, then keys.openpgp.org, unless --key names a file. Needs gpg; standard
 library otherwise.
 """
 
@@ -29,6 +29,7 @@ import sys
 import tempfile
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -38,7 +39,11 @@ CENTRAL = "https://repo1.maven.org/maven2"
 REPOSITORY = "trancee/MeshLink"
 SWIFT_REPOSITORY = "trancee/meshlink-swift"
 ZIP = "MeshLinkKit.xcframework.zip"
-KEYSERVER = "https://keys.openpgp.org/vks/v1/by-fingerprint/"
+# Maven Central reads both; the release key is on keyserver.ubuntu.com only (release-infrastructure.md).
+KEYSERVERS = (
+    "https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x{}",
+    "https://keys.openpgp.org/vks/v1/by-fingerprint/{}",
+)
 DIGESTS = ("sha512", "sha256", "sha1", "md5")
 
 
@@ -74,6 +79,15 @@ def documented_fingerprint(text: str) -> str | None:
             match = re.search(r"`([0-9A-Fa-f]{40})`", line)
             if match:
                 return match.group(1).upper()
+    return None
+
+
+def public_key(fingerprint: str, fetch: Callable[[str], bytes | None]) -> bytes | None:
+    """The armored public key from the first keyserver that has it."""
+    for keyserver in KEYSERVERS:
+        key = fetch(keyserver.format(fingerprint))
+        if key is not None:
+            return key
     return None
 
 
@@ -237,7 +251,7 @@ def main(argv: list[str]) -> int:
     parser.add_argument("--repo", default=CENTRAL, help="Maven repository URL or directory")
     parser.add_argument("--artifact", action="append", help="root artifact IDs (default: the four libraries)")
     parser.add_argument("--fingerprint", help="release key fingerprint (default: release-infrastructure.md)")
-    parser.add_argument("--key", type=Path, help="armored public key (default: keys.openpgp.org)")
+    parser.add_argument("--key", type=Path, help="armored public key (default: the keyservers)")
     parser.add_argument("--checksums", action="store_true", help="also require matching .sha1 sidecars")
     parser.add_argument("--package-swift", type=Path, help="a rendered Package.swift whose ZIP to check")
     parser.add_argument("--swift", action="store_true", help="also check the published meshlink-swift tag")
@@ -255,7 +269,7 @@ def main(argv: list[str]) -> int:
 
     with tempfile.TemporaryDirectory() as home:
         Path(home).chmod(0o700)
-        key = args.key.read_bytes() if args.key else fetch(KEYSERVER + fingerprint)
+        key = args.key.read_bytes() if args.key else public_key(fingerprint, fetch)
         if key is None or gpg(Path(home), "--import", input_file(home, key)).returncode != 0:
             print(f"::error::cannot import the public key {fingerprint}")
             return 1
