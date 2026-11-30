@@ -1,6 +1,6 @@
 # Set up the release accounts, secrets and `meshlink-swift`
 
-Status: ready-for-human
+Status: done
 Type: HITL
 Blocked by: 05
 
@@ -22,17 +22,17 @@ The owner creates everything a release needs outside this repository's code: the
 
 Owner steps. An agent prepares each one and waits for approval:
 
-- [ ] **Central namespace:** the owner signs in to the Central Portal and confirms `ch.trancee` shows as verified. If not, the owner adds the DNS TXT record on `trancee.ch` and completes verification.
-- [ ] **Central token:** the owner generates a Portal user token for publishing.
-- [ ] **PGP key:** the owner creates a signing key for releases, with an expiry date, and uploads its public key to a public keyserver that Central reads. The fingerprint and expiry are public facts; the private key and passphrase never leave the secret store.
-- [ ] **`trancee/meshlink-swift`:** the owner approves creating it as a public repository with the same Unlicense `LICENSE` text as this repository (ticket 04), a ruleset that blocks force-pushes and deletion, and no other content yet. Ticket 60 adds the initial content.
-- [ ] **GitHub App:** the owner creates an App with repository contents read and write only, installs it on `meshlink-swift` only, and generates a private key. If ticket 60 must push workflow files to `meshlink-swift`, the App also needs the workflows permission; the owner decides and the ADR 0019 decision 8 wording is amended to match.
-- [ ] **Environment `release` in `trancee/MeshLink`:** the owner as required reviewer, deployments limited to `v*` tags, and secrets for the PGP private key, its passphrase, the Central token name and password, and the App private key, plus the App ID as an environment variable. No repository-level or organization-level copy of any of these exists.
+- [x] **Central namespace:** the owner signs in to the Central Portal and confirms `ch.trancee` shows as verified. If not, the owner adds the DNS TXT record on `trancee.ch` and completes verification.
+- [x] **Central token:** the owner generates a Portal user token for publishing.
+- [x] **PGP key:** (owner decision 2026-11-30: reuse the existing key `596A24955720DDF556C233F8C9E0F0E1681C9AF1`, no expiry; ADR 0019 v5) the owner creates a signing key for releases, with an expiry date, and uploads its public key to a public keyserver that Central reads. The fingerprint and expiry are public facts; the private key and passphrase never leave the secret store.
+- [x] **`trancee/meshlink-swift`:** the owner approves creating it as a public repository with the same Unlicense `LICENSE` text as this repository (ticket 04), a ruleset that blocks force-pushes and deletion, and no other content yet. Ticket 60 adds the initial content.
+- [x] **GitHub App:** the owner creates an App with repository contents read and write only, installs it on `meshlink-swift` only, and generates a private key. If ticket 60 must push workflow files to `meshlink-swift`, the App also needs the workflows permission; the owner decides and the ADR 0019 decision 8 wording is amended to match.
+- [x] **Environment `release` in `trancee/MeshLink`:** the owner as required reviewer, deployments limited to `v*` tags, and secrets for the PGP private key, its passphrase, the Central token name and password, and the App private key, plus the App ID as an environment variable. No repository-level or organization-level copy of any of these exists.
 
 Agent steps after approval:
 
-- [ ] Read back the environment, its protection rules, its secret and variable names, the App installation scope, and the `meshlink-swift` settings through `gh api`. Paste no secret value anywhere.
-- [ ] Write `docs/reference/release-infrastructure.md`: environment name and rules, secret and variable names with purpose, App name, ID, permissions and installation scope, the PGP fingerprint, expiry and keyserver, the namespace status, and the `meshlink-swift` URL and ruleset. `python3 tools/check_private.py` passes.
+- [x] Read back the environment, its protection rules, its secret and variable names, the App installation scope, and the `meshlink-swift` settings through `gh api`. Paste no secret value anywhere.
+- [x] Write `docs/reference/release-infrastructure.md`: environment name and rules, secret and variable names with purpose, App name, ID, permissions and installation scope, the PGP fingerprint, expiry and keyserver, the namespace status, and the `meshlink-swift` URL and ruleset. `python3 tools/check_private.py` passes.
 
 ## Proof commands
 
@@ -60,3 +60,10 @@ The `gh` read-backs are new proof commands for the spine. They print names and s
 ## Devices needed
 
 None. Needs the owner's GitHub, Central Portal, DNS and keyserver accounts.
+
+## Outcome (2026-11-30)
+
+- Namespace `ch.trancee` was already verified; the Central token and signing key come from the owner's existing `.env` and went to the environment through `gh secret set`, unseen by the agent.
+- The agent created `meshlink-swift` (LICENSE only), its `protect-branches` and `protect-tags` rulesets and the `release` environment with the owner's approval; the owner created the App `meshlink-release` (contents and workflows write, actions read) on `meshlink-swift` only.
+- Recorded in `docs/reference/release-infrastructure.md` and ADR 0019 v5.
+- Follow-up for 60b: `verify_release.py` fetches the key from `keys.openpgp.org`, where it is not published.
