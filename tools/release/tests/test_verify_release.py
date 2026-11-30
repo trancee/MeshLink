@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from urllib.parse import urlsplit
 
 MODULE = Path(__file__).resolve().parents[1] / "verify_release.py"
 spec = importlib.util.spec_from_file_location("verify_release", MODULE)
@@ -68,7 +69,7 @@ class ParserTest(unittest.TestCase):
 
         def fetch(url):
             asked.append(url)
-            return b"KEY" if "keyserver.ubuntu.com" in url else None
+            return b"KEY" if urlsplit(url).hostname == "keyserver.ubuntu.com" else None
 
         key = verify.public_key(FPR, fetch)
 
@@ -80,7 +81,7 @@ class ParserTest(unittest.TestCase):
 
         def fetch(url):
             asked.append(url)
-            return b"KEY" if "keys.openpgp.org" in url else None
+            return b"KEY" if urlsplit(url).hostname == "keys.openpgp.org" else None
 
         self.assertEqual(b"KEY", verify.public_key(FPR, fetch))
         self.assertEqual(f"https://keys.openpgp.org/vks/v1/by-fingerprint/{FPR}", asked[-1])
