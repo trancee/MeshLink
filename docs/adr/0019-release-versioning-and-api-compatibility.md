@@ -1,6 +1,6 @@
 # 0019: Release, versioning and API compatibility
 
-Status: accepted (2026-11-08; ticket "What is the release, versioning and API-compatibility process?"). Version: 4 (amended 2026-11-13, toolchain decision; 2026-11-13, errata; 2026-11-29, release workflow).
+Status: accepted (2026-11-08; ticket "What is the release, versioning and API-compatibility process?"). Version: 5 (amended 2026-11-13, toolchain decision; 2026-11-13, errata; 2026-11-29, release workflow; 2026-11-30, release infrastructure).
 
 ## Context
 
@@ -114,3 +114,8 @@ None: greenfield. The first release creates `CHANGELOG.md`, `docs/reference/comp
 - **Swift API baseline (decision 4):** `meshlink-swift` CI rebuilds the previous release tag in a worktree and dumps it, rather than storing a dump: workflow artifacts expire. `swift-api-digester -diagnose-sdk` exits 0 even when it reports a breaking change, so CI fails on any reported line unless the version bump allows the break (MAJOR, or MINOR while the major version is 0).
 - **Smoke (decision 7, step 7):** the smoke job waits up to 120 min for the artifacts to appear on Central, then runs `tools/release/verify_release.py`.
 - **App permissions (decision 8):** pushing `.github/workflows/ci.yml` to `meshlink-swift` needs the App's workflows write access, and waiting for its CI needs actions read, besides contents write. Ticket 58 sets them.
+
+2026-11-30, release infrastructure (ticket 58; owner decisions 2026-11-30; [Release infrastructure](../reference/release-infrastructure.md)):
+
+- **Signing key (decision 8):** releases reuse the owner's existing Ed25519 key `596A24955720DDF556C233F8C9E0F0E1681C9AF1`, which also signs the MeshLink-crypto releases. It has no expiry, unlike ticket 58's original criterion; a consumer pins one long-lived fingerprint. It is on `keyserver.ubuntu.com`, not on `keys.openpgp.org`.
+- **App permissions (decision 8):** the App `meshlink-release` has contents and workflows write, actions read and metadata read, installed on `meshlink-swift` only, as the 2026-11-29 amendment requires.

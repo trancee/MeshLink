@@ -34,6 +34,7 @@ MeshLink is being built toward its first release, 0.1.0. This page lists the doc
 | Swift overlay: the `MeshNode` protocol, its Swift value types and the `MeshLinkTesting` fake | [`swift/`](../swift/) ([ADR 0007](adr/0007-public-api-shape.md) amendment of 2026-11-28) |
 | Kotlin API of the latest release | `https://trancee.github.io/MeshLink/api/`, from the first release on; locally `./gradlew dokkaGeneratePublicationHtml` writes it to `build/dokka/html/` |
 | Which protocol versions each release speaks, and its artifacts | [Compatibility](reference/compatibility.md) |
+| Release environment, secret names, signing key and the `meshlink-swift` App | [Release infrastructure](reference/release-infrastructure.md) |
 | Dependencies and tools, with their rationale | [Dependency register](reference/dependencies.md) |
 | Terms such as node, peer and security profile | [Glossary](../GLOSSARY.md) |
 | Engineering rules | [Constitution](../CONSTITUTION.md) and [Kotlin guidance](../KOTLIN.md) |

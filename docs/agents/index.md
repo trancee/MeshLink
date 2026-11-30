@@ -102,6 +102,7 @@ Every document with its type, its authority and its status. When two documents d
 | [`docs/reference/diagnostics.md`](../reference/diagnostics.md) | Diagnostics | reference | 5 | generated |
 | [`docs/reference/observer-exposure.md`](../reference/observer-exposure.md) | What each observer learns | reference | 6 | current |
 | [`docs/reference/presets.md`](../reference/presets.md) | Presets | reference | 5 | generated |
+| [`docs/reference/release-infrastructure.md`](../reference/release-infrastructure.md) | Release infrastructure | reference | 6 | current |
 | [`docs/reference/security-profile-guarantees.md`](../reference/security-profile-guarantees.md) | Security profile guarantees | reference | 6 | current |
 | [`docs/research/2026-10-31-crypto-options.md`](../research/2026-10-31-crypto-options.md) | Research: crypto options per security profile | research | none | current |
 | [`docs/research/2026-10-31-kmp-toolchain-2026.md`](../research/2026-10-31-kmp-toolchain-2026.md) | KMP toolchain, 2026-10-31 | research | none | current |

@@ -19,6 +19,8 @@ With the `release` environment, its secrets, the App and `trancee/meshlink-swift
 
 - [ ] `verify_release.py` reads the PGP fingerprint from `docs/reference/release-infrastructure.md`; its unit tests cover the recorded format.
 - [ ] The workflow's secret and variable names match those ticket 58 recorded.
+- [ ] `verify_release.py` fetches the release key from a keyserver that has it: `keyserver.ubuntu.com` (ticket 58), not only `keys.openpgp.org`; unit tests cover the lookup URL.
+- [ ] The signed publish proves that the `SIGNING_KEY` secret signs with the recorded fingerprint before anything is uploaded.
 - [ ] **Owner approval:** the initial `meshlink-swift` content (rendered from `swift/`, including its CI workflow) is pushed once, and its CI passes on the simulator and stores the first digester baseline.
 - [ ] **Owner approval:** a dry run on `main` after merge passes.
 - [ ] No tag is pushed in this ticket.

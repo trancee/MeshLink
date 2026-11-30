@@ -1,6 +1,6 @@
 # Write the release workflow and prove its dry run
 
-Status: in-progress
+Status: done
 Type: AFK
 Blocked by: 57
 
