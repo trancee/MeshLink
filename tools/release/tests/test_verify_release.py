@@ -9,6 +9,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
+from urllib.parse import urlsplit
 
 MODULE = Path(__file__).resolve().parents[1] / "verify_release.py"
 spec = importlib.util.spec_from_file_location("verify_release", MODULE)
@@ -57,6 +58,36 @@ class ParserTest(unittest.TestCase):
 
     def test_aTableWithoutAFingerprintRowNamesNone(self):
         self.assertIsNone(verify.documented_fingerprint("| PGP signing key fingerprint | to be created |\n"))
+
+    def test_theCommittedReleaseInfrastructureNamesTheFingerprint(self):
+        text = (MODULE.parents[2] / "docs/reference/release-infrastructure.md").read_text()
+
+        self.assertRegex(verify.documented_fingerprint(text) or "", r"^[0-9A-F]{40}$")
+
+    def test_thePublicKeyComesFromTheFirstKeyserverThatHasIt(self):
+        asked = []
+
+        def fetch(url):
+            asked.append(url)
+            return b"KEY" if urlsplit(url).hostname == "keyserver.ubuntu.com" else None
+
+        key = verify.public_key(FPR, fetch)
+
+        self.assertEqual(b"KEY", key)
+        self.assertEqual([f"https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x{FPR}"], asked)
+
+    def test_keysOpenpgpOrgIsTheFallback(self):
+        asked = []
+
+        def fetch(url):
+            asked.append(url)
+            return b"KEY" if urlsplit(url).hostname == "keys.openpgp.org" else None
+
+        self.assertEqual(b"KEY", verify.public_key(FPR, fetch))
+        self.assertEqual(f"https://keys.openpgp.org/vks/v1/by-fingerprint/{FPR}", asked[-1])
+
+    def test_noKeyserverHavingTheKeyGivesNone(self):
+        self.assertIsNone(verify.public_key(FPR, lambda url: None))
 
     def test_theSwiftBinaryTargetGivesUrlAndChecksum(self):
         text = (
