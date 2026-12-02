@@ -250,6 +250,8 @@ internal class Router(
         val targets = relayed?.let { targets(peer, frame, bytes.size, now) }
         if (relayed == null || targets == null) return
         seen.put(sighting, now + SEEN_WINDOW_MILLIS)
+        // Over the link's budget: remembered, but not forwarded or held (spec "Relay rate limits").
+        if (targets === LIMITED) return
         val kind = if (frame.type == MessageFrame.TYPE) Parcel.Kind.MESSAGE else Parcel.Kind.OTHER
         targets.forEach { lanes.put(it, Parcel(frame.header.messageId, relayed = true, { relayed }, kind = kind) {}) }
         if (frame.type !in UNICAST_TYPES) diagnose(DiagnosticEvent.UnknownRoutedFrameRelayed(frame.type))
@@ -257,7 +259,7 @@ internal class Router(
     }
 
     // The links a relayed frame from [peer] goes on: its active route, else every other link for a
-    // small frame; null drops it. A secured node's lookup reply goes on a route only, and only the
+    // small frame, or LIMITED over the link's budget; null drops it. A secured node's lookup reply goes on a route only, and only the
     // first per salt.
     private fun targets(
         peer: NodeId,
@@ -278,7 +280,7 @@ internal class Router(
             }
 
             size <= Reassembly.FRAME_SMALL_MAX -> {
-                (lanes.peers - peer).takeIf { limits.admits(peer, Frame.Unicast, null) }
+                if (limits.admits(peer, Frame.Unicast, null)) lanes.peers - peer else LIMITED
             }
 
             else -> {
@@ -391,6 +393,9 @@ internal class Router(
 
         /** `unicast-seen-window`: how long a `(message_id, attempt)` pair is remembered (D-61). */
         const val SEEN_WINDOW_MILLIS: Long = 30_000
+
+        // The targets of a flooded unicast over its link's budget: compared by identity.
+        private val LIMITED = emptyList<NodeId>().toMutableList()
 
         // Flood frames have types 0x80 to 0xBF (spec "Routing").
         private const val FLOOD_MASK = 0xc0
