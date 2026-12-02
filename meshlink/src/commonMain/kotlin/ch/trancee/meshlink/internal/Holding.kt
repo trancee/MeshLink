@@ -112,8 +112,9 @@ internal class Holding(
 
 /**
  * The eviction order of spec "Holding" (ADR 0014 decision 5) over the frames [held]: a link over its
- * share gives up its own frames closest to expiry; a full hold then gives up the link furthest over its
- * fair share, else the frame closest to expiry. A frame never evicts one that outlives it.
+ * share gives up its own frames closest to expiry; a full hold then gives up a frame of the link furthest
+ * over its fair share, else the frame closest to expiry. Only a frame from its own link or the frame
+ * closest to expiry must not outlive the frame that evicts it.
  */
 private class Eviction(
     private val held: Collection<HeldFrame>,
