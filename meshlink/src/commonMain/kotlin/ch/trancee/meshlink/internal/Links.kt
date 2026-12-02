@@ -833,9 +833,8 @@ internal class Links(
 
         /**
          * Writes control [frame] as one record, or as `FRAGMENT`s of a new stream if it is longer
-         * than a record body. Only `PostQuantum` handshake messages are, and they travel in
-         * cleartext (message 3 is written before the link is secured), so a fragment carries the
-         * whole cleartext body.
+         * than a record's frame: `PostQuantum` handshake messages in cleartext, and a long
+         * `CATCH_UP` once secured, whose sealed records also carry the AEAD tag.
          */
         suspend fun send(frame: LinkFrame) {
             val bytes = frame.encode()
@@ -844,10 +843,11 @@ internal class Links(
                 // Nothing follows a CLOSE, not even a reply to a frame read while draining, and a
                 // CLOSE never follows a record cut short.
                 if (closing && (frame !is LinkFrame.Close || credits.torn)) return@withLock
-                if (bytes.size <= LinkRecord.BODY_MAX) {
+                val plainMax = plainMax()
+                if (bytes.size <= plainMax) {
                     bearer.write(seal(bytes), credited)
                 } else {
-                    val dataMax = LinkRecord.BODY_MAX - LinkFrame.Fragment.HEADER
+                    val dataMax = plainMax - LinkFrame.Fragment.HEADER
                     LinkFrame.Fragment.split(stream(), bytes, dataMax).forEach {
                         bearer.write(seal(it.encode()), credited)
                     }
@@ -874,6 +874,9 @@ internal class Links(
                 if (wait > 0) delay(wait) else withContext(NonCancellable) { send(LinkFrame.Rekey) }
             }
         }
+
+        /** The longest frame one record carries: a sealed record body also carries the AEAD tag. */
+        private fun plainMax(): Int = LinkRecord.BODY_MAX - if (cipher == null) 0 else LinkCipher.TAG_LENGTH
 
         /** The next stream id; ids are taken in turn, so open streams' ids stay unique. */
         private fun stream(): Int {
@@ -912,11 +915,10 @@ internal class Links(
          * One record if the frame fits, else `FRAGMENT`s of a new stream. Only the link's message
          * pump calls it, so one stream at a time is in flight and stream ids taken in turn are
          * unique among open streams. Each record takes [writing] apart, so a `CLOSE` can pass.
-         * A sealed record body also carries the AEAD tag, so its frame is that much shorter.
          */
         private suspend fun write(letter: Letter): Settled {
             val frame = letter.frame
-            val plainMax = LinkRecord.BODY_MAX - if (cipher == null) 0 else LinkCipher.TAG_LENGTH
+            val plainMax = plainMax()
             if (frame.size <= plainMax) return record(frame)
             val id = stream()
             val stream = Outgoing(id)
