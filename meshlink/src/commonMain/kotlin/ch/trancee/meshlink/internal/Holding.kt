@@ -207,11 +207,11 @@ internal class HeldFrame(
                 else -> Parcel.Kind.OTHER
             }
 
-    /** The frame to send to [peer], who asked for it with `GRAFT`. */
-    fun takenBy(peer: NodeId): Parcel {
-        sentTo += peer
-        return parcel()
-    }
+    /**
+     * The frame to send to [peer], who asked for it with `GRAFT`, or null if it came from [peer] or
+     * already went to it: each held frame goes at most once on a link, never back (spec "Holding").
+     */
+    fun takenBy(peer: NodeId): Parcel? = parcel().takeIf { peer != from && sentTo.add(peer) }
 }
 
 private const val MILLIS_PER_SECOND = 1_000L

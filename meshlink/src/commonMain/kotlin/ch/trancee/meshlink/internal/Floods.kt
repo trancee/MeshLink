@@ -90,9 +90,11 @@ internal class Floods(
             }
 
             is LinkFrame.Graft -> {
-                // A GRAFT the tree could not answer gets the frame from the hold, if it is there.
-                if (!tree.grafted(peer, frame.messageId)) {
-                    holding.copy(frame.messageId, nowMillis)?.let { lanes.put(peer, it.takenBy(peer)) }
+                // A claim for a held unicast leaves the broadcast tree alone; a GRAFT the tree could
+                // not answer gets the frame from the hold, if it is there.
+                val held = holding.copy(frame.messageId, nowMillis)
+                if (held?.destinationTag != null || !tree.grafted(peer, frame.messageId)) {
+                    held?.takenBy(peer)?.let { lanes.put(peer, it) }
                 }
             }
 
