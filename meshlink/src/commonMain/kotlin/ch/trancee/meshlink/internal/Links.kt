@@ -851,7 +851,6 @@ internal class Links(
                 // Nothing follows a CLOSE, not even a reply to a frame read while draining, and a
                 // CLOSE never follows a record cut short.
                 if (closing && (frame !is LinkFrame.Close || credits.torn)) return@withLock
-                val plainMax = plainMax()
                 if (bytes.size <= plainMax) {
                     bearer.write(seal(bytes), credited)
                 } else {
@@ -884,7 +883,8 @@ internal class Links(
         }
 
         /** The longest frame one record carries: a sealed record body also carries the AEAD tag. */
-        private fun plainMax(): Int = LinkRecord.BODY_MAX - if (cipher == null) 0 else LinkCipher.TAG_LENGTH
+        private val plainMax: Int
+            get() = LinkRecord.BODY_MAX - if (cipher == null) 0 else LinkCipher.TAG_LENGTH
 
         /** The next stream id; ids are taken in turn, so open streams' ids stay unique. */
         private fun stream(): Int {
@@ -926,7 +926,6 @@ internal class Links(
          */
         private suspend fun write(letter: Letter): Settled {
             val frame = letter.frame
-            val plainMax = plainMax()
             if (frame.size <= plainMax) return record(frame)
             val id = stream()
             val stream = Outgoing(id)

@@ -251,16 +251,19 @@ internal class Router(
         if (relayed == null || targets == null) return
         seen.put(sighting, now + SEEN_WINDOW_MILLIS)
         // Over the link's budget: remembered, but not forwarded or held (spec "Relay rate limits").
-        if (targets === LIMITED) return
-        val kind = if (frame.type == MessageFrame.TYPE) Parcel.Kind.MESSAGE else Parcel.Kind.OTHER
-        targets.forEach { lanes.put(it, Parcel(frame.header.messageId, relayed = true, { relayed }, kind = kind) {}) }
-        if (frame.type !in UNICAST_TYPES) diagnose(DiagnosticEvent.UnknownRoutedFrameRelayed(frame.type))
-        handOver.relayed(peer, frame, relayed)
+        if (targets !== LIMITED) {
+            val kind = if (frame.type == MessageFrame.TYPE) Parcel.Kind.MESSAGE else Parcel.Kind.OTHER
+            targets.forEach { target ->
+                lanes.put(target, Parcel(frame.header.messageId, relayed = true, { relayed }, kind = kind) {})
+            }
+            if (frame.type !in UNICAST_TYPES) diagnose(DiagnosticEvent.UnknownRoutedFrameRelayed(frame.type))
+            handOver.relayed(peer, frame, relayed)
+        }
     }
 
     // The links a relayed frame from [peer] goes on: its active route, else every other link for a
-    // small frame, or LIMITED over the link's budget; null drops it. A secured node's lookup reply goes on a route only, and only the
-    // first per salt.
+    // small frame, or LIMITED over the link's budget; null drops it. A secured node's lookup reply
+    // goes on a route only, and only the first per salt.
     private fun targets(
         peer: NodeId,
         frame: UnicastFrame,
