@@ -58,9 +58,7 @@ internal fun StepsBuilder.versionSteps() {
         scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
     }
 
-    then("Alice closes the link with UNSUPPORTED_VERSION and reports that the peer offered version {int}") {
-        version: Int,
-        ->
+    then("Alice closes the link with UNSUPPORTED_VERSION and reports that the peer offered version {int}") { version: Int ->
         assertEquals(listOf(CloseReason.UNSUPPORTED_VERSION), closes(alice.radio.ends.single()))
         assertEquals(listOf(version), seen.map { (it as DiagnosticEvent.ProtocolVersionRejected).theirVersion })
     }

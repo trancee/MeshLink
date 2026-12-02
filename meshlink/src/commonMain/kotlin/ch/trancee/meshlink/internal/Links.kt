@@ -678,8 +678,12 @@ internal class Links(
                 step.reply?.let { conn.send(it) }
                 conn.secured(LinkCipher(step.transport, clock))
                 val peer = step.peer ?: return conn.close(CloseReason.HANDSHAKE_FAILED)
+                // The first encrypted frame (spec "RESOLVING_KEY_UPDATE"): started here, it takes the
+                // fair write lock before open's frames; it may wait there for credit this loop reads.
+                keys?.next?.let { next ->
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) { conn.send(LinkFrame.ResolvingKeyUpdate(next)) }
+                }
                 open(conn, peer)
-                keys?.next?.let { post(conn, LinkFrame.ResolvingKeyUpdate(it)) }
             }
 
             HandshakeStep.Failed -> {
