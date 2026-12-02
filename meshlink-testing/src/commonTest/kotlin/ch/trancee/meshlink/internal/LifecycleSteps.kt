@@ -38,6 +38,7 @@ internal val acceptanceSteps =
         securedMessagingSteps()
         securedLinkSteps()
         securedCatchUpSteps()
+        versionSteps()
         referenceScenarioSteps()
     }
 

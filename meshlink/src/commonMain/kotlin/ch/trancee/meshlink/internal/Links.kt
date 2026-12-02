@@ -686,6 +686,10 @@ internal class Links(
                 conn.close(CloseReason.HANDSHAKE_FAILED)
             }
 
+            HandshakeStep.Unsupported -> {
+                conn.close(CloseReason.UNSUPPORTED_VERSION)
+            }
+
             HandshakeStep.Dropped -> {
                 conn.close(null)
             }
