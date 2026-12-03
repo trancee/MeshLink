@@ -147,6 +147,26 @@ class DiagnosticsHubTest {
         }
 
     @Test
+    fun aNewCodeAndReferenceOverTheWindowCapIsDeliveredAtOnceWithoutCoalescing() =
+        runTest {
+            // Arrange
+            val hub = DiagnosticsHub(backgroundScope, debug = false, crypto = SodiumCryptoProvider)
+            val events = collect(hub)
+            repeat(WINDOWS) { hub.report(ConnectFailed(LinkReference(it + 1), ConnectFailed.Reason.Transient, 1)) }
+
+            // Act
+            hub.report(ConnectFailed(LinkReference(1), ConnectFailed.Reason.Transient, 2))
+            repeat(2) { hub.report(ConnectFailed(LinkReference(WINDOWS + 1), ConnectFailed.Reason.Transient, it + 1)) }
+            val withinWindow = events.drop(WINDOWS).map(::label)
+            advanceTimeBy(WINDOW_MS + 1)
+
+            // Assert
+            val over = "ML3003 link-${WINDOWS + 1}"
+            assertEquals(listOf(over, over), withinWindow)
+            assertEquals(listOf(over, over, "ML3003 link-1"), events.drop(WINDOWS).map(::label))
+        }
+
+    @Test
     fun closeCompletesCurrentAndLaterCollectors() =
         runTest {
             // Arrange
@@ -267,5 +287,8 @@ class DiagnosticsHubTest {
         const val BUFFER = 256
         const val SENT = 300
         const val HISTORY = 500
+
+        /** Coalescing windows open at once. */
+        const val WINDOWS = 256
     }
 }

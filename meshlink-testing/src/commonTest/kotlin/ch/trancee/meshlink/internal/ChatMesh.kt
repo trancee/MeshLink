@@ -27,7 +27,10 @@ internal class ChatMesh(
     count: Int,
     seed: Long = SEED,
 ) {
-    val air = VirtualAir(scope.backgroundScope, TestClock(scope.testScheduler), SeededRandom(seed))
+    val air =
+        VirtualAir(scope.backgroundScope, TestClock(scope.testScheduler), SeededRandom(seed)).apply {
+            identities = SeededRandom(seed)
+        }
     val platforms = List(count) { air.platform(StandardTestDispatcher(scope.testScheduler)) }
     private val crypto = List(count) { OpenedFrames(SeededCrypto(seed + it)) }
     private val config = meshLinkConfig(Preset.OfflineChat, profile) { meshId = MESH }.build()

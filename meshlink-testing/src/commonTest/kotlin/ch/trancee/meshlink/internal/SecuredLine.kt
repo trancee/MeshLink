@@ -82,13 +82,14 @@ internal class SecuredLine(
         scope = TestScope(currentCoroutineContext()[ContinuationInterceptor] as TestDispatcher)
         scopeInitialized = true
         air = VirtualAir(scope.backgroundScope, TestClock(scope.testScheduler), SeededRandom(seed))
+        air.identities = SeededRandom(seed)
         this.profile = profile
         repeat(length) { index ->
             val dispatcher = StandardTestDispatcher(scope.testScheduler)
             val platform =
                 offsetMillis[index]?.let { offset ->
                     val clock = TestClock(scope.testScheduler, TestClock.WALL_CLOCK_START_MILLIS + offset)
-                    VirtualPlatform(air.radio(), clock, SeededRandom(seed + index), dispatcher)
+                    VirtualPlatform(air.radio(), clock, SeededRandom(seed + index), air.identities, dispatcher)
                 } ?: air.platform(dispatcher)
             air.move(platform.radio, index * SPACING, 0.0)
             platforms += platform

@@ -237,8 +237,8 @@ One line per public declaration of each published module, from its committed kli
 | var | `final var ch.trancee.meshlink/PresetSettings.routedUnicast: kotlin/Boolean` |
 | class | `sealed class ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.code: kotlin/String` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.count: kotlin/Int` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.severity: ch.trancee.meshlink/DiagnosticEvent.Severity` |
-| var | `final var ch.trancee.meshlink/DiagnosticEvent.count: kotlin/Int` |
 | enum class | `final enum class Severity : kotlin/Enum<ch.trancee.meshlink/DiagnosticEvent.Severity>` |
 | enum entry | `enum entry ch.trancee.meshlink/DiagnosticEvent.Severity.Debug` |
 | enum entry | `enum entry ch.trancee.meshlink/DiagnosticEvent.Severity.Error` |

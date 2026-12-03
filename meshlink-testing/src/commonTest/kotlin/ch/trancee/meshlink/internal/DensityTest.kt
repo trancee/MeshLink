@@ -55,8 +55,6 @@ class DensityTest {
                 assertEquals(expectedOffMillis, observed.offMillis, "${stage.nodes} nodes: scan off time")
                 assertTrue(observed.settledPeers.max() <= stage.links, "${stage.nodes} nodes: over the budget")
             }
-            val low = STAGES.zip(seen).filter { (stage, _) -> stage.links == LOW_LINKS }
-            assertTrue(low.any { (_, observed) -> LOW_LINKS in observed.settledPeers }, "the low budget is never used")
             val refusals = caps.flatten().filterIsInstance<DiagnosticEvent.LinkCapReached>()
             val budgets = STAGES.map { it.links }.toSet()
             assertEquals(budgets, refusals.map { it.cap }.toSet(), "the budgets refusals report")
@@ -82,6 +80,30 @@ class DensityTest {
             assertEquals(low, settled, "a full mesh of six under the low budget")
             assertEquals(List(CLUSTER) { MEDIUM_OFF_MILLIS }, platforms.map { lastGap(it) })
             assertTrue(platforms.all { freed(it) > 0 }, "a node that never freed a link")
+        }
+
+    @Test
+    fun aNodeOfAFullMeshUnderTheLowBudgetAcceptsANewcomerAsItsSixthLink() =
+        runTest {
+            // Arrange
+            val air = air()
+            val nodes = List(CLUSTER) { node(air.platform(StandardTestDispatcher(testScheduler))) }
+            nodes.forEach { it.start() }
+            advanceTimeBy(SETTLE_MILLIS)
+            val settled = nodes.map { it.peers.value.size }
+
+            // Act
+            val newcomer = node(air.platform(StandardTestDispatcher(testScheduler))).also { it.start() }
+            val mostPeers = mutableListOf<Int>()
+            while (newcomer.peers.value.isEmpty() && mostPeers.size < NEWCOMER_SECONDS) {
+                advanceTimeBy(MILLIS_PER_SECOND)
+                mostPeers += nodes.maxOf { it.peers.value.size }
+            }
+
+            // Assert
+            assertEquals(List(CLUSTER) { CLUSTER - 1 }, settled, "a full mesh of six under the low budget")
+            assertTrue(newcomer.peers.value.isNotEmpty(), "the newcomer never linked")
+            assertEquals(LOW_LINKS, mostPeers.last(), "the peers of the node the newcomer linked to")
         }
 
     @Test
@@ -132,6 +154,9 @@ class DensityTest {
         const val HEARD = 25
         const val SETTLE_MILLIS = 120_000L
         const val SWITCH_MILLIS = 120_000L
+
+        /** How long a newcomer may take to link: a few of its scan cycles. */
+        const val NEWCOMER_SECONDS = 60
 
         /** Past each node's first re-advertisement, its next one 300 s later. */
         const val ROTATED_MILLIS = 40_000L

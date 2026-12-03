@@ -1,5 +1,6 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.crypto.sodium.SodiumCryptoProvider
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -8,6 +9,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeoutOrNull
@@ -16,6 +18,7 @@ import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -473,6 +476,26 @@ class VirtualAirTest {
             val order = { log: List<String> -> log.map { it.substringAfter(' ') } }
 
             assertNotEquals(order(hubScenario(seed = 1)), order(hubScenario(seed = 2)))
+        }
+
+    @Test
+    fun theSameSeedGivesItsPlatformsTheSameDistinctIdentities() =
+        runTest {
+            // Arrange
+            val identities = {
+                val air = VirtualAir(backgroundScope, TestClock(testScheduler), SeededRandom(1))
+                List(2) { air.platform(StandardTestDispatcher(testScheduler)) }.map { platform ->
+                    assertNotNull(platform.identityStore.loadOrCreate(SodiumCryptoProvider)).publicKey.toList()
+                }
+            }
+
+            // Act
+            val first = identities()
+            val second = identities()
+
+            // Assert
+            assertEquals(first, second)
+            assertNotEquals(first[0], first[1])
         }
 
     // Two centrals each write three 1-byte chunks to one hub at the same instant; the hub logs

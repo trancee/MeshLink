@@ -1,6 +1,6 @@
 # 0020: Diagnostics catalog
 
-Status: accepted (2026-11-08; ticket "What is the diagnostics code catalog?"). Version: 8 (amended 2026-11-26, ticket 54a; 2026-11-26, ticket 54b; 2026-11-26, ticket 54c; 2026-11-27, ticket 54d; 2026-11-27, ticket 54e; 2026-11-26, ticket 54f; 2026-11-27, ticket 78).
+Status: accepted (2026-11-08; ticket "What is the diagnostics code catalog?"). Version: 9 (amended 2026-11-26, ticket 54a; 2026-11-26, ticket 54b; 2026-11-26, ticket 54c; 2026-11-27, ticket 54d; 2026-11-27, ticket 54e; 2026-11-26, ticket 54f; 2026-11-27, ticket 78; 2026-12-03, ticket 99).
 
 ## Context
 
@@ -61,7 +61,7 @@ Status: accepted (2026-11-08; ticket "What is the diagnostics code catalog?"). V
    - **Never in an event:** keys, payloads, routing or conversation tags, advertisement identifiers, lookup salts or certificates.
    - **Allowed:** message IDs the app already holds, and platform status numbers such as GATT 133.
 4. **Flood control.**
-   - A repeat of the same code and reference within 10 s is coalesced into one event with a count (amended 2026-11-26).
+   - A repeat of the same code and reference within 10 s is coalesced into one event with a count (amended 2026-11-26); at most 256 windows are open at once (amended 2026-12-03).
    - Each collector's buffer holds 256 events and drops the oldest first, then emits `ML7001` (amended 2026-11-26).
 5. **Snapshot.** `diagnostics.snapshot()` returns the current redacted state (amended 2026-11-27):
    - configuration, profile and density class;
@@ -213,6 +213,12 @@ Status: accepted (2026-11-08; ticket "What is the diagnostics code catalog?"). V
 
 - **Decision:** a new Debug code, `ML5005` `RelayRateLimited(peer, frame)`, for each flood frame a relay doesn't forward because the peer's link is over its budget (spec "Relay rate limits", D-63). It is coalesced per `PeerReference`, and its symptom is "messages not delivered".
 - **Status:** the catalog table is updated to match.
+
+2026-12-03, diagnostics bounds (ticket 99; user decisions on the ticket's three questions):
+
+- **`count` is read-only:** `DiagnosticEvent.count` is a `val`. The hub sets the event's internal count once, before it delivers the event, so an event a subscriber received never changes afterwards.
+- **At most 256 coalescing windows are open at once:** an event for a new code and reference beyond them is delivered at once and not coalesced, so a burst of distinct references can't grow memory without bound. Repeats of a code and reference whose window is open still coalesce.
+- **History stays a copy of the last 500 events:** common code has no lock, and the hub updates its state by compare-and-set, so a copy bounded at 500 entries is kept rather than a mutable ring.
 
 ## Alternatives
 

@@ -110,7 +110,7 @@ class DirectMessageTest {
         runTest {
             // Arrange
             val (nodes) = linkedPair()
-            val (elsewhere) = linkedPair()
+            val (elsewhere) = linkedPair(seed = 2)
             val stranger =
                 elsewhere[0]
                     .peers.value
@@ -414,9 +414,10 @@ class DirectMessageTest {
         }
 
     private suspend fun TestScope.linkedPair(
+        seed: Long = 1,
         configure: MeshLinkConfigBuilder.() -> Unit = {},
     ): Pair<List<MeshLink>, List<VirtualPlatform>> {
-        val air = air()
+        val air = air(seed)
         val platforms = List(2) { air.platform(StandardTestDispatcher(testScheduler)) }
         val nodes = platforms.map { node(it, configure) }
         nodes.forEach { it.start() }
