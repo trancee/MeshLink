@@ -12,6 +12,8 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 
 class LinkCipherTest {
@@ -45,14 +47,29 @@ class LinkCipherTest {
         return bodies
     }
 
+    private fun LinkCipher.sealed(frame: ByteArray): ByteArray = assertNotNull(seal(frame))
+
     private fun LinkCipher.frames(records: ByteArray): List<ByteArray> {
         val opened = bodies(records).map { open(it) }
         return opened.map { assertIs<Opened.Frame>(it).bytes }
     }
 
     @Test
+    fun aDestroyedCipherSealsAndOpensNothing() {
+        val initiator = initiator()
+        val responder = responder()
+        val record = bodies(initiator.sealed(frame)).single()
+
+        initiator.destroy()
+        responder.destroy()
+
+        assertNull(initiator.seal(frame))
+        assertSame(Opened.Failed, responder.open(record))
+    }
+
+    @Test
     fun sealingAddsTagLengthBytesToTheBody() {
-        val body = bodies(initiator().seal(frame)).single()
+        val body = bodies(initiator().sealed(frame)).single()
 
         assertEquals(frame.size + LinkCipher.TAG_LENGTH, body.size)
     }
@@ -63,8 +80,8 @@ class LinkCipherTest {
         val (initiator, responder) = initiator() to responder()
 
         // Act
-        val records = initiator.seal(frame) + initiator.seal(rekey) + initiator.seal(frame)
-        val reply = responder.seal(frame)
+        val records = initiator.sealed(frame) + initiator.sealed(rekey) + initiator.sealed(frame)
+        val reply = responder.sealed(frame)
 
         // Assert
         assertEquals(listOf(frame, rekey, frame).map { it.toList() }, responder.frames(records).map { it.toList() })
@@ -90,16 +107,16 @@ class LinkCipherTest {
     fun aSendingKeySealsAtMostRekeyRecordsTheLastOfThemARekey() {
         // Arrange
         val (initiator, responder) = initiator() to responder()
-        repeat(LinkCipher.REKEY_RECORDS - 1) { responder.frames(initiator.seal(frame)) }
+        repeat(LinkCipher.REKEY_RECORDS - 1) { responder.frames(initiator.sealed(frame)) }
 
         // Act
-        val records = initiator.seal(frame)
+        val records = initiator.sealed(frame)
 
         // Assert
         val frames = responder.frames(records)
         assertEquals(listOf(rekey.toList(), frame.toList()), frames.map { it.toList() })
-        repeat(LinkCipher.REKEY_RECORDS - 2) { assertEquals(1, bodies(initiator.seal(frame)).size) }
-        assertEquals(2, bodies(initiator.seal(frame)).size)
+        repeat(LinkCipher.REKEY_RECORDS - 2) { assertEquals(1, bodies(initiator.sealed(frame)).size) }
+        assertEquals(2, bodies(initiator.sealed(frame)).size)
     }
 
     @Test
@@ -111,9 +128,9 @@ class LinkCipherTest {
 
         // Act
         val before = initiator.rekeyDueMillis
-        initiator.seal(frame)
+        initiator.sealed(frame)
         val unchanged = initiator.rekeyDueMillis
-        initiator.seal(rekey)
+        initiator.sealed(rekey)
 
         // Assert
         assertEquals(opened + LinkCipher.REKEY_INTERVAL_MILLIS, before)

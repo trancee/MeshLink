@@ -9,12 +9,14 @@ import ch.trancee.meshlink.NodeId
  * sealed or opened, when a message sealed with it lapses, or when it loses a crossing: of two sessions
  * with one peer, the one whose initiator has the lower NodeId stays, or the later one if both have the
  * same initiator. An ended session seals nothing more but opens the peer's frames until each message
- * it sealed is answered or expires.
+ * it sealed is answered or expires. Each session it drops goes to [removed], which wipes its keys once
+ * nothing else holds it (ADR 0023).
  *
  * Runs on the node's serial dispatcher.
  */
 internal class Sessions(
     private val capacity: Int = CAPACITY,
+    private val removed: (Conversation) -> Unit = {},
 ) {
     // Least recently used first.
     private val records = mutableListOf<Record>()
@@ -24,14 +26,14 @@ internal class Sessions(
         conversation: Conversation,
         nowSeconds: Long,
     ) {
-        if (records.any { it.conversation === conversation }) return
+        if (holds(conversation)) return
         val opened = Record(conversation, nowSeconds)
         records.firstOrNull { !it.ended && it.peer == opened.peer }?.let { current ->
             val earlier = LinkPolicy.compareNodeIds(current.initiator, conversation.initiatorNodeId) < 0
-            end(if (earlier) opened else current)
+            (if (earlier) opened else current).ended = true
         }
         records += opened
-        if (records.size > capacity) records.removeAt(0)
+        if (records.size > capacity) removed(records.removeAt(0).conversation)
     }
 
     /** The session this node seals new frames to [peer] with at Unix second [nowSeconds], if any. */
@@ -62,7 +64,10 @@ internal class Sessions(
 
     /** A receipt answered the messages of [messageIds], in whichever session each was sealed. */
     fun answered(messageIds: List<ByteArray>) {
-        settle { draft -> messageIds.any { it.contentEquals(draft.messageId) } }
+        records.forEach { record ->
+            record.outstanding.removeAll { draft -> messageIds.any { it.contentEquals(draft.messageId) } }
+        }
+        drop { it.ended && it.outstanding.isEmpty() }
     }
 
     /**
@@ -70,12 +75,15 @@ internal class Sessions(
      * peer's late receipt for it until it is [answered] or expires.
      */
     fun lapsed(conversation: Conversation) {
-        records.firstOrNull { it.conversation === conversation }?.let(::end)
+        records.firstOrNull { it.conversation === conversation }?.ended = true
     }
+
+    /** Whether [conversation] is one of the sessions held. */
+    fun holds(conversation: Conversation): Boolean = records.any { it.conversation === conversation }
 
     /** Forgets every session. */
     fun clear() {
-        records.clear()
+        drop { true }
     }
 
     private fun use(record: Record): Conversation {
@@ -84,24 +92,20 @@ internal class Sessions(
         return record.conversation
     }
 
-    private fun end(record: Record) {
-        record.ended = true
-    }
-
-    // Drops the messages that [match], then each ended session with none left.
-    private fun settle(match: (Draft) -> Boolean) {
-        records.forEach { it.outstanding.removeAll(match) }
-        records.removeAll { it.ended && it.outstanding.isEmpty() }
-    }
-
     private fun prune(nowSeconds: Long) {
         records.forEach { record ->
             record.outstanding.removeAll { it.expiry.toLong() + UnsecuredMessaging.CLOCK_SKEW_SECONDS < nowSeconds }
             val conversation = record.conversation
             val worn = maxOf(conversation.sent, conversation.received) >= MAX_FRAMES
-            if (worn || nowSeconds - record.openedSeconds >= MAX_AGE_SECONDS) end(record)
+            if (worn || nowSeconds - record.openedSeconds >= MAX_AGE_SECONDS) record.ended = true
         }
-        records.removeAll { it.ended && it.outstanding.isEmpty() }
+        drop { it.ended && it.outstanding.isEmpty() }
+    }
+
+    private fun drop(match: (Record) -> Boolean) {
+        val dropped = records.filter(match)
+        records -= dropped
+        dropped.forEach { removed(it.conversation) }
     }
 
     private class Record(

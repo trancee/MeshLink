@@ -4,7 +4,8 @@ package ch.trancee.meshlink.internal
  * A secured link's record cipher (spec "Link records" and "Rekey", D-21): it seals each frame as
  * one record with [transport] and opens the peer's records in order. A sending key seals at most
  * [REKEY_RECORDS] records, the last of them a `REKEY`; [open] refuses a peer that sends more than
- * twice as many with one key. Not thread-safe: one writer seals, holding the link's write lock,
+ * twice as many with one key. Once [destroy]ed, its keys are zero and it seals and opens nothing
+ * (ADR 0023). Not thread-safe: one writer seals, holding the link's write lock,
  * and the link's reader opens.
  */
 public class LinkCipher(
@@ -14,28 +15,36 @@ public class LinkCipher(
     private var sent = 0
     private var received = 0
     private var rekeyedMillis = clock.monotonicMillis()
+    private var destroyed = false
 
     /** When the sending key is due its timed rekey, on [Clock.monotonicMillis]. */
     public val rekeyDueMillis: Long get() = rekeyedMillis + REKEY_INTERVAL_MILLIS
 
     /**
      * [frame] as link records: one, or a `REKEY` first when the sending key has only that record
-     * left. Sealing a `REKEY` rekeys the sending direction after it.
+     * left. Sealing a `REKEY` rekeys the sending direction after it. `null` once [destroy]ed.
      */
-    public fun seal(frame: ByteArray): ByteArray =
+    public fun seal(frame: ByteArray): ByteArray? =
         when {
+            destroyed -> null
             frame.contentEquals(REKEY) -> record(frame).also { rekey() }
             sent == REKEY_RECORDS - 1 -> record(REKEY).also { rekey() } + record(frame)
             else -> record(frame)
         }
 
-    /** What record [body] carries. A `REKEY` rekeys the receiving direction after it. */
+    /** What record [body] carries. A `REKEY` rekeys the receiving direction after it. Fails once [destroy]ed. */
     public fun open(body: ByteArray): Opened {
         if (received == 2 * REKEY_RECORDS) return Opened.Overdue
         return when (val plain = transport.decrypt(body)) {
             is NoiseResult.Ok -> Opened.Frame(accepted(plain.value))
             is NoiseResult.Failed -> Opened.Failed
         }
+    }
+
+    /** Zeroes both directions' keys; the link that owned it has closed. */
+    public fun destroy() {
+        destroyed = true
+        transport.destroy()
     }
 
     private fun accepted(frame: ByteArray): ByteArray {

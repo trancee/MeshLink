@@ -43,7 +43,7 @@ import platform.Security.kSecMatchLimit
 import platform.Security.kSecMatchLimitOne
 import platform.Security.kSecReturnData
 import platform.Security.kSecValueData
-import platform.posix.memset
+import platform.posix.memset_s
 
 /**
  * The [Keychain] of this app: one generic-password item, service `ch.trancee.meshlink`, account
@@ -87,7 +87,7 @@ internal class IosKeychain : Keychain {
             try {
                 block(item)
             } finally {
-                memset(CFDataGetMutableBytePtr(data), 0, seed.size.toULong())
+                memset_s(CFDataGetMutableBytePtr(data), seed.size.toULong(), 0, seed.size.toULong())
                 CFRelease(data)
             }
         }

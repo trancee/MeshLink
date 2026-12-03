@@ -21,7 +21,7 @@ internal object SodiumClassical :
     private const val AEAD_NONCE_LENGTH = 12
     private const val AEAD_TAG_LENGTH = 16
 
-    override fun ed25519KeyPair(): Ed25519KeyPair = ed25519KeyPair(SodiumRandom.randomBytes(ED25519_SEED_LENGTH))
+    override fun ed25519KeyPair(): Ed25519KeyPair = withRandomSeed(ED25519_SEED_LENGTH) { ed25519KeyPair(it) }
 
     override fun ed25519KeyPair(seed: ByteArray): Ed25519KeyPair {
         requireLength("Ed25519 seed", seed, ED25519_SEED_LENGTH)
@@ -45,7 +45,7 @@ internal object SodiumClassical :
         return signature.size == ED25519_SIGNATURE_LENGTH && sodiumEd25519Verify(publicKey, message, signature)
     }
 
-    override fun x25519KeyPair(): KeyPair = x25519KeyPair(SodiumRandom.randomBytes(X25519_KEY_LENGTH))
+    override fun x25519KeyPair(): KeyPair = withRandomSeed(X25519_KEY_LENGTH) { x25519KeyPair(it) }
 
     override fun x25519KeyPair(seed: ByteArray): KeyPair {
         requireLength("X25519 secret key", seed, X25519_KEY_LENGTH)

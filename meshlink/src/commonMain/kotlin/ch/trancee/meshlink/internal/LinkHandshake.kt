@@ -55,10 +55,14 @@ internal class LinkHandshake(
         end()
     }
 
-    /** Stops counting this handshake as half-open; the link closed. Idempotent. */
+    /**
+     * Stops counting this handshake as half-open and zeroes an unfinished handshake's keys (ADR 0023); the
+     * link closed or the handshake split. Idempotent.
+     */
     fun end() {
         if (counted) handshakes.finish()
         counted = false
+        noise?.destroy()
     }
 
     private fun respond(frame: LinkFrame.Handshake): HandshakeStep {
@@ -123,9 +127,9 @@ internal class LinkHandshake(
         reply: LinkFrame.Handshake?,
         peer: NodeId?,
     ): HandshakeStep {
-        end()
         // A complete handshake always splits.
         val transport = (noise.split() as NoiseResult.Ok).value
+        end()
         if (peer == null) {
             handshakes.report(HandshakeFailed(link, HandshakeFailed.Reason.Certificate))
         } else {

@@ -658,7 +658,7 @@ internal val linkTransport: Handler =
             assertEquals(frames.size, bodies.size, "$name records")
             frames.zip(bodies).forEachIndexed { index, (frame, body) ->
                 val record = index + 1
-                val written = writer.seal(frame.hex()).hex()
+                val written = assertNotNull(writer.seal(frame.hex())).hex()
                 if (record != rejected) assertEquals(LinkRecord.encode(body).hex(), written, "$name record $record")
                 val opened = reader.open(body)
                 if (name == "initiator" && record == rejected) {

@@ -76,6 +76,19 @@ class EndToEndSessionTest {
     }
 
     @Test
+    fun aDestroyedSessionSealsAndOpensNothing() {
+        val (initiator, responder) = sessions()
+        val frame = assertNotNullFrame(initiator.seal(plaintext(0)))
+
+        initiator.destroy()
+        responder.destroy()
+
+        assertNull(initiator.seal(plaintext(1)))
+        val refused = assertIs<EndToEndSession.Opened.Refused>(responder.open(frame))
+        assertEquals(SessionRefusal.OPEN_FAILED, refused.refusal)
+    }
+
+    @Test
     fun bothSidesSealAndOpenFramesEachWayAtTheirSendCounters() {
         listOf(NoisePattern.IK, NoisePattern.IK_HFS).forEach { pattern ->
             val (initiator, responder) = sessions(pattern)

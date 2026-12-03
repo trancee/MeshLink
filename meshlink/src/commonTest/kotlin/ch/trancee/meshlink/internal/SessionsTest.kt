@@ -4,9 +4,11 @@ import ch.trancee.meshlink.NodeId
 import ch.trancee.meshlink.crypto.sodium.SodiumCryptoProvider
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /** A node's end-to-end session cache (spec "Sessions"). */
 class SessionsTest {
@@ -171,7 +173,8 @@ class SessionsTest {
     @Test
     fun aSessionEndsAtItsMaximumAge() {
         // Arrange
-        val sessions = Sessions()
+        val removed = mutableListOf<Conversation>()
+        val sessions = Sessions(removed = removed::add)
         val session = ends(ALICE, BOB).initiator
         sessions.open(session, NOW)
 
@@ -182,6 +185,7 @@ class SessionsTest {
         // Assert
         assertSame(session, young)
         assertNull(old)
+        assertEquals(listOf(session), removed)
     }
 
     @Test
@@ -207,7 +211,8 @@ class SessionsTest {
     @Test
     fun aLapsedMessageEndsItsSessionWhichKeepsOpeningUntilTheMessageIsAnswered() {
         // Arrange
-        val sessions = Sessions()
+        val removed = mutableListOf<Conversation>()
+        val sessions = Sessions(removed = removed::add)
         val session = ends(ALICE, BOB).initiator
         sessions.open(session, NOW)
         val lapsed = session.sealed()
@@ -217,12 +222,15 @@ class SessionsTest {
         sessions.lapsed(session)
         val current = sessions.current(BOB, NOW)
         val kept = sessions.owner(session.source(epoch), NOW)
+        val removedWhileOutstanding = removed.toList()
         sessions.answered(listOf(lapsed.messageId))
 
         // Assert
         assertNull(current)
         assertSame(session, kept)
         assertNull(sessions.owner(session.source(epoch), NOW))
+        assertEquals(emptyList(), removedWhileOutstanding)
+        assertEquals(listOf(session), removed)
     }
 
     @Test
@@ -248,7 +256,8 @@ class SessionsTest {
     @Test
     fun theLeastRecentlyUsedSessionIsEvictedBeyondTheCacheSize() {
         // Arrange
-        val sessions = Sessions(capacity = 2)
+        val removed = mutableListOf<Conversation>()
+        val sessions = Sessions(capacity = 2, removed = removed::add)
         val (toBob, toCarol, toDave) = listOf(BOB, CAROL, DAVE).map { ends(ALICE, it).initiator }
         sessions.open(toBob, NOW)
         sessions.open(toCarol, NOW)
@@ -261,21 +270,28 @@ class SessionsTest {
         assertSame(toBob, sessions.current(BOB, NOW))
         assertNull(sessions.current(CAROL, NOW))
         assertSame(toDave, sessions.current(DAVE, NOW))
+        assertEquals(listOf(toCarol), removed)
     }
 
     @Test
     fun clearedSessionsAreGone() {
         // Arrange
-        val sessions = Sessions()
+        val removed = mutableListOf<Conversation>()
+        val sessions = Sessions(removed = removed::add)
         val session = ends(ALICE, BOB).initiator
         sessions.open(session, NOW)
+
+        val held = sessions.holds(session)
 
         // Act
         sessions.clear()
 
         // Assert
+        assertTrue(held)
+        assertFalse(sessions.holds(session))
         assertNull(sessions.current(BOB, NOW))
         assertNull(sessions.owner(session.source(epoch), NOW))
+        assertEquals(listOf(session), removed)
     }
 
     private companion object {

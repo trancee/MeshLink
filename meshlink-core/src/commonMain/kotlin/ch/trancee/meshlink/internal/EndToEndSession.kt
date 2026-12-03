@@ -4,7 +4,7 @@ package ch.trancee.meshlink.internal
  * An end-to-end session after `IK` or `IKhfs` message 2 (spec "Sessions"): frames are kind `0x03`
  * containers whose explicit nonce is the sender's counter, with empty associated data. The receiver
  * accepts each nonce once, within `e2e-replay-window` nonces of the highest it accepted; a refused
- * frame changes no state.
+ * frame changes no state. Once [destroy]ed, its keys are zero and it seals and opens nothing (ADR 0023).
  *
  * Not thread-safe: a node calls it from its own dispatcher.
  */
@@ -16,7 +16,10 @@ public class EndToEndSession(
 ) {
     private val window = ReplayWindow()
 
-    /** [plaintext] sealed at the send counter, which then advances; `null` once it reaches `2^64 − 1`. */
+    /**
+     * [plaintext] sealed at the send counter, which then advances; `null` once it reaches `2^64 − 1`
+     * or is destroyed.
+     */
     public fun seal(plaintext: ByteArray): Container.Transport? {
         val nonce = sending.next
         return (sending.encrypt(plaintext) as? NoiseResult.Ok)?.let { Container.Transport(nonce, it.value) }
@@ -31,6 +34,12 @@ public class EndToEndSession(
             plaintext == null -> Opened.Refused(SessionRefusal.OPEN_FAILED)
             else -> Opened.Frame(plaintext).also { window.accept(frame.nonce) }
         }
+    }
+
+    /** Zeroes both directions' keys. */
+    public fun destroy() {
+        sending.destroy()
+        receiving.destroy()
     }
 
     /** The outcome of [open]: a [Frame] or a [Refused] one. */
