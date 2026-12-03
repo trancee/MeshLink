@@ -29,9 +29,9 @@ class DiagnosticsExportReferenceTest {
             "",
             "`MeshLink.diagnostics.export()` returns this JSON document for a bug report. It holds nothing a " +
                 "[diagnostic event](diagnostics.md) or `MeshLink.diagnostics.snapshot()` doesn't show: no key, " +
-                "payload, NodeId, mesh ID or Bluetooth address. A peer appears as a `PeerRef`, which changes on " +
-                "every `start()`. Keys keep the order below; `format` grows only when a field changes meaning or " +
-                "goes, and a reader ignores keys it doesn't know.",
+                "payload, NodeId, mesh ID or Bluetooth address. A peer appears as a `PeerReference`, which " +
+                "changes on every `start()`. Keys keep the order below; `format` grows only when a field changes " +
+                "meaning or goes, and a reader ignores keys it doesn't know.",
             "",
             "## Document",
             "",
@@ -60,8 +60,8 @@ class DiagnosticsExportReferenceTest {
         val body = source.substringAfter("public class $name internal constructor(").substringBefore("\n)") + "\n"
         val fields =
             FIELD.findAll(body).joinToString("\n") { field ->
-                val (doc, property, type) = field.destructured
-                "- `$property` (`$type`): ${markdown(doc)}"
+                val (documentation, property, type) = field.destructured
+                "- `$property` (`$type`): ${markdown(documentation)}"
             }
         return "## $key\n\n$fields\n"
     }
@@ -69,8 +69,14 @@ class DiagnosticsExportReferenceTest {
     private fun snapshot(): DiagnosticsSnapshot {
         val links =
             listOf(
-                LinkSnapshot(PeerRef(0x1f2e3d4c), LinkSnapshot.Bearer.L2capCoc, LinkSnapshot.Phy.Le2M, 247, CENTRAL),
-                LinkSnapshot(PeerRef(0x5a6b7c8d), LinkSnapshot.Bearer.Gatt, null, 185, PERIPHERAL),
+                LinkSnapshot(
+                    PeerReference(0x1f2e3d4c),
+                    LinkSnapshot.Bearer.L2capCoc,
+                    LinkSnapshot.Phy.Le2M,
+                    247,
+                    CENTRAL,
+                ),
+                LinkSnapshot(PeerReference(0x5a6b7c8d), LinkSnapshot.Bearer.Gatt, null, 185, PERIPHERAL),
             )
         val counters = DiagnosticCounters(mapOf("ML1001" to 1L, "ML3001" to 2L, "ML3002" to 1L), 42, 17, 2)
         val configuration = listOf("meshId = <redacted> (override)", "meshKey = none (default)")
@@ -85,7 +91,7 @@ class DiagnosticsExportReferenceTest {
     }
 
     private fun history(): List<DiagnosticsHub.Recorded> {
-        val lost = DiagnosticEvent.LinkClosed(PeerRef(0x0a0b0c0d), LOST, false, 8)
+        val lost = DiagnosticEvent.LinkClosed(PeerReference(0x0a0b0c0d), LOST, false, 8)
         return listOf(
             DiagnosticsHub.Recorded(DiagnosticEvent.Started(SecurityProfile.Classical, Preset.OfflineChat), START),
             DiagnosticsHub.Recorded(lost, START + 61_000),

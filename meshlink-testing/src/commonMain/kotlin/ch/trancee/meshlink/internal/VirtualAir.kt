@@ -109,51 +109,51 @@ internal class VirtualAir(
     }
 
     /**
-     * Fixes the signal strength between [a] and [b], both ways, at [dBm] for every later sighting and
+     * Fixes the signal strength between [first] and [second], both ways, at [dBm] for every later sighting and
      * RSSI read, until set again.
      */
     fun setRssi(
-        a: VirtualRadio,
-        b: VirtualRadio,
+        first: VirtualRadio,
+        second: VirtualRadio,
         dBm: Int,
     ) {
-        rssis[setOf(a, b)] = dBm
+        rssis[setOf(first, second)] = dBm
     }
 
-    /** The signal strength between [a] and [b]: as set, or drawn from [random] in [RSSI_MIN]..[RSSI_MAX]. */
+    /** The signal strength between [first] and [second]: as set, or drawn from [random] in [RSSI_MIN]..[RSSI_MAX]. */
     internal fun rssi(
-        a: VirtualRadio,
-        b: VirtualRadio,
-    ): Int = rssis[setOf(a, b)] ?: random.nextInt(RSSI_MIN, RSSI_MAX + 1)
+        first: VirtualRadio,
+        second: VirtualRadio,
+    ): Int = rssis[setOf(first, second)] ?: random.nextInt(RSSI_MIN, RSSI_MAX + 1)
 
     internal fun latency(): Long = random.nextInt(latencyMillis.first, latencyMillis.last + 1).toLong()
 
     /**
-     * Places [radio] at ([x], [y]); every radio starts at the origin. Each link of [radio] to a radio
+     * Places [radio] at ([positionX], [positionY]); every radio starts at the origin. Each link of [radio] to a radio
      * now out of range drops at once, as a transient loss.
      */
     fun move(
         radio: VirtualRadio,
-        x: Double,
-        y: Double,
+        positionX: Double,
+        positionY: Double,
     ) {
-        radio.x = x
-        radio.y = y
+        radio.positionX = positionX
+        radio.positionY = positionY
         radio.ends.filter { it.open && !reach.test(radio, it.remote) }.forEach { it.drop() }
     }
 
     /**
-     * Puts [a] and [b] out of reach of each other, whatever their places, if not [reachable], or back
+     * Puts [first] and [second] out of reach of each other, whatever their places, if not [reachable], or back
      * to their geometric range if [reachable]. Each link between them drops at once, as a transient
      * loss, when they go out of reach.
      */
     fun setReachable(
-        a: VirtualRadio,
-        b: VirtualRadio,
+        first: VirtualRadio,
+        second: VirtualRadio,
         reachable: Boolean,
     ) {
-        reach.set(a, b, reachable)
-        move(a, a.x, a.y)
+        reach.set(first, second, reachable)
+        move(first, first.positionX, first.positionY)
     }
 
     internal fun announce(
@@ -251,23 +251,23 @@ internal class AirReach(
 ) {
     private val apart = mutableSetOf<Set<VirtualRadio>>()
 
-    /** Sets [a] and [b] out of reach of each other unless [reachable]. */
+    /** Sets [first] and [second] out of reach of each other unless [reachable]. */
     fun set(
-        a: VirtualRadio,
-        b: VirtualRadio,
+        first: VirtualRadio,
+        second: VirtualRadio,
         reachable: Boolean,
     ) {
-        if (reachable) apart -= setOf(a, b) else apart += setOf(a, b)
+        if (reachable) apart -= setOf(first, second) else apart += setOf(first, second)
     }
 
-    /** Whether [a] and [b] hear each other. */
+    /** Whether [first] and [second] hear each other. */
     fun test(
-        a: VirtualRadio,
-        b: VirtualRadio,
+        first: VirtualRadio,
+        second: VirtualRadio,
     ): Boolean {
-        val dx = a.x - b.x
-        val dy = a.y - b.y
-        return setOf(a, b) !in apart && dx * dx + dy * dy <= range * range
+        val deltaX = first.positionX - second.positionX
+        val deltaY = first.positionY - second.positionY
+        return setOf(first, second) !in apart && deltaX * deltaX + deltaY * deltaY <= range * range
     }
 }
 
@@ -313,8 +313,8 @@ internal class VirtualRadio(
         private set
 
     /** Where the radio is on the air; see [VirtualAir.move]. */
-    internal var x: Double = 0.0
-    internal var y: Double = 0.0
+    internal var positionX: Double = 0.0
+    internal var positionY: Double = 0.0
 
     private val mutableAdvertisements = mutableListOf<Pair<Long, ByteArray>>()
 

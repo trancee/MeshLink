@@ -38,10 +38,10 @@ class RenderSwiftPackageTest(unittest.TestCase):
         work = Path(tempfile.mkdtemp())
         (work / "Package.swift").write_text(source)
         out = work / "out.swift"
-        err = io.StringIO()
-        with redirect_stderr(err):
+        errors = io.StringIO()
+        with redirect_stderr(errors):
             code = render.main(["--source", str(work / "Package.swift"), "--out", str(out), *args])
-        return code, (out.read_text() if out.exists() else None), err.getvalue()
+        return code, (out.read_text() if out.exists() else None), errors.getvalue()
 
     def test_aReleaseManifestNamesTheZipUrlAndChecksum(self):
         code, text, _ = self.render("--version", "0.1.0", "--url", URL, "--checksum", CHECKSUM)
@@ -71,25 +71,25 @@ class RenderSwiftPackageTest(unittest.TestCase):
         self.assertIn('            path: "../MeshLinkKit.xcframework.zip"\n', text)
 
     def test_aChecksumThatIsNotSha256HexFails(self):
-        code, text, err = self.render("--version", "0.1.0", "--url", URL, "--checksum", "abc")
+        code, text, errors = self.render("--version", "0.1.0", "--url", URL, "--checksum", "abc")
 
         self.assertEqual(1, code)
         self.assertIsNone(text)
-        self.assertIn("checksum must be 64 lowercase hex digits", err)
+        self.assertIn("checksum must be 64 lowercase hex digits", errors)
 
     def test_aUrlThatIsNotHttpsFails(self):
-        code, _, err = self.render("--version", "0.1.0", "--url", "http://x/a.zip", "--checksum", CHECKSUM)
+        code, _, errors = self.render("--version", "0.1.0", "--url", "http://x/a.zip", "--checksum", CHECKSUM)
 
         self.assertEqual(1, code)
-        self.assertIn("url must be https", err)
+        self.assertIn("url must be https", errors)
 
     def test_aSourceWithoutTheLocalBinaryTargetFails(self):
-        code, _, err = self.render(
+        code, _, errors = self.render(
             "--version", "0.1.0", "--url", URL, "--checksum", CHECKSUM, source=SOURCE.replace("path:", "url:")
         )
 
         self.assertEqual(1, code)
-        self.assertIn("no local MeshLinkKit binaryTarget", err)
+        self.assertIn("no local MeshLinkKit binaryTarget", errors)
 
 
 if __name__ == "__main__":

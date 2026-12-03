@@ -77,7 +77,7 @@ abstract class CheckNativeSymbols
         abstract val binaries: ConfigurableFileCollection
 
         /** The `nm` command up to the file name; the task appends `-P -g <file>`. */
-        @get:Input abstract val nm: ListProperty<String>
+        @get:Input abstract val symbolLister: ListProperty<String>
 
         @get:OutputFile abstract val report: RegularFileProperty
 
@@ -85,7 +85,10 @@ abstract class CheckNativeSymbols
         fun check() {
             val lines =
                 binaries.files.sorted().flatMap { binary ->
-                    NativeGates.symbolViolations(run(nm.get() + listOf("-P", "-g", binary.absolutePath))).map { "${binary.path}: $it" }
+                    NativeGates
+                        .symbolViolations(
+                            run(symbolLister.get() + listOf("-P", "-g", binary.absolutePath)),
+                        ).map { "${binary.path}: $it" }
                 }
             report
                 .get()

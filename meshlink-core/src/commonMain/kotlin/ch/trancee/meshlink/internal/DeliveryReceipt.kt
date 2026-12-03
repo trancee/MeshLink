@@ -10,7 +10,7 @@ public class Tombstone(
 ) {
     init {
         require(messageId.size == MESSAGE_ID) { "message_id must be $MESSAGE_ID bytes" }
-        require(k.size == K) { "k must be $K bytes" }
+        require(k.size == K_LENGTH) { "k must be $K_LENGTH bytes" }
     }
 
     /** The tombstone's bytes: [messageId] then [k]. */
@@ -21,7 +21,7 @@ public class Tombstone(
         public const val LENGTH: Int = 28
 
         private const val MESSAGE_ID = 12
-        private const val K = 16
+        private const val K_LENGTH = 16
     }
 }
 

@@ -27,9 +27,9 @@ import kotlin.time.Duration.Companion.seconds
 @OptIn(ExperimentalCoroutinesApi::class)
 class LookupsTest {
     private val crypto = SodiumCryptoProvider
-    private val a = nodeId(1)
-    private val b = nodeId(2)
-    private val c = nodeId(3)
+    private val alice = nodeId(1)
+    private val bob = nodeId(2)
+    private val carol = nodeId(3)
     private val derivations = Derivations(crypto)
 
     // The node with identity seed [seed] in [profile], begun and holding its own certificate; [arrived]
@@ -49,7 +49,7 @@ class LookupsTest {
         profile: WireProfile = WireProfile.CLASSICAL,
         density: DensityClass = DensityClass.Medium,
     ): Node {
-        val lanes = Lanes().apply { listOf(a, b, c).forEach { open(it) } }
+        val lanes = Lanes().apply { listOf(alice, bob, carol).forEach { open(it) } }
         val hub = DiagnosticsHub(backgroundScope, debug = true, crypto = crypto)
         val diagnosed = mutableListOf<DiagnosticEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { hub.events.collect { diagnosed += it } }
@@ -95,10 +95,10 @@ class LookupsTest {
     ): LookupReply {
         requester.lookups.find(NodeId(target), deadline())
         runCurrent()
-        val request = requester.lanes.requests(a).single()
-        listOf(b, c).forEach { requester.lanes.drain(it) }
-        responder.lookups.answers.requested(a, request, nowSeconds())
-        return responder.lanes.replies(a).single()
+        val request = requester.lanes.requests(alice).single()
+        listOf(bob, carol).forEach { requester.lanes.drain(it) }
+        responder.lookups.answers.requested(alice, request, nowSeconds())
+        return responder.lanes.replies(alice).single()
     }
 
     @Test
@@ -111,12 +111,12 @@ class LookupsTest {
             // Act
             requester.lookups.find(NodeId(target), deadline())
             runCurrent()
-            val first = listOf(a, b, c).map { requester.lanes.requests(it).single() }
+            val first = listOf(alice, bob, carol).map { requester.lanes.requests(it).single() }
             advanceTimeBy(Outbox.retryMillis(DensityClass.Medium, 0) - 1)
-            val early = requester.lanes.frames(a)
+            val early = requester.lanes.frames(alice)
             advanceTimeBy(1)
             runCurrent()
-            val second = requester.lanes.requests(a).single()
+            val second = requester.lanes.requests(alice).single()
 
             // Assert
             val request = first[0]
@@ -139,7 +139,7 @@ class LookupsTest {
             val target = NodeId(derivations.nodeId(identityKey(9).publicKey))
             requester.lookups.find(target, deadline())
             runCurrent()
-            requester.lanes.drain(a)
+            requester.lanes.drain(alice)
 
             // Act
             requester.lookups.find(target, deadline())
@@ -147,7 +147,7 @@ class LookupsTest {
             runCurrent()
 
             // Assert: only the other NodeId's lookup was sent.
-            assertEquals(1, requester.lanes.requests(a).size)
+            assertEquals(1, requester.lanes.requests(alice).size)
         }
 
     @Test
@@ -158,17 +158,17 @@ class LookupsTest {
             val target = NodeId(derivations.nodeId(identityKey(9).publicKey))
             requester.lookups.find(target, clock().wallClockMillis() + 1_000)
             runCurrent()
-            requester.lanes.drain(a)
+            requester.lanes.drain(alice)
 
             // Act
             advanceTimeBy(Outbox.retryMillis(DensityClass.Medium, 0))
-            val after = requester.lanes.frames(a)
+            val after = requester.lanes.frames(alice)
             requester.lookups.find(target, deadline())
             runCurrent()
 
             // Assert: no retry, and a new lookup may start.
             assertEquals(emptyList(), after)
-            assertEquals(1, requester.lanes.requests(a).size)
+            assertEquals(1, requester.lanes.requests(alice).size)
             val peer = requester.hub.peer(target)
             assertEquals(
                 listOf("ML6003 CertificateLookupUnanswered(peer=$peer, attempts=1) x1"),
@@ -180,7 +180,7 @@ class LookupsTest {
     fun aNodeWithoutARunOrWithACachedCertificateSendsNoLookup() =
         runTest {
             // Arrange
-            val lanes = Lanes().apply { open(a) }
+            val lanes = Lanes().apply { open(alice) }
             val hub = DiagnosticsHub(backgroundScope, debug = true, crypto = crypto)
             val pace = Pace(clock()) { DensityClass.Low }
             val idle = Lookups(crypto, pace, backgroundScope, WireProfile.CLASSICAL, lanes, hub)
@@ -188,13 +188,13 @@ class LookupsTest {
             requester.lookups.linked(NodeId(derivations.nodeId(identityKey(9).publicKey)), certificate(9))
 
             // Act
-            idle.find(a, deadline())
+            idle.find(alice, deadline())
             requester.lookups.find(NodeId(derivations.nodeId(identityKey(9).publicKey)), deadline())
             runCurrent()
 
             // Assert
-            assertEquals(emptyList(), lanes.frames(a))
-            assertEquals(emptyList(), requester.lanes.frames(a))
+            assertEquals(emptyList(), lanes.frames(alice))
+            assertEquals(emptyList(), requester.lanes.frames(alice))
         }
 
     @Test
@@ -211,7 +211,8 @@ class LookupsTest {
             assertEquals(LookupReply.CLASSICAL_LENGTH, reply.encode().size)
             assertEquals(Router.HOP_LIMIT_MAX, reply.header.hopLimit)
             assertEquals(nowSeconds() + RouteDiscovery.LIFETIME_MIN_SECONDS, reply.header.expiry.toLong())
-            assertEquals(listOf(b, c).map { emptyList<ByteArray>() }, listOf(b, c).map { responder.lanes.frames(it) })
+            val quiet = listOf(bob, carol)
+            assertEquals(quiet.map { emptyList<ByteArray>() }, quiet.map { responder.lanes.frames(it) })
             assertTrue(requester.lookups.replied(reply))
             assertContentEquals(
                 responder.certificate.encode(),
@@ -262,15 +263,15 @@ class LookupsTest {
             val relay = node(2)
             requester.lookups.find(NodeId(derivations.nodeId(identityKey(9).publicKey)), deadline())
             runCurrent()
-            val request = requester.lanes.requests(a).single()
+            val request = requester.lanes.requests(alice).single()
 
             // Act
-            val first = relay.lookups.answers.requested(a, request, nowSeconds())
-            val again = relay.lookups.answers.requested(b, request, nowSeconds())
+            val first = relay.lookups.answers.requested(alice, request, nowSeconds())
+            val again = relay.lookups.answers.requested(bob, request, nowSeconds())
 
             // Assert
-            assertEquals(emptyList(), relay.lanes.frames(a))
-            val sent = listOf(b, c).map { relay.lanes.requests(it).single() }
+            assertEquals(emptyList(), relay.lanes.frames(alice))
+            val sent = listOf(bob, carol).map { relay.lanes.requests(it).single() }
             sent.forEach {
                 assertEquals(RouteDiscovery.RADIUS - 1, it.header.hopLimit)
                 assertContentEquals(request.copy(RouteDiscovery.RADIUS - 1).encode(), it.encode())
@@ -287,18 +288,19 @@ class LookupsTest {
             requester.lookups.find(NodeId(derivations.nodeId(identityKey(9).publicKey)), deadline())
             requester.lookups.find(NodeId(relay.nodeId), deadline())
             runCurrent()
-            val (unknown, known) = requester.lanes.requests(a)
+            val (unknown, known) = requester.lanes.requests(alice)
             var asked = 0
 
             // Act
-            val first = relay.lookups.answers.requested(a, unknown, nowSeconds()) { false.also { asked++ } }
-            val again = relay.lookups.answers.requested(b, unknown, nowSeconds())
-            relay.lookups.answers.requested(a, known, nowSeconds()) { false.also { asked++ } }
+            val first = relay.lookups.answers.requested(alice, unknown, nowSeconds()) { false.also { asked++ } }
+            val again = relay.lookups.answers.requested(bob, unknown, nowSeconds())
+            relay.lookups.answers.requested(alice, known, nowSeconds()) { false.also { asked++ } }
 
             // Assert
             assertEquals(listOf(true, false, 1), listOf(first, again, asked))
-            assertEquals(listOf(b, c).map { emptyList<ByteArray>() }, listOf(b, c).map { relay.lanes.frames(it) })
-            assertEquals(1, relay.lanes.frames(a).size, "the known node's reply")
+            val quiet = listOf(bob, carol)
+            assertEquals(quiet.map { emptyList<ByteArray>() }, quiet.map { relay.lanes.frames(it) })
+            assertEquals(1, relay.lanes.frames(alice).size, "the known node's reply")
         }
 
     @Test
@@ -309,16 +311,17 @@ class LookupsTest {
             val relay = node(2)
             requester.lookups.find(NodeId(derivations.nodeId(identityKey(9).publicKey)), deadline())
             runCurrent()
-            val request = requester.lanes.requests(a).single()
+            val request = requester.lanes.requests(alice).single()
             val expired = request.header.expiry.toLong() + UnsecuredMessaging.CLOCK_SKEW_SECONDS + 1
 
             // Act
-            val last = relay.lookups.answers.requested(a, request.copy(1), nowSeconds())
-            val untimely = relay.lookups.answers.requested(a, request.copy(id = messageId(5)), expired)
+            val last = relay.lookups.answers.requested(alice, request.copy(1), nowSeconds())
+            val untimely = relay.lookups.answers.requested(alice, request.copy(id = messageId(5)), expired)
 
             // Assert
             assertEquals(listOf(true, false), listOf(last, untimely))
-            assertEquals(listOf(b, c).map { emptyList<ByteArray>() }, listOf(b, c).map { relay.lanes.frames(it) })
+            val quiet = listOf(bob, carol)
+            assertEquals(quiet.map { emptyList<ByteArray>() }, quiet.map { relay.lanes.frames(it) })
         }
 
     @Test
@@ -336,10 +339,10 @@ class LookupsTest {
                 )
 
             // Act
-            responder.lookups.answers.requested(a, request, nowSeconds())
+            responder.lookups.answers.requested(alice, request, nowSeconds())
 
             // Assert
-            val peers = listOf(a, b, c)
+            val peers = listOf(alice, bob, carol)
             assertEquals(peers.map { emptyList<ByteArray>() }, peers.map { responder.lanes.frames(it) })
         }
 
@@ -359,7 +362,7 @@ class LookupsTest {
             // Assert
             assertTrue(first)
             assertFalse(later)
-            assertEquals(emptyList(), requester.lanes.frames(a))
+            assertEquals(emptyList(), requester.lanes.frames(alice))
             assertEquals(listOf(NodeId(responder.nodeId)), requester.arrived)
         }
 
@@ -374,11 +377,11 @@ class LookupsTest {
             runCurrent()
             advanceTimeBy(Outbox.retryMillis(DensityClass.Medium, 0))
             runCurrent()
-            val request = requester.lanes.requests(a).last()
-            responder.lookups.answers.requested(a, request, nowSeconds())
+            val request = requester.lanes.requests(alice).last()
+            responder.lookups.answers.requested(alice, request, nowSeconds())
 
             // Act
-            requester.lookups.replied(responder.lanes.replies(a).single())
+            requester.lookups.replied(responder.lanes.replies(alice).single())
 
             // Assert
             val peer = requester.hub.peer(target)
@@ -474,7 +477,7 @@ class LookupsTest {
             val target = derivations.nodeId(identityKey(9).publicKey)
             requester.lookups.find(NodeId(target), clock().wallClockMillis() + 3_600_000)
             runCurrent()
-            val request = requester.lanes.requests(a).single()
+            val request = requester.lanes.requests(alice).single()
             val brief = certificate(9, validity = 1.seconds).encode()
             advanceTimeBy(EXPIRED_MILLIS)
             val issued = certificate(9)
@@ -490,7 +493,7 @@ class LookupsTest {
                     sealed(request, valid).let { it.copy(sealed = it.sealedCertificate.flipped()) },
                     sealed(request, valid).copy(key = ByteArray(32)),
                 )
-            requester.lanes.drain(a)
+            requester.lanes.drain(alice)
 
             // Act
             val taken = forged.map { requester.lookups.replied(it) }
@@ -500,7 +503,7 @@ class LookupsTest {
             // Assert: another NodeId, expired, bad signature, over 86,400 s, other profile, failed AEAD, low-order key.
             assertEquals(forged.map { true }, taken)
             assertNull(cached)
-            assertTrue(requester.lanes.requests(a).isNotEmpty())
+            assertTrue(requester.lanes.requests(alice).isNotEmpty())
             assertEquals(emptyList(), requester.arrived)
             assertEquals(
                 listOf("ML6004 InvalidCertificateReply() x1", "ML6004 InvalidCertificateReply() x6"),
@@ -531,14 +534,14 @@ class LookupsTest {
             val requester = node(1)
             requester.lookups.find(NodeId(derivations.nodeId(identityKey(9).publicKey)), deadline())
             runCurrent()
-            requester.lanes.drain(a)
+            requester.lanes.drain(alice)
 
             // Act
             requester.lookups.end()
             advanceTimeBy(Outbox.retryMillis(DensityClass.Medium, 0))
 
             // Assert
-            assertEquals(emptyList(), requester.lanes.frames(a))
+            assertEquals(emptyList(), requester.lanes.frames(alice))
             assertEquals(emptyList(), requester.diagnosed)
         }
 
@@ -558,10 +561,10 @@ class LookupsTest {
                 )
 
             // Act
-            responder.lookups.answers.requested(a, request, nowSeconds())
+            responder.lookups.answers.requested(alice, request, nowSeconds())
 
             // Assert
-            assertEquals(1, responder.lanes.requests(b).size)
+            assertEquals(1, responder.lanes.requests(bob).size)
         }
 
     @Test
@@ -580,11 +583,11 @@ class LookupsTest {
 
             // Act
             responder.lookups.end()
-            responder.lookups.answers.requested(a, request, nowSeconds())
+            responder.lookups.answers.requested(alice, request, nowSeconds())
 
             // Assert
-            assertEquals(emptyList(), responder.lanes.frames(a))
-            assertEquals(1, responder.lanes.requests(b).size)
+            assertEquals(emptyList(), responder.lanes.frames(alice))
+            assertEquals(1, responder.lanes.requests(bob).size)
         }
 
     // A reply to [request] sealing [certificate].

@@ -152,9 +152,9 @@ internal object DependencyRegister {
                 }
 
                 else -> {
-                    val ref = REF.find(entry.groupValues[2])?.groupValues?.get(1)
-                    ref?.let(used::add)
-                    val version = ref?.let(versions::getValue) ?: LITERAL.find(entry.groupValues[2])?.groupValues?.get(1)
+                    val versionKey = VERSION_KEY.find(entry.groupValues[2])?.groupValues?.get(1)
+                    versionKey?.let(used::add)
+                    val version = versionKey?.let(versions::getValue) ?: LITERAL.find(entry.groupValues[2])?.groupValues?.get(1)
                     val prefix = if (section == "plugins") "plugin:" else ""
                     entries[prefix + entry.groupValues[1]] = version.orEmpty()
                 }
@@ -206,7 +206,7 @@ internal object DependencyRegister {
     private val LYCHEE = Regex("""lycheeVersion:\s*v?([\w.]+)""")
     private val SECTION = Regex("""^\[(\w+)]$""")
     private val ENTRY = Regex("""^([\w-]+)\s*=\s*(.+)$""")
-    private val REF = Regex("""version\.ref\s*=\s*"([^"]+)"""")
+    private val VERSION_KEY = Regex("""version\.ref\s*=\s*"([^"]+)"""")
     private val LITERAL = Regex("""version\s*=\s*"([^"]+)"""")
 }
 

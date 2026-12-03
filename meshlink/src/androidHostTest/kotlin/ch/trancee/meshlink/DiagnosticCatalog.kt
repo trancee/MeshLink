@@ -15,7 +15,7 @@ import kotlin.test.assertEquals
 internal object DiagnosticCatalog {
     class Entry(
         val name: String,
-        val doc: String,
+        val documentation: String,
         val type: String? = null,
     )
 
@@ -53,8 +53,8 @@ internal object DiagnosticCatalog {
         val body = source.substringBefore("\n}\n")
         val matches = EVENT.findAll(body).toList()
         val events =
-            matches.mapIndexed { i, match ->
-                val end = matches.getOrNull(i + 1)?.range?.first ?: body.length
+            matches.mapIndexed { index, match ->
+                val end = matches.getOrNull(index + 1)?.range?.first ?: body.length
                 event(match.groupValues[2], match.groupValues[1], body.substring(match.range.last, end))
             }
         val severities = constants(checkNotNull(ENUM.find(body)).groupValues[2])
@@ -78,8 +78,8 @@ internal object DiagnosticCatalog {
         val nested = values.map { it.first }
         val fields =
             FIELD.findAll(declaration).map { field ->
-                val (doc, property, type) = field.destructured
-                Entry(property, markdown(doc), if (type in nested) "$name.$type" else type)
+                val (documentation, property, type) = field.destructured
+                Entry(property, markdown(documentation), if (type in nested) "$name.$type" else type)
             }
         return Event(
             code = code,

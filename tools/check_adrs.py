@@ -17,7 +17,7 @@ BLOCK = re.compile(r"^(\d{4}-\d{2}-\d{2}), ")
 
 def check(path):
     lines = path.read_text(encoding="utf-8").splitlines()
-    status = next((l for l in lines if l.startswith("Status:")), None)
+    status = next((line for line in lines if line.startswith("Status:")), None)
     if status is None:
         return [f"{path}: no Status line"]
     version = re.search(r"Version: (\d+)", status)
@@ -44,7 +44,7 @@ def check(path):
 def main():
     root = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else "docs/adr")
     adrs = sorted(root.glob("[0-9][0-9][0-9][0-9]-*.md"))
-    problems = [p for adr in adrs for p in check(adr)]
+    problems = [problem for adr in adrs for problem in check(adr)]
     print("\n".join(problems) if problems else f"adrs OK: {len(adrs)} ADRs")
     return 1 if problems or not adrs else 0
 

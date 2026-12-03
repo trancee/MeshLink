@@ -71,7 +71,10 @@ class DensityCellTest {
 
 /** One line of `key=value` fields; tallies list recipients, delivered and duplicates per class. */
 internal fun SeedRun.encode(cell: Cell): String {
-    fun tally(t: Tally) = listOf(t.recipients, t.delivered, t.duplicates).joinToString("/") { it.joinToString(",") }
+    fun tally(tally: Tally): String {
+        val counts = listOf(tally.recipients, tally.delivered, tally.duplicates)
+        return counts.joinToString("/") { it.joinToString(",") }
+    }
     return "cell=${cell.label} seed=$seed wallMillis=$wallMillis rejected=$rejected idle=$idleControlShare " +
         "busiest=$busiestBytesPerSecond unicast=${tally(unicast)} broadcast=${tally(broadcast)}\n"
 }
@@ -83,9 +86,9 @@ internal fun SeedRun.Companion.decode(text: String): Pair<Cell, SeedRun> {
     fun tally(value: String): Tally {
         val (recipients, delivered, duplicates) = value.split('/').map { part -> part.split(',').map(String::toInt) }
         return Tally().apply {
-            recipients.forEachIndexed { i, n -> this.recipients[i] = n }
-            delivered.forEachIndexed { i, n -> this.delivered[i] = n }
-            duplicates.forEachIndexed { i, n -> this.duplicates[i] = n }
+            recipients.forEachIndexed { densityClass, count -> this.recipients[densityClass] = count }
+            delivered.forEachIndexed { densityClass, count -> this.delivered[densityClass] = count }
+            duplicates.forEachIndexed { densityClass, count -> this.duplicates[densityClass] = count }
         }
     }
     return Cell.labeled(fields.getValue("cell")) to
@@ -131,11 +134,13 @@ internal class CellReport(
         }
 
     fun json(): String {
-        fun tally(t: Tally) =
-            SenderDensity.entries.joinToString(", ", "{", "}") { d ->
-                val i = d.ordinal
-                "\"${d.name.lowercase()}\": {\"n\": ${t.recipients[i]}, \"delivered\": ${t.delivered[i]}, " +
-                    "\"duplicates\": ${t.duplicates[i]}, \"band\": ${d.band}, \"applies\": ${t.recipients[i] >= MIN_SAMPLE}}"
+        fun tally(tally: Tally) =
+            SenderDensity.entries.joinToString(", ", "{", "}") { density ->
+                val densityClass = density.ordinal
+                "\"${density.name.lowercase()}\": {\"n\": ${tally.recipients[densityClass]}, " +
+                    "\"delivered\": ${tally.delivered[densityClass]}, " +
+                    "\"duplicates\": ${tally.duplicates[densityClass]}, " +
+                    "\"band\": ${density.band}, \"applies\": ${tally.recipients[densityClass] >= MIN_SAMPLE}}"
             }
         val seeds =
             runs.joinToString(", ", "[", "]") {
@@ -150,10 +155,10 @@ internal class CellReport(
 
     /** One table row: delivery as delivered/n per class, then idle share, busiest node and verdict. */
     fun markdown(): String {
-        fun cells(t: Tally) =
-            SenderDensity.entries.joinToString(" | ") { d ->
-                val n = t.recipients[d.ordinal]
-                if (n == 0) "–" else "${t.delivered[d.ordinal]}/$n"
+        fun cells(tally: Tally) =
+            SenderDensity.entries.joinToString(" | ") { density ->
+                val n = tally.recipients[density.ordinal]
+                if (n == 0) "–" else "${tally.delivered[density.ordinal]}/$n"
             }
         val verdict = if (misses.isEmpty()) "pass" else "**fail**"
         return "| ${cell.label} | ${cells(unicast)} | ${cells(broadcast)} | ${"%.4f".format(idle * PERCENT)}% | " +

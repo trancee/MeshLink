@@ -104,8 +104,8 @@ private class MeshDeliveryScenario {
         }
 
         whenever("node {int} returns to its place") { index: Int ->
-            val (x, y) = positions[index]
-            mesh.air.move(mesh.platforms[index].radio, x, y)
+            val (positionX, positionY) = positions[index]
+            mesh.air.move(mesh.platforms[index].radio, positionX, positionY)
             scope.testScheduler.advanceTimeBy(MESH_SETTLE_MILLIS)
         }
     }

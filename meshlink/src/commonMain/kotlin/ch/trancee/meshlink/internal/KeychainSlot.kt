@@ -29,18 +29,18 @@ internal class KeychainSlot(
     override fun read(): SlotRead {
         val copy = keychain.copy()
         return when (copy.status) {
-            ERR_SEC_SUCCESS -> copy.data?.let(SlotRead::Present) ?: SlotRead.Unavailable
-            ERR_SEC_ITEM_NOT_FOUND -> SlotRead.Absent
+            KEYCHAIN_SUCCESS -> copy.data?.let(SlotRead::Present) ?: SlotRead.Unavailable
+            KEYCHAIN_ITEM_NOT_FOUND -> SlotRead.Absent
             else -> SlotRead.Unavailable
         }
     }
 
-    override fun write(seed: ByteArray): Boolean = keychain.add(seed) == ERR_SEC_SUCCESS
+    override fun write(seed: ByteArray): Boolean = keychain.add(seed) == KEYCHAIN_SUCCESS
 
-    override fun erase(): Boolean = keychain.delete().let { it == ERR_SEC_SUCCESS || it == ERR_SEC_ITEM_NOT_FOUND }
+    override fun erase(): Boolean = keychain.delete().let { it == KEYCHAIN_SUCCESS || it == KEYCHAIN_ITEM_NOT_FOUND }
 
     private companion object {
-        const val ERR_SEC_SUCCESS = 0
-        const val ERR_SEC_ITEM_NOT_FOUND = -25300
+        const val KEYCHAIN_SUCCESS = 0
+        const val KEYCHAIN_ITEM_NOT_FOUND = -25300
     }
 }

@@ -36,7 +36,7 @@ class AppleRadioChannelTest {
     private fun failure(result: RadioResult<*>): RadioFailure = assertIs<RadioResult.Failed>(result).reason
 
     private suspend fun TestScope.listening(): Int {
-        bluetooth.events.peripheralState(CbState.POWERED_ON)
+        bluetooth.events.peripheralState(CoreBluetoothState.POWERED_ON)
         val listening = start { radio.listenForChannels() }
         bluetooth.events.channelPublished(PSM)
         return assertIs<RadioResult.Ok<Int>>(listening.await()).value
@@ -89,7 +89,7 @@ class AppleRadioChannelTest {
     fun listeningBeforeThePeripheralManagerIsOnFailsAtOnce() =
         runTest {
             // Arrange
-            bluetooth.events.peripheralState(CbState.POWERED_OFF)
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_OFF)
 
             // Act
             val result = radio.listenForChannels()
@@ -103,7 +103,7 @@ class AppleRadioChannelTest {
     fun aFailedPublishFailsWithARadioErrorAndTheNextListenPublishesAgain() =
         runTest {
             // Arrange
-            bluetooth.events.peripheralState(CbState.POWERED_ON)
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_ON)
             val listening = start { radio.listenForChannels() }
 
             // Act
@@ -134,7 +134,7 @@ class AppleRadioChannelTest {
     fun aChannelPublishedAfterItsListenerWasCancelledIsUnpublished() =
         runTest {
             // Arrange
-            bluetooth.events.peripheralState(CbState.POWERED_ON)
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_ON)
             start { radio.listenForChannels() }.cancel()
 
             // Act
@@ -174,7 +174,7 @@ class AppleRadioChannelTest {
             val chunks = chunks(stream)
 
             // Act
-            bluetooth.events.peripheralState(CbState.POWERED_OFF)
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_OFF)
             radio.stopListening()
             val psm = listening()
 
@@ -189,11 +189,11 @@ class AppleRadioChannelTest {
     fun bluetoothTurningOffWhilePublishingFailsTheListen() =
         runTest {
             // Arrange
-            bluetooth.events.peripheralState(CbState.POWERED_ON)
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_ON)
             val listening = start { radio.listenForChannels() }
 
             // Act
-            bluetooth.events.peripheralState(CbState.POWERED_OFF)
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_OFF)
 
             // Assert
             assertEquals(RadioFailure.RADIO_ERROR, failure(listening.await()))
@@ -208,7 +208,7 @@ class AppleRadioChannelTest {
             // Act
             stream.disconnect()
             stream.disconnect()
-            bluetooth.events.peripheralState(CbState.POWERED_OFF)
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_OFF)
 
             // Assert
             assertEquals(1, channel.closed)

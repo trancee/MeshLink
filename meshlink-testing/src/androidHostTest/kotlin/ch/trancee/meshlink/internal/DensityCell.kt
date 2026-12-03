@@ -125,9 +125,9 @@ private class CellRun(
     private val random = Random(seed xor TRAFFIC_SALT)
     private val n = cell.nodes
     private val side = sqrt(n * PI * VirtualAir.DEFAULT_RANGE * VirtualAir.DEFAULT_RANGE / cell.meanPeers)
-    private val x = DoubleArray(n) { random.nextDouble(side) }
-    private val y = DoubleArray(n) { random.nextDouble(side) }
-    private val mesh = SeededMesh(scope, seed, List(n) { x[it] to y[it] }, recording = false)
+    private val positionX = DoubleArray(n) { random.nextDouble(side) }
+    private val positionY = DoubleArray(n) { random.nextDouble(side) }
+    private val mesh = SeededMesh(scope, seed, List(n) { positionX[it] to positionY[it] }, recording = false)
     private val present = BooleanArray(n) { true }
     private val written = LongArray(n)
     private var counting = false
@@ -137,7 +137,7 @@ private class CellRun(
 
     suspend fun run(): SeedRun {
         val started = TimeSource.Monotonic.markNow()
-        val index = mesh.platforms.withIndex().associate { (i, platform) -> platform.radio to i }
+        val index = mesh.platforms.withIndex().associate { (nodeIndex, platform) -> platform.radio to nodeIndex }
         mesh.air.onWrite = { radio, bytes -> if (counting) written[index.getValue(radio)] += bytes.size.toLong() }
         mesh.start()
         mesh.dropLinksAtRandom(DROP_MEAN_MILLIS)
@@ -168,19 +168,19 @@ private class CellRun(
         scope.backgroundScope.launch {
             while (true) {
                 delay(MILLIS)
-                for (i in 0 until n) {
-                    val distance = hypot(targetX[i] - x[i], targetY[i] - y[i])
-                    if (distance <= speed[i]) {
-                        x[i] = targetX[i]
-                        y[i] = targetY[i]
-                        targetX[i] = random.nextDouble(side)
-                        targetY[i] = random.nextDouble(side)
-                        speed[i] = random.nextDouble(SPEED_MIN, SPEED_MAX)
+                for (node in 0 until n) {
+                    val distance = hypot(targetX[node] - positionX[node], targetY[node] - positionY[node])
+                    if (distance <= speed[node]) {
+                        positionX[node] = targetX[node]
+                        positionY[node] = targetY[node]
+                        targetX[node] = random.nextDouble(side)
+                        targetY[node] = random.nextDouble(side)
+                        speed[node] = random.nextDouble(SPEED_MIN, SPEED_MAX)
                     } else {
-                        x[i] += (targetX[i] - x[i]) * speed[i] / distance
-                        y[i] += (targetY[i] - y[i]) * speed[i] / distance
+                        positionX[node] += (targetX[node] - positionX[node]) * speed[node] / distance
+                        positionY[node] += (targetY[node] - positionY[node]) * speed[node] / distance
                     }
-                    mesh.air.move(mesh.platforms[i].radio, x[i], y[i])
+                    mesh.air.move(mesh.platforms[node].radio, positionX[node], positionY[node])
                 }
             }
         }
@@ -188,16 +188,16 @@ private class CellRun(
 
     // Each phone leaves after Exp(10 min), stays away 30 s and comes back.
     private fun churn() {
-        for (i in 0 until n) {
-            val leaves = Random(seed * n + i)
+        for (node in 0 until n) {
+            val leaves = Random(seed * n + node)
             scope.backgroundScope.launch {
                 while (true) {
                     delay(exponential(leaves, CHURN_MEAN_MILLIS))
-                    present[i] = false
-                    mesh.nodes[i].stop()
+                    present[node] = false
+                    mesh.nodes[node].stop()
                     delay(AWAY_MILLIS)
-                    mesh.nodes[i].start()
-                    present[i] = true
+                    mesh.nodes[node].start()
+                    present[node] = true
                 }
             }
         }
@@ -220,19 +220,19 @@ private class CellRun(
     }
 
     // Two near contacts, in range at the start if any, and one far contact out of range.
-    private fun contactsOf(i: Int): List<Int> {
-        val others = (0 until n).filter { it != i }.shuffled(random)
-        val (near, far) = others.partition { inRange(i, it) }
+    private fun contactsOf(node: Int): List<Int> {
+        val others = (0 until n).filter { it != node }.shuffled(random)
+        val (near, far) = others.partition { inRange(node, it) }
         return (near + far).take(NEAR_CONTACTS) + (far.lastOrNull() ?: others.last())
     }
 
     private fun traffic(contacts: List<List<Int>>) {
         val start = scope.testScheduler.currentTime
         val events = mutableListOf<Pair<Long, Int>>()
-        for (i in 0 until n) {
+        for (node in 0 until n) {
             var at = exponential(random, CHAT_GAP_MILLIS)
             while (at < TRAFFIC_MILLIS) {
-                events += at to i
+                events += at to node
                 at += exponential(random, CHAT_GAP_MILLIS)
             }
         }
@@ -271,11 +271,15 @@ private class CellRun(
     private fun payload(): ByteArray =
         random.nextBytes(PAYLOAD_BYTES).also { bytes ->
             val index = sent.size
-            for (b in 0 until Int.SIZE_BYTES) bytes[b] = (index ushr (Byte.SIZE_BITS * b)).toByte()
+            for (byteIndex in 0 until Int.SIZE_BYTES) {
+                bytes[byteIndex] = (index ushr (Byte.SIZE_BITS * byteIndex)).toByte()
+            }
         }
 
     private fun indexOf(payload: ByteArray): Int =
-        (0 until Int.SIZE_BYTES).sumOf { b -> (payload[b].toInt() and BYTE_MASK) shl (Byte.SIZE_BITS * b) }
+        (0 until Int.SIZE_BYTES).sumOf { byteIndex ->
+            (payload[byteIndex].toInt() and BYTE_MASK) shl (Byte.SIZE_BITS * byteIndex)
+        }
 
     // Follows the messages until every reachable recipient has its copy or the last lifetime ends.
     private fun drain() {
@@ -314,40 +318,46 @@ private class CellRun(
         val broadcast = Tally()
         sent.forEachIndexed { index, message ->
             val tally = if (message.to == BROADCAST) broadcast else unicast
-            val c = message.density.ordinal
+            val densityClass = message.density.ordinal
             message.recipients.forEach { recipient ->
                 val count = arrived[index to recipient] ?: 0
-                tally.recipients[c]++
-                if (count > 0) tally.delivered[c]++
-                if (count > 1) tally.duplicates[c]++
+                tally.recipients[densityClass]++
+                if (count > 0) tally.delivered[densityClass]++
+                if (count > 1) tally.duplicates[densityClass]++
             }
         }
         return unicast to broadcast
     }
 
     private fun inRange(
-        a: Int,
-        b: Int,
-    ): Boolean = hypot(x[a] - x[b], y[a] - y[b]) <= VirtualAir.DEFAULT_RANGE
+        first: Int,
+        second: Int,
+    ): Boolean {
+        val distance = hypot(positionX[first] - positionX[second], positionY[first] - positionY[second])
+        return distance <= VirtualAir.DEFAULT_RANGE
+    }
 
     // The sender's true local density: present phones in range.
-    private fun density(i: Int): SenderDensity = SenderDensity.of(presentPeersInRange(i))
+    private fun density(node: Int): SenderDensity = SenderDensity.of(presentPeersInRange(node))
 
-    private fun presentPeersInRange(i: Int): Int = (0 until n).count { it != i && present[it] && inRange(i, it) }
+    private fun presentPeersInRange(node: Int): Int {
+        val others = (0 until n).filter { it != node && present[it] }
+        return others.count { inRange(node, it) }
+    }
 
     // Each phone's component of present phones joined by chains of phones in range of each other.
     private fun components(): IntArray {
         val parent = IntArray(n) { it }
 
-        fun root(i: Int): Int {
-            var r = i
-            while (parent[r] != r) r = parent[r]
-            return r
+        fun root(node: Int): Int {
+            var current = node
+            while (parent[current] != current) current = parent[current]
+            return current
         }
-        for (a in 0 until n) {
-            if (!present[a]) continue
-            for (b in a + 1 until n) {
-                if (present[b] && inRange(a, b)) parent[root(a)] = root(b)
+        for (first in 0 until n) {
+            if (!present[first]) continue
+            for (second in first + 1 until n) {
+                if (present[second] && inRange(first, second)) parent[root(first)] = root(second)
             }
         }
         return IntArray(n) { root(it) }

@@ -93,9 +93,9 @@ class FragmentLinkTest {
             val largest = LinkFrame.Fragment.split(LARGE, routed(Reassembly.FRAME_MAX), LinkFrame.Fragment.DATA_MAX)
 
             // Act
-            first.zip(second).forEach { (a, b) ->
-                fake.write(record(a))
-                fake.write(record(b))
+            first.zip(second).forEach { (firstFragment, secondFragment) ->
+                fake.write(record(firstFragment))
+                fake.write(record(secondFragment))
             }
             largest.forEach { fake.write(record(it)) }
             advanceTimeBy(SETTLE_MILLIS)

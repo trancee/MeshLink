@@ -59,9 +59,9 @@ internal class GattCentralLink(
         val failure =
             try {
                 establish()
-            } catch (e: CancellationException) {
+            } catch (exception: CancellationException) {
                 disconnect()
-                throw e
+                throw exception
             }
         if (failure != null) disconnect()
         opened = failure == null

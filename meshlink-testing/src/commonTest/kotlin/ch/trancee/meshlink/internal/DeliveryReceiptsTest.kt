@@ -31,12 +31,12 @@ class DeliveryReceiptsTest {
             val mesh = SeededMesh(this, SEED, List(LINE) { it * SPACING to 0.0 })
             mesh.start()
             advanceTimeBy(SETTLE_MILLIS)
-            val f = checkNotNull(mesh.idOf(LINE - 1))
+            val lastNodeId = checkNotNull(mesh.idOf(LINE - 1))
             val statuses = List(MESSAGES) { mutableListOf<Pair<Long, DeliveryStatus>>() }
 
             // Act
             statuses.forEachIndexed { index, seen ->
-                track(mesh.nodes.first().send(f, byteArrayOf(index.toByte())), seen)
+                track(mesh.nodes.first().send(lastNodeId, byteArrayOf(index.toByte())), seen)
             }
             advanceTimeBy(DELIVERED_MILLIS)
 

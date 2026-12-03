@@ -28,8 +28,8 @@ internal actual fun sodiumEd25519PublicKey(seed: ByteArray): ByteArray =
     memScoped {
         val secretKey = allocArray<UByteVar>(ED25519_SECRET_KEY_LENGTH)
         val publicKey =
-            output(ED25519_PUBLIC_KEY_LENGTH) { p ->
-                seed.pinned { s -> crypto_sign_ed25519_seed_keypair(p, secretKey, s) }
+            output(ED25519_PUBLIC_KEY_LENGTH) { outputPointer ->
+                seed.pinned { seedPointer -> crypto_sign_ed25519_seed_keypair(outputPointer, secretKey, seedPointer) }
             }
         sodium_memzero(secretKey, ED25519_SECRET_KEY_LENGTH.convert())
         publicKey.checked("crypto_sign_ed25519_seed_keypair")
@@ -44,14 +44,20 @@ internal actual fun sodiumEd25519Sign(
         val publicKey = allocArray<UByteVar>(ED25519_PUBLIC_KEY_LENGTH)
         val secretKey = allocArray<UByteVar>(ED25519_SECRET_KEY_LENGTH)
         val signature =
-            output(ED25519_SIGNATURE_LENGTH) { o ->
-                seed.pinned { s ->
-                    message.pinned { m ->
-                        val derived = crypto_sign_ed25519_seed_keypair(publicKey, secretKey, s)
+            output(ED25519_SIGNATURE_LENGTH) { outputPointer ->
+                seed.pinned { seedPointer ->
+                    message.pinned { messagePointer ->
+                        val derived = crypto_sign_ed25519_seed_keypair(publicKey, secretKey, seedPointer)
                         if (derived != 0) {
                             derived
                         } else {
-                            crypto_sign_ed25519_detached(o, null, m, message.size.convert(), secretKey)
+                            crypto_sign_ed25519_detached(
+                                outputPointer,
+                                null,
+                                messagePointer,
+                                message.size.convert(),
+                                secretKey,
+                            )
                         }
                     }
                 }
@@ -67,17 +73,24 @@ internal actual fun sodiumEd25519Verify(
     signature: ByteArray,
 ): Boolean {
     Sodium.initialized()
-    return signature.pinned { s ->
-        message.pinned { m ->
-            publicKey.pinned { p -> crypto_sign_ed25519_verify_detached(s, m, message.size.convert(), p) }
+    return signature.pinned { signaturePointer ->
+        message.pinned { messagePointer ->
+            publicKey.pinned { publicKeyPointer ->
+                crypto_sign_ed25519_verify_detached(
+                    signaturePointer,
+                    messagePointer,
+                    message.size.convert(),
+                    publicKeyPointer,
+                )
+            }
         }
     } == 0
 }
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun sodiumX25519PublicKey(key: ByteArray): ByteArray =
-    output(X25519_LENGTH) { o ->
-        key.pinned { crypto_scalarmult_curve25519_base(o, it) }
+    output(X25519_LENGTH) { outputPointer ->
+        key.pinned { crypto_scalarmult_curve25519_base(outputPointer, it) }
     }.checked("crypto_scalarmult_curve25519_base")
 
 @OptIn(ExperimentalForeignApi::class)
@@ -85,8 +98,12 @@ internal actual fun sodiumX25519(
     secretKey: ByteArray,
     publicKey: ByteArray,
 ): ByteArray? =
-    output(X25519_LENGTH) { o ->
-        secretKey.pinned { s -> publicKey.pinned { p -> crypto_scalarmult_curve25519(o, s, p) } }
+    output(X25519_LENGTH) { outputPointer ->
+        secretKey.pinned { secretKeyPointer ->
+            publicKey.pinned { publicKeyPointer ->
+                crypto_scalarmult_curve25519(outputPointer, secretKeyPointer, publicKeyPointer)
+            }
+        }
     }
 
 @OptIn(ExperimentalForeignApi::class)
@@ -96,21 +113,21 @@ internal actual fun sodiumChaCha20Poly1305Seal(
     plaintext: ByteArray,
     associatedData: ByteArray,
 ): ByteArray =
-    output(plaintext.size + AEAD_TAG_LENGTH) { o ->
-        key.pinned { k ->
-            nonce.pinned { n ->
-                plaintext.pinned { m ->
-                    associatedData.pinned { a ->
+    output(plaintext.size + AEAD_TAG_LENGTH) { outputPointer ->
+        key.pinned { keyPointer ->
+            nonce.pinned { noncePointer ->
+                plaintext.pinned { plaintextPointer ->
+                    associatedData.pinned { associatedDataPointer ->
                         crypto_aead_chacha20poly1305_ietf_encrypt(
-                            o,
+                            outputPointer,
                             null,
-                            m,
+                            plaintextPointer,
                             plaintext.size.convert(),
-                            a,
+                            associatedDataPointer,
                             associatedData.size.convert(),
                             null,
-                            n,
-                            k,
+                            noncePointer,
+                            keyPointer,
                         )
                     }
                 }
@@ -125,21 +142,21 @@ internal actual fun sodiumChaCha20Poly1305Open(
     ciphertext: ByteArray,
     associatedData: ByteArray,
 ): ByteArray? =
-    output(ciphertext.size - AEAD_TAG_LENGTH) { o ->
-        key.pinned { k ->
-            nonce.pinned { n ->
-                ciphertext.pinned { c ->
-                    associatedData.pinned { a ->
+    output(ciphertext.size - AEAD_TAG_LENGTH) { outputPointer ->
+        key.pinned { keyPointer ->
+            nonce.pinned { noncePointer ->
+                ciphertext.pinned { ciphertextPointer ->
+                    associatedData.pinned { associatedDataPointer ->
                         crypto_aead_chacha20poly1305_ietf_decrypt(
-                            o,
+                            outputPointer,
                             null,
                             null,
-                            c,
+                            ciphertextPointer,
                             ciphertext.size.convert(),
-                            a,
+                            associatedDataPointer,
                             associatedData.size.convert(),
-                            n,
-                            k,
+                            noncePointer,
+                            keyPointer,
                         )
                     }
                 }

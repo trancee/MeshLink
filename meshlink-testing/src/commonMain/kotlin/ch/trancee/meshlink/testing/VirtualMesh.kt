@@ -16,8 +16,9 @@ import kotlin.time.Duration
  * A simulated Bluetooth mesh for testing an app's MeshLink code without radios.
  *
  * Each [node] is a real [MeshLink] on a virtual radio. Nodes start out of reach of each other; a
- * test links two with [connect] and parts them with [disconnect]. Time is the virtual time of
- * [scope]: a test lets the mesh work with [advance]. The same test produces the same run each time.
+ * test links two with [connect] and parts them with [disconnect]. Time is the virtual time of the
+ * [TestScope] the mesh is built with: a test lets the mesh work with [advance]. The same test
+ * produces the same run each time.
  *
  * Close each node before the test ends.
  */
@@ -47,9 +48,9 @@ public class VirtualMesh(
         second: MeshLink,
         rssi: Int = DEFAULT_RSSI,
     ) {
-        val (a, b) = radios(first, second)
-        air.setReachable(a, b, reachable = true)
-        air.setRssi(a, b, rssi)
+        val (firstRadio, secondRadio) = radios(first, second)
+        air.setReachable(firstRadio, secondRadio, reachable = true)
+        air.setRssi(firstRadio, secondRadio, rssi)
     }
 
     /** Takes [first] and [second] out of reach of each other; a link between them drops at once. */
@@ -57,8 +58,8 @@ public class VirtualMesh(
         first: MeshLink,
         second: MeshLink,
     ) {
-        val (a, b) = radios(first, second)
-        air.setReachable(a, b, reachable = false)
+        val (firstRadio, secondRadio) = radios(first, second)
+        air.setReachable(firstRadio, secondRadio, reachable = false)
     }
 
     /** Advances virtual time by [duration] and runs the work then due. */

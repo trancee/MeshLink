@@ -12,8 +12,8 @@ import org.jetbrains.dokka.gradle.DokkaExtension
 /**
  * Configures the root build: the merged Kover report over every module with 100% line and branch
  * rules, the Dokka aggregate over the published modules, Spotless with ktlint, `checkChangelog`,
- * `checkThinAdapters`, `checkSuppressions`, `checkDependencyRegister`, `checkAgentDocs` with its
- * `updateReference` writer, and `checkDocRegions` with its `updateDocRegions` writer.
+ * `checkThinAdapters`, `checkSuppressions`, `checkNames`, `checkDependencyRegister`, `checkAgentDocs` with its
+ * `updateReference` writer, and `checkDocumentationRegions` with its `updateDocumentationRegions` writer.
  */
 class RootPlugin : Plugin<Project> {
     override fun apply(project: Project) {
@@ -72,6 +72,12 @@ class RootPlugin : Plugin<Project> {
                 list.set(project.layout.projectDirectory.file("config/legacy-platform-apis.txt"))
                 Suppressions.configure(this, project)
             }
+        val names =
+            project.tasks.register("checkNames", CheckNames::class.java) {
+                group = LifecycleBasePlugin.VERIFICATION_GROUP
+                description = "Fails on abbreviated or single-letter names in Kotlin, Swift and Python sources."
+                Names.configure(this, project)
+            }
         val register =
             project.tasks.register("checkDependencyRegister", CheckDependencyRegister::class.java) {
                 group = LifecycleBasePlugin.VERIFICATION_GROUP
@@ -92,21 +98,21 @@ class RootPlugin : Plugin<Project> {
             mustRunAfter(":meshlink:updateReference")
             AgentDocs.configure(this, project)
         }
-        val docRegions =
-            project.tasks.register("checkDocRegions", DocRegionsTask::class.java) {
+        val documentationRegions =
+            project.tasks.register("checkDocumentationRegions", DocumentationRegionsTask::class.java) {
                 group = LifecycleBasePlugin.VERIFICATION_GROUP
                 description = "Fails when a tutorial or how-to code block differs from its test region."
                 update.set(false)
-                DocRegions.configure(this, project)
+                DocumentationRegions.configure(this, project)
             }
-        project.tasks.register("updateDocRegions", DocRegionsTask::class.java) {
+        project.tasks.register("updateDocumentationRegions", DocumentationRegionsTask::class.java) {
             group = LifecycleBasePlugin.VERIFICATION_GROUP
             description = "Rewrites every tutorial and how-to code block from its test region."
             update.set(true)
-            DocRegions.configure(this, project)
+            DocumentationRegions.configure(this, project)
         }
         project.tasks.named(LifecycleBasePlugin.CHECK_TASK_NAME) {
-            dependsOn("spotlessCheck", thinAdapters, suppressions, register, agentDocs, docRegions)
+            dependsOn("spotlessCheck", thinAdapters, suppressions, names, register, agentDocs, documentationRegions)
         }
     }
 

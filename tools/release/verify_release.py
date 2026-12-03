@@ -184,8 +184,8 @@ def fetch(location: str) -> bytes | None:
 
 
 class Verifier:
-    def __init__(self, repo: str, fingerprint: str, home: Path, checksums: bool):
-        self.base = repo.rstrip("/") + "/" + GROUP_PATH
+    def __init__(self, repository: str, fingerprint: str, home: Path, checksums: bool):
+        self.base = repository.rstrip("/") + "/" + GROUP_PATH
         self.fingerprint = fingerprint
         self.home = home
         self.checksums = checksums

@@ -65,9 +65,9 @@ internal class CocChannel(
             val running = async(io) { call() }
             try {
                 running.await()
-            } catch (e: CancellationException) {
+            } catch (exception: CancellationException) {
                 disconnect()
-                throw e
+                throw exception
             }
         }
 

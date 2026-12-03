@@ -163,7 +163,7 @@ Prototype: throwaway branch `prototype/public-api` (commits `105001d`, `f4ffd04`
 
 - **Diagnostics (decision 12):**
   - Codes are `ML` plus four digits, in ranges by area, with severities `Debug`, `Info`, `Warning` and `Error`.
-  - Peers appear as `PeerRef`, a per-start keyed hash, or `LinkRef` before authentication.
+  - Peers appear as `PeerReference`, a per-start keyed hash, or `LinkReference` before authentication.
   - Repeats within 10 s are coalesced. The buffer holds 256 events; overflow emits `ML7001`.
   - New: `diagnosticsSnapshot()`, `exportDiagnostics()` (JSON, never uploaded), and the settings `diagnostics.debug` and `diagnostics.platformLog` (both off by default).
 

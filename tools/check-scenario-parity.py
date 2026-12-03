@@ -20,16 +20,16 @@ def duplicates(titles: list[str]) -> set[str]:
 
 
 def main() -> int:
-    kotlin = [m.group(1).strip() for m in re.finditer(r"^\s*Scenario:\s*(.+)$", FEATURE.read_text(), re.M)]
+    kotlin = [match.group(1).strip() for match in re.finditer(r"^\s*Scenario:\s*(.+)$", FEATURE.read_text(), re.M)]
     swift = [
-        m.group(1)
+        match.group(1)
         for path in sorted(SWIFT_TESTS.rglob("*.swift"))
-        for m in re.finditer(r'\bscenario\("((?:[^"\\]|\\.)*)"\)', path.read_text())
+        for match in re.finditer(r'\bscenario\("((?:[^"\\]|\\.)*)"\)', path.read_text())
     ]
-    problems = [f"duplicate feature scenario: {t}" for t in sorted(duplicates(kotlin))]
-    problems += [f"duplicate Swift scenario: {t}" for t in sorted(duplicates(swift))]
-    problems += [f"in the feature, not in swift/Tests: {t}" for t in sorted(set(kotlin) - set(swift))]
-    problems += [f"in swift/Tests, not in the feature: {t}" for t in sorted(set(swift) - set(kotlin))]
+    problems = [f"duplicate feature scenario: {title}" for title in sorted(duplicates(kotlin))]
+    problems += [f"duplicate Swift scenario: {title}" for title in sorted(duplicates(swift))]
+    problems += [f"in the feature, not in swift/Tests: {title}" for title in sorted(set(kotlin) - set(swift))]
+    problems += [f"in swift/Tests, not in the feature: {title}" for title in sorted(set(swift) - set(kotlin))]
     if not kotlin:
         problems.append(f"no scenarios in {FEATURE.relative_to(ROOT)}")
     for problem in problems:

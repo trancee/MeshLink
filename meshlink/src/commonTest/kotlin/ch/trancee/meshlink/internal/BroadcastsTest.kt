@@ -28,8 +28,8 @@ import kotlin.test.assertTrue
 // This node's broadcasts: validation, frames, status, capacity and the first link.
 @OptIn(ExperimentalCoroutinesApi::class)
 class BroadcastsTest {
-    private val a = nodeId(1)
-    private val b = nodeId(2)
+    private val alice = nodeId(1)
+    private val bob = nodeId(2)
     private val capacity = Capacity()
     private val lanes = Lanes()
     private val received = mutableListOf<ReceivedMessage>()
@@ -74,14 +74,14 @@ class BroadcastsTest {
     fun aBroadcastIsFramedWithItsHopLimitAndSenderAndGoesToEveryLink() =
         runTest {
             // Arrange
-            listOf(a, b).forEach { lanes.open(it) }
+            listOf(alice, bob).forEach { lanes.open(it) }
             val broadcasts = broadcasts()
 
             // Act
             val message = accepted(broadcasts, hopLimit = 7)
 
             // Assert
-            val frames = listOf(a, b).map { peer -> lanes.drain(peer).single().render() }
+            val frames = listOf(alice, bob).map { peer -> lanes.drain(peer).single().render() }
             val expiry = SchedulerClock.WALL_START_MILLIS / 1_000 + LIFETIME
             val header = FloodHeader(7, ByteArray(12) { 7 }, expiry.toUInt())
             val expected = BroadcastFrame(header, Container.Unsecured(SELF, byteArrayOf(1, 2, 3))).encode()
@@ -94,10 +94,10 @@ class BroadcastsTest {
     fun aBroadcastIsSentAtItsFirstWrittenCopyAndExpiresAtItsExpiryPlusClockSkew() =
         runTest {
             // Arrange
-            lanes.open(a)
-            lanes.open(b)
+            lanes.open(alice)
+            lanes.open(bob)
             val message = accepted(broadcasts())
-            val copies = listOf(a, b).map { lanes.drain(it).single() }
+            val copies = listOf(alice, bob).map { lanes.drain(it).single() }
 
             // Act
             copies[0].settle(Settled.BUSY)
@@ -126,15 +126,15 @@ class BroadcastsTest {
             val message = accepted(broadcasts)
 
             // Act
-            lanes.open(a)
-            floods.linked(a, SchedulerClock(testScheduler).wallClockMillis())
-            val first = lanes.drain(a)
-            lanes.open(b)
-            floods.linked(b, SchedulerClock(testScheduler).wallClockMillis())
+            lanes.open(alice)
+            floods.linked(alice, SchedulerClock(testScheduler).wallClockMillis())
+            val first = lanes.drain(alice)
+            lanes.open(bob)
+            floods.linked(bob, SchedulerClock(testScheduler).wallClockMillis())
 
             // Assert
             assertEquals(1, first.size)
-            assertEquals(emptyList(), lanes.drain(b))
+            assertEquals(emptyList(), lanes.drain(bob))
             assertEquals(DeliveryStatus.Queued, message.status.value)
         }
 
@@ -148,19 +148,19 @@ class BroadcastsTest {
             runCurrent()
 
             // Act
-            lanes.open(a)
-            floods.linked(a, SchedulerClock(testScheduler).wallClockMillis())
+            lanes.open(alice)
+            floods.linked(alice, SchedulerClock(testScheduler).wallClockMillis())
 
             // Assert
             assertEquals(DeliveryStatus.Expired, message.status.value)
-            assertEquals(emptyList(), lanes.drain(a))
+            assertEquals(emptyList(), lanes.drain(alice))
         }
 
     @Test
     fun theHopLimitMustBeOneTo255AndThePayloadAtMost1024Bytes() =
         runTest {
             // Arrange
-            lanes.open(a)
+            lanes.open(alice)
             val broadcasts = broadcasts()
 
             // Act
@@ -172,14 +172,14 @@ class BroadcastsTest {
                     broadcasts.send(ByteArray(1), 255, MeshState.Stopped),
                 )
             runCurrent()
-            val rejected = lanes.drain(a)
+            val rejected = lanes.drain(alice)
             val edges = listOf(1, 255).map { accepted(broadcasts, ByteArray(1_024), it) }
 
             // Assert
             val reasons = List(2) { RejectionReason.InvalidHopLimit } + RejectionReason.TooLarge
             assertEquals(reasons + RejectionReason.NotRunning, results.map { (it as SendResult.Rejected).reason })
             assertEquals(emptyList(), rejected)
-            assertEquals(listOf(1, 255), lanes.drain(a).map { it.render()[1].toInt() and 0xff })
+            assertEquals(listOf(1, 255), lanes.drain(alice).map { it.render()[1].toInt() and 0xff })
             assertEquals(2, edges.size)
         }
 
@@ -187,7 +187,7 @@ class BroadcastsTest {
     fun withBroadcastOriginationOffARunningNodeRejectsEveryBroadcastAsDisabled() =
         runTest {
             // Arrange
-            lanes.open(a)
+            lanes.open(alice)
             val broadcasts = broadcasts(origination = false)
 
             // Act
@@ -197,7 +197,7 @@ class BroadcastsTest {
             // Assert
             val reasons = listOf(RejectionReason.BroadcastDisabled, RejectionReason.NotRunning)
             assertEquals(reasons, results.map { (it as SendResult.Rejected).reason })
-            assertEquals(emptyList(), lanes.drain(a))
+            assertEquals(emptyList(), lanes.drain(alice))
             assertTrue(capacity.empty())
         }
 
@@ -205,19 +205,19 @@ class BroadcastsTest {
     fun aLoweredBroadcastCapRejectsALargerPayloadAsTooLarge() =
         runTest {
             // Arrange
-            lanes.open(a)
+            lanes.open(alice)
             val broadcasts = broadcasts(payloadMax = 100)
 
             // Act
             val above = broadcasts.send(ByteArray(101), 255, RUNNING)
             runCurrent()
-            val rejected = lanes.drain(a)
+            val rejected = lanes.drain(alice)
             accepted(broadcasts, ByteArray(100))
 
             // Assert
             assertEquals(SendResult.Rejected(RejectionReason.TooLarge), above)
             assertEquals(emptyList(), rejected)
-            assertEquals(1, lanes.drain(a).size)
+            assertEquals(1, lanes.drain(alice).size)
         }
 
     @Test
@@ -250,13 +250,13 @@ class BroadcastsTest {
             // Act
             broadcasts.end()
             val late = accepted(broadcasts, ByteArray(10))
-            lanes.open(a)
-            floods.linked(a, SchedulerClock(testScheduler).wallClockMillis())
+            lanes.open(alice)
+            floods.linked(alice, SchedulerClock(testScheduler).wallClockMillis())
 
             // Assert
             assertEquals(DeliveryStatus.Failed(FailureReason.Stopped), waiting.status.value)
             assertEquals(DeliveryStatus.Failed(FailureReason.Stopped), late.status.value)
-            assertEquals(emptyList(), lanes.drain(a))
+            assertEquals(emptyList(), lanes.drain(alice))
             assertTrue(capacity.empty())
         }
 
@@ -282,11 +282,11 @@ class BroadcastsTest {
     fun aSecuredNodesBroadcastIsSignedByItsIdentityAndSent() =
         runTest {
             // Arrange
-            lanes.open(a)
+            lanes.open(alice)
 
             // Act
             val message = accepted(broadcasts(secured = true), hopLimit = 7)
-            val copy = lanes.drain(a).single()
+            val copy = lanes.drain(alice).single()
             copy.settle(Settled.SENT)
 
             // Assert
@@ -304,23 +304,23 @@ class BroadcastsTest {
     fun anEchoOfThisNodesBroadcastIsDropped() =
         runTest {
             // Arrange
-            lanes.open(a)
-            lanes.open(b)
+            lanes.open(alice)
+            lanes.open(bob)
             accepted(broadcasts())
             val echo =
                 lanes
-                    .drain(a)
+                    .drain(alice)
                     .single()
                     .render()
                     .also { it[1] = 3 }
-            lanes.drain(b)
+            lanes.drain(bob)
 
             // Act
-            floods.received(a, echo, SchedulerClock(testScheduler).wallClockMillis() / 1_000)
+            floods.received(alice, echo, SchedulerClock(testScheduler).wallClockMillis() / 1_000)
 
             // Assert
             assertEquals(emptyList(), received)
-            assertEquals(emptyList(), lanes.drain(b))
+            assertEquals(emptyList(), lanes.drain(bob))
         }
 
     private var ids = 6

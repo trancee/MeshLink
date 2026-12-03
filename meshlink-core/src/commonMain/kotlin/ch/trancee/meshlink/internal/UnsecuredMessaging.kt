@@ -31,7 +31,7 @@ public class UnsecuredMessaging(
         readReceipt: Boolean = false,
     ): Draft {
         val messageId = crypto.randomBytes(MESSAGE_ID)
-        val k = crypto.randomBytes(K)
+        val k = crypto.randomBytes(K_LENGTH)
         val requested = listOfNotNull(Tlv(READ_RECEIPT_REQUESTED, ByteArray(0)).takeIf { readReceipt })
         val plaintext = MessageContent(messageId, expiry, k, requested, payload).encode(secured = false)
         val container = Container.Unsecured(nodeId, plaintext)
@@ -200,7 +200,7 @@ public class UnsecuredMessaging(
         public const val LIFETIME_MAX_SECONDS: Int = 3_600
 
         private const val MESSAGE_ID = 12
-        private const val K = 16
+        private const val K_LENGTH = 16
     }
 }
 

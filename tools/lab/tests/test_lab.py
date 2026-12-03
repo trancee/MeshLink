@@ -342,7 +342,7 @@ class EvidenceTest(unittest.TestCase):
                                          ("r-2", {"se2016": SE2016, "ip15": IP15}, ("node-i", "node-s"))):
                 run_dir, _ = write_run(Path(folder), run_id, devices)
                 for alias, peer_node in zip(devices, ids):
-                    lines = "\n".join(json.dumps(r) for r in phone_records(peer_node))
+                    lines = "\n".join(json.dumps(row) for row in phone_records(peer_node))
                     (run_dir / f"{alias}.jsonl").write_text(lines + "\n")
                 runs.append(run_dir)
 

@@ -264,12 +264,12 @@ public sealed interface LinkFrame {
 
             internal const val TYPE = 0x0A
             private const val TAG = 8
-            private const val K = 16
+            private const val K_LENGTH = 16
             private const val COUNT = 2
 
             // Each list's maximum and entry width, in frame order.
             private val SECTIONS =
-                listOf(OFFERED_MAX to MESSAGE_ID, HELD_MAX to MESSAGE_ID + TAG, TOMBSTONES_MAX to MESSAGE_ID + K)
+                listOf(OFFERED_MAX to MESSAGE_ID, HELD_MAX to MESSAGE_ID + TAG, TOMBSTONES_MAX to MESSAGE_ID + K_LENGTH)
 
             /**
              * A `CATCH_UP` of the newest entries of each list, which run oldest first: a list over its

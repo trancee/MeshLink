@@ -13,22 +13,22 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import mlspec as m  # noqa: E402
+import mlspec  # noqa: E402
 
 PLACEHOLDER = "Placeholder"
 
 
-def det(label, n):
+def deterministic_bytes(label, length):
     """Deterministic pseudo-random bytes for a label (SHA-256 counter mode)."""
-    out, i = b"", 0
-    while len(out) < n:
-        out += hashlib.sha256(("MeshLink spec vectors|%s|%d" % (label, i)).encode()).digest()
-        i += 1
-    return out[:n]
+    output, counter = b"", 0
+    while len(output) < length:
+        output += hashlib.sha256(("MeshLink spec vectors|%s|%d" % (label, counter)).encode()).digest()
+        counter += 1
+    return output[:length]
 
 
-def dh(label, n):
-    return det(label, n).hex()
+def deterministic_hex(label, length):
+    return deterministic_bytes(label, length).hex()
 
 
 class File:
@@ -37,32 +37,32 @@ class File:
         self.groups = []
         self.count = 0
 
-    def group(self, **attrs):
-        g = dict(attrs)
-        g["tests"] = []
-        self.groups.append(g)
-        return g
+    def group(self, **attributes):
+        group = dict(attributes)
+        group["tests"] = []
+        self.groups.append(group)
+        return group
 
-    def add(self, g, comment, result, flags=(), **fields):
+    def add(self, group, comment, result, flags=(), **fields):
         self.count += 1
-        t = {"tcId": self.count, "comment": comment, "flags": list(flags), "result": result}
-        t.update(fields)
-        g["tests"].append(t)
+        test = {"tcId": self.count, "comment": comment, "flags": list(flags), "result": result}
+        test.update(fields)
+        group["tests"].append(test)
 
     def write(self):
         schema = self.name.replace(".json", ".schema.json")
-        doc = {"$schema": "./" + schema, "algorithm": self.algorithm,
+        document = {"$schema": "./" + schema, "algorithm": self.algorithm,
                "schema": schema, "generatorVersion": "1",
                "numberOfTests": self.count, "notes": self.notes,
                "testGroups": self.groups}
-        _dump(os.path.join(m.VECTORS, self.name), doc)
-        _dump(os.path.join(m.VECTORS, schema), vector_schema(self.kind, self.name))
+        _dump(os.path.join(mlspec.VECTORS, self.name), document)
+        _dump(os.path.join(mlspec.VECTORS, schema), vector_schema(self.kind, self.name))
 
 
-def _dump(path, obj):
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(obj, f, indent=2, sort_keys=False)
-        f.write("\n")
+def _dump(path, document):
+    with open(path, "w", encoding="utf-8") as file:
+        json.dump(document, file, indent=2, sort_keys=False)
+        file.write("\n")
 
 
 HEX = {"type": "string", "pattern": "^([0-9a-f]{2})*$"}
@@ -117,19 +117,19 @@ def vector_schema(kind, name):
 
 def _decode(layout, data, group):
     if layout == "frame":
-        return m.decode_frame(data)
+        return mlspec.decode_frame(data)
     if layout == "record":
-        return m.decode_record(data), "valid"
+        return mlspec.decode_record(data), "valid"
     if layout == "advertisement":
-        return m.decode_advertisement(data)
+        return mlspec.decode_advertisement(data)
     if layout == "capability":
-        return m.decode_capability(data), "valid"
+        return mlspec.decode_capability(data), "valid"
     if layout == "certificate":
-        return m.decode_certificate(data), "valid"
+        return mlspec.decode_certificate(data), "valid"
     if layout == "handshake-payload":
-        return m.decode_handshake_payload(data), "valid"
+        return mlspec.decode_handshake_payload(data), "valid"
     if layout.startswith("inner-"):
-        return m.decode_inner(data, group["placement"]), "valid"
+        return mlspec.decode_inner(data, group["placement"]), "valid"
     raise AssertionError(layout)
 
 
@@ -137,31 +137,31 @@ def outcome(layout, data, group):
     try:
         fields, result = _decode(layout, data, group)
         return result, fields, None
-    except m.DecodeError as e:
-        return "invalid", None, e.code
+    except mlspec.DecodeError as error:
+        return "invalid", None, error.code
 
 
-def add_ok(f, g, comment, data, flags=(), expect="valid"):
-    result, fields, err = outcome(g["layout"], data, g)
-    assert result == expect, (comment, result, err)
-    f.add(g, comment, result, flags, encoded=data.hex(), decoded=fields)
+def add_ok(file, group, comment, data, flags=(), expect="valid"):
+    result, fields, error = outcome(group["layout"], data, group)
+    assert result == expect, (comment, result, error)
+    file.add(group, comment, result, flags, encoded=data.hex(), decoded=fields)
     return data
 
 
-def add_bad(f, g, comment, data, error, flags=()):
-    result, _, err = outcome(g["layout"], data, g)
-    assert result == "invalid" and err == error, (comment, result, err, error)
-    f.add(g, comment, "invalid", flags, encoded=data.hex(), error=error)
+def add_bad(file, group, comment, data, error, flags=()):
+    result, _, actual_error = outcome(group["layout"], data, group)
+    assert result == "invalid" and actual_error == error, (comment, result, actual_error, error)
+    file.add(group, comment, "invalid", flags, encoded=data.hex(), error=error)
 
 
-def auto_mutations(f, g, name, data):
+def auto_mutations(file, group, name, data):
     """Truncated and trailing-byte variants, added only where they are invalid."""
-    r, _, e = outcome(g["layout"], data[:-1], g)
-    if r == "invalid" and e == "truncated":
-        add_bad(f, g, name + ": last byte missing", data[:-1], "truncated", ["Truncated"])
-    r, _, e = outcome(g["layout"], data + b"\x00", g)
-    if r == "invalid" and e == "trailing-bytes":
-        add_bad(f, g, name + ": one trailing byte", data + b"\x00", "trailing-bytes", ["TrailingBytes"])
+    result, _, error = outcome(group["layout"], data[:-1], group)
+    if result == "invalid" and error == "truncated":
+        add_bad(file, group, name + ": last byte missing", data[:-1], "truncated", ["Truncated"])
+    result, _, error = outcome(group["layout"], data + b"\x00", group)
+    if result == "invalid" and error == "trailing-bytes":
+        add_bad(file, group, name + ": one trailing byte", data + b"\x00", "trailing-bytes", ["TrailingBytes"])
 
 
 # ---------------------------------------------------------------------------
@@ -170,136 +170,136 @@ def auto_mutations(f, g, name, data):
 
 
 def gen_derivations():
-    f = File("derivations.json", "MeshLink/1 derivations", "derivation",
+    file = File("derivations.json", "MeshLink/1 derivations", "derivation",
              {"Derivation": "Hash-only derivations; recomputable with BLAKE2b and HKDF-SHA-256."})
-    ep = [m.epoch_of(1798761600), m.epoch_of(1798761600) + 1, 0]
+    epochs = [mlspec.epoch_of(1798761600), mlspec.epoch_of(1798761600) + 1, 0]
 
-    g = f.group(derivation="epoch")
-    for t in (0, 299, 300, 1798761600, 4294967295):
-        f.add(g, "unix %d" % t, "valid", inputs={"unix_seconds": t}, output=m.u32(m.epoch_of(t)).hex())
+    group = file.group(derivation="epoch")
+    for unix_seconds in (0, 299, 300, 1798761600, 4294967295):
+        file.add(group, "unix %d" % unix_seconds, "valid", inputs={"unix_seconds": unix_seconds}, output=mlspec.u32(mlspec.epoch_of(unix_seconds)).hex())
 
-    g = f.group(derivation="node-id", domain=m.DOMAINS["node-id"])
-    for i in range(3):
-        pk = det("ed25519-pk-%d" % i, 32)
-        f.add(g, "Ed25519 key %d (placeholder bytes)" % i, "valid", inputs={"ed25519_key": pk.hex()},
-              output=m.node_id(pk).hex())
+    group = file.group(derivation="node-id", domain=mlspec.DOMAINS["node-id"])
+    for index in range(3):
+        public_key = deterministic_bytes("ed25519-pk-%d" % index, 32)
+        file.add(group, "Ed25519 key %d (placeholder bytes)" % index, "valid", inputs={"ed25519_key": public_key.hex()},
+              output=mlspec.node_id(public_key).hex())
 
-    g = f.group(derivation="mesh-id-digest", domain=m.DOMAINS["mesh-id"])
-    for mid, prof in (("Festival", 1), ("Festival", 2), ("a", 0), ("Ünïcödé mesh", 1), ("x" * 64, 2)):
-        f.add(g, "mesh id %r profile %d" % (mid if len(mid) < 20 else mid[:8] + "...", prof), "valid",
-              inputs={"mesh_id_utf8": mid.encode().hex(), "profile": prof},
-              output=m.mesh_id_digest(mid, prof).hex())
+    group = file.group(derivation="mesh-id-digest", domain=mlspec.DOMAINS["mesh-id"])
+    for mesh_id, profile in (("Festival", 1), ("Festival", 2), ("a", 0), ("Ünïcödé mesh", 1), ("x" * 64, 2)):
+        file.add(group, "mesh id %r profile %d" % (mesh_id if len(mesh_id) < 20 else mesh_id[:8] + "...", profile), "valid",
+              inputs={"mesh_id_utf8": mesh_id.encode().hex(), "profile": profile},
+              output=mlspec.mesh_id_digest(mesh_id, profile).hex())
 
-    g = f.group(derivation="mesh-tag-key", domain=m.DOMAINS["mesh-tag-key"])
-    for i in range(2):
-        dg = m.mesh_id_digest("Field team %d" % i, 1)
-        mk = det("mesh-key-%d" % i, 32)
-        f.add(g, "gated mesh %d" % i, "valid", inputs={"mesh_key": mk.hex(), "mesh_id_digest": dg.hex()},
-              output=m.mesh_tag_key(dg, mk).hex())
+    group = file.group(derivation="mesh-tag-key", domain=mlspec.DOMAINS["mesh-tag-key"])
+    for index in range(2):
+        digest = mlspec.mesh_id_digest("Field team %d" % index, 1)
+        mesh_key = deterministic_bytes("mesh-key-%d" % index, 32)
+        file.add(group, "gated mesh %d" % index, "valid", inputs={"mesh_key": mesh_key.hex(), "mesh_id_digest": digest.hex()},
+              output=mlspec.mesh_tag_key(digest, mesh_key).hex())
 
-    g = f.group(derivation="mesh-tag", domain=m.DOMAINS["mesh-tag"])
-    dg = m.mesh_id_digest("Festival", 1)
-    for e in ep:
-        f.add(g, "open mesh, key = mesh id digest, epoch %d" % e, "valid",
-              inputs={"tag_key": dg.hex(), "epoch": e}, output=m.mesh_tag(dg, e).hex())
-    tk = m.mesh_tag_key(m.mesh_id_digest("Field team 0", 1), det("mesh-key-0", 32))
-    for e in ep[:2]:
-        f.add(g, "gated mesh, derived tag key, epoch %d" % e, "valid",
-              inputs={"tag_key": tk.hex(), "epoch": e}, output=m.mesh_tag(tk, e).hex())
+    group = file.group(derivation="mesh-tag", domain=mlspec.DOMAINS["mesh-tag"])
+    digest = mlspec.mesh_id_digest("Festival", 1)
+    for epoch in epochs:
+        file.add(group, "open mesh, key = mesh id digest, epoch %d" % epoch, "valid",
+              inputs={"tag_key": digest.hex(), "epoch": epoch}, output=mlspec.mesh_tag(digest, epoch).hex())
+    tag_key = mlspec.mesh_tag_key(mlspec.mesh_id_digest("Field team 0", 1), deterministic_bytes("mesh-key-0", 32))
+    for epoch in epochs[:2]:
+        file.add(group, "gated mesh, derived tag key, epoch %d" % epoch, "valid",
+              inputs={"tag_key": tag_key.hex(), "epoch": epoch}, output=mlspec.mesh_tag(tag_key, epoch).hex())
 
-    g = f.group(derivation="mesh-psk", domain=m.DOMAINS["mesh-psk"])
-    for i in range(2):
-        dg = m.mesh_id_digest("Field team %d" % i, 1 + i)
-        mk = det("mesh-key-%d" % i, 32)
-        f.add(g, "gated mesh %d" % i, "valid", inputs={"mesh_key": mk.hex(), "mesh_id_digest": dg.hex()},
-              output=m.mesh_psk(mk, dg).hex())
+    group = file.group(derivation="mesh-psk", domain=mlspec.DOMAINS["mesh-psk"])
+    for index in range(2):
+        digest = mlspec.mesh_id_digest("Field team %d" % index, 1 + index)
+        mesh_key = deterministic_bytes("mesh-key-%d" % index, 32)
+        file.add(group, "gated mesh %d" % index, "valid", inputs={"mesh_key": mesh_key.hex(), "mesh_id_digest": digest.hex()},
+              output=mlspec.mesh_psk(mesh_key, digest).hex())
 
-    g = f.group(derivation="resolvable-tag", domain=m.DOMAINS["resolvable-tag"])
-    rk = det("resolving-key", 32)
-    for e in ep:
-        f.add(g, "epoch %d" % e, "valid", inputs={"resolving_key": rk.hex(), "epoch": e},
-              output=m.resolvable_tag(rk, e).hex())
+    group = file.group(derivation="resolvable-tag", domain=mlspec.DOMAINS["resolvable-tag"])
+    resolving_key = deterministic_bytes("resolving-key", 32)
+    for epoch in epochs:
+        file.add(group, "epoch %d" % epoch, "valid", inputs={"resolving_key": resolving_key.hex(), "epoch": epoch},
+              output=mlspec.resolvable_tag(resolving_key, epoch).hex())
 
-    g = f.group(derivation="public-tag", domain=m.DOMAINS["public-tag"])
-    xk = det("x25519-pk-0", 32)
-    for e in ep:
-        f.add(g, "epoch %d (placeholder X25519 key)" % e, "valid", inputs={"x25519_key": xk.hex(), "epoch": e},
-              output=m.public_tag(xk, e).hex())
+    group = file.group(derivation="public-tag", domain=mlspec.DOMAINS["public-tag"])
+    x25519_key = deterministic_bytes("x25519-pk-0", 32)
+    for epoch in epochs:
+        file.add(group, "epoch %d (placeholder X25519 key)" % epoch, "valid", inputs={"x25519_key": x25519_key.hex(), "epoch": epoch},
+              output=mlspec.public_tag(x25519_key, epoch).hex())
 
-    g = f.group(derivation="unsecured-tag", domain=m.DOMAINS["unsecured-tag"])
-    nid = m.node_id(det("ed25519-pk-0", 32))
-    for e in ep:
-        f.add(g, "epoch %d" % e, "valid", inputs={"node_id": nid.hex(), "epoch": e},
-              output=m.unsecured_tag(nid, e).hex())
+    group = file.group(derivation="unsecured-tag", domain=mlspec.DOMAINS["unsecured-tag"])
+    node_id = mlspec.node_id(deterministic_bytes("ed25519-pk-0", 32))
+    for epoch in epochs:
+        file.add(group, "epoch %d" % epoch, "valid", inputs={"node_id": node_id.hex(), "epoch": epoch},
+              output=mlspec.unsecured_tag(node_id, epoch).hex())
 
-    g = f.group(derivation="conversation-secret", domain=m.DOMAINS["conversation"])
-    ni, nr = m.node_id(det("ed25519-pk-0", 32)), m.node_id(det("ed25519-pk-1", 32))
-    seed = det("conversation-seed", 32)
-    f.add(g, "initiator 0, responder 1", "valid",
-          inputs={"seed": seed.hex(), "initiator_node_id": ni.hex(), "responder_node_id": nr.hex()},
-          output=m.conversation_secret(seed, ni, nr).hex())
-    f.add(g, "roles swapped give a different secret", "valid",
-          inputs={"seed": seed.hex(), "initiator_node_id": nr.hex(), "responder_node_id": ni.hex()},
-          output=m.conversation_secret(seed, nr, ni).hex())
+    group = file.group(derivation="conversation-secret", domain=mlspec.DOMAINS["conversation"])
+    initiator_node_id, responder_node_id = mlspec.node_id(deterministic_bytes("ed25519-pk-0", 32)), mlspec.node_id(deterministic_bytes("ed25519-pk-1", 32))
+    seed = deterministic_bytes("conversation-seed", 32)
+    file.add(group, "initiator 0, responder 1", "valid",
+          inputs={"seed": seed.hex(), "initiator_node_id": initiator_node_id.hex(), "responder_node_id": responder_node_id.hex()},
+          output=mlspec.conversation_secret(seed, initiator_node_id, responder_node_id).hex())
+    file.add(group, "roles swapped give a different secret", "valid",
+          inputs={"seed": seed.hex(), "initiator_node_id": responder_node_id.hex(), "responder_node_id": initiator_node_id.hex()},
+          output=mlspec.conversation_secret(seed, responder_node_id, initiator_node_id).hex())
 
-    g = f.group(derivation="conversation-tag", domain=m.DOMAINS["conversation-tag"])
-    cs = m.conversation_secret(seed, ni, nr)
-    for d in (1, 2):
-        for e in ep[:2]:
-            f.add(g, "direction %d epoch %d" % (d, e), "valid",
-                  inputs={"conversation_secret": cs.hex(), "direction": d, "epoch": e},
-                  output=m.conversation_tag(cs, d, e).hex())
+    group = file.group(derivation="conversation-tag", domain=mlspec.DOMAINS["conversation-tag"])
+    secret = mlspec.conversation_secret(seed, initiator_node_id, responder_node_id)
+    for direction in (1, 2):
+        for epoch in epochs[:2]:
+            file.add(group, "direction %d epoch %d" % (direction, epoch), "valid",
+                  inputs={"conversation_secret": secret.hex(), "direction": direction, "epoch": epoch},
+                  output=mlspec.conversation_tag(secret, direction, epoch).hex())
 
-    g = f.group(derivation="lookup-tag", domain=m.DOMAINS["lookup-tag"])
-    for i in range(3):
-        salt = det("lookup-salt-%d" % i, 8)
-        f.add(g, "salt %d" % i, "valid", inputs={"salt": salt.hex(), "node_id": nid.hex()},
-              output=m.lookup_tag(salt, nid).hex())
+    group = file.group(derivation="lookup-tag", domain=mlspec.DOMAINS["lookup-tag"])
+    for index in range(3):
+        salt = deterministic_bytes("lookup-salt-%d" % index, 8)
+        file.add(group, "salt %d" % index, "valid", inputs={"salt": salt.hex(), "node_id": node_id.hex()},
+              output=mlspec.lookup_tag(salt, node_id).hex())
 
-    g = f.group(derivation="tombstone-commitment", domain=m.DOMAINS["tombstone"])
-    for i in range(3):
-        k = det("tombstone-k-%d" % i, 16)
-        f.add(g, "k %d" % i, "valid", inputs={"k": k.hex()}, output=m.tombstone_commitment(k).hex())
+    group = file.group(derivation="tombstone-commitment", domain=mlspec.DOMAINS["tombstone"])
+    for index in range(3):
+        k = deterministic_bytes("tombstone-k-%d" % index, 16)
+        file.add(group, "k %d" % index, "valid", inputs={"k": k.hex()}, output=mlspec.tombstone_commitment(k).hex())
 
-    g = f.group(derivation="lookup-reply-key", domain=m.DOMAINS["lookup-reply"])
-    salt = det("lookup-salt-0", 8)
-    lt = m.lookup_tag(salt, nid)
-    sh, ea, eb = det("x25519-shared", 32), det("eph-req", 32), det("eph-resp", 32)
-    f.add(g, "HKDF step only; shared secret is placeholder bytes", "valid", [PLACEHOLDER],
-          inputs={"shared_secret": sh.hex(), "salt": salt.hex(), "lookup_tag": lt.hex(),
-                  "requester_ephemeral": ea.hex(), "responder_ephemeral": eb.hex()},
-          output=m.lookup_reply_key(sh, salt, lt, ea, eb).hex())
+    group = file.group(derivation="lookup-reply-key", domain=mlspec.DOMAINS["lookup-reply"])
+    salt = deterministic_bytes("lookup-salt-0", 8)
+    tag = mlspec.lookup_tag(salt, node_id)
+    shared_secret, requester_ephemeral, responder_ephemeral = deterministic_bytes("x25519-shared", 32), deterministic_bytes("eph-req", 32), deterministic_bytes("eph-resp", 32)
+    file.add(group, "HKDF step only; shared secret is placeholder bytes", "valid", [PLACEHOLDER],
+          inputs={"shared_secret": shared_secret.hex(), "salt": salt.hex(), "lookup_tag": tag.hex(),
+                  "requester_ephemeral": requester_ephemeral.hex(), "responder_ephemeral": responder_ephemeral.hex()},
+          output=mlspec.lookup_reply_key(shared_secret, salt, tag, requester_ephemeral, responder_ephemeral).hex())
 
-    g = f.group(derivation="link-prologue", domain=m.DOMAINS["link-prologue"])
-    for vs, sel, prof, mid in (([1], 1, 1, "Festival"), ([2, 1], 1, 2, "Field team 0")):
-        dg = m.mesh_id_digest(mid, prof)
-        f.add(g, "versions %s selected %d profile %d" % (vs, sel, prof), "valid",
-              inputs={"versions": vs, "selected": sel, "profile": prof, "mesh_id_digest": dg.hex()},
-              output=m.link_prologue(vs, sel, prof, dg).hex())
+    group = file.group(derivation="link-prologue", domain=mlspec.DOMAINS["link-prologue"])
+    for versions, selected, profile, mesh_id in (([1], 1, 1, "Festival"), ([2, 1], 1, 2, "Field team 0")):
+        digest = mlspec.mesh_id_digest(mesh_id, profile)
+        file.add(group, "versions %s selected %d profile %d" % (versions, selected, profile), "valid",
+              inputs={"versions": versions, "selected": selected, "profile": profile, "mesh_id_digest": digest.hex()},
+              output=mlspec.link_prologue(versions, selected, profile, digest).hex())
 
-    g = f.group(derivation="e2e-prologue", domain=m.DOMAINS["e2e-prologue"])
-    for prof in (1, 2):
-        f.add(g, "profile %d" % prof, "valid", inputs={"version": 1, "profile": prof},
-              output=m.e2e_prologue(1, prof).hex())
+    group = file.group(derivation="e2e-prologue", domain=mlspec.DOMAINS["e2e-prologue"])
+    for profile in (1, 2):
+        file.add(group, "profile %d" % profile, "valid", inputs={"version": 1, "profile": profile},
+              output=mlspec.e2e_prologue(1, profile).hex())
 
-    g = f.group(derivation="hpke-info", domain=m.DOMAINS["hpke-first-message"])
-    f.add(g, "sender 0 to recipient 1", "valid",
-          inputs={"sender_static_key": dh("x25519-pk-0", 32), "recipient_node_id": nr.hex()},
-          output=m.hpke_info(det("x25519-pk-0", 32), nr).hex())
+    group = file.group(derivation="hpke-info", domain=mlspec.DOMAINS["hpke-first-message"])
+    file.add(group, "sender 0 to recipient 1", "valid",
+          inputs={"sender_static_key": deterministic_hex("x25519-pk-0", 32), "recipient_node_id": responder_node_id.hex()},
+          output=mlspec.hpke_info(deterministic_bytes("x25519-pk-0", 32), responder_node_id).hex())
 
-    g = f.group(derivation="certificate-signing-input", domain=m.DOMAINS["certificate"])
+    group = file.group(derivation="certificate-signing-input", domain=mlspec.DOMAINS["certificate"])
     body = sample_certificate(1)[:-64]
-    f.add(g, "classical certificate body (placeholder keys)", "valid", [PLACEHOLDER],
+    file.add(group, "classical certificate body (placeholder keys)", "valid", [PLACEHOLDER],
           inputs={"certificate_without_signature": body.hex()},
-          output=m.certificate_signing_input(body).hex())
+          output=mlspec.certificate_signing_input(body).hex())
 
-    g = f.group(derivation="broadcast-signing-input", domain=m.DOMAINS["broadcast"])
-    fr = sample_broadcast_signed()[:-64]
-    f.add(g, "signed broadcast without signature; hop limit byte removed", "valid", [PLACEHOLDER],
-          inputs={"frame_without_signature": fr.hex()},
-          output=m.broadcast_signing_input(fr).hex())
-    f.write()
-    return f
+    group = file.group(derivation="broadcast-signing-input", domain=mlspec.DOMAINS["broadcast"])
+    frame = sample_broadcast_signed()[:-64]
+    file.add(group, "signed broadcast without signature; hop limit byte removed", "valid", [PLACEHOLDER],
+          inputs={"frame_without_signature": frame.hex()},
+          output=mlspec.broadcast_signing_input(frame).hex())
+    file.write()
+    return file
 
 
 # ---------------------------------------------------------------------------
@@ -307,36 +307,36 @@ def gen_derivations():
 # ---------------------------------------------------------------------------
 
 EXPIRY = 1798762200
-MID = [det("message-id-%d" % i, 12).hex() for i in range(8)]
-TAG = [det("tag-%d" % i, 8).hex() for i in range(8)]
+MESSAGE_IDS = [deterministic_bytes("message-id-%d" % index, 12).hex() for index in range(8)]
+TAG = [deterministic_bytes("tag-%d" % index, 8).hex() for index in range(8)]
 
 
-def sample_certificate(profile, nb=1798761600, span=86400):
-    f = {"version": 1, "profile": m.hx(profile),
-         "ed25519_key": dh("ed25519-pk-0", 32), "x25519_key": dh("x25519-pk-0", 32),
-         "not_before": nb, "not_after": nb + span, "signature": dh("placeholder-signature", 64)}
+def sample_certificate(profile, not_before=1798761600, span=86400):
+    fields = {"version": 1, "profile": mlspec.hex_code(profile),
+         "ed25519_key": deterministic_hex("ed25519-pk-0", 32), "x25519_key": deterministic_hex("x25519-pk-0", 32),
+         "not_before": not_before, "not_after": not_before + span, "signature": deterministic_hex("placeholder-signature", 64)}
     if profile == 2:
-        f["xwing_key"] = dh("xwing-pk-0", 1216)
-    return m.encode_certificate(f)
+        fields["xwing_key"] = deterministic_hex("xwing-pk-0", 1216)
+    return mlspec.encode_certificate(fields)
 
 
-def uhdr(t, **kw):
-    f = {"type": m.hx(t), "hop_limit": 255, "attempt": 0, "message_id": MID[0], "expiry": EXPIRY,
+def unicast_header(type_code, **overrides):
+    fields = {"type": mlspec.hex_code(type_code), "hop_limit": 255, "attempt": 0, "message_id": MESSAGE_IDS[0], "expiry": EXPIRY,
          "destination_tag": TAG[0], "source_tag": TAG[1]}
-    f.update(kw)
-    return f
+    fields.update(overrides)
+    return fields
 
 
-def fhdr(t, **kw):
-    f = {"type": m.hx(t), "hop_limit": 64, "message_id": MID[1], "expiry": EXPIRY}
-    f.update(kw)
-    return f
+def flood_header(type_code, **overrides):
+    fields = {"type": mlspec.hex_code(type_code), "hop_limit": 64, "message_id": MESSAGE_IDS[1], "expiry": EXPIRY}
+    fields.update(overrides)
+    return fields
 
 
 def sample_broadcast_signed():
-    return m.encode_frame(fhdr(0x80, container={
-        "kind": "0x05", "origin_key": dh("ed25519-pk-0", 32), "payload": b"Water at gate 3".hex(),
-        "signature": dh("placeholder-signature", 64)}))
+    return mlspec.encode_frame(flood_header(0x80, container={
+        "kind": "0x05", "origin_key": deterministic_hex("ed25519-pk-0", 32), "payload": b"Water at gate 3".hex(),
+        "signature": deterministic_hex("placeholder-signature", 64)}))
 
 
 # ---------------------------------------------------------------------------
@@ -345,350 +345,350 @@ def sample_broadcast_signed():
 
 
 def gen_records():
-    f = File("records.json", "MeshLink/1 link record", "layout",
+    file = File("records.json", "MeshLink/1 link record", "layout",
              {"Framing": "Body bytes are placeholders; in secured profiles they are Noise transport messages."})
-    g = f.group(layout="record")
-    for n in (1, 16, 1024):
-        add_ok(f, g, "body of %d B" % n, m.u16(n) + det("record-%d" % n, n), ["Framing"])
-    add_bad(f, g, "zero length", m.u16(0), "out-of-range", ["BadLength"])
-    add_bad(f, g, "length 1,025 exceeds the record cap", m.u16(1025) + bytes(1025), "out-of-range", ["BadLength"])
-    add_bad(f, g, "length says 16, body has 15", m.u16(16) + bytes(15), "truncated", ["Truncated"])
-    add_bad(f, g, "length field cut", b"\x00", "truncated", ["Truncated"])
-    add_bad(f, g, "one byte after the body", m.u16(2) + b"\x01\x02\x03", "trailing-bytes", ["TrailingBytes"])
-    f.write()
-    return f
+    group = file.group(layout="record")
+    for length in (1, 16, 1024):
+        add_ok(file, group, "body of %d B" % length, mlspec.u16(length) + deterministic_bytes("record-%d" % length, length), ["Framing"])
+    add_bad(file, group, "zero length", mlspec.u16(0), "out-of-range", ["BadLength"])
+    add_bad(file, group, "length 1,025 exceeds the record cap", mlspec.u16(1025) + bytes(1025), "out-of-range", ["BadLength"])
+    add_bad(file, group, "length says 16, body has 15", mlspec.u16(16) + bytes(15), "truncated", ["Truncated"])
+    add_bad(file, group, "length field cut", b"\x00", "truncated", ["Truncated"])
+    add_bad(file, group, "one byte after the body", mlspec.u16(2) + b"\x01\x02\x03", "trailing-bytes", ["TrailingBytes"])
+    file.write()
+    return file
 
 
 def gen_advertisement():
-    f = File("advertisement.json", "MeshLink/1 advertisement payload", "layout", {})
-    g = f.group(layout="advertisement")
-    base = {"layout_version": 1, "flags": 0, "mesh_tag": dh("adv-mesh", 4),
-            "resolvable_tag": dh("adv-res", 8), "random": dh("adv-rand", 3)}
-    for flags, c in ((0, "no flags"), (1, "COC_AVAILABLE"), (2, "PHY_2M"), (3, "COC_AVAILABLE and PHY_2M")):
-        add_ok(f, g, c, m.encode_advertisement(dict(base, flags=flags)))
-    add_ok(f, g, "reserved flag bit 4 set: ignored", m.encode_advertisement(dict(base, flags=0x13)),
+    file = File("advertisement.json", "MeshLink/1 advertisement payload", "layout", {})
+    group = file.group(layout="advertisement")
+    base = {"layout_version": 1, "flags": 0, "mesh_tag": deterministic_hex("adv-mesh", 4),
+            "resolvable_tag": deterministic_hex("adv-res", 8), "random": deterministic_hex("adv-rand", 3)}
+    for flags, comment in ((0, "no flags"), (1, "COC_AVAILABLE"), (2, "PHY_2M"), (3, "COC_AVAILABLE and PHY_2M")):
+        add_ok(file, group, comment, mlspec.encode_advertisement(dict(base, flags=flags)))
+    add_ok(file, group, "reserved flag bit 4 set: ignored", mlspec.encode_advertisement(dict(base, flags=0x13)),
            ["ReservedBits"], expect="acceptable")
-    good = m.encode_advertisement(base)
-    add_bad(f, g, "15 B", good[:15], "bad-length", ["BadLength"])
-    add_bad(f, g, "17 B", good + b"\x00", "bad-length", ["BadLength"])
-    for lv in (0, 2, 7):
-        add_bad(f, g, "layout version %d" % lv, m.encode_advertisement(dict(base, layout_version=lv)),
+    good = mlspec.encode_advertisement(base)
+    add_bad(file, group, "15 B", good[:15], "bad-length", ["BadLength"])
+    add_bad(file, group, "17 B", good + b"\x00", "bad-length", ["BadLength"])
+    for layout_version in (0, 2, 7):
+        add_bad(file, group, "layout version %d" % layout_version, mlspec.encode_advertisement(dict(base, layout_version=layout_version)),
                 "unknown-version", ["UnknownVersion"])
-    f.write()
-    return f
+    file.write()
+    return file
 
 
 def gen_capability():
-    f = File("capability.json", "MeshLink/1 GATT capability record", "layout", {})
-    g = f.group(layout="capability")
-    psm = {"type": "0x01", "value": m.u16(0x0081).hex()}
-    adv = {"type": "0x02", "value": dh("adv-full", 16)}
-    add_ok(f, g, "version 1, no extensions", m.encode_capability({"versions": [{"version": 1}], "extensions": []}))
-    add_ok(f, g, "version 1, PSM and advertisement",
-           m.encode_capability({"versions": [{"version": 1}], "extensions": [psm, adv]}))
-    add_ok(f, g, "versions 2 and 1, PSM",
-           m.encode_capability({"versions": [{"version": 2}, {"version": 1}], "extensions": [psm]}), ["Upgrade"])
-    add_ok(f, g, "unknown non-critical TLV 0x7F is ignored",
-           m.encode_capability({"versions": [{"version": 1}], "extensions": [psm, {"type": "0x7F", "value": "00"}]}),
+    file = File("capability.json", "MeshLink/1 GATT capability record", "layout", {})
+    group = file.group(layout="capability")
+    psm = {"type": "0x01", "value": mlspec.u16(0x0081).hex()}
+    advertisement = {"type": "0x02", "value": deterministic_hex("adv-full", 16)}
+    add_ok(file, group, "version 1, no extensions", mlspec.encode_capability({"versions": [{"version": 1}], "extensions": []}))
+    add_ok(file, group, "version 1, PSM and advertisement",
+           mlspec.encode_capability({"versions": [{"version": 1}], "extensions": [psm, advertisement]}))
+    add_ok(file, group, "versions 2 and 1, PSM",
+           mlspec.encode_capability({"versions": [{"version": 2}, {"version": 1}], "extensions": [psm]}), ["Upgrade"])
+    add_ok(file, group, "unknown non-critical TLV 0x7F is ignored",
+           mlspec.encode_capability({"versions": [{"version": 1}], "extensions": [psm, {"type": "0x7F", "value": "00"}]}),
            ["UnknownTlv"])
-    v1 = b"\x01\x01"
-    add_bad(f, g, "zero versions", b"\x00", "out-of-range", ["BadLength"])
-    add_bad(f, g, "nine versions", b"\x09" + bytes(range(9, 0, -1)), "out-of-range", ["BadLength"])
-    add_bad(f, g, "version 0", b"\x01\x00", "out-of-range")
-    add_bad(f, g, "versions ascending", b"\x02\x01\x02", "version-order")
-    add_bad(f, g, "unknown critical TLV 0xF0", v1 + b"\xf0\x00\x00", "unknown-critical-tlv", ["UnknownTlv"])
-    add_bad(f, g, "PSM with 3 B value", v1 + b"\x01\x00\x03\x00\x81\x00", "tlv-length", ["BadLength"])
-    add_bad(f, g, "TLVs out of order", v1 + m.encode_tlvs([adv, psm]), "tlv-order")
-    add_bad(f, g, "duplicate TLV", v1 + m.encode_tlvs([psm, psm]), "tlv-order")
-    add_bad(f, g, "TLV value cut", v1 + b"\x01\x00\x02\x00", "truncated", ["Truncated"])
-    add_bad(f, g, "record over 512 B", v1 + m.encode_tlvs([{"type": "0x7F", "value": "00" * 520}]), "too-long",
+    version_one = b"\x01\x01"
+    add_bad(file, group, "zero versions", b"\x00", "out-of-range", ["BadLength"])
+    add_bad(file, group, "nine versions", b"\x09" + bytes(range(9, 0, -1)), "out-of-range", ["BadLength"])
+    add_bad(file, group, "version 0", b"\x01\x00", "out-of-range")
+    add_bad(file, group, "versions ascending", b"\x02\x01\x02", "version-order")
+    add_bad(file, group, "unknown critical TLV 0xF0", version_one + b"\xf0\x00\x00", "unknown-critical-tlv", ["UnknownTlv"])
+    add_bad(file, group, "PSM with 3 B value", version_one + b"\x01\x00\x03\x00\x81\x00", "tlv-length", ["BadLength"])
+    add_bad(file, group, "TLVs out of order", version_one + mlspec.encode_tlvs([advertisement, psm]), "tlv-order")
+    add_bad(file, group, "duplicate TLV", version_one + mlspec.encode_tlvs([psm, psm]), "tlv-order")
+    add_bad(file, group, "TLV value cut", version_one + b"\x01\x00\x02\x00", "truncated", ["Truncated"])
+    add_bad(file, group, "record over 512 B", version_one + mlspec.encode_tlvs([{"type": "0x7F", "value": "00" * 520}]), "too-long",
             ["BadLength"])
-    f.write()
-    return f
+    file.write()
+    return file
 
 
 def gen_certificate():
-    f = File("certificate.json", "MeshLink/1 identity certificate layout", "layout",
+    file = File("certificate.json", "MeshLink/1 identity certificate layout", "layout",
              {PLACEHOLDER: "Keys and signatures are placeholder bytes: only the framing is tested. "
                            "Signature vectors are tier 2."})
-    g = f.group(layout="certificate")
-    c1 = add_ok(f, g, "classical, 24 h validity", sample_certificate(1), [PLACEHOLDER])
-    c2 = add_ok(f, g, "post-quantum, 24 h validity", sample_certificate(2), [PLACEHOLDER])
-    assert len(c1) == m.L("certificate-classical-length") and len(c2) == m.L("certificate-post-quantum-length")
-    add_ok(f, g, "classical, 1 s validity", sample_certificate(1, span=1), [PLACEHOLDER])
-    for c, n in ((c1, "classical"), (c2, "post-quantum")):
-        auto_mutations(f, g, n, c)
-    add_bad(f, g, "version 2", b"\x02" + c1[1:], "unknown-version", ["UnknownVersion"])
-    add_bad(f, g, "profile unsecured (0x00) has no certificate", c1[:1] + b"\x00" + c1[2:], "unknown-kind")
-    add_bad(f, g, "profile 0x03", c1[:1] + b"\x03" + c1[2:], "unknown-kind")
-    add_bad(f, g, "classical profile with post-quantum body", c2[:1] + b"\x01" + c2[2:], "trailing-bytes")
-    add_bad(f, g, "validity 86,401 s", sample_certificate(1, span=86401), "out-of-range")
-    add_bad(f, g, "not-after equals not-before", sample_certificate(1, span=0), "out-of-range")
-    f.write()
-    return f
+    group = file.group(layout="certificate")
+    classical = add_ok(file, group, "classical, 24 h validity", sample_certificate(1), [PLACEHOLDER])
+    post_quantum = add_ok(file, group, "post-quantum, 24 h validity", sample_certificate(2), [PLACEHOLDER])
+    assert len(classical) == mlspec.limit("certificate-classical-length") and len(post_quantum) == mlspec.limit("certificate-post-quantum-length")
+    add_ok(file, group, "classical, 1 s validity", sample_certificate(1, span=1), [PLACEHOLDER])
+    for certificate, label in ((classical, "classical"), (post_quantum, "post-quantum")):
+        auto_mutations(file, group, label, certificate)
+    add_bad(file, group, "version 2", b"\x02" + classical[1:], "unknown-version", ["UnknownVersion"])
+    add_bad(file, group, "profile unsecured (0x00) has no certificate", classical[:1] + b"\x00" + classical[2:], "unknown-kind")
+    add_bad(file, group, "profile 0x03", classical[:1] + b"\x03" + classical[2:], "unknown-kind")
+    add_bad(file, group, "classical profile with post-quantum body", post_quantum[:1] + b"\x01" + post_quantum[2:], "trailing-bytes")
+    add_bad(file, group, "validity 86,401 s", sample_certificate(1, span=86401), "out-of-range")
+    add_bad(file, group, "not-after equals not-before", sample_certificate(1, span=0), "out-of-range")
+    file.write()
+    return file
 
 
 def gen_handshake_payload():
-    f = File("handshake-payload.json", "MeshLink/1 link handshake payload TLVs", "layout",
+    file = File("handshake-payload.json", "MeshLink/1 link handshake payload TLVs", "layout",
              {PLACEHOLDER: "Certificate bytes are placeholders; the payload is carried inside Noise (tier 2)."})
-    g = f.group(layout="handshake-payload")
-    cert = {"type": "0x81", "value": sample_certificate(1).hex()}
-    rk = {"type": "0x02", "value": dh("resolving-key", 32) + m.u32(1798848000).hex()}
-    add_ok(f, g, "empty payload (XX message 1)", b"")
-    add_ok(f, g, "certificate only (open mesh)", m.encode_tlvs([cert]), [PLACEHOLDER])
-    add_ok(f, g, "resolving key and certificate (gated mesh)", m.encode_tlvs([rk, cert]), [PLACEHOLDER])
-    add_ok(f, g, "unknown non-critical TLV ignored", m.encode_tlvs([rk, {"type": "0x10", "value": "abcd"}, cert]),
+    group = file.group(layout="handshake-payload")
+    certificate = {"type": "0x81", "value": sample_certificate(1).hex()}
+    resolving_key = {"type": "0x02", "value": deterministic_hex("resolving-key", 32) + mlspec.u32(1798848000).hex()}
+    add_ok(file, group, "empty payload (XX message 1)", b"")
+    add_ok(file, group, "certificate only (open mesh)", mlspec.encode_tlvs([certificate]), [PLACEHOLDER])
+    add_ok(file, group, "resolving key and certificate (gated mesh)", mlspec.encode_tlvs([resolving_key, certificate]), [PLACEHOLDER])
+    add_ok(file, group, "unknown non-critical TLV ignored", mlspec.encode_tlvs([resolving_key, {"type": "0x10", "value": "abcd"}, certificate]),
            [PLACEHOLDER, "UnknownTlv"])
-    add_bad(f, g, "unknown critical TLV", m.encode_tlvs([cert, {"type": "0x90", "value": ""}]),
+    add_bad(file, group, "unknown critical TLV", mlspec.encode_tlvs([certificate, {"type": "0x90", "value": ""}]),
             "unknown-critical-tlv", ["UnknownTlv"])
-    add_bad(f, g, "certificate before resolving key", m.encode_tlvs([cert, rk]), "tlv-order")
-    add_bad(f, g, "resolving key of 32 B", m.encode_tlvs([{"type": "0x02", "value": dh("resolving-key", 32)}]),
+    add_bad(file, group, "certificate before resolving key", mlspec.encode_tlvs([certificate, resolving_key]), "tlv-order")
+    add_bad(file, group, "resolving key of 32 B", mlspec.encode_tlvs([{"type": "0x02", "value": deterministic_hex("resolving-key", 32)}]),
             "tlv-length", ["BadLength"])
-    add_bad(f, g, "TLV header cut", b"\x81\x00", "truncated", ["Truncated"])
-    f.write()
-    return f
+    add_bad(file, group, "TLV header cut", b"\x81\x00", "truncated", ["Truncated"])
+    file.write()
+    return file
 
 
 def gen_link_frames():
-    f = File("link-frames.json", "MeshLink/1 link-local frames", "layout",
+    file = File("link-frames.json", "MeshLink/1 link-local frames", "layout",
              {PLACEHOLDER: "Noise messages are placeholder bytes: only the framing is tested."})
-    g = f.group(layout="frame")
+    group = file.group(layout="frame")
     samples = [
-        ("FRAGMENT first of a stream", {"type": "0x01", "stream_id": 3, "index": 0, "data": dh("frag", 1000)}),
-        ("FRAGMENT last, index 5", {"type": "0x01", "stream_id": 3, "index": 0x8005, "data": dh("frag5", 10)}),
-        ("HANDSHAKE step 1", {"type": "0x02", "version": 1, "step": 1, "noise_message": dh("xx1", 32)}),
-        ("HANDSHAKE step 2", {"type": "0x02", "version": 1, "step": 2, "noise_message": dh("xx2", 240)}),
+        ("FRAGMENT first of a stream", {"type": "0x01", "stream_id": 3, "index": 0, "data": deterministic_hex("frag", 1000)}),
+        ("FRAGMENT last, index 5", {"type": "0x01", "stream_id": 3, "index": 0x8005, "data": deterministic_hex("frag5", 10)}),
+        ("HANDSHAKE step 1", {"type": "0x02", "version": 1, "step": 1, "noise_message": deterministic_hex("xx1", 32)}),
+        ("HANDSHAKE step 2", {"type": "0x02", "version": 1, "step": 2, "noise_message": deterministic_hex("xx2", 240)}),
         ("PLAIN_HELLO", {"type": "0x03", "version": 1, "profile": 0,
-                         "mesh_id_digest": m.mesh_id_digest("Picnic", 0).hex(), "node_id": dh("nid", 32)}),
+                         "mesh_id_digest": mlspec.mesh_id_digest("Picnic", 0).hex(), "node_id": deterministic_hex("nid", 32)}),
         ("CLOSE duplicate link", {"type": "0x04", "reason": 1}),
         ("CLOSE unknown reason (treated as NORMAL)", {"type": "0x04", "reason": 0x7F}),
         ("REKEY", {"type": "0x05"}),
         ("BUSY", {"type": "0x06", "stream_id": 9, "reason": 1}),
         ("NEIGHBOR_LIST empty", {"type": "0x07", "own_id": TAG[2], "next_id": TAG[6], "neighbors": []}),
         ("NEIGHBOR_LIST three entries", {"type": "0x07", "own_id": TAG[2], "next_id": TAG[6],
-                                         "neighbors": [{"id": TAG[i]} for i in (3, 4, 5)]}),
-        ("SHUFFLE", {"type": "0x08", "entries": [{"id": TAG[i]} for i in range(5)]}),
+                                         "neighbors": [{"id": TAG[index]} for index in (3, 4, 5)]}),
+        ("SHUFFLE", {"type": "0x08", "entries": [{"id": TAG[index]} for index in range(5)]}),
         ("SHUFFLE_REPLY empty", {"type": "0x09", "entries": []}),
         ("CATCH_UP empty", {"type": "0x0A", "offered": [], "held": [], "tombstones": []}),
-        ("CATCH_UP all sections", {"type": "0x0A", "offered": [{"message_id": MID[2]}],
-                                   "held": [{"message_id": MID[3], "destination_tag": TAG[6]}],
-                                   "tombstones": [{"message_id": MID[4], "k": dh("tombstone-k-0", 16)}]}),
-        ("IHAVE two IDs", {"type": "0x0B", "message_ids": [{"message_id": MID[5]}, {"message_id": MID[6]}]}),
-        ("GRAFT", {"type": "0x0C", "message_id": MID[5]}),
+        ("CATCH_UP all sections", {"type": "0x0A", "offered": [{"message_id": MESSAGE_IDS[2]}],
+                                   "held": [{"message_id": MESSAGE_IDS[3], "destination_tag": TAG[6]}],
+                                   "tombstones": [{"message_id": MESSAGE_IDS[4], "k": deterministic_hex("tombstone-k-0", 16)}]}),
+        ("IHAVE two IDs", {"type": "0x0B", "message_ids": [{"message_id": MESSAGE_IDS[5]}, {"message_id": MESSAGE_IDS[6]}]}),
+        ("GRAFT", {"type": "0x0C", "message_id": MESSAGE_IDS[5]}),
         ("PRUNE", {"type": "0x0D"}),
-        ("RESOLVING_KEY_UPDATE", {"type": "0x0E", "resolving_key": dh("resolving-key-next", 32),
+        ("RESOLVING_KEY_UPDATE", {"type": "0x0E", "resolving_key": deterministic_hex("resolving-key-next", 32),
                                   "not_after": 1798934400}),
         ("BEARER_SWITCH", {"type": "0x0F"}),
-        ("CREDIT full window", {"type": "0x10", "credits": m.L("gatt-credit-window")}),
+        ("CREDIT full window", {"type": "0x10", "credits": mlspec.limit("gatt-credit-window")}),
     ]
-    enc = {}
-    for c, fr in samples:
-        flags = [PLACEHOLDER] if fr["type"] == "0x02" else []
-        enc[c] = add_ok(f, g, c, m.encode_frame(fr), flags)
-    for c, data in enc.items():
-        auto_mutations(f, g, c, data)
-    max_catch = {"type": "0x0A", "offered": [{"message_id": MID[0]}] * m.L("catch-up-offered-max"),
-                 "held": [{"message_id": MID[0], "destination_tag": TAG[0]}] * m.L("catch-up-held-max"),
-                 "tombstones": [{"message_id": MID[0], "k": "00" * 16}] * m.L("catch-up-tombstones-max")}
-    data = add_ok(f, g, "CATCH_UP at every section cap", m.encode_frame(max_catch), ["Limit"])
+    encoded = {}
+    for comment, frame in samples:
+        flags = [PLACEHOLDER] if frame["type"] == "0x02" else []
+        encoded[comment] = add_ok(file, group, comment, mlspec.encode_frame(frame), flags)
+    for comment, data in encoded.items():
+        auto_mutations(file, group, comment, data)
+    max_catch = {"type": "0x0A", "offered": [{"message_id": MESSAGE_IDS[0]}] * mlspec.limit("catch-up-offered-max"),
+                 "held": [{"message_id": MESSAGE_IDS[0], "destination_tag": TAG[0]}] * mlspec.limit("catch-up-held-max"),
+                 "tombstones": [{"message_id": MESSAGE_IDS[0], "k": "00" * 16}] * mlspec.limit("catch-up-tombstones-max")}
+    data = add_ok(file, group, "CATCH_UP at every section cap", mlspec.encode_frame(max_catch), ["Limit"])
     assert len(data) == 7127, len(data)
-    add_bad(f, g, "unknown link-local type 0x3F", b"\x3f\x00", "unknown-type", ["UnknownType"])
-    add_bad(f, g, "reserved type 0x00", b"\x00", "reserved-type", ["UnknownType"])
-    add_bad(f, g, "reserved type 0xC0", b"\xc0" + bytes(17), "reserved-type", ["UnknownType"])
-    add_bad(f, g, "reserved type 0xFF", b"\xff", "reserved-type", ["UnknownType"])
-    add_bad(f, g, "FRAGMENT with no data", b"\x01\x03\x00\x00", "out-of-range", ["BadLength"])
-    add_bad(f, g, "FRAGMENT data larger than a record", b"\x01\x03\x00\x00" + bytes(1021), "out-of-range",
+    add_bad(file, group, "unknown link-local type 0x3F", b"\x3f\x00", "unknown-type", ["UnknownType"])
+    add_bad(file, group, "reserved type 0x00", b"\x00", "reserved-type", ["UnknownType"])
+    add_bad(file, group, "reserved type 0xC0", b"\xc0" + bytes(17), "reserved-type", ["UnknownType"])
+    add_bad(file, group, "reserved type 0xFF", b"\xff", "reserved-type", ["UnknownType"])
+    add_bad(file, group, "FRAGMENT with no data", b"\x01\x03\x00\x00", "out-of-range", ["BadLength"])
+    add_bad(file, group, "FRAGMENT data larger than a record", b"\x01\x03\x00\x00" + bytes(1021), "out-of-range",
             ["BadLength"])
-    add_bad(f, g, "HANDSHAKE step 4", b"\x02\x01\x04" + bytes(32), "out-of-range")
-    add_bad(f, g, "HANDSHAKE version 0", b"\x02\x00\x01" + bytes(32), "out-of-range")
-    add_bad(f, g, "HANDSHAKE message over 4,096 B", b"\x02\x01\x01" + bytes(4097), "out-of-range", ["BadLength"])
-    add_bad(f, g, "HANDSHAKE with empty message", b"\x02\x01\x01", "out-of-range", ["BadLength"])
-    add_bad(f, g, "PLAIN_HELLO with classical profile", b"\x03\x01\x01" + bytes(64), "out-of-range")
-    add_bad(f, g, "NEIGHBOR_LIST with 33 entries", b"\x07" + bytes(16) + b"\x21" + bytes(8 * 33), "out-of-range",
+    add_bad(file, group, "HANDSHAKE step 4", b"\x02\x01\x04" + bytes(32), "out-of-range")
+    add_bad(file, group, "HANDSHAKE version 0", b"\x02\x00\x01" + bytes(32), "out-of-range")
+    add_bad(file, group, "HANDSHAKE message over 4,096 B", b"\x02\x01\x01" + bytes(4097), "out-of-range", ["BadLength"])
+    add_bad(file, group, "HANDSHAKE with empty message", b"\x02\x01\x01", "out-of-range", ["BadLength"])
+    add_bad(file, group, "PLAIN_HELLO with classical profile", b"\x03\x01\x01" + bytes(64), "out-of-range")
+    add_bad(file, group, "NEIGHBOR_LIST with 33 entries", b"\x07" + bytes(16) + b"\x21" + bytes(8 * 33), "out-of-range",
             ["BadLength"])
-    add_bad(f, g, "NEIGHBOR_LIST count says 2, one entry", b"\x07" + bytes(16) + b"\x02" + bytes(8), "truncated",
+    add_bad(file, group, "NEIGHBOR_LIST count says 2, one entry", b"\x07" + bytes(16) + b"\x02" + bytes(8), "truncated",
             ["Truncated"])
-    add_bad(f, g, "SHUFFLE with no entries", b"\x08\x00", "out-of-range", ["BadLength"])
-    add_bad(f, g, "SHUFFLE with 6 entries", b"\x08\x06" + bytes(48), "out-of-range", ["BadLength"])
-    add_bad(f, g, "CATCH_UP with 129 offered IDs", b"\x0a\x00\x81" + bytes(12 * 129) + bytes(4), "out-of-range",
+    add_bad(file, group, "SHUFFLE with no entries", b"\x08\x00", "out-of-range", ["BadLength"])
+    add_bad(file, group, "SHUFFLE with 6 entries", b"\x08\x06" + bytes(48), "out-of-range", ["BadLength"])
+    add_bad(file, group, "CATCH_UP with 129 offered IDs", b"\x0a\x00\x81" + bytes(12 * 129) + bytes(4), "out-of-range",
             ["BadLength"])
-    add_bad(f, g, "CREDIT granting zero", b"\x10\x00\x00", "out-of-range")
-    add_bad(f, g, "IHAVE with zero IDs", b"\x0b\x00", "out-of-range", ["BadLength"])
-    add_bad(f, g, "IHAVE with 33 IDs", b"\x0b\x21" + bytes(12 * 33), "out-of-range", ["BadLength"])
-    f.write()
-    return f
+    add_bad(file, group, "CREDIT granting zero", b"\x10\x00\x00", "out-of-range")
+    add_bad(file, group, "IHAVE with zero IDs", b"\x0b\x00", "out-of-range", ["BadLength"])
+    add_bad(file, group, "IHAVE with 33 IDs", b"\x0b\x21" + bytes(12 * 33), "out-of-range", ["BadLength"])
+    file.write()
+    return file
 
 
 def gen_routed_frames():
-    f = File("routed-frames.json", "MeshLink/1 routed frames", "layout",
+    file = File("routed-frames.json", "MeshLink/1 routed frames", "layout",
              {PLACEHOLDER: "Noise messages, ciphertexts, keys and signatures are placeholder bytes: "
                            "only the framing is tested."})
-    g = f.group(layout="frame")
-    tomb = [{"message_id": MID[0], "k": dh("tombstone-k-0", 16)}]
-    commit = m.tombstone_commitment(det("tombstone-k-0", 16)).hex()
+    group = file.group(layout="frame")
+    tombstones = [{"message_id": MESSAGE_IDS[0], "k": deterministic_hex("tombstone-k-0", 16)}]
+    commitment = mlspec.tombstone_commitment(deterministic_bytes("tombstone-k-0", 16)).hex()
     samples = [
-        ("MESSAGE, IK initiator container", uhdr(0x40, commitment=commit, container={
-            "kind": "0x01", "noise_message": dh("ik1", 160)})),
-        ("MESSAGE, transport container", uhdr(0x40, hop_limit=7, attempt=3, commitment=commit, container={
-            "kind": "0x03", "nonce": 41, "ciphertext": dh("ct", 80)})),
-        ("MESSAGE, unsecured container", uhdr(0x40, commitment=commit, container={
-            "kind": "0x04", "sender_node_id": dh("nid", 32), "plaintext": b"hello".hex()})),
-        ("DELIVERY_RECEIPT, one tombstone, transport", uhdr(0x41, tombstones=tomb, container={
-            "kind": "0x03", "nonce": 3, "ciphertext": dh("ct-r", 48)})),
-        ("DELIVERY_RECEIPT, two tombstones, IK responder", uhdr(0x41, tombstones=tomb + [
-            {"message_id": MID[1], "k": dh("tombstone-k-1", 16)}], container={
-            "kind": "0x02", "noise_message": dh("ik2r", 96)})),
-        ("READ_RECEIPT, transport", uhdr(0x42, container={"kind": "0x03", "nonce": 9, "ciphertext": dh("ct-rr", 48)})),
-        ("READ_RECEIPT, IK initiator (new session)", uhdr(0x42, container={
-            "kind": "0x01", "noise_message": dh("ik1-rr", 160)})),
-        ("ROUTE_REPLY", uhdr(0x43, target_tag=TAG[4], target_sequence=17, hop_count=3)),
-        ("LOOKUP_REPLY, classical certificate", uhdr(0x44, destination_tag=dh("lookup-salt-0", 8),
-                                                    ephemeral_key=dh("eph-resp", 32),
-                                                    sealed_certificate=dh("sealed", 154))),
-        ("LOOKUP_REPLY, post-quantum certificate", uhdr(0x44, destination_tag=dh("lookup-salt-0", 8),
-                                                       ephemeral_key=dh("eph-resp", 32),
-                                                       sealed_certificate=dh("sealed-pq", 1370))),
+        ("MESSAGE, IK initiator container", unicast_header(0x40, commitment=commitment, container={
+            "kind": "0x01", "noise_message": deterministic_hex("ik1", 160)})),
+        ("MESSAGE, transport container", unicast_header(0x40, hop_limit=7, attempt=3, commitment=commitment, container={
+            "kind": "0x03", "nonce": 41, "ciphertext": deterministic_hex("ct", 80)})),
+        ("MESSAGE, unsecured container", unicast_header(0x40, commitment=commitment, container={
+            "kind": "0x04", "sender_node_id": deterministic_hex("nid", 32), "plaintext": b"hello".hex()})),
+        ("DELIVERY_RECEIPT, one tombstone, transport", unicast_header(0x41, tombstones=tombstones, container={
+            "kind": "0x03", "nonce": 3, "ciphertext": deterministic_hex("ct-r", 48)})),
+        ("DELIVERY_RECEIPT, two tombstones, IK responder", unicast_header(0x41, tombstones=tombstones + [
+            {"message_id": MESSAGE_IDS[1], "k": deterministic_hex("tombstone-k-1", 16)}], container={
+            "kind": "0x02", "noise_message": deterministic_hex("ik2r", 96)})),
+        ("READ_RECEIPT, transport", unicast_header(0x42, container={"kind": "0x03", "nonce": 9, "ciphertext": deterministic_hex("ct-rr", 48)})),
+        ("READ_RECEIPT, IK initiator (new session)", unicast_header(0x42, container={
+            "kind": "0x01", "noise_message": deterministic_hex("ik1-rr", 160)})),
+        ("ROUTE_REPLY", unicast_header(0x43, target_tag=TAG[4], target_sequence=17, hop_count=3)),
+        ("LOOKUP_REPLY, classical certificate", unicast_header(0x44, destination_tag=deterministic_hex("lookup-salt-0", 8),
+                                                    ephemeral_key=deterministic_hex("eph-resp", 32),
+                                                    sealed_certificate=deterministic_hex("sealed", 154))),
+        ("LOOKUP_REPLY, post-quantum certificate", unicast_header(0x44, destination_tag=deterministic_hex("lookup-salt-0", 8),
+                                                       ephemeral_key=deterministic_hex("eph-resp", 32),
+                                                       sealed_certificate=deterministic_hex("sealed-pq", 1370))),
         ("BROADCAST, signed", None),
-        ("BROADCAST, unsecured", fhdr(0x80, container={"kind": "0x04", "sender_node_id": dh("nid", 32),
+        ("BROADCAST, unsecured", flood_header(0x80, container={"kind": "0x04", "sender_node_id": deterministic_hex("nid", 32),
                                                        "plaintext": b"Lost dog, black".hex()})),
-        ("ROUTE_REQUEST", fhdr(0x81, target_tag=TAG[4], origin_tag=TAG[5], origin_sequence=1,
+        ("ROUTE_REQUEST", flood_header(0x81, target_tag=TAG[4], origin_tag=TAG[5], origin_sequence=1,
                                target_sequence=0, hop_count=0)),
-        ("LOOKUP_REQUEST", fhdr(0x82, salt=dh("lookup-salt-0", 8),
-                                lookup_tag=m.lookup_tag(det("lookup-salt-0", 8),
-                                                        m.node_id(det("ed25519-pk-0", 32))).hex(),
-                                ephemeral_key=dh("eph-req", 32))),
+        ("LOOKUP_REQUEST", flood_header(0x82, salt=deterministic_hex("lookup-salt-0", 8),
+                                lookup_tag=mlspec.lookup_tag(deterministic_bytes("lookup-salt-0", 8),
+                                                        mlspec.node_id(deterministic_bytes("ed25519-pk-0", 32))).hex(),
+                                ephemeral_key=deterministic_hex("eph-req", 32))),
     ]
-    enc = {}
-    for c, fr in samples:
-        if fr is None:
+    encoded = {}
+    for comment, frame in samples:
+        if frame is None:
             data = sample_broadcast_signed()
         else:
-            data = m.encode_frame(fr)
-        enc[c] = add_ok(f, g, c, data, [PLACEHOLDER])
-    for c, data in enc.items():
-        auto_mutations(f, g, c, data)
-    rq = enc["ROUTE_REQUEST"]
-    assert len(rq) == 18 + 25 and len(enc["LOOKUP_REQUEST"]) == 18 + 48
-    add_ok(f, g, "unknown unicast type 0x7E: relayed by header, not delivered",
-           m.encode_frame(uhdr(0x7E, body="0102")), ["UnknownType"], expect="acceptable")
-    add_ok(f, g, "unknown flood type 0xBF: relayed by header, not delivered",
-           m.encode_frame(fhdr(0xBF, body="")), ["UnknownType"], expect="acceptable")
-    add_bad(f, g, "unknown unicast type with cut header", b"\x7e\x05" + bytes(10), "truncated",
+            data = mlspec.encode_frame(frame)
+        encoded[comment] = add_ok(file, group, comment, data, [PLACEHOLDER])
+    for comment, data in encoded.items():
+        auto_mutations(file, group, comment, data)
+    route_request = encoded["ROUTE_REQUEST"]
+    assert len(route_request) == 18 + 25 and len(encoded["LOOKUP_REQUEST"]) == 18 + 48
+    add_ok(file, group, "unknown unicast type 0x7E: relayed by header, not delivered",
+           mlspec.encode_frame(unicast_header(0x7E, body="0102")), ["UnknownType"], expect="acceptable")
+    add_ok(file, group, "unknown flood type 0xBF: relayed by header, not delivered",
+           mlspec.encode_frame(flood_header(0xBF, body="")), ["UnknownType"], expect="acceptable")
+    add_bad(file, group, "unknown unicast type with cut header", b"\x7e\x05" + bytes(10), "truncated",
             ["UnknownType", "Truncated"])
-    msg = enc["MESSAGE, transport container"]
-    add_bad(f, g, "hop limit 0", msg[:1] + b"\x00" + msg[2:], "out-of-range")
-    add_bad(f, g, "MESSAGE container kind 0x05", msg[:51] + b"\x05" + msg[52:], "unknown-kind")
-    add_bad(f, g, "MESSAGE container kind 0x00", msg[:51] + b"\x00" + msg[52:], "unknown-kind")
-    add_bad(f, g, "MESSAGE with IK responder container", msg[:51] + b"\x02" + m.u32(4) + bytes(4),
+    message = encoded["MESSAGE, transport container"]
+    add_bad(file, group, "hop limit 0", message[:1] + b"\x00" + message[2:], "out-of-range")
+    add_bad(file, group, "MESSAGE container kind 0x05", message[:51] + b"\x05" + message[52:], "unknown-kind")
+    add_bad(file, group, "MESSAGE container kind 0x00", message[:51] + b"\x00" + message[52:], "unknown-kind")
+    add_bad(file, group, "MESSAGE with IK responder container", message[:51] + b"\x02" + mlspec.u32(4) + bytes(4),
             "unknown-kind")
-    rr = enc["READ_RECEIPT, transport"]
-    add_bad(f, g, "READ_RECEIPT with IK responder container", rr[:35] + b"\x02" + m.u32(4) + bytes(4),
+    read_receipt = encoded["READ_RECEIPT, transport"]
+    add_bad(file, group, "READ_RECEIPT with IK responder container", read_receipt[:35] + b"\x02" + mlspec.u32(4) + bytes(4),
             "unknown-kind")
-    rc = enc["DELIVERY_RECEIPT, one tombstone, transport"]
-    add_bad(f, g, "DELIVERY_RECEIPT with IK initiator container", rc[:64] + b"\x01" + m.u32(4) + bytes(4),
+    delivery_receipt = encoded["DELIVERY_RECEIPT, one tombstone, transport"]
+    add_bad(file, group, "DELIVERY_RECEIPT with IK initiator container", delivery_receipt[:64] + b"\x01" + mlspec.u32(4) + bytes(4),
             "unknown-kind")
-    add_bad(f, g, "DELIVERY_RECEIPT with zero tombstones", rc[:35] + b"\x00" + rc[64:], "out-of-range",
+    add_bad(file, group, "DELIVERY_RECEIPT with zero tombstones", delivery_receipt[:35] + b"\x00" + delivery_receipt[64:], "out-of-range",
             ["BadLength"])
-    add_bad(f, g, "DELIVERY_RECEIPT with 33 tombstones", rc[:35] + b"\x21" + bytes(28 * 33) + rc[64:],
+    add_bad(file, group, "DELIVERY_RECEIPT with 33 tombstones", delivery_receipt[:35] + b"\x21" + bytes(28 * 33) + delivery_receipt[64:],
             "out-of-range", ["BadLength"])
-    add_bad(f, g, "transport ciphertext shorter than the AEAD tag", msg[:52] + m.u64(1) + m.u32(16) + bytes(16),
+    add_bad(file, group, "transport ciphertext shorter than the AEAD tag", message[:52] + mlspec.u64(1) + mlspec.u32(16) + bytes(16),
             "out-of-range", ["BadLength"])
-    add_bad(f, g, "ciphertext length says 80, 79 present", msg[:-1], "truncated", ["Truncated"])
-    bs = sample_broadcast_signed()
-    big = fhdr(0x80, container={"kind": "0x04", "sender_node_id": dh("nid", 32), "plaintext": "00" * 1025})
-    add_bad(f, g, "BROADCAST payload 1,025 B", m.encode_frame(big), "out-of-range", ["BadLength"])
-    add_bad(f, g, "BROADCAST container kind 0x03", bs[:18] + b"\x03" + bs[19:], "unknown-kind")
-    add_bad(f, g, "ROUTE_REQUEST origin sequence 0", rq[:34] + m.u32(0) + rq[38:], "out-of-range")
-    lr = enc["LOOKUP_REPLY, classical certificate"]
-    add_bad(f, g, "LOOKUP_REPLY sealed certificate of 153 B", lr[:67] + m.u16(153) + bytes(153), "out-of-range",
+    add_bad(file, group, "ciphertext length says 80, 79 present", message[:-1], "truncated", ["Truncated"])
+    broadcast = sample_broadcast_signed()
+    big = flood_header(0x80, container={"kind": "0x04", "sender_node_id": deterministic_hex("nid", 32), "plaintext": "00" * 1025})
+    add_bad(file, group, "BROADCAST payload 1,025 B", mlspec.encode_frame(big), "out-of-range", ["BadLength"])
+    add_bad(file, group, "BROADCAST container kind 0x03", broadcast[:18] + b"\x03" + broadcast[19:], "unknown-kind")
+    add_bad(file, group, "ROUTE_REQUEST origin sequence 0", route_request[:34] + mlspec.u32(0) + route_request[38:], "out-of-range")
+    lookup_reply = encoded["LOOKUP_REPLY, classical certificate"]
+    add_bad(file, group, "LOOKUP_REPLY sealed certificate of 153 B", lookup_reply[:67] + mlspec.u16(153) + bytes(153), "out-of-range",
             ["BadLength"])
-    f.write()
-    return f
+    file.write()
+    return file
 
 
 def gen_inner():
-    f = File("inner-plaintext.json", "MeshLink/1 end-to-end plaintext", "layout",
+    file = File("inner-plaintext.json", "MeshLink/1 end-to-end plaintext", "layout",
              {"Framing": "The plaintext that Noise or HPKE encrypts, or that kind 0x04 carries in clear.",
               "Placement": "A TLV outside its placement counts as unknown: critical fails, other ignored."})
-    seed = {"type": "0x82", "value": dh("conversation-seed", 32)}
-    rr = {"type": "0x04", "value": ""}
-    cert = {"type": "0x01", "value": sample_certificate(1).hex()}
-    ids = {"type": "0x83", "value": MID[0] + MID[1]}
+    seed = {"type": "0x82", "value": deterministic_hex("conversation-seed", 32)}
+    read_receipt_request = {"type": "0x04", "value": ""}
+    certificate = {"type": "0x01", "value": sample_certificate(1).hex()}
+    ids = {"type": "0x83", "value": MESSAGE_IDS[0] + MESSAGE_IDS[1]}
     for placement in ("MESSAGE 0x01", "MESSAGE 0x04"):
         secured = placement != "MESSAGE 0x04"
-        g = f.group(layout="inner-message", placement=placement)
-        msg = {"message_id": MID[0], "expiry": EXPIRY, "k": dh("tombstone-k-0", 16), "extensions": [],
+        group = file.group(layout="inner-message", placement=placement)
+        message = {"message_id": MESSAGE_IDS[0], "expiry": EXPIRY, "k": deterministic_hex("tombstone-k-0", 16), "extensions": [],
                "payload": b"hi".hex()}
-        a = add_ok(f, g, "short message", m.encode_inner(msg, placement))
+        short_message = add_ok(file, group, "short message", mlspec.encode_inner(message, placement))
         if secured:
-            add_ok(f, g, "first message with seed, receipt request and certificate",
-                   m.encode_inner(dict(msg, extensions=[cert, rr, seed]), placement), [PLACEHOLDER])
-            add_ok(f, g, "content already a multiple of 32 B", m.encode_inner(dict(msg, payload="00" * 28),
+            add_ok(file, group, "first message with seed, receipt request and certificate",
+                   mlspec.encode_inner(dict(message, extensions=[certificate, read_receipt_request, seed]), placement), [PLACEHOLDER])
+            add_ok(file, group, "content already a multiple of 32 B", mlspec.encode_inner(dict(message, payload="00" * 28),
                                                                               placement), ["Padding"])
-            add_bad(f, g, "non-zero padding byte", a[:-1] + b"\x01", "bad-padding", ["Padding"])
-            add_bad(f, g, "32 B of padding", a + bytes(32), "bad-padding", ["Padding"])
-            add_bad(f, g, "total not a multiple of 32", a[:-1], "bad-padding", ["Padding"])
-            add_bad(f, g, "MESSAGE_IDS in a message", m.encode_inner(dict(msg, extensions=[ids]), placement),
+            add_bad(file, group, "non-zero padding byte", short_message[:-1] + b"\x01", "bad-padding", ["Padding"])
+            add_bad(file, group, "32 B of padding", short_message + bytes(32), "bad-padding", ["Padding"])
+            add_bad(file, group, "total not a multiple of 32", short_message[:-1], "bad-padding", ["Padding"])
+            add_bad(file, group, "MESSAGE_IDS in a message", mlspec.encode_inner(dict(message, extensions=[ids]), placement),
                     "unknown-critical-tlv", ["Placement"])
         else:
-            add_bad(f, g, "padding in unsecured", a + b"\x00", "bad-padding", ["Padding"])
-            add_bad(f, g, "conversation seed in unsecured", m.encode_inner(dict(msg, extensions=[rr, seed]),
+            add_bad(file, group, "padding in unsecured", short_message + b"\x00", "bad-padding", ["Padding"])
+            add_bad(file, group, "conversation seed in unsecured", mlspec.encode_inner(dict(message, extensions=[read_receipt_request, seed]),
                                                                             placement),
                     "unknown-critical-tlv", ["Placement"])
-            add_ok(f, g, "sender certificate in unsecured is ignored",
-                   m.encode_inner(dict(msg, extensions=[cert, rr]), placement), [PLACEHOLDER, "Placement"])
-        add_bad(f, g, "content length beyond the buffer", m.u32(4096) + bytes(28), "truncated", ["Truncated"])
-        add_bad(f, g, "unknown critical TLV", m.encode_inner(dict(msg, extensions=[{"type": "0xA0", "value": ""}]),
+            add_ok(file, group, "sender certificate in unsecured is ignored",
+                   mlspec.encode_inner(dict(message, extensions=[certificate, read_receipt_request]), placement), [PLACEHOLDER, "Placement"])
+        add_bad(file, group, "content length beyond the buffer", mlspec.u32(4096) + bytes(28), "truncated", ["Truncated"])
+        add_bad(file, group, "unknown critical TLV", mlspec.encode_inner(dict(message, extensions=[{"type": "0xA0", "value": ""}]),
                                                              placement), "unknown-critical-tlv", ["UnknownTlv"])
         if secured:
-            add_bad(f, g, "conversation seed of 16 B",
-                    m.encode_inner(dict(msg, extensions=[{"type": "0x82", "value": "00" * 16}]), placement),
+            add_bad(file, group, "conversation seed of 16 B",
+                    mlspec.encode_inner(dict(message, extensions=[{"type": "0x82", "value": "00" * 16}]), placement),
                     "tlv-length", ["BadLength"])
-    g = f.group(layout="inner-message", placement="MESSAGE 0x03")
-    msg = {"message_id": MID[1], "expiry": EXPIRY, "k": dh("tombstone-k-1", 16), "extensions": [rr],
+    group = file.group(layout="inner-message", placement="MESSAGE 0x03")
+    message = {"message_id": MESSAGE_IDS[1], "expiry": EXPIRY, "k": deterministic_hex("tombstone-k-1", 16), "extensions": [read_receipt_request],
            "payload": b"hi".hex()}
-    add_ok(f, g, "session message asking for a read receipt", m.encode_inner(msg, "MESSAGE 0x03"))
-    add_ok(f, g, "sender certificate in a session message is ignored",
-           m.encode_inner(dict(msg, extensions=[cert, rr]), "MESSAGE 0x03"), [PLACEHOLDER, "Placement"])
-    add_bad(f, g, "conversation seed in a session message",
-            m.encode_inner(dict(msg, extensions=[rr, seed]), "MESSAGE 0x03"), "unknown-critical-tlv", ["Placement"])
+    add_ok(file, group, "session message asking for a read receipt", mlspec.encode_inner(message, "MESSAGE 0x03"))
+    add_ok(file, group, "sender certificate in a session message is ignored",
+           mlspec.encode_inner(dict(message, extensions=[certificate, read_receipt_request]), "MESSAGE 0x03"), [PLACEHOLDER, "Placement"])
+    add_bad(file, group, "conversation seed in a session message",
+            mlspec.encode_inner(dict(message, extensions=[read_receipt_request, seed]), "MESSAGE 0x03"), "unknown-critical-tlv", ["Placement"])
     for placement in ("DELIVERY_RECEIPT 0x02", "DELIVERY_RECEIPT 0x03", "DELIVERY_RECEIPT 0x04",
                       "READ_RECEIPT 0x01", "READ_RECEIPT 0x03", "READ_RECEIPT 0x04"):
         secured = not placement.endswith("0x04")
-        g = f.group(layout="inner-receipt", placement=placement)
-        rc = {"message_id": MID[2], "expiry": EXPIRY, "extensions": [ids]}
-        add_ok(f, g, "receipt listing two message IDs", m.encode_inner(rc, placement))
+        group = file.group(layout="inner-receipt", placement=placement)
+        receipt = {"message_id": MESSAGE_IDS[2], "expiry": EXPIRY, "extensions": [ids]}
+        add_ok(file, group, "receipt listing two message IDs", mlspec.encode_inner(receipt, placement))
         if placement == "DELIVERY_RECEIPT 0x03":
-            add_ok(f, g, "certificate refresh", m.encode_inner(dict(rc, extensions=[cert, ids]), placement),
+            add_ok(file, group, "certificate refresh", mlspec.encode_inner(dict(receipt, extensions=[certificate, ids]), placement),
                    [PLACEHOLDER])
-            add_ok(f, g, "READ_RECEIPT_REQUESTED of 1 B in a receipt is ignored",
-                   m.encode_inner(dict(rc, extensions=[{"type": "0x04", "value": "00"}, ids]), placement),
+            add_ok(file, group, "READ_RECEIPT_REQUESTED of 1 B in a receipt is ignored",
+                   mlspec.encode_inner(dict(receipt, extensions=[{"type": "0x04", "value": "00"}, ids]), placement),
                    ["Placement"])
-            add_bad(f, g, "conversation seed in a delivery receipt",
-                    m.encode_inner(dict(rc, extensions=[seed, ids]), placement), "unknown-critical-tlv",
+            add_bad(file, group, "conversation seed in a delivery receipt",
+                    mlspec.encode_inner(dict(receipt, extensions=[seed, ids]), placement), "unknown-critical-tlv",
                     ["Placement"])
         if placement == "READ_RECEIPT 0x01":
-            add_ok(f, g, "first read receipt with certificate and seed",
-                   m.encode_inner(dict(rc, extensions=[cert, seed, ids]), placement), [PLACEHOLDER])
+            add_ok(file, group, "first read receipt with certificate and seed",
+                   mlspec.encode_inner(dict(receipt, extensions=[certificate, seed, ids]), placement), [PLACEHOLDER])
         if placement == "READ_RECEIPT 0x03":
-            add_bad(f, g, "conversation seed in a session read receipt",
-                    m.encode_inner(dict(rc, extensions=[seed, ids]), placement), "unknown-critical-tlv",
+            add_bad(file, group, "conversation seed in a session read receipt",
+                    mlspec.encode_inner(dict(receipt, extensions=[seed, ids]), placement), "unknown-critical-tlv",
                     ["Placement"])
         if placement in ("DELIVERY_RECEIPT 0x03", "READ_RECEIPT 0x04"):
-            body = m.encode_fields(rc, m.INNER["receipt"]) + b"\x00"
-            raw = m.u32(len(body)) + body
+            body = mlspec.encode_fields(receipt, mlspec.INNER["receipt"]) + b"\x00"
+            raw = mlspec.u32(len(body)) + body
             if secured:
                 raw += bytes(-len(raw) % 32)
-            add_bad(f, g, "trailing byte inside the content", raw, "trailing-bytes", ["TrailingBytes"])
-    f.write()
-    return f
+            add_bad(file, group, "trailing byte inside the content", raw, "trailing-bytes", ["TrailingBytes"])
+    file.write()
+    return file
 
 
 def main():
     files = [gen_derivations(), gen_records(), gen_advertisement(), gen_capability(), gen_certificate(),
              gen_handshake_payload(), gen_link_frames(), gen_routed_frames(), gen_inner()]
-    for fl in files:
-        print("%-24s %3d tests" % (fl.name, fl.count))
+    for file in files:
+        print("%-24s %3d tests" % (file.name, file.count))
 
 
 if __name__ == "__main__":

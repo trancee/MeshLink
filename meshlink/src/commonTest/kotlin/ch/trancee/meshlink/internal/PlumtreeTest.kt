@@ -14,16 +14,16 @@ import kotlin.test.assertEquals
 // The broadcast tree on lanes to three linked peers: eager and lazy links, grafts, and its bounds.
 @OptIn(ExperimentalCoroutinesApi::class)
 class PlumtreeTest {
-    private val a = nodeId(1)
-    private val b = nodeId(2)
-    private val c = nodeId(3)
-    private val d = nodeId(4)
-    private val lanes = Lanes().apply { listOf(a, b, c).forEach { open(it) } }
+    private val alice = nodeId(1)
+    private val bob = nodeId(2)
+    private val carol = nodeId(3)
+    private val dave = nodeId(4)
+    private val lanes = Lanes().apply { listOf(alice, bob, carol).forEach { open(it) } }
     private var density = DensityClass.Medium
 
     private fun TestScope.tree() = Plumtree(lanes, SchedulerClock(testScheduler), backgroundScope) { density }
 
-    private suspend fun waiting(vararg peers: NodeId = arrayOf(a, b, c)) =
+    private suspend fun waiting(vararg peers: NodeId = arrayOf(alice, bob, carol)) =
         peers.associateWith { peer -> lanes.drain(peer).map { it.render().toList() } }
 
     @Test
@@ -31,20 +31,20 @@ class PlumtreeTest {
         runTest {
             // Arrange
             val tree = tree()
-            tree.spread(a, parcel(1), EXPIRY)
+            tree.spread(alice, parcel(1), EXPIRY)
             waiting()
 
             // Act
-            tree.duplicate(b)
+            tree.duplicate(bob)
             val pruned = waiting()
-            tree.duplicate(b)
+            tree.duplicate(bob)
             val again = waiting()
             tree.spread(null, parcel(2), EXPIRY)
 
             // Assert
-            assertEquals(mapOf(a to emptyList(), b to listOf(PRUNE), c to emptyList()), pruned)
-            assertEquals(mapOf(a to emptyList<List<Byte>>(), b to emptyList(), c to emptyList()), again)
-            assertEquals(mapOf(a to listOf(full(2)), b to listOf(ihave(2)), c to listOf(full(2))), waiting())
+            assertEquals(mapOf(alice to emptyList(), bob to listOf(PRUNE), carol to emptyList()), pruned)
+            assertEquals(mapOf(alice to emptyList<List<Byte>>(), bob to emptyList(), carol to emptyList()), again)
+            assertEquals(mapOf(alice to listOf(full(2)), bob to listOf(ihave(2)), carol to listOf(full(2))), waiting())
         }
 
     @Test
@@ -54,12 +54,12 @@ class PlumtreeTest {
             val tree = tree()
 
             // Act
-            tree.duplicate(d)
-            lanes.open(d)
+            tree.duplicate(dave)
+            lanes.open(dave)
             tree.spread(null, parcel(1), EXPIRY)
 
             // Assert
-            assertEquals(listOf(full(1)), waiting(d).getValue(d))
+            assertEquals(listOf(full(1)), waiting(dave).getValue(dave))
         }
 
     @Test
@@ -68,14 +68,14 @@ class PlumtreeTest {
             // Arrange
             val tree = tree()
             density = DensityClass.Low
-            tree.pruned(b)
+            tree.pruned(bob)
 
             // Act
-            tree.duplicate(c)
-            tree.spread(a, parcel(1), EXPIRY)
+            tree.duplicate(carol)
+            tree.spread(alice, parcel(1), EXPIRY)
 
             // Assert
-            assertEquals(mapOf(a to emptyList(), b to listOf(full(1)), c to listOf(full(1))), waiting())
+            assertEquals(mapOf(alice to emptyList(), bob to listOf(full(1)), carol to listOf(full(1))), waiting())
         }
 
     @Test
@@ -85,15 +85,20 @@ class PlumtreeTest {
             val tree = tree()
 
             // Act
-            tree.pruned(b)
-            tree.pruned(d)
-            lanes.open(d)
+            tree.pruned(bob)
+            tree.pruned(dave)
+            lanes.open(dave)
             tree.spread(null, parcel(1), EXPIRY)
 
             // Assert
             val expected =
-                mapOf(a to listOf(full(1)), b to listOf(ihave(1)), c to listOf(full(1)), d to listOf(full(1)))
-            assertEquals(expected, waiting(a, b, c, d))
+                mapOf(
+                    alice to listOf(full(1)),
+                    bob to listOf(ihave(1)),
+                    carol to listOf(full(1)),
+                    dave to listOf(full(1)),
+                )
+            assertEquals(expected, waiting(alice, bob, carol, dave))
         }
 
     @Test
@@ -101,12 +106,12 @@ class PlumtreeTest {
         runTest {
             // Arrange
             val tree = tree()
-            listOf(a, b, c).forEach { tree.pruned(it) }
+            listOf(alice, bob, carol).forEach { tree.pruned(it) }
 
             // Act
-            tree.announced(a, messageId(1))
-            tree.announced(b, messageId(1))
-            tree.announced(a, messageId(1))
+            tree.announced(alice, messageId(1))
+            tree.announced(bob, messageId(1))
+            tree.announced(alice, messageId(1))
             advanceTimeBy(Plumtree.GRAFT_BASE_MILLIS - 1)
             val early = waiting()
             advanceTimeBy(1)
@@ -121,12 +126,12 @@ class PlumtreeTest {
             tree.spread(null, parcel(2), EXPIRY)
 
             // Assert
-            val none = mapOf(a to emptyList<List<Byte>>(), b to emptyList(), c to emptyList())
+            val none = mapOf(alice to emptyList<List<Byte>>(), bob to emptyList(), carol to emptyList())
             assertEquals(none, early)
-            assertEquals(mapOf(a to listOf(graft(1)), b to emptyList(), c to emptyList()), first)
+            assertEquals(mapOf(alice to listOf(graft(1)), bob to emptyList(), carol to emptyList()), first)
             assertEquals(none, notYet)
-            assertEquals(mapOf(a to emptyList(), b to listOf(graft(1)), c to emptyList()), second)
-            assertEquals(mapOf(a to listOf(full(2)), b to listOf(full(2)), c to listOf(ihave(2))), waiting())
+            assertEquals(mapOf(alice to emptyList(), bob to listOf(graft(1)), carol to emptyList()), second)
+            assertEquals(mapOf(alice to listOf(full(2)), bob to listOf(full(2)), carol to listOf(ihave(2))), waiting())
         }
 
     @Test
@@ -134,16 +139,16 @@ class PlumtreeTest {
         runTest {
             // Arrange
             val tree = tree()
-            tree.announced(a, messageId(1))
+            tree.announced(alice, messageId(1))
             advanceTimeBy(Plumtree.GRAFT_BASE_MILLIS + Plumtree.GRAFT_PER_ANNOUNCER_MILLIS + 1)
             waiting()
 
             // Act
-            tree.announced(a, messageId(1))
+            tree.announced(alice, messageId(1))
             advanceTimeBy(Plumtree.GRAFT_BASE_MILLIS + 1)
 
             // Assert
-            assertEquals(listOf(graft(1)), waiting(a).getValue(a))
+            assertEquals(listOf(graft(1)), waiting(alice).getValue(alice))
         }
 
     @Test
@@ -151,19 +156,19 @@ class PlumtreeTest {
         runTest {
             // Arrange
             val tree = tree()
-            tree.announced(a, messageId(1))
+            tree.announced(alice, messageId(1))
 
             // Act
             tree.arrived(messageId(1))
             tree.arrived(messageId(2))
             advanceTimeBy(Plumtree.GRAFT_BASE_MILLIS * 2)
             val none = waiting()
-            tree.announced(b, messageId(1))
+            tree.announced(bob, messageId(1))
             advanceTimeBy(Plumtree.GRAFT_BASE_MILLIS + 1)
 
             // Assert
-            assertEquals(mapOf(a to emptyList(), b to emptyList(), c to emptyList()), none)
-            assertEquals(mapOf(a to emptyList(), b to listOf(graft(1)), c to emptyList()), waiting())
+            assertEquals(mapOf(alice to emptyList(), bob to emptyList(), carol to emptyList()), none)
+            assertEquals(mapOf(alice to emptyList(), bob to listOf(graft(1)), carol to emptyList()), waiting())
         }
 
     @Test
@@ -171,13 +176,13 @@ class PlumtreeTest {
         runTest {
             // Arrange
             val tree = tree()
-            tree.pruned(a)
-            tree.announced(a, messageId(1))
-            tree.announced(b, messageId(1))
+            tree.pruned(alice)
+            tree.announced(alice, messageId(1))
+            tree.announced(bob, messageId(1))
 
             // Act
-            tree.unlinked(a)
-            tree.announced(a, messageId(1))
+            tree.unlinked(alice)
+            tree.announced(alice, messageId(1))
             advanceTimeBy(Plumtree.GRAFT_BASE_MILLIS + 1)
             val first = waiting()
             advanceTimeBy(Plumtree.GRAFT_PER_ANNOUNCER_MILLIS)
@@ -185,9 +190,9 @@ class PlumtreeTest {
             tree.spread(null, parcel(2), EXPIRY)
 
             // Assert
-            assertEquals(mapOf(a to emptyList(), b to listOf(graft(1)), c to emptyList()), first)
-            assertEquals(mapOf(a to listOf(graft(1)), b to emptyList(), c to emptyList()), second)
-            assertEquals(listOf(full(2)), waiting(a).getValue(a))
+            assertEquals(mapOf(alice to emptyList(), bob to listOf(graft(1)), carol to emptyList()), first)
+            assertEquals(mapOf(alice to listOf(graft(1)), bob to emptyList(), carol to emptyList()), second)
+            assertEquals(listOf(full(2)), waiting(alice).getValue(alice))
         }
 
     @Test
@@ -195,19 +200,19 @@ class PlumtreeTest {
         runTest {
             // Arrange
             val tree = tree()
-            tree.spread(a, parcel(1), EXPIRY)
-            tree.pruned(b)
+            tree.spread(alice, parcel(1), EXPIRY)
+            tree.pruned(bob)
             waiting()
 
             // Act
-            tree.grafted(b, messageId(1))
-            tree.grafted(c, messageId(2))
+            tree.grafted(bob, messageId(1))
+            tree.grafted(carol, messageId(2))
             val answers = waiting()
             tree.spread(null, parcel(2), EXPIRY)
 
             // Assert
-            assertEquals(mapOf(a to emptyList(), b to listOf(full(1)), c to emptyList()), answers)
-            assertEquals(listOf(full(2)), waiting(b).getValue(b))
+            assertEquals(mapOf(alice to emptyList(), bob to listOf(full(1)), carol to emptyList()), answers)
+            assertEquals(listOf(full(2)), waiting(bob).getValue(bob))
         }
 
     @Test
@@ -215,20 +220,20 @@ class PlumtreeTest {
         runTest {
             // Arrange
             val tree = tree()
-            tree.spread(a, parcel(1), EXPIRY)
+            tree.spread(alice, parcel(1), EXPIRY)
             waiting()
 
             // Act
             advanceTimeBy(Plumtree.HOLD_MILLIS - 1)
-            tree.grafted(b, messageId(1))
-            val last = waiting(b)
+            tree.grafted(bob, messageId(1))
+            val last = waiting(bob)
             val offered = tree.offered()
             advanceTimeBy(1)
-            tree.grafted(b, messageId(1))
+            tree.grafted(bob, messageId(1))
 
             // Assert
-            assertEquals(listOf(full(1)), last.getValue(b))
-            assertEquals(emptyList(), waiting(b).getValue(b))
+            assertEquals(listOf(full(1)), last.getValue(bob))
+            assertEquals(emptyList(), waiting(bob).getValue(bob))
             assertEquals(listOf(messageId(1).toList()), offered.map { it.toList() })
             assertEquals(emptyList(), tree.offered())
         }
@@ -239,20 +244,20 @@ class PlumtreeTest {
             // Arrange
             val tree = tree()
             val expiry = SchedulerClock.WALL_START_MILLIS / MILLIS_PER_SECOND + 1
-            tree.spread(a, parcel(1), expiry)
+            tree.spread(alice, parcel(1), expiry)
             waiting()
 
             // Act
             advanceTimeBy(MILLIS_PER_SECOND - 1)
-            tree.grafted(b, messageId(1))
-            val last = waiting(b)
+            tree.grafted(bob, messageId(1))
+            val last = waiting(bob)
             val offered = tree.offered()
             advanceTimeBy(1)
-            tree.grafted(b, messageId(1))
+            tree.grafted(bob, messageId(1))
 
             // Assert
-            assertEquals(listOf(full(1)), last.getValue(b))
-            assertEquals(emptyList(), waiting(b).getValue(b))
+            assertEquals(listOf(full(1)), last.getValue(bob))
+            assertEquals(emptyList(), waiting(bob).getValue(bob))
             assertEquals(listOf(messageId(1).toList()), offered.map { it.toList() })
             assertEquals(emptyList(), tree.offered())
         }
@@ -262,18 +267,18 @@ class PlumtreeTest {
         runTest {
             // Arrange
             val tree = tree()
-            lanes.close(b)
-            lanes.close(c)
+            lanes.close(bob)
+            lanes.close(carol)
 
             // Act
-            (0..Plumtree.HELD_MAX).forEach { tree.spread(a, parcel(it), EXPIRY) }
-            tree.spread(a, parcel(1), EXPIRY)
-            tree.spread(a, parcel(Plumtree.HELD_MAX + 1), EXPIRY)
-            lanes.open(b)
-            listOf(0, 1, 2, 3).forEach { tree.grafted(b, messageId(it)) }
+            (0..Plumtree.HELD_MAX).forEach { tree.spread(alice, parcel(it), EXPIRY) }
+            tree.spread(alice, parcel(1), EXPIRY)
+            tree.spread(alice, parcel(Plumtree.HELD_MAX + 1), EXPIRY)
+            lanes.open(bob)
+            listOf(0, 1, 2, 3).forEach { tree.grafted(bob, messageId(it)) }
 
             // Assert
-            assertEquals(listOf(full(1), full(3)), waiting(b).getValue(b))
+            assertEquals(listOf(full(1), full(3)), waiting(bob).getValue(bob))
             val offered = (3..Plumtree.HELD_MAX) + 1 + (Plumtree.HELD_MAX + 1)
             assertEquals(offered.map { messageId(it).toList() }, tree.offered().map { it.toList() })
         }
@@ -285,11 +290,11 @@ class PlumtreeTest {
             val tree = tree()
 
             // Act
-            (0..Plumtree.PENDING_MAX).forEach { tree.announced(a, messageId(it)) }
+            (0..Plumtree.PENDING_MAX).forEach { tree.announced(alice, messageId(it)) }
             advanceTimeBy(Plumtree.GRAFT_BASE_MILLIS + 1)
 
             // Assert
-            val grafts = waiting(a).getValue(a)
+            val grafts = waiting(alice).getValue(alice)
             assertEquals(Plumtree.PENDING_MAX, grafts.size)
             assertContentEquals(graft(1), grafts.first())
             assertContentEquals(graft(Plumtree.PENDING_MAX), grafts.last())

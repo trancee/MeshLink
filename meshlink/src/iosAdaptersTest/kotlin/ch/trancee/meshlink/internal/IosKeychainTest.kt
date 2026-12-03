@@ -122,7 +122,7 @@ class IosKeychainTest {
         val statuses = listOf(keychain.copy().status, keychain.add(ByteArray(SEED_SIZE)), keychain.delete())
 
         // Assert
-        assertTrue(statuses.all { it == ERR_SEC_NOT_AVAILABLE }, "$statuses")
+        assertTrue(statuses.all { it == KEYCHAIN_NOT_AVAILABLE }, "$statuses")
     }
 
     private fun bytesOf(item: CFMutableDictionaryRef?): ByteArray? {
@@ -133,6 +133,6 @@ class IosKeychainTest {
     private companion object {
         const val ATTRIBUTES = 5
         const val SEED_SIZE = 32
-        const val ERR_SEC_NOT_AVAILABLE = -25291
+        const val KEYCHAIN_NOT_AVAILABLE = -25291
     }
 }

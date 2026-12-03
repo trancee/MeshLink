@@ -35,14 +35,14 @@ class ConfigReferenceTest {
         val knobs = Knobs(Preset.OfflineChat.values).all.map { it.key }
         val sections =
             (fixed.keys + knobs).map { key ->
-                val (type, doc) = declaration(key)
+                val (type, documentation) = declaration(key)
                 val default =
                     when {
                         key == required -> "none; required"
                         key in fixed -> "`${fixed[key]}`"
                         else -> "set by the preset; see [Presets](presets.md)"
                     }
-                "## `$key`\n\n- Type: `$type`\n- Default: $default\n\n$doc\n" + alternatives(type)
+                "## `$key`\n\n- Type: `$type`\n- Default: $default\n\n$documentation\n" + alternatives(type)
             }
         val intro =
             listOf(
@@ -88,7 +88,7 @@ class ConfigReferenceTest {
             "",
             "## Built-in presets",
             "",
-            documented.entries.joinToString("\n") { (name, doc) -> "- `$name`: $doc" },
+            documented.entries.joinToString("\n") { (name, documentation) -> "- `$name`: $documentation" },
             "",
             "## Values",
             "",

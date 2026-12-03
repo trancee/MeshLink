@@ -27,8 +27,14 @@ private const val SHARED_SECRET_LENGTH = 32
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun sodiumMlKem768KeyPair(seed: ByteArray): ByteArray =
-    output(ML_KEM_768_KEY_PAIR_LENGTH) { o ->
-        seed.pinned { s -> crypto_kem_mlkem768_seed_keypair(o, (o + ML_KEM_768_PUBLIC_KEY_LENGTH)!!, s) }
+    output(ML_KEM_768_KEY_PAIR_LENGTH) { outputPointer ->
+        seed.pinned { seedPointer ->
+            crypto_kem_mlkem768_seed_keypair(
+                outputPointer,
+                (outputPointer + ML_KEM_768_PUBLIC_KEY_LENGTH)!!,
+                seedPointer,
+            )
+        }
     }.checked("crypto_kem_mlkem768_seed_keypair")
 
 @OptIn(ExperimentalForeignApi::class)
@@ -36,9 +42,16 @@ internal actual fun sodiumMlKem768Encapsulate(
     publicKey: ByteArray,
     seed: ByteArray,
 ): ByteArray? =
-    output(ML_KEM_768_CIPHERTEXT_LENGTH + SHARED_SECRET_LENGTH) { o ->
-        publicKey.pinned { p ->
-            seed.pinned { s -> crypto_kem_mlkem768_enc_deterministic(o, (o + ML_KEM_768_CIPHERTEXT_LENGTH)!!, p, s) }
+    output(ML_KEM_768_CIPHERTEXT_LENGTH + SHARED_SECRET_LENGTH) { outputPointer ->
+        publicKey.pinned { publicKeyPointer ->
+            seed.pinned { seedPointer ->
+                crypto_kem_mlkem768_enc_deterministic(
+                    outputPointer,
+                    (outputPointer + ML_KEM_768_CIPHERTEXT_LENGTH)!!,
+                    publicKeyPointer,
+                    seedPointer,
+                )
+            }
         }
     }
 
@@ -47,8 +60,12 @@ internal actual fun sodiumMlKem768Decapsulate(
     secretKey: ByteArray,
     ciphertext: ByteArray,
 ): ByteArray =
-    output(SHARED_SECRET_LENGTH) { o ->
-        secretKey.pinned { s -> ciphertext.pinned { c -> crypto_kem_mlkem768_dec(o, c, s) } }
+    output(SHARED_SECRET_LENGTH) { outputPointer ->
+        secretKey.pinned { secretKeyPointer ->
+            ciphertext.pinned { ciphertextPointer ->
+                crypto_kem_mlkem768_dec(outputPointer, ciphertextPointer, secretKeyPointer)
+            }
+        }
     }.checked("crypto_kem_mlkem768_dec")
 
 @OptIn(ExperimentalForeignApi::class)
@@ -56,8 +73,8 @@ internal actual fun sodiumXWingPublicKey(seed: ByteArray): ByteArray =
     memScoped {
         val secretKey = allocArray<UByteVar>(X_WING_SECRET_KEY_LENGTH)
         val publicKey =
-            output(X_WING_PUBLIC_KEY_LENGTH) { p ->
-                seed.pinned { s -> crypto_kem_xwing_seed_keypair(p, secretKey, s) }
+            output(X_WING_PUBLIC_KEY_LENGTH) { outputPointer ->
+                seed.pinned { seedPointer -> crypto_kem_xwing_seed_keypair(outputPointer, secretKey, seedPointer) }
             }
         sodium_memzero(secretKey, X_WING_SECRET_KEY_LENGTH.convert())
         publicKey.checked("crypto_kem_xwing_seed_keypair")
@@ -68,9 +85,16 @@ internal actual fun sodiumXWingEncapsulate(
     publicKey: ByteArray,
     seed: ByteArray,
 ): ByteArray? =
-    output(X_WING_CIPHERTEXT_LENGTH + SHARED_SECRET_LENGTH) { o ->
-        publicKey.pinned { p ->
-            seed.pinned { s -> crypto_kem_xwing_enc_deterministic(o, (o + X_WING_CIPHERTEXT_LENGTH)!!, p, s) }
+    output(X_WING_CIPHERTEXT_LENGTH + SHARED_SECRET_LENGTH) { outputPointer ->
+        publicKey.pinned { publicKeyPointer ->
+            seed.pinned { seedPointer ->
+                crypto_kem_xwing_enc_deterministic(
+                    outputPointer,
+                    (outputPointer + X_WING_CIPHERTEXT_LENGTH)!!,
+                    publicKeyPointer,
+                    seedPointer,
+                )
+            }
         }
     }
 
@@ -79,6 +103,10 @@ internal actual fun sodiumXWingDecapsulate(
     secretKey: ByteArray,
     ciphertext: ByteArray,
 ): ByteArray? =
-    output(SHARED_SECRET_LENGTH) { o ->
-        secretKey.pinned { s -> ciphertext.pinned { c -> crypto_kem_xwing_dec(o, c, s) } }
+    output(SHARED_SECRET_LENGTH) { outputPointer ->
+        secretKey.pinned { secretKeyPointer ->
+            ciphertext.pinned { ciphertextPointer ->
+                crypto_kem_xwing_dec(outputPointer, ciphertextPointer, secretKeyPointer)
+            }
+        }
     }

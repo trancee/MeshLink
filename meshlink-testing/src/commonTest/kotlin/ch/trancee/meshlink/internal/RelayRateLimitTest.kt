@@ -27,14 +27,14 @@ class RelayRateLimitTest {
     fun aRelayDeliversEveryBroadcastOfAFloodingNeighborButRelaysOnlyItsBudgetAndReportsTheRest() =
         runTest(timeout = 5.minutes) {
             // Arrange
-            val (a, b, c) = line()
-            val atB = inbox(b)
-            val atC = inbox(c)
-            val limited = diagnostics(b, "ML5005")
+            val (nodeA, nodeB, nodeC) = line()
+            val atB = inbox(nodeB)
+            val atC = inbox(nodeC)
+            val limited = diagnostics(nodeB, "ML5005")
 
             // Act
             repeat(SENT) {
-                assertIs<SendResult.Accepted>(a.broadcast(byteArrayOf(it.toByte())))
+                assertIs<SendResult.Accepted>(nodeA.broadcast(byteArrayOf(it.toByte())))
                 advanceTimeBy(GAP_MILLIS)
             }
             advanceTimeBy(SETTLE_LINE_MILLIS)

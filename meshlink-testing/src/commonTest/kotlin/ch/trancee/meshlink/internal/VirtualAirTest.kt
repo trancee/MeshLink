@@ -25,20 +25,20 @@ class VirtualAirTest {
     fun twoRadiosSeeEachOthersAdvertisement() =
         runTest {
             val air = air()
-            val a = air.radio()
-            val b = air.radio()
+            val radioA = air.radio()
+            val radioB = air.radio()
 
-            a.startScanning().ok()
-            b.startAdvertising(PAYLOAD_B).ok()
-            a.startAdvertising(PAYLOAD_A).ok()
-            b.startScanning().ok()
+            radioA.startScanning().ok()
+            radioB.startAdvertising(PAYLOAD_B).ok()
+            radioA.startAdvertising(PAYLOAD_A).ok()
+            radioB.startScanning().ok()
 
-            val seenByA = a.events.next<RadioEvent.Sighted>().sighting
-            val seenByB = b.events.next<RadioEvent.Sighted>().sighting
+            val seenByA = radioA.events.next<RadioEvent.Sighted>().sighting
+            val seenByB = radioB.events.next<RadioEvent.Sighted>().sighting
             assertContentEquals(PAYLOAD_B, seenByA.payload)
-            assertSame(b.handle, seenByA.peer)
+            assertSame(radioB.handle, seenByA.peer)
             assertContentEquals(PAYLOAD_A, seenByB.payload)
-            assertSame(a.handle, seenByB.peer)
+            assertSame(radioA.handle, seenByB.peer)
             assertTrue(seenByA.rssi in VirtualAir.RSSI_MIN..VirtualAir.RSSI_MAX)
         }
 
@@ -46,50 +46,50 @@ class VirtualAirTest {
     fun aRadioThatStoppedScanningOrAdvertisingSeesAndShowsNothing() =
         runTest {
             val air = air()
-            val a = air.radio()
-            val b = air.radio()
-            val c = air.radio()
+            val radioA = air.radio()
+            val radioB = air.radio()
+            val radioC = air.radio()
 
-            b.startAdvertising(PAYLOAD_B).ok()
-            a.startScanning().ok()
-            a.stopScanning()
-            c.startAdvertising(PAYLOAD_A).ok()
-            c.stopAdvertising()
-            c.stopScanning()
-            b.startScanning().ok()
+            radioB.startAdvertising(PAYLOAD_B).ok()
+            radioA.startScanning().ok()
+            radioA.stopScanning()
+            radioC.startAdvertising(PAYLOAD_A).ok()
+            radioC.stopAdvertising()
+            radioC.stopScanning()
+            radioB.startScanning().ok()
 
-            assertNull(withTimeoutOrNull(QUIET_MILLIS) { a.events.first() })
-            assertNull(withTimeoutOrNull(QUIET_MILLIS) { b.events.first() })
+            assertNull(withTimeoutOrNull(QUIET_MILLIS) { radioA.events.first() })
+            assertNull(withTimeoutOrNull(QUIET_MILLIS) { radioB.events.first() })
         }
 
     @Test
     fun eachAdvertisementGetsAFreshAddressAndIsLogged() =
         runTest {
             val air = air()
-            val a = air.radio()
-            val b = air.radio()
-            a.startScanning().ok()
+            val radioA = air.radio()
+            val radioB = air.radio()
+            radioA.startScanning().ok()
 
-            b.startAdvertising(PAYLOAD_B).ok()
+            radioB.startAdvertising(PAYLOAD_B).ok()
             val first =
-                a.events
+                radioA.events
                     .next<RadioEvent.Sighted>()
                     .sighting.peer
-            val link = a.connect(first).ok()
-            b.startAdvertising(PAYLOAD_A).ok()
+            val link = radioA.connect(first).ok()
+            radioB.startAdvertising(PAYLOAD_A).ok()
             val second =
-                a.events
+                radioA.events
                     .next<RadioEvent.Sighted>()
                     .sighting.peer
 
             assertNotEquals(first, second)
-            assertSame(second, b.handle)
+            assertSame(second, radioB.handle)
             assertSame(first, link.peer)
-            assertEquals(RadioFailure.PEER_UNREACHABLE, a.connect(first).failure())
-            a.connect(second).ok()
-            assertEquals(2, b.advertisements.size)
-            assertContentEquals(PAYLOAD_A, b.advertisements.last().second)
-            assertTrue(b.advertisements.first().first < b.advertisements.last().first)
+            assertEquals(RadioFailure.PEER_UNREACHABLE, radioA.connect(first).failure())
+            radioA.connect(second).ok()
+            assertEquals(2, radioB.advertisements.size)
+            assertContentEquals(PAYLOAD_A, radioB.advertisements.last().second)
+            assertTrue(radioB.advertisements.first().first < radioB.advertisements.last().first)
         }
 
     @Test
@@ -185,23 +185,23 @@ class VirtualAirTest {
     fun invalidArgumentsAndUnreachablePeersFailAsValues() =
         runTest {
             val air = air()
-            val a = air.radio()
-            val b = air.radio()
+            val radioA = air.radio()
+            val radioB = air.radio()
 
-            assertEquals(RadioFailure.INVALID_ARGUMENT, a.startAdvertising(ByteArray(15)).failure())
+            assertEquals(RadioFailure.INVALID_ARGUMENT, radioA.startAdvertising(ByteArray(15)).failure())
             assertEquals(
                 RadioFailure.INVALID_ARGUMENT,
-                a.serveCapability(ByteArray(RadioPort.CAPABILITY_RECORD_MAX + 1)).failure(),
+                radioA.serveCapability(ByteArray(RadioPort.CAPABILITY_RECORD_MAX + 1)).failure(),
             )
-            assertEquals(RadioFailure.PEER_UNREACHABLE, a.connect(b.handle).failure())
-            assertEquals(RadioFailure.PEER_UNREACHABLE, a.connect(air().radio().handle).failure())
-            a.startAdvertising(PAYLOAD_A).ok()
-            assertEquals(RadioFailure.PEER_UNREACHABLE, a.connect(a.handle).failure())
-            b.startAdvertising(PAYLOAD_B).ok()
+            assertEquals(RadioFailure.PEER_UNREACHABLE, radioA.connect(radioB.handle).failure())
+            assertEquals(RadioFailure.PEER_UNREACHABLE, radioA.connect(air().radio().handle).failure())
+            radioA.startAdvertising(PAYLOAD_A).ok()
+            assertEquals(RadioFailure.PEER_UNREACHABLE, radioA.connect(radioA.handle).failure())
+            radioB.startAdvertising(PAYLOAD_B).ok()
             assertEquals(
                 RadioFailure.CAPABILITY_MISSING,
-                a
-                    .connect(b.handle)
+                radioA
+                    .connect(radioB.handle)
                     .ok()
                     .readCapability()
                     .failure(),

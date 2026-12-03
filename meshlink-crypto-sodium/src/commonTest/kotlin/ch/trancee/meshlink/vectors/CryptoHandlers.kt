@@ -378,11 +378,11 @@ internal val mlKem768KeyGen: Handler =
 internal val mlKem768Decapsulate: Handler =
     Handler("K") { case ->
         val dk = case.hex("dk")
-        val c = case.hex("c")
+        val ciphertext = case.hex("c")
         if (case.result == "valid") {
-            assertEquals(case.test["K"].string, crypto.mlKem768Decapsulate(dk, c).hex())
+            assertEquals(case.test["K"].string, crypto.mlKem768Decapsulate(dk, ciphertext).hex())
         } else {
-            assertFailsWith<IllegalArgumentException> { crypto.mlKem768Decapsulate(dk, c) }
+            assertFailsWith<IllegalArgumentException> { crypto.mlKem768Decapsulate(dk, ciphertext) }
         }
     }
 

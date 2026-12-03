@@ -14,16 +14,16 @@ import kotlin.test.assertTrue
 class HoldingTest {
     private val diagnosed = mutableListOf<DiagnosticEvent>()
     private val holding = Holding(enabled = true, diagnosed::add)
-    private val a = nodeId(1)
-    private val b = nodeId(2)
-    private val c = nodeId(3)
-    private val d = nodeId(4)
-    private val e = nodeId(5)
+    private val alice = nodeId(1)
+    private val bob = nodeId(2)
+    private val carol = nodeId(3)
+    private val dave = nodeId(4)
+    private val eve = nodeId(5)
 
     @Test
     fun aSmallTimelyFrameThatCanGoOnIsHeldAndListed() {
         // Act
-        val held = holding.hold(unicast(a, 1), HOP_LIMIT, NOW_MILLIS)
+        val held = holding.hold(unicast(alice, 1), HOP_LIMIT, NOW_MILLIS)
 
         // Assert
         assertTrue(held)
@@ -35,11 +35,11 @@ class HoldingTest {
     @Test
     fun aBroadcastIsHeldUnderTheSameQuotaAndListedApart() {
         // Arrange
-        repeat(SHARE - 1) { holding.hold(unicast(a, it), HOP_LIMIT, NOW_MILLIS) }
+        repeat(SHARE - 1) { holding.hold(unicast(alice, it), HOP_LIMIT, NOW_MILLIS) }
 
         // Act
-        val first = holding.hold(broadcast(a, SHARE), HOP_LIMIT, NOW_MILLIS)
-        val over = holding.hold(broadcast(a, SHARE + 1, expiry = NOW + LIFETIME), HOP_LIMIT, NOW_MILLIS)
+        val first = holding.hold(broadcast(alice, SHARE), HOP_LIMIT, NOW_MILLIS)
+        val over = holding.hold(broadcast(alice, SHARE + 1, expiry = NOW + LIFETIME), HOP_LIMIT, NOW_MILLIS)
 
         // Assert
         assertTrue(first)
@@ -51,8 +51,8 @@ class HoldingTest {
     @Test
     fun aFrameThatArrivedWithHopLimitOneIsNotHeldAndTwoIs() {
         // Act
-        val one = holding.hold(unicast(a, 1), 1, NOW_MILLIS)
-        val two = holding.hold(unicast(a, 2), 2, NOW_MILLIS)
+        val one = holding.hold(unicast(alice, 1), 1, NOW_MILLIS)
+        val two = holding.hold(unicast(alice, 2), 2, NOW_MILLIS)
 
         // Assert
         assertFalse(one)
@@ -62,8 +62,8 @@ class HoldingTest {
     @Test
     fun aLargeFrameIsNotHeldAndOneOfTheSmallMaximumIs() {
         // Act
-        val large = holding.hold(unicast(a, 1, size = Reassembly.FRAME_SMALL_MAX + 1), HOP_LIMIT, NOW_MILLIS)
-        val small = holding.hold(unicast(a, 2, size = Reassembly.FRAME_SMALL_MAX), HOP_LIMIT, NOW_MILLIS)
+        val large = holding.hold(unicast(alice, 1, size = Reassembly.FRAME_SMALL_MAX + 1), HOP_LIMIT, NOW_MILLIS)
+        val small = holding.hold(unicast(alice, 2, size = Reassembly.FRAME_SMALL_MAX), HOP_LIMIT, NOW_MILLIS)
 
         // Assert
         assertFalse(large)
@@ -73,8 +73,8 @@ class HoldingTest {
     @Test
     fun aFrameWithNineSecondsLeftIsNotHeldAndOneWithTenIs() {
         // Act
-        val nine = holding.hold(unicast(a, 1, expiry = NOW + 9), HOP_LIMIT, NOW_MILLIS)
-        val ten = holding.hold(unicast(a, 2, expiry = NOW + 10), HOP_LIMIT, NOW_MILLIS)
+        val nine = holding.hold(unicast(alice, 1, expiry = NOW + 9), HOP_LIMIT, NOW_MILLIS)
+        val ten = holding.hold(unicast(alice, 2, expiry = NOW + 10), HOP_LIMIT, NOW_MILLIS)
 
         // Assert
         assertFalse(nine)
@@ -87,8 +87,8 @@ class HoldingTest {
         val bound = NOW + UnsecuredMessaging.LIFETIME_MAX_SECONDS + UnsecuredMessaging.CLOCK_SKEW_SECONDS
 
         // Act
-        val over = holding.hold(unicast(a, 1, expiry = bound + 1), HOP_LIMIT, NOW_MILLIS)
-        val edge = holding.hold(unicast(a, 2, expiry = bound), HOP_LIMIT, NOW_MILLIS)
+        val over = holding.hold(unicast(alice, 1, expiry = bound + 1), HOP_LIMIT, NOW_MILLIS)
+        val edge = holding.hold(unicast(alice, 2, expiry = bound), HOP_LIMIT, NOW_MILLIS)
 
         // Assert
         assertFalse(over)
@@ -98,7 +98,7 @@ class HoldingTest {
     @Test
     fun aHeldFrameIsGoneAtItsExpiry() {
         // Arrange
-        holding.hold(unicast(a, 1, expiry = NOW + 10), HOP_LIMIT, NOW_MILLIS)
+        holding.hold(unicast(alice, 1, expiry = NOW + 10), HOP_LIMIT, NOW_MILLIS)
         val expiryMillis = (NOW + 10) * MILLIS
 
         // Act
@@ -114,28 +114,28 @@ class HoldingTest {
     @Test
     fun aHeldFrameIsCopiedForAGraftUntilItsExpiry() {
         // Arrange
-        val frame = unicast(a, 1, expiry = NOW + 10)
+        val frame = unicast(alice, 1, expiry = NOW + 10)
         holding.hold(frame, HOP_LIMIT, NOW_MILLIS)
         val expiryMillis = (NOW + 10) * MILLIS
 
         // Act
-        val before = holding.copy(mid(1), expiryMillis - 1)?.takenBy(b)
+        val before = holding.copy(mid(1), expiryMillis - 1)?.takenBy(bob)
         val at = holding.copy(mid(1), expiryMillis)
 
         // Assert
         assertContentEquals(mid(1), before?.messageId)
-        assertEquals(setOf(b), frame.sentTo)
+        assertEquals(setOf(bob), frame.sentTo)
         assertNull(at)
     }
 
     @Test
     fun aFrameHeldAlreadyIsNotHeldAgain() {
         // Arrange
-        val first = unicast(a, 1)
+        val first = unicast(alice, 1)
         holding.hold(first, HOP_LIMIT, NOW_MILLIS)
 
         // Act
-        val again = holding.hold(unicast(b, 1), HOP_LIMIT, NOW_MILLIS)
+        val again = holding.hold(unicast(bob, 1), HOP_LIMIT, NOW_MILLIS)
 
         // Assert
         assertFalse(again)
@@ -145,7 +145,7 @@ class HoldingTest {
     @Test
     fun aLinkThatFloodsFillsAtMostAQuarterOfTheMessages() {
         // Act
-        val taken = (0 until SHARE + 10).count { holding.hold(unicast(a, it), HOP_LIMIT, NOW_MILLIS) }
+        val taken = (0 until SHARE + 10).count { holding.hold(unicast(alice, it), HOP_LIMIT, NOW_MILLIS) }
 
         // Assert
         assertEquals(SHARE, taken)
@@ -159,7 +159,7 @@ class HoldingTest {
         val fit = Holding.BYTES_MAX / Holding.LINK_SHARE_DIVISOR / size
 
         // Act
-        val taken = (0 until fit + 3).count { holding.hold(unicast(a, it, size = size), HOP_LIMIT, NOW_MILLIS) }
+        val taken = (0 until fit + 3).count { holding.hold(unicast(alice, it, size = size), HOP_LIMIT, NOW_MILLIS) }
 
         // Assert
         assertEquals(fit, taken)
@@ -168,13 +168,13 @@ class HoldingTest {
     @Test
     fun aLinkAtItsShareReplacesItsOwnFrameClosestToExpiryOnlyWithALongerLivedOne() {
         // Arrange: a's frame 0 expires first, the rest later.
-        holding.hold(unicast(a, 0, expiry = NOW + 100), HOP_LIMIT, NOW_MILLIS)
-        (1 until SHARE).forEach { holding.hold(unicast(a, it, expiry = NOW + 200), HOP_LIMIT, NOW_MILLIS) }
-        holding.hold(unicast(b, 50, expiry = NOW + 50), HOP_LIMIT, NOW_MILLIS)
+        holding.hold(unicast(alice, 0, expiry = NOW + 100), HOP_LIMIT, NOW_MILLIS)
+        (1 until SHARE).forEach { holding.hold(unicast(alice, it, expiry = NOW + 200), HOP_LIMIT, NOW_MILLIS) }
+        holding.hold(unicast(bob, 50, expiry = NOW + 50), HOP_LIMIT, NOW_MILLIS)
 
         // Act
-        val shorter = holding.hold(unicast(a, 60, expiry = NOW + 100), HOP_LIMIT, NOW_MILLIS)
-        val longer = holding.hold(unicast(a, 61, expiry = NOW + 101), HOP_LIMIT, NOW_MILLIS)
+        val shorter = holding.hold(unicast(alice, 60, expiry = NOW + 100), HOP_LIMIT, NOW_MILLIS)
+        val longer = holding.hold(unicast(alice, 61, expiry = NOW + 101), HOP_LIMIT, NOW_MILLIS)
 
         // Assert
         assertFalse(shorter)
@@ -186,18 +186,18 @@ class HoldingTest {
 
     @Test
     fun theHundredAndFirstFrameEvictsFromTheLinkFurthestOverItsShare() {
-        // Arrange: a and b hold a quarter each, c and d less, so the mesh holds 100 frames.
-        fill(a, from = 0, count = SHARE)
-        fill(b, from = 100, count = SHARE)
-        fill(c, from = 200, count = SHARE)
-        fill(d, from = 300, count = SHARE - 1)
-        holding.hold(unicast(d, 399, expiry = NOW + 50), HOP_LIMIT, NOW_MILLIS)
+        // Arrange: alice and bob hold a quarter each, carol and dave less, so the mesh holds 100 frames.
+        fill(alice, from = 0, count = SHARE)
+        fill(bob, from = 100, count = SHARE)
+        fill(carol, from = 200, count = SHARE)
+        fill(dave, from = 300, count = SHARE - 1)
+        holding.hold(unicast(dave, 399, expiry = NOW + 50), HOP_LIMIT, NOW_MILLIS)
         assertEquals(Holding.MESSAGES_MAX, holding.unicasts(NOW_MILLIS).size)
 
-        // Act: e holds nothing, so all four are over its fair share of 100 / 5; the first, a, goes first.
-        val held = holding.hold(unicast(e, 500, expiry = NOW + 20), HOP_LIMIT, NOW_MILLIS)
+        // Act: eve holds nothing, so all four are over its fair share of 100 / 5; the first, alice, goes first.
+        val held = holding.hold(unicast(eve, 500, expiry = NOW + 20), HOP_LIMIT, NOW_MILLIS)
 
-        // Assert: a's frame closest to expiry went, though d holds the frame closest to expiry of all.
+        // Assert: alice's frame closest to expiry went, though dave holds the frame closest to expiry of all.
         assertTrue(held)
         assertEquals(Holding.MESSAGES_MAX, holding.unicasts(NOW_MILLIS).size)
         assertNull(holding.find(mid(0), NOW_MILLIS))
@@ -210,7 +210,7 @@ class HoldingTest {
         // Arrange: four links fill the bytes with frames of the small maximum, a's first frame expiring first.
         val size = Reassembly.FRAME_SMALL_MAX
         val perLink = Holding.BYTES_MAX / Holding.LINK_SHARE_DIVISOR / size
-        listOf(a, b, c, d).forEachIndexed { link, from ->
+        listOf(alice, bob, carol, dave).forEachIndexed { link, from ->
             repeat(perLink) {
                 val expiry = if (link == 0 && it == 0) NOW + 100 else NOW + 200
                 holding.hold(unicast(from, link * 100 + it, size = size, expiry = expiry), HOP_LIMIT, NOW_MILLIS)
@@ -219,7 +219,7 @@ class HoldingTest {
         assertEquals(Holding.BYTES_MAX, holding.unicasts(NOW_MILLIS).sumOf { it.bytes.size })
 
         // Act
-        val held = holding.hold(unicast(e, 500, size = 1), HOP_LIMIT, NOW_MILLIS)
+        val held = holding.hold(unicast(eve, 500, size = 1), HOP_LIMIT, NOW_MILLIS)
 
         // Assert
         assertTrue(held)
@@ -231,14 +231,14 @@ class HoldingTest {
     @Test
     fun whenFullAndNoOtherLinkIsOverItsFairShareTheFrameClosestToExpiryGivesWayOnlyToALongerLivedOne() {
         // Arrange: five links hold 20 frames each, their fair share of 100; a's first frame expires first.
-        holding.hold(unicast(a, 0, expiry = NOW + 100), HOP_LIMIT, NOW_MILLIS)
-        fill(a, from = 1, count = 19)
-        listOf(b, c, d, e).forEachIndexed { index, link -> fill(link, from = (index + 1) * 100, count = 20) }
+        holding.hold(unicast(alice, 0, expiry = NOW + 100), HOP_LIMIT, NOW_MILLIS)
+        fill(alice, from = 1, count = 19)
+        listOf(bob, carol, dave, eve).forEachIndexed { index, link -> fill(link, from = (index + 1) * 100, count = 20) }
         assertEquals(Holding.MESSAGES_MAX, holding.unicasts(NOW_MILLIS).size)
 
         // Act
-        val shorter = holding.hold(unicast(b, 900, expiry = NOW + 100), HOP_LIMIT, NOW_MILLIS)
-        val longer = holding.hold(unicast(b, 901, expiry = NOW + 101), HOP_LIMIT, NOW_MILLIS)
+        val shorter = holding.hold(unicast(bob, 900, expiry = NOW + 100), HOP_LIMIT, NOW_MILLIS)
+        val longer = holding.hold(unicast(bob, 901, expiry = NOW + 101), HOP_LIMIT, NOW_MILLIS)
 
         // Assert
         assertFalse(shorter)
@@ -250,19 +250,19 @@ class HoldingTest {
 
     @Test
     fun expiredFramesGoFirst() {
-        // Arrange: the mesh is full, and a's frames expire soon.
-        fill(a, from = 0, count = SHARE, expiry = NOW + 10)
-        fill(b, from = 100, count = SHARE, expiry = NOW + 200)
-        fill(c, from = 200, count = SHARE, expiry = NOW + 200)
-        fill(d, from = 300, count = SHARE, expiry = NOW + 200)
+        // Arrange: the mesh is full, and alice's frames expire soon.
+        fill(alice, from = 0, count = SHARE, expiry = NOW + 10)
+        fill(bob, from = 100, count = SHARE, expiry = NOW + 200)
+        fill(carol, from = 200, count = SHARE, expiry = NOW + 200)
+        fill(dave, from = 300, count = SHARE, expiry = NOW + 200)
         val later = (NOW + 10) * MILLIS
 
         // Act
-        val held = holding.hold(unicast(d, 400, expiry = NOW + 100), HOP_LIMIT, later)
+        val held = holding.hold(unicast(dave, 400, expiry = NOW + 100), HOP_LIMIT, later)
 
-        // Assert: d's share counts only live frames; nothing live was evicted.
+        // Assert: dave's share counts only live frames; nothing live was evicted.
         assertFalse(held, "d is at its share and its frames outlive the new one")
-        assertTrue(holding.hold(unicast(e, 500, expiry = NOW + 100), HOP_LIMIT, later))
+        assertTrue(holding.hold(unicast(eve, 500, expiry = NOW + 100), HOP_LIMIT, later))
         assertEquals(SHARE * 3 + 1, holding.unicasts(later).size)
         assertEquals(emptyList(), diagnosed, "an expired frame is not evicted")
     }
@@ -270,10 +270,10 @@ class HoldingTest {
     @Test
     fun theFramesHeldTowardATagAreItsLiveUnicasts() {
         // Arrange
-        holding.hold(unicast(a, 1, destination = tag(7)), HOP_LIMIT, NOW_MILLIS)
-        holding.hold(unicast(a, 2, destination = tag(8)), HOP_LIMIT, NOW_MILLIS)
-        holding.hold(unicast(a, 3, destination = tag(7), expiry = NOW + 10), HOP_LIMIT, NOW_MILLIS)
-        holding.hold(broadcast(a, 4), HOP_LIMIT, NOW_MILLIS)
+        holding.hold(unicast(alice, 1, destination = tag(7)), HOP_LIMIT, NOW_MILLIS)
+        holding.hold(unicast(alice, 2, destination = tag(8)), HOP_LIMIT, NOW_MILLIS)
+        holding.hold(unicast(alice, 3, destination = tag(7), expiry = NOW + 10), HOP_LIMIT, NOW_MILLIS)
+        holding.hold(broadcast(alice, 4), HOP_LIMIT, NOW_MILLIS)
 
         // Act
         val toward = holding.toward(tag(7), NOW_MILLIS + 10 * MILLIS)
@@ -285,8 +285,8 @@ class HoldingTest {
     @Test
     fun clearDropsEveryHeldFrame() {
         // Arrange
-        holding.hold(unicast(a, 1), HOP_LIMIT, NOW_MILLIS)
-        holding.hold(broadcast(a, 2), HOP_LIMIT, NOW_MILLIS)
+        holding.hold(unicast(alice, 1), HOP_LIMIT, NOW_MILLIS)
+        holding.hold(broadcast(alice, 2), HOP_LIMIT, NOW_MILLIS)
 
         // Act
         holding.clear()
@@ -294,7 +294,7 @@ class HoldingTest {
         // Assert
         assertEquals(emptyList(), holding.unicasts(NOW_MILLIS))
         assertEquals(emptyList(), holding.broadcasts(NOW_MILLIS))
-        assertTrue(holding.hold(unicast(a, 1), HOP_LIMIT, NOW_MILLIS))
+        assertTrue(holding.hold(unicast(alice, 1), HOP_LIMIT, NOW_MILLIS))
     }
 
     private fun fill(

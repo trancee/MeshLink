@@ -355,9 +355,9 @@ class NoiseTest {
                 NoisePattern.XX_HFS,
                 tamper =
                     at(0) {
-                        it.copyOf().also { m ->
-                            m[KEY_LENGTH] = -1
-                            m[KEY_LENGTH + 1] = -1
+                        it.copyOf().also { message ->
+                            message[KEY_LENGTH] = -1
+                            message[KEY_LENGTH + 1] = -1
                         }
                     },
             )

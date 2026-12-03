@@ -22,7 +22,7 @@ For a problem between phones, such as a message that never arrives, export from 
 
 ## Check what it contains
 
-The report is JSON. It holds no key, payload, NodeId, mesh ID or Bluetooth address: a peer appears as a `PeerRef`, which changes on every `start()`. [Diagnostics export](../reference/diagnostics-export.md) lists every field.
+The report is JSON. It holds no key, payload, NodeId, mesh ID or Bluetooth address: a peer appears as a `PeerReference`, which changes on every `start()`. [Diagnostics export](../reference/diagnostics-export.md) lists every field.
 
 It does hold the configuration, the codes and times of the events, and the platform and OS versions. Let the user see the report before you send it.
 

@@ -107,25 +107,27 @@ private class IosCentralManagerCalls(
 
     override fun stopScan() = managers.central.stopScan()
 
-    override fun connect(peripheral: CbPeripheral) {
+    override fun connect(peripheral: CoreBluetoothPeripheral) {
         val remote = peripheral.remote
         remote.delegate = managers.peripheralDelegate
         managers.central.connectPeripheral(remote, null)
     }
 
-    override fun cancel(peripheral: CbPeripheral) = managers.central.cancelPeripheralConnection(peripheral.remote)
+    override fun cancel(peripheral: CoreBluetoothPeripheral) {
+        managers.central.cancelPeripheralConnection(peripheral.remote)
+    }
 }
 
 private class IosPeripheralCalls(
     private val managers: Managers,
 ) : PeripheralCalls {
     override fun discoverServices(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         service: ByteArray,
     ) = peripheral.remote.discoverServices(listOf(service.uuid()))
 
     override fun discoverCharacteristics(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         service: ByteArray,
         characteristics: List<ByteArray>,
     ) {
@@ -139,7 +141,7 @@ private class IosPeripheralCalls(
     }
 
     override fun read(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
     ) {
         val found = (peripheral as IosPeripheral).characteristic(characteristic)
@@ -151,7 +153,7 @@ private class IosPeripheralCalls(
     }
 
     override fun subscribe(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
     ) {
         val found = (peripheral as IosPeripheral).characteristic(characteristic)
@@ -163,7 +165,7 @@ private class IosPeripheralCalls(
     }
 
     override fun write(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
         value: ByteArray,
     ) {
@@ -173,18 +175,18 @@ private class IosPeripheralCalls(
         }
     }
 
-    override fun readRssi(peripheral: CbPeripheral) = peripheral.remote.readRSSI()
+    override fun readRssi(peripheral: CoreBluetoothPeripheral) = peripheral.remote.readRSSI()
 
-    override fun canWrite(peripheral: CbPeripheral): Boolean = peripheral.remote.canSendWriteWithoutResponse
+    override fun canWrite(peripheral: CoreBluetoothPeripheral): Boolean = peripheral.remote.canSendWriteWithoutResponse
 
-    override fun maximumWriteLength(peripheral: CbPeripheral): Int =
+    override fun maximumWriteLength(peripheral: CoreBluetoothPeripheral): Int =
         (peripheral as IosPeripheral)
             .peripheral
             .maximumWriteValueLengthForType(CBCharacteristicWriteWithoutResponse)
             .toInt()
 
     override fun openChannel(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         psm: Int,
     ) = peripheral.remote.openL2CAPChannel(psm.toUShort())
 }
@@ -230,7 +232,7 @@ private class IosPeripheralManagerCalls(
     }
 
     override fun respond(
-        request: CbReadRequest,
+        request: CoreBluetoothReadRequest,
         value: ByteArray?,
     ) {
         val att = (request as IosReadRequest).request
@@ -242,14 +244,17 @@ private class IosPeripheralManagerCalls(
     }
 
     override fun notify(
-        central: CbCentral,
+        central: CoreBluetoothCentral,
         value: ByteArray,
     ): Boolean =
         managers.toCentral?.let {
             managers.peripheralManager.updateValue(value.data(), it, listOf(central.remote))
         } ?: false
 
-    override fun maximumNotifyLength(central: CbCentral): Int = central.remote.maximumUpdateValueLength.toInt()
+    override fun maximumNotifyLength(central: CoreBluetoothCentral): Int {
+        val length = central.remote.maximumUpdateValueLength
+        return length.toInt()
+    }
 
     override fun publishChannel() = managers.peripheralManager.publishL2CAPChannelWithEncryption(false)
 
@@ -286,14 +291,14 @@ private class CentralDelegate(
         central: CBCentralManager,
         didFailToConnectPeripheral: CBPeripheral,
         error: NSError?,
-    ) = events.connectFailed(IosPeripheral(didFailToConnectPeripheral), error?.cbError())
+    ) = events.connectFailed(IosPeripheral(didFailToConnectPeripheral), error?.coreBluetoothError())
 
     @ObjCSignatureOverride
     override fun centralManager(
         central: CBCentralManager,
         didDisconnectPeripheral: CBPeripheral,
         error: NSError?,
-    ) = events.disconnected(IosPeripheral(didDisconnectPeripheral), error?.cbError())
+    ) = events.disconnected(IosPeripheral(didDisconnectPeripheral), error?.coreBluetoothError())
 }
 
 private class PeripheralDelegate(
@@ -387,13 +392,13 @@ private class PeripheralManagerDelegate(
     override fun peripheralManagerDidStartAdvertising(
         peripheral: CBPeripheralManager,
         error: NSError?,
-    ) = events.advertisingStarted(error?.cbError())
+    ) = events.advertisingStarted(error?.coreBluetoothError())
 
     override fun peripheralManager(
         peripheral: CBPeripheralManager,
         didAddService: CBService,
         error: NSError?,
-    ) = events.serviceAdded(error?.cbError())
+    ) = events.serviceAdded(error?.coreBluetoothError())
 
     override fun peripheralManager(
         peripheral: CBPeripheralManager,
@@ -446,11 +451,11 @@ private class PeripheralManagerDelegate(
 private fun CBL2CAPChannel?.opened(
     error: NSError?,
     queue: dispatch_queue_t,
-): CbChannel? = if (error == null) this?.let { IosChannel(it, queue) } else null
+): CoreBluetoothChannel? = if (error == null) this?.let { IosChannel(it, queue) } else null
 
 private class IosPeripheral(
     val peripheral: CBPeripheral,
-) : CbPeripheral {
+) : CoreBluetoothPeripheral {
     override val id: String = peripheral.identifier.UUIDString
 
     /** The discovered characteristic [uuid] of the peripheral's services. */
@@ -464,21 +469,21 @@ private class IosPeripheral(
 
 private class IosCentral(
     val central: CBCentral,
-) : CbCentral {
+) : CoreBluetoothCentral {
     override val id: String = central.identifier.UUIDString
 }
 
 private class IosReadRequest(
     val request: CBATTRequest,
-) : CbReadRequest {
-    override val central: CbCentral = IosCentral(request.central)
+) : CoreBluetoothReadRequest {
+    override val central: CoreBluetoothCentral = IosCentral(request.central)
     override val characteristic: ByteArray = request.characteristic.UUID.toByteArray()
     override val offset: Int = request.offset.toInt()
 }
 
-private val CbPeripheral.remote: CBPeripheral get() = (this as IosPeripheral).peripheral
+private val CoreBluetoothPeripheral.remote: CBPeripheral get() = (this as IosPeripheral).peripheral
 
-private val CbCentral.remote: CBCentral get() = (this as IosCentral).central
+private val CoreBluetoothCentral.remote: CBCentral get() = (this as IosCentral).central
 
 private fun ByteArray.uuid(): CBUUID = CBUUID.UUIDWithData(data())
 
@@ -492,5 +497,8 @@ private fun NSData.toByteArray(): ByteArray =
         if (copy.isNotEmpty()) copy.usePinned { memcpy(it.addressOf(0), bytes, length) }
     }
 
-/** This error as a [CbError]: its code counts only in `CBErrorDomain` (ADR 0020). */
-private fun NSError.cbError(): CbError = CbError(if (domain == CBErrorDomain) code.toInt() else null)
+/** This error as a [CoreBluetoothError]: its code counts only in `CBErrorDomain` (ADR 0020). */
+private fun NSError.coreBluetoothError(): CoreBluetoothError {
+    val errorCode = if (domain == CBErrorDomain) code.toInt() else null
+    return CoreBluetoothError(errorCode)
+}

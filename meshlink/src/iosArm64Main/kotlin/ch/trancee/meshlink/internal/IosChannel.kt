@@ -33,7 +33,7 @@ import platform.darwin.dispatch_queue_t
 internal class IosChannel(
     private val channel: CBL2CAPChannel,
     private val queue: dispatch_queue_t,
-) : CbChannel {
+) : CoreBluetoothChannel {
     private val input: NSInputStream = checkNotNull(channel.inputStream)
     private val output: NSOutputStream = checkNotNull(channel.outputStream)
     private val streams = listOf<NSStream>(input, output)
@@ -45,7 +45,7 @@ internal class IosChannel(
 
     override val hasSpace: Boolean get() = output.hasSpaceAvailable
 
-    override fun open(events: CbChannelEvents) {
+    override fun open(events: CoreBluetoothChannelEvents) {
         val handler = StreamDelegate(events, queue)
         delegate = handler
         streams.forEach {
@@ -78,7 +78,7 @@ internal class IosChannel(
 
 /** Passes each stream event on to [events] on [queue]. */
 private class StreamDelegate(
-    private val events: CbChannelEvents,
+    private val events: CoreBluetoothChannelEvents,
     private val queue: dispatch_queue_t,
 ) : NSObject(),
     NSStreamDelegateProtocol {

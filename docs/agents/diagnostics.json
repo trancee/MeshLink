@@ -256,7 +256,7 @@
       "fields": [
         {
           "name": "peer",
-          "type": "PeerRef",
+          "type": "PeerReference",
           "meaning": "The peer of the link."
         },
         {
@@ -299,7 +299,7 @@
       "fields": [
         {
           "name": "peer",
-          "type": "PeerRef",
+          "type": "PeerReference",
           "meaning": "The peer of the link."
         },
         {
@@ -375,7 +375,7 @@
       "fields": [
         {
           "name": "link",
-          "type": "LinkRef",
+          "type": "LinkReference",
           "meaning": "The link the connect was for."
         },
         {
@@ -462,7 +462,7 @@
       "fields": [
         {
           "name": "peer",
-          "type": "PeerRef",
+          "type": "PeerReference",
           "meaning": "The peer of the link."
         },
         {
@@ -620,7 +620,7 @@
       "fields": [
         {
           "name": "peer",
-          "type": "PeerRef",
+          "type": "PeerReference",
           "meaning": "The peer of the link."
         }
       ],
@@ -639,7 +639,7 @@
       "fields": [
         {
           "name": "link",
-          "type": "LinkRef",
+          "type": "LinkReference",
           "meaning": "The link whose handshake failed."
         },
         {
@@ -735,7 +735,7 @@
       "fields": [
         {
           "name": "peer",
-          "type": "PeerRef",
+          "type": "PeerReference",
           "meaning": "The peer the route leads to."
         },
         {
@@ -759,7 +759,7 @@
       "fields": [
         {
           "name": "peer",
-          "type": "PeerRef",
+          "type": "PeerReference",
           "meaning": "The peer the route led to."
         }
       ],
@@ -816,7 +816,7 @@
       "fields": [
         {
           "name": "peer",
-          "type": "PeerRef",
+          "type": "PeerReference",
           "meaning": "The linked peer the frame came from."
         },
         {
@@ -895,7 +895,7 @@
       "fields": [
         {
           "name": "peer",
-          "type": "PeerRef",
+          "type": "PeerReference",
           "meaning": "The peer whose certificate arrived."
         },
         {
@@ -919,7 +919,7 @@
       "fields": [
         {
           "name": "peer",
-          "type": "PeerRef",
+          "type": "PeerReference",
           "meaning": "The peer looked up."
         },
         {

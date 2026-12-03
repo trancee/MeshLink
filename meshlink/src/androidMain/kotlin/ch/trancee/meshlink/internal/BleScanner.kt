@@ -177,7 +177,7 @@ private val MESH_OVERFLOW_BIT = overflowBit32((MeshGatt.MESH.mostSignificantBits
  */
 private fun overflowBit32(uuid: Int): Int {
     val padded = ByteArray(OVERFLOW_BITMAP_SIZE)
-    for (i in 0 until UUID32_SIZE) padded[i] = (uuid ushr (BITS_PER_BYTE * (UUID32_SIZE - 1 - i))).toByte()
+    for (index in 0 until UUID32_SIZE) padded[index] = (uuid ushr (BITS_PER_BYTE * (UUID32_SIZE - 1 - index))).toByte()
     var crc = 0
     for (byte in padded) {
         crc = crc xor (byte.toInt() and BYTE_MASK)

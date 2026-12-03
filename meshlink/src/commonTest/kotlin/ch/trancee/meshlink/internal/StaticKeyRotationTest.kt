@@ -90,7 +90,8 @@ class StaticKeyRotationTest {
 
             // Assert
             assertEquals(3, issued.size)
-            assertEquals(listOf(RENEWAL, RENEWAL), issued.zipWithNext { a, b -> (b.notBefore - a.notBefore).toLong() })
+            val intervals = issued.zipWithNext { earlier, later -> (later.notBefore - earlier.notBefore).toLong() }
+            assertEquals(listOf(RENEWAL, RENEWAL), intervals)
             assertEquals(setOf(VALIDITY), issued.map { (it.notAfter - it.notBefore).toLong() }.toSet())
         }
 

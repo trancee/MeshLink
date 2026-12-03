@@ -18,10 +18,10 @@ import kotlin.test.assertTrue
 // Route discovery through Router, on lanes to three linked peers; this node's tag is OWN.
 @OptIn(ExperimentalCoroutinesApi::class)
 class RouteDiscoveryTest {
-    private val a = nodeId(1)
-    private val b = nodeId(2)
-    private val c = nodeId(3)
-    private val lanes = Lanes().apply { listOf(a, b, c).forEach { open(it) } }
+    private val alice = nodeId(1)
+    private val bob = nodeId(2)
+    private val carol = nodeId(3)
+    private val lanes = Lanes().apply { listOf(alice, bob, carol).forEach { open(it) } }
 
     private fun TestScope.router(
         endpoint: Endpoint = FakeEndpoint(OWN),
@@ -79,7 +79,12 @@ class RouteDiscoveryTest {
         Parcel(messageId(id), relayed = false, { byteArrayOf(hopLimit.toByte(), 0, 0) }) {}
     }
 
-    private suspend fun waiting() = listOf(a, b, c).associateWith { peer -> lanes.drain(peer).map { it.render() } }
+    private suspend fun waiting(): Map<NodeId, List<ByteArray>> =
+        listOf(alice, bob, carol).associateWith { peer ->
+            lanes.drain(peer).map {
+                it.render()
+            }
+        }
 
     private fun <T> valid(decoded: Decoded<T>) = assertIs<Decoded.Valid<T>>(decoded).value
 
@@ -101,19 +106,19 @@ class RouteDiscoveryTest {
             val router = router(endpoint)
 
             // Act
-            router.received(a, request(hopLimit = 2, hopCount = 2))
+            router.received(alice, request(hopLimit = 2, hopCount = 2))
 
             // Assert
             val waiting = waiting()
-            assertEquals(emptyList(), waiting.getValue(a))
-            listOf(b, c).forEach { peer ->
+            assertEquals(emptyList(), waiting.getValue(alice))
+            listOf(bob, carol).forEach { peer ->
                 val relayed = decodedRequest(waiting.getValue(peer).single())
                 assertEquals(listOf(1, 3), listOf(relayed.header.hopLimit, relayed.hopCount))
                 assertContentEquals(ORIGIN, relayed.originTag)
             }
             assertContentEquals(ORIGIN, endpoint.found.single())
             assertEquals(3, router.send(2, ORIGIN))
-            assertEquals(listOf(a), routedTo())
+            assertEquals(listOf(alice), routedTo())
         }
 
     @Test
@@ -135,16 +140,16 @@ class RouteDiscoveryTest {
             val router = router(endpoint, refusing)
 
             // Act
-            router.received(a, request(id = 1))
-            router.received(b, request(target = OWN, id = 2))
+            router.received(alice, request(id = 1))
+            router.received(bob, request(target = OWN, id = 2))
 
             // Assert
             val waiting = waiting()
-            assertEquals(emptyList(), waiting.getValue(c))
-            assertEquals(emptyList(), waiting.getValue(a))
-            assertContentEquals(OWN, decodedReply(waiting.getValue(b).single()).targetTag)
+            assertEquals(emptyList(), waiting.getValue(carol))
+            assertEquals(emptyList(), waiting.getValue(alice))
+            assertContentEquals(OWN, decodedReply(waiting.getValue(bob).single()).targetTag)
             assertContentEquals(ORIGIN, endpoint.found.single())
-            assertEquals(listOf(a to Frame.RouteRequest), asked)
+            assertEquals(listOf(alice to Frame.RouteRequest), asked)
         }
 
     @Test
@@ -154,13 +159,13 @@ class RouteDiscoveryTest {
             val router = router()
 
             // Act
-            router.received(a, request(target = OWN, id = 1))
-            router.received(b, request(target = OWN, id = 2))
+            router.received(alice, request(target = OWN, id = 1))
+            router.received(bob, request(target = OWN, id = 2))
 
             // Assert
             val waiting = waiting()
-            assertEquals(emptyList(), waiting.getValue(c))
-            val (first, second) = listOf(a, b).map { decodedReply(waiting.getValue(it).single()) }
+            assertEquals(emptyList(), waiting.getValue(carol))
+            val (first, second) = listOf(alice, bob).map { decodedReply(waiting.getValue(it).single()) }
             assertEquals(listOf(2u, 3u), listOf(first.targetSequence, second.targetSequence))
             assertEquals(0, first.hopCount)
             assertContentEquals(OWN, first.targetTag)
@@ -174,19 +179,19 @@ class RouteDiscoveryTest {
     @Test
     fun aNodeWithAFreshEnoughRouteAnswersForTheTargetWithThatRoute() =
         runTest {
-            // Arrange: a reply from b found the target 1 hop away with sequence 5.
+            // Arrange: a reply from bob found the target 1 hop away with sequence 5.
             val router = router()
-            router.received(b, reply(targetSequence = 5u))
+            router.received(bob, reply(targetSequence = 5u))
             waiting()
 
             // Act
-            router.received(a, request(id = 1, targetSequence = 5u))
-            router.received(c, request(id = 2, targetSequence = 0u))
+            router.received(alice, request(id = 1, targetSequence = 5u))
+            router.received(carol, request(id = 2, targetSequence = 0u))
 
             // Assert
             val waiting = waiting()
-            assertEquals(emptyList(), waiting.getValue(b))
-            listOf(a, c).forEach { peer ->
+            assertEquals(emptyList(), waiting.getValue(bob))
+            listOf(alice, carol).forEach { peer ->
                 val answer = decodedReply(waiting.getValue(peer).single())
                 assertEquals(listOf(5u, 1u), listOf(answer.targetSequence, answer.hopCount.toUInt()))
                 assertContentEquals(OWN, answer.header.sourceTag)
@@ -199,31 +204,31 @@ class RouteDiscoveryTest {
         runTest {
             // Arrange: past half the sequence space, 0 is not older than the route's sequence.
             val router = router()
-            router.received(b, reply(targetSequence = 0x8000_0001u))
+            router.received(bob, reply(targetSequence = 0x8000_0001u))
             waiting()
 
             // Act
-            router.received(a, request(targetSequence = 0u))
+            router.received(alice, request(targetSequence = 0u))
 
             // Assert
-            assertEquals(0x8000_0001u, decodedReply(waiting().getValue(a).single()).targetSequence)
+            assertEquals(0x8000_0001u, decodedReply(waiting().getValue(alice).single()).targetSequence)
         }
 
     @Test
     fun aNodeAskedForANewerSequenceThroughItsRoutesLinkOrWithoutATagFloodsTheRequestOn() =
         runTest {
-            // Arrange: each router knows the target through b with sequence 5.
+            // Arrange: each router knows the target through bob with sequence 5.
             val newer = router()
             val secured = router(FakeEndpoint(null))
-            listOf(newer, secured).forEach { it.received(b, reply(destination = OWN, targetSequence = 5u)) }
+            listOf(newer, secured).forEach { it.received(bob, reply(destination = OWN, targetSequence = 5u)) }
             val known = router()
-            known.received(b, reply(targetSequence = 5u))
+            known.received(bob, reply(targetSequence = 5u))
             waiting()
 
             // Act
-            newer.received(a, request(id = 1, targetSequence = 6u))
-            known.received(b, request(id = 2, targetSequence = 5u))
-            secured.received(a, request(id = 3, targetSequence = 5u))
+            newer.received(alice, request(id = 1, targetSequence = 6u))
+            known.received(bob, request(id = 2, targetSequence = 5u))
+            secured.received(alice, request(id = 3, targetSequence = 5u))
 
             // Assert: no replies, only flooded requests.
             val frames = waiting().values.flatten()
@@ -237,7 +242,7 @@ class RouteDiscoveryTest {
             // Arrange
             val endpoint = FakeEndpoint(OWN)
             val router = router(endpoint)
-            router.received(a, request(id = 1))
+            router.received(alice, request(id = 1))
             endpoint.found.clear()
             waiting()
             val drops =
@@ -253,14 +258,14 @@ class RouteDiscoveryTest {
                 )
 
             // Act
-            drops.forEach { router.received(c, it) }
-            router.received(b, request(id = 8, hopLimit = 1, originSequence = 5u))
+            drops.forEach { router.received(carol, it) }
+            router.received(bob, request(id = 8, hopLimit = 1, originSequence = 5u))
 
-            // Assert: only the spent request teaches the way back, now through b.
+            // Assert: only the spent request teaches the way back, now through bob.
             assertTrue(waiting().values.all { it.isEmpty() })
             assertEquals(1, endpoint.found.size)
             router.send(9, ORIGIN)
-            assertEquals(listOf(b), routedTo())
+            assertEquals(listOf(bob), routedTo())
         }
 
     @Test
@@ -269,12 +274,12 @@ class RouteDiscoveryTest {
             // Arrange
             val router = router()
             val frame = request(id = 1, expiry = nowSeconds() + 1)
-            router.received(a, frame)
+            router.received(alice, frame)
             waiting()
 
             // Act: the last millisecond of expiry plus clock skew.
             advanceTimeBy(31_999)
-            router.received(b, frame)
+            router.received(bob, frame)
 
             // Assert
             assertTrue(waiting().values.all { it.isEmpty() })
@@ -283,19 +288,20 @@ class RouteDiscoveryTest {
     @Test
     fun aRouteWithoutASequenceAnswersNoRequest() =
         runTest {
-            // Arrange: a message from the target through b taught a reverse route without a sequence.
+            // Arrange: a message from the target through bob taught a reverse route without a sequence.
             val router = router()
             val body = messageBody(Container.Unsecured(ByteArray(32), byteArrayOf()))
-            router.received(b, unicast(MessageFrame.TYPE, 5, messageId(20), nowSeconds() + 60, tag(0x33), TARGET, body))
+            val message = unicast(MessageFrame.TYPE, 5, messageId(20), nowSeconds() + 60, tag(0x33), TARGET, body)
+            router.received(bob, message)
             waiting()
 
             // Act
-            router.received(a, request(id = 1))
+            router.received(alice, request(id = 1))
 
             // Assert: the request floods on.
             val waiting = waiting()
-            assertEquals(emptyList(), waiting.getValue(a))
-            listOf(b, c).forEach { decodedRequest(waiting.getValue(it).single()) }
+            assertEquals(emptyList(), waiting.getValue(alice))
+            listOf(bob, carol).forEach { decodedRequest(waiting.getValue(it).single()) }
         }
 
     @Test
@@ -304,17 +310,17 @@ class RouteDiscoveryTest {
             // Arrange
             val endpoint = FakeEndpoint(OWN)
             val router = router(endpoint)
-            router.received(a, request(id = 1, originSequence = 4u))
+            router.received(alice, request(id = 1, originSequence = 4u))
             waiting()
 
             // Act
-            router.received(b, request(id = 2, originSequence = 3u))
+            router.received(bob, request(id = 2, originSequence = 3u))
 
             // Assert
             assertEquals(1, endpoint.found.size)
             waiting()
             router.send(3, ORIGIN)
-            assertEquals(listOf(a), routedTo())
+            assertEquals(listOf(alice), routedTo())
         }
 
     @Test
@@ -325,14 +331,14 @@ class RouteDiscoveryTest {
             val router = router(endpoint)
 
             // Act
-            router.received(b, reply(hopCount = 2))
-            router.received(c, reply(id = 10).also { it.fill(0, 43, 47) })
-            router.received(c, reply(id = 11, targetSequence = 4u))
+            router.received(bob, reply(hopCount = 2))
+            router.received(carol, reply(id = 10).also { it.fill(0, 43, 47) })
+            router.received(carol, reply(id = 11, targetSequence = 4u))
 
             // Assert
             assertContentEquals(TARGET, endpoint.found.single())
             assertEquals(3, router.send(1, TARGET))
-            assertEquals(listOf(b), routedTo())
+            assertEquals(listOf(bob), routedTo())
         }
 
     @Test
@@ -343,27 +349,27 @@ class RouteDiscoveryTest {
             val router = router(endpoint)
 
             // Act
-            router.received(b, reply(destination = ORIGIN, hopCount = 2))
-            router.received(b, reply(destination = ORIGIN, id = 10, hopCount = 255))
+            router.received(bob, reply(destination = ORIGIN, hopCount = 2))
+            router.received(bob, reply(destination = ORIGIN, id = 10, hopCount = 255))
 
             // Assert
             val waiting = waiting()
-            assertEquals(emptyList(), waiting.getValue(b))
-            listOf(a, c).forEach { peer ->
+            assertEquals(emptyList(), waiting.getValue(bob))
+            listOf(alice, carol).forEach { peer ->
                 val relayed = decodedReply(waiting.getValue(peer).single())
                 assertEquals(listOf(4, 3), listOf(relayed.header.hopLimit, relayed.hopCount))
             }
             assertContentEquals(TARGET, endpoint.found.single())
             assertEquals(3, router.send(1, TARGET))
-            assertEquals(listOf(b), routedTo())
+            assertEquals(listOf(bob), routedTo())
         }
 
     @Test
     fun anOriginWithoutARouteOrSearchingAgainSendsARouteRequestFromTheTagItIsGiven() =
         runTest {
-            // Arrange: a reply from b found the target with sequence 5.
+            // Arrange: a reply from bob found the target with sequence 5.
             val router = router(FakeEndpoint(null))
-            router.received(b, reply(destination = ORIGIN, targetSequence = 5u))
+            router.received(bob, reply(destination = ORIGIN, targetSequence = 5u))
             waiting()
 
             // Act
@@ -374,7 +380,7 @@ class RouteDiscoveryTest {
             assertNull(hops)
             assertNull(lows)
             val waiting = waiting()
-            listOf(a, b, c).forEach { peer ->
+            listOf(alice, bob, carol).forEach { peer ->
                 val frames = waiting.getValue(peer)
                 assertEquals(listOf(3, 255), frames.drop(1).map { it[0].toInt() and 0xFF })
                 val sent = decodedRequest(frames.first())
@@ -405,10 +411,10 @@ class RouteDiscoveryTest {
             // Arrange
             val router = router()
             router.send(1, TARGET)
-            val sent = waiting().getValue(a).first()
+            val sent = waiting().getValue(alice).first()
 
             // Act
-            router.received(a, sent.copyOf().also { it[1] = 5 })
+            router.received(alice, sent.copyOf().also { it[1] = 5 })
 
             // Assert
             assertTrue(waiting().values.all { it.isEmpty() })
@@ -424,8 +430,8 @@ class RouteDiscoveryTest {
             val toRelay = reply(destination = ORIGIN, id = 10).let { it.copyOf(it.size + 1) }
 
             // Act
-            router.received(b, forThisNode)
-            router.received(b, toRelay)
+            router.received(bob, forThisNode)
+            router.received(bob, toRelay)
 
             // Assert
             assertTrue(waiting().values.all { it.isEmpty() })
@@ -444,19 +450,19 @@ class RouteDiscoveryTest {
             val own = Derivations(SodiumCryptoProvider).unsecuredTag(nodeId, Derivations.epoch(nowSeconds()))
 
             // Act
-            router.received(a, request(target = own))
-            val answered = waiting().getValue(a).single()
+            router.received(alice, request(target = own))
+            val answered = waiting().getValue(alice).single()
             router.send(2, TARGET, origin = end.tag())
 
             // Assert
             assertContentEquals(own, decodedReply(answered).targetTag)
-            assertContentEquals(own, decodedRequest(waiting().getValue(b).first()).originTag)
+            assertContentEquals(own, decodedRequest(waiting().getValue(bob).first()).originTag)
         }
 
     @Test
     fun aSecuredNodeAnswersARequestForItsPublicTagButFloodsOnItsUnsecuredTagOrARouteItKnows() =
         runTest {
-            // Arrange: a secured node whose route to TARGET a relayed reply from b taught.
+            // Arrange: a secured node whose route to TARGET a relayed reply from bob taught.
             val clock = SchedulerClock(testScheduler)
             val lookups =
                 Lookups(
@@ -473,23 +479,23 @@ class RouteDiscoveryTest {
             val keys = securedKeys(clock, seed = 3)
             end.keys.certify(keys)
             val router = router(end)
-            router.received(b, reply(destination = ORIGIN))
+            router.received(bob, reply(destination = ORIGIN))
             waiting()
             val epoch = Derivations.epoch(nowSeconds())
             val public = EndToEndTags(Derivations(SodiumCryptoProvider)).publicTag(keys.static.publicKey, epoch)
             val unsecured = Derivations(SodiumCryptoProvider).unsecuredTag(keys.nodeId, epoch)
 
             // Act
-            router.received(a, request(target = public, id = 1))
-            val answered = waiting().getValue(a).single()
-            router.received(a, request(target = unsecured, id = 2))
-            router.received(a, request(id = 3, targetSequence = 5u))
+            router.received(alice, request(target = public, id = 1))
+            val answered = waiting().getValue(alice).single()
+            router.received(alice, request(target = unsecured, id = 2))
+            router.received(alice, request(id = 3, targetSequence = 5u))
 
             // Assert
             assertContentEquals(public, decodedReply(answered).targetTag)
             val waiting = waiting()
-            assertEquals(emptyList(), waiting.getValue(a))
-            listOf(b, c).forEach { peer ->
+            assertEquals(emptyList(), waiting.getValue(alice))
+            listOf(bob, carol).forEach { peer ->
                 val relayed = waiting.getValue(peer).map(::decodedRequest)
                 assertEquals(listOf(unsecured.toList(), TARGET.toList()), relayed.map { it.targetTag.toList() })
             }

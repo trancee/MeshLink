@@ -40,13 +40,13 @@ class RoutedUnicastTest {
             val (nodes, far) = platforms.map(::shortLivedNode).let { it to it.last() }
             nodes.forEach { it.start() }
             advanceTimeBy(SETTLE_MILLIS)
-            val f = nodes[0].peerOn(platforms.last())
+            val nodeFId = nodes[0].peerOn(platforms.last())
             air.move(platforms.last().radio, (LINE - 1) * SPACING, 0.0)
             advanceTimeBy(SETTLE_MILLIS)
             val inbox = inbox(far)
 
             // Act
-            val status = statuses(nodes[0].send(f, PAYLOAD))
+            val status = statuses(nodes[0].send(nodeFId, PAYLOAD))
             advanceTimeBy(EXPIRED_MILLIS)
 
             // Assert
@@ -65,13 +65,13 @@ class RoutedUnicastTest {
             advanceTimeBy(SETTLE_MILLIS)
             repeat(MEDIUM_UP_HEARD) { air.move(advertiseFake(air, capability = null), -FAKE_DISTANCE, 0.0) }
             advanceTimeBy(SWITCH_MILLIS)
-            val d = nodes[2].peerOn(platforms[3])
-            val f = nodes[4].peerOn(platforms[5])
+            val nodeDId = nodes[2].peerOn(platforms[3])
+            val nodeFId = nodes[4].peerOn(platforms[5])
             val (dInbox, fInbox) = inbox(nodes[3]) to inbox(nodes[5])
 
             // Act
-            nodes[0].send(d, PAYLOAD)
-            nodes[0].send(f, PAYLOAD)
+            nodes[0].send(nodeDId, PAYLOAD)
+            nodes[0].send(nodeFId, PAYLOAD)
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert
@@ -85,17 +85,17 @@ class RoutedUnicastTest {
         runTest(timeout = 5.minutes) {
             // Arrange: past two epochs, the tag of the epoch the message was sent in is no longer F's.
             val air = air()
-            val (a, f) = List(2) { air.platform(StandardTestDispatcher(testScheduler)) }
-            val (alice, frank) = listOf(a, f).map(::node).onEach { it.start() }
+            val (nodeA, nodeF) = List(2) { air.platform(StandardTestDispatcher(testScheduler)) }
+            val (alice, frank) = listOf(nodeA, nodeF).map(::node).onEach { it.start() }
             advanceTimeBy(SETTLE_MILLIS)
-            val frankId = alice.peerOn(f)
+            val frankId = alice.peerOn(nodeF)
             val inbox = inbox(frank)
-            air.move(f.radio, AWAY, 0.0)
+            air.move(nodeF.radio, AWAY, 0.0)
             val status = statuses(alice.send(frankId, PAYLOAD))
             advanceTimeBy(TWO_EPOCHS_MILLIS)
 
             // Act
-            air.move(f.radio, 0.0, 0.0)
+            air.move(nodeF.radio, 0.0, 0.0)
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert
@@ -108,11 +108,11 @@ class RoutedUnicastTest {
         runTest(timeout = 5.minutes) {
             // Arrange: A sends to C, away, through B; then B leaves too.
             val (air, platforms, nodes) = trio()
-            val c = nodes[0].peerOn(platforms[2])
+            val nodeCId = nodes[0].peerOn(platforms[2])
             air.move(platforms[2].radio, AWAY, 0.0)
             advanceTimeBy(SETTLE_MILLIS)
             val inbox = inbox(nodes[2])
-            val status = statuses(nodes[0].send(c, PAYLOAD))
+            val status = statuses(nodes[0].send(nodeCId, PAYLOAD))
             advanceTimeBy(RETRY_MILLIS)
             air.move(platforms[1].radio, -AWAY, 0.0)
             advanceTimeBy(SETTLE_MILLIS)
@@ -133,11 +133,11 @@ class RoutedUnicastTest {
         runTest(timeout = 5.minutes) {
             // Arrange: thirteen advertisers heard by A move it up to medium; C, away, answers no route request.
             val (air, platforms, nodes) = trio()
-            val c = nodes[0].peerOn(platforms[2])
+            val nodeCId = nodes[0].peerOn(platforms[2])
             air.move(platforms[2].radio, AWAY, 0.0)
             repeat(MEDIUM_UP_HEARD) { air.move(advertiseFake(air, capability = null), -FAKE_DISTANCE, 0.0) }
             advanceTimeBy(SWITCH_MILLIS)
-            val status = statuses(nodes[0].send(c, PAYLOAD))
+            val status = statuses(nodes[0].send(nodeCId, PAYLOAD))
             advanceTimeBy(FLOODED_RESEND_MILLIS)
             val sent = status.toList()
 
@@ -172,12 +172,12 @@ class RoutedUnicastTest {
                     meshLinkConfig(Preset.OfflineChat, SecurityProfile.Classical) { meshId = MESH }.build(),
                     meshPlatform(relay),
                 ).start()
-            val (x, y) = List(2) { FakePeer(WireProfile.CLASSICAL, TestClock(testScheduler)) }
+            val (fakeX, fakeY) = List(2) { FakePeer(WireProfile.CLASSICAL, TestClock(testScheduler)) }
             val xLink = connectFake(air, relay)
-            val xTransport = initiate(x, xLink, relay.radio.ends.last())
+            val xTransport = initiate(fakeX, xLink, relay.radio.ends.last())
             val yLink = connectFake(air, relay)
             val yEnd = relay.radio.ends.last()
-            val yTransport = initiate(y, yLink, yEnd)
+            val yTransport = initiate(fakeY, yLink, yEnd)
             val frames = (1..3).map { routedFrame(it) }
 
             // Act
@@ -225,7 +225,7 @@ class RoutedUnicastTest {
         // Arrange: C, apart from A, is reachable only through B.
         val line = apart(air(), routedUnicast)
         val inbox = inbox(line.nodes.last())
-        val status = statuses(line.nodes.first().send(line.c, PAYLOAD, options))
+        val status = statuses(line.nodes.first().send(line.nodeCId, PAYLOAD, options))
         advanceTimeBy(SETTLE_MILLIS)
         val relayed = inbox.size
 
@@ -272,10 +272,10 @@ class RoutedUnicastTest {
         val platforms = List(3) { air.platform(StandardTestDispatcher(testScheduler)) }
         val nodes = platforms.map { shortLivedNode(it, routedUnicast) }.onEach { it.start() }
         advanceTimeBy(SETTLE_MILLIS)
-        val c = nodes.first().peerOn(platforms.last())
+        val nodeCId = nodes.first().peerOn(platforms.last())
         platforms.forEachIndexed { index, platform -> air.move(platform.radio, index * SPACING, 0.0) }
         advanceTimeBy(SETTLE_MILLIS)
-        return Apart(air, platforms, nodes, c)
+        return Apart(air, platforms, nodes, nodeCId)
     }
 
     /** Three started long-lived nodes A, B and C side by side and linked. */
@@ -287,16 +287,16 @@ class RoutedUnicastTest {
         return Triple(air, platforms, nodes)
     }
 
-    /** The [nodes] on [platforms] in a line, and C's NodeId [c] as A knows it. */
+    /** The [nodes] on [platforms] in a line, and C's NodeId [nodeCId] as A knows it. */
     private class Apart(
         private val air: VirtualAir,
         val platforms: List<VirtualPlatform>,
         val nodes: List<MeshLink>,
-        val c: NodeId,
+        val nodeCId: NodeId,
     ) {
-        /** Moves C to [x]. */
-        fun moveC(x: Double) {
-            air.move(platforms.last().radio, x, 0.0)
+        /** Moves C to [positionX]. */
+        fun moveC(positionX: Double) {
+            air.move(platforms.last().radio, positionX, 0.0)
         }
     }
 

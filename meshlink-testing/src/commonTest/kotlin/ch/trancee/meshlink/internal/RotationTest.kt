@@ -42,7 +42,7 @@ class RotationTest {
                     val rotations = platform.radio.advertisements.drop(1)
                     val times = rotations.map { it.first }
                     assertEquals(DAY_EPOCHS, rotations.size)
-                    assertEquals(setOf(EPOCH_MILLIS), times.zipWithNext { a, b -> b - a }.toSet())
+                    assertEquals(setOf(EPOCH_MILLIS), times.zipWithNext { earlier, later -> later - earlier }.toSet())
                     assertEquals(rotations.size, rotations.map { it.second.toList() }.toSet().size)
                     times.first() % EPOCH_MILLIS
                 }

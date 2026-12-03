@@ -14,7 +14,7 @@ internal interface CoreBluetooth :
     CentralManagerCalls,
     PeripheralCalls,
     PeripheralManagerCalls {
-    /** `CBManager.authorization`, as its raw value; see [CbAuthorization]. */
+    /** `CBManager.authorization`, as its raw value; see [CoreBluetoothAuthorization]. */
     val authorization: Long
 
     /** Creates the central and peripheral managers with [delegates]. Called once. */
@@ -30,58 +30,58 @@ internal interface CentralManagerCalls {
     fun stopScan()
 
     /** Connects to [peripheral]. */
-    fun connect(peripheral: CbPeripheral)
+    fun connect(peripheral: CoreBluetoothPeripheral)
 
     /** Cancels the connection to [peripheral], or the attempt to make it. */
-    fun cancel(peripheral: CbPeripheral)
+    fun cancel(peripheral: CoreBluetoothPeripheral)
 }
 
 /** The `CBPeripheral` calls, on a remote peripheral this node connects to. */
 internal interface PeripheralCalls {
     /** Discovers [service] on [peripheral]. */
     fun discoverServices(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         service: ByteArray,
     )
 
     /** Discovers [characteristics] of [service] on [peripheral]. */
     fun discoverCharacteristics(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         service: ByteArray,
         characteristics: List<ByteArray>,
     )
 
     /** Reads the discovered [characteristic] of [peripheral]. */
     fun read(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
     )
 
     /** Enables notifications on the discovered [characteristic] of [peripheral]. */
     fun subscribe(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
     )
 
     /** Writes [value] without response to the discovered [characteristic] of [peripheral]. */
     fun write(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
         value: ByteArray,
     )
 
     /** `CBPeripheral.canSendWriteWithoutResponse` of [peripheral]. */
-    fun canWrite(peripheral: CbPeripheral): Boolean
+    fun canWrite(peripheral: CoreBluetoothPeripheral): Boolean
 
     /** `CBPeripheral.maximumWriteValueLength(for: .withoutResponse)` of [peripheral]. */
-    fun maximumWriteLength(peripheral: CbPeripheral): Int
+    fun maximumWriteLength(peripheral: CoreBluetoothPeripheral): Int
 
     /** `CBPeripheral.readRSSI()` of the connected [peripheral]. */
-    fun readRssi(peripheral: CbPeripheral)
+    fun readRssi(peripheral: CoreBluetoothPeripheral)
 
     /** Opens an L2CAP channel to [psm] on [peripheral]. */
     fun openChannel(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         psm: Int,
     )
 }
@@ -99,7 +99,7 @@ internal interface PeripheralManagerCalls {
 
     /** Answers [request] with [value], or with `CBATTError.invalidOffset` when [value] is null. */
     fun respond(
-        request: CbReadRequest,
+        request: CoreBluetoothReadRequest,
         value: ByteArray?,
     )
 
@@ -108,12 +108,12 @@ internal interface PeripheralManagerCalls {
      * when the queue is full.
      */
     fun notify(
-        central: CbCentral,
+        central: CoreBluetoothCentral,
         value: ByteArray,
     ): Boolean
 
     /** `CBCentral.maximumUpdateValueLength` of [central]. */
-    fun maximumNotifyLength(central: CbCentral): Int
+    fun maximumNotifyLength(central: CoreBluetoothCentral): Int
 
     /** Publishes an L2CAP channel without encryption (library rule R2). */
     fun publishChannel()
@@ -135,29 +135,29 @@ internal class CoreBluetoothDelegates(
 
 /** What the `CBCentralManagerDelegate` reports. */
 internal interface CentralManagerEvents {
-    /** `centralManagerDidUpdateState`, with the raw `CBManagerState`; see [CbState]. */
+    /** `centralManagerDidUpdateState`, with the raw `CBManagerState`; see [CoreBluetoothState]. */
     fun centralState(state: Long)
 
     /** `didDiscover`: an advertisement with the `CBAdvertisementDataServiceUUIDsKey` [services]. */
     fun discovered(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         services: List<ByteArray>,
         rssi: Int,
     )
 
     /** `didConnect`. */
-    fun connected(peripheral: CbPeripheral)
+    fun connected(peripheral: CoreBluetoothPeripheral)
 
     /** `didFailToConnect`, with its [error]. */
     fun connectFailed(
-        peripheral: CbPeripheral,
-        error: CbError?,
+        peripheral: CoreBluetoothPeripheral,
+        error: CoreBluetoothError?,
     )
 
     /** `didDisconnectPeripheral`, with its [error]: `null` when the app cancelled the connection. */
     fun disconnected(
-        peripheral: CbPeripheral,
-        error: CbError?,
+        peripheral: CoreBluetoothPeripheral,
+        error: CoreBluetoothError?,
     )
 }
 
@@ -165,48 +165,48 @@ internal interface CentralManagerEvents {
 internal interface PeripheralEvents {
     /** `didDiscoverServices`: the UUIDs of `peripheral.services`, or null on an error. */
     fun servicesDiscovered(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         services: List<ByteArray>?,
     )
 
     /** `didDiscoverCharacteristicsFor`: the UUIDs of the service's characteristics, or null on an error. */
     fun characteristicsDiscovered(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristics: List<ByteArray>?,
     )
 
     /** `didUpdateValueFor`: a read answer or a notification of [characteristic], or null on an error. */
     fun valueUpdated(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
         value: ByteArray?,
     )
 
     /** `didUpdateNotificationStateFor`. */
     fun subscribeAnswered(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         ok: Boolean,
     )
 
     /** `peripheralIsReady(toSendWriteWithoutResponse:)`. */
-    fun readyToWrite(peripheral: CbPeripheral)
+    fun readyToWrite(peripheral: CoreBluetoothPeripheral)
 
     /** `didReadRSSI`: the signal strength in dBm, or null on an error. */
     fun rssiRead(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         rssi: Int?,
     )
 
     /** `didModifyServices`: the UUIDs of the invalidated services. */
     fun servicesInvalidated(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         services: List<ByteArray>,
     )
 
     /** `didOpen` an L2CAP channel to [peripheral], or null on an error. */
     fun channelOpened(
-        peripheral: CbPeripheral,
-        channel: CbChannel?,
+        peripheral: CoreBluetoothPeripheral,
+        channel: CoreBluetoothChannel?,
     )
 }
 
@@ -215,40 +215,40 @@ internal interface PeripheralEvents {
  * belongs to another domain: `CBATTErrorDomain` codes overlap `CBErrorDomain` codes, so only the
  * latter count as platform codes (ADR 0020).
  */
-internal class CbError(
+internal class CoreBluetoothError(
     val code: Int?,
 )
 
 /** What the `CBPeripheralManagerDelegate` reports. */
 internal interface PeripheralManagerEvents {
-    /** `peripheralManagerDidUpdateState`, with the raw `CBManagerState`; see [CbState]. */
+    /** `peripheralManagerDidUpdateState`, with the raw `CBManagerState`; see [CoreBluetoothState]. */
     fun peripheralState(state: Long)
 
     /** `peripheralManagerDidStartAdvertising`, with its error, or null if it started. */
-    fun advertisingStarted(error: CbError?)
+    fun advertisingStarted(error: CoreBluetoothError?)
 
     /** `didAdd service`, with its error, or null if it was added. */
-    fun serviceAdded(error: CbError?)
+    fun serviceAdded(error: CoreBluetoothError?)
 
     /** `didReceiveRead`; answer it with [PeripheralManagerCalls.respond]. */
-    fun readRequested(request: CbReadRequest)
+    fun readRequested(request: CoreBluetoothReadRequest)
 
     /** `didReceiveWrite`, once per request: [value] written to [characteristic] by [central]. */
     fun written(
-        central: CbCentral,
+        central: CoreBluetoothCentral,
         characteristic: ByteArray,
         value: ByteArray,
     )
 
     /** `didSubscribeTo`. */
     fun subscribed(
-        central: CbCentral,
+        central: CoreBluetoothCentral,
         characteristic: ByteArray,
     )
 
     /** `didUnsubscribeFrom`; CoreBluetooth reports it too when the central disconnects. */
     fun unsubscribed(
-        central: CbCentral,
+        central: CoreBluetoothCentral,
         characteristic: ByteArray,
     )
 
@@ -262,14 +262,14 @@ internal interface ChannelListenerEvents {
     fun channelPublished(psm: Int?)
 
     /** `didOpen` an L2CAP channel from a central, or null on an error. */
-    fun channelOpened(channel: CbChannel?)
+    fun channelOpened(channel: CoreBluetoothChannel?)
 }
 
 /**
  * An open `CBL2CAPChannel`, which the thin layer keeps, with its input and output streams; [peerId]
  * is its peer's `identifier`. Closing it releases the channel, which closes it at both ends.
  */
-internal interface CbChannel {
+internal interface CoreBluetoothChannel {
     val peerId: String
 
     /** `inputStream.hasBytesAvailable`. */
@@ -279,7 +279,7 @@ internal interface CbChannel {
     val hasSpace: Boolean
 
     /** Opens both streams; their events reach [events] on the CoreBluetooth queue. */
-    fun open(events: CbChannelEvents)
+    fun open(events: CoreBluetoothChannelEvents)
 
     /** `inputStream.read` into [buffer]: the count read, 0 at the end, or a negative count on an error. */
     fun read(buffer: ByteArray): Int
@@ -294,8 +294,8 @@ internal interface CbChannel {
     fun close()
 }
 
-/** The `NSStreamDelegate` events of a [CbChannel]'s streams. */
-internal interface CbChannelEvents {
+/** The `NSStreamDelegate` events of a [CoreBluetoothChannel]'s streams. */
+internal interface CoreBluetoothChannelEvents {
     /** `hasBytesAvailable` on the input stream. */
     fun readable()
 
@@ -307,18 +307,18 @@ internal interface CbChannelEvents {
 }
 
 /** A remote peripheral, a `CBPeripheral`, which the thin layer keeps; [id] is its `identifier`. */
-internal interface CbPeripheral {
+internal interface CoreBluetoothPeripheral {
     val id: String
 }
 
 /** A remote central, a `CBCentral`, which the thin layer keeps; [id] is its `identifier`. */
-internal interface CbCentral {
+internal interface CoreBluetoothCentral {
     val id: String
 }
 
 /** A `CBATTRequest` to read [characteristic] at [offset] from [central]. */
-internal interface CbReadRequest {
-    val central: CbCentral
+internal interface CoreBluetoothReadRequest {
+    val central: CoreBluetoothCentral
     val characteristic: ByteArray
     val offset: Int
 }
@@ -335,7 +335,7 @@ internal class GattService(
 )
 
 /** The raw `CBManagerState` values (CoreBluetooth `CBManager.h`). */
-internal object CbState {
+internal object CoreBluetoothState {
     const val UNKNOWN: Long = 0
     const val RESETTING: Long = 1
     const val UNSUPPORTED: Long = 2
@@ -345,7 +345,7 @@ internal object CbState {
 }
 
 /** The raw `CBManagerAuthorization` values (CoreBluetooth `CBManager.h`). */
-internal object CbAuthorization {
+internal object CoreBluetoothAuthorization {
     const val NOT_DETERMINED: Long = 0
     const val RESTRICTED: Long = 1
     const val DENIED: Long = 2

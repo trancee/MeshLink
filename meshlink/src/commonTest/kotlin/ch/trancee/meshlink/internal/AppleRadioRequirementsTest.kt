@@ -38,7 +38,7 @@ class AppleRadioRequirementsTest {
             collect()
 
             // Act
-            bluetooth.events.centralState(CbState.POWERED_ON)
+            bluetooth.events.centralState(CoreBluetoothState.POWERED_ON)
 
             // Assert
             assertEquals(listOf("open"), bluetooth.calls)
@@ -52,7 +52,7 @@ class AppleRadioRequirementsTest {
             val seen = collect()
 
             // Act
-            report(CbState.POWERED_ON)
+            report(CoreBluetoothState.POWERED_ON)
 
             // Assert
             assertEquals(listOf(emptySet()), seen)
@@ -65,11 +65,11 @@ class AppleRadioRequirementsTest {
             val seen = collect()
             val expected =
                 listOf(
-                    CbState.UNSUPPORTED to setOf(Requirement.Unsupported),
-                    CbState.UNAUTHORIZED to setOf(Requirement.PermissionDenied(PermissionKind.Bluetooth)),
-                    CbState.POWERED_OFF to setOf(Requirement.BluetoothOff),
-                    CbState.POWERED_ON to emptySet(),
-                    CbState.RESETTING to setOf(Requirement.BluetoothOff),
+                    CoreBluetoothState.UNSUPPORTED to setOf(Requirement.Unsupported),
+                    CoreBluetoothState.UNAUTHORIZED to setOf(Requirement.PermissionDenied(PermissionKind.Bluetooth)),
+                    CoreBluetoothState.POWERED_OFF to setOf(Requirement.BluetoothOff),
+                    CoreBluetoothState.POWERED_ON to emptySet(),
+                    CoreBluetoothState.RESETTING to setOf(Requirement.BluetoothOff),
                 )
 
             // Act
@@ -86,7 +86,7 @@ class AppleRadioRequirementsTest {
             val seen = collect()
 
             // Act
-            report(central = CbState.POWERED_OFF, peripheral = CbState.UNAUTHORIZED)
+            report(central = CoreBluetoothState.POWERED_OFF, peripheral = CoreBluetoothState.UNAUTHORIZED)
 
             // Assert
             assertEquals(
@@ -99,11 +99,11 @@ class AppleRadioRequirementsTest {
     fun anUnknownStateBeforeTheUserAnsweredThePromptIsADeniedPermission() =
         runTest {
             // Arrange
-            bluetooth.authorization = CbAuthorization.NOT_DETERMINED
+            bluetooth.authorization = CoreBluetoothAuthorization.NOT_DETERMINED
             val seen = collect()
 
             // Act
-            report(CbState.UNKNOWN)
+            report(CoreBluetoothState.UNKNOWN)
 
             // Assert
             assertEquals(listOf(setOf(Requirement.PermissionDenied(PermissionKind.Bluetooth))), seen)
@@ -116,7 +116,7 @@ class AppleRadioRequirementsTest {
             val seen = collect()
 
             // Act
-            report(CbState.UNKNOWN)
+            report(CoreBluetoothState.UNKNOWN)
 
             // Assert
             assertEquals(emptyList(), seen)
@@ -127,10 +127,10 @@ class AppleRadioRequirementsTest {
         runTest {
             // Arrange
             val seen = collect()
-            report(CbState.POWERED_OFF)
+            report(CoreBluetoothState.POWERED_OFF)
 
             // Act
-            report(CbState.RESETTING)
+            report(CoreBluetoothState.RESETTING)
 
             // Assert
             assertEquals(listOf(setOf(Requirement.BluetoothOff)), seen)

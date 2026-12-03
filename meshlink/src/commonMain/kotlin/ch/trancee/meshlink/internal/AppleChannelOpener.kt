@@ -13,10 +13,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 internal class AppleChannelOpener(
     private val bluetooth: CoreBluetooth,
-    private val peripheral: CbPeripheral,
+    private val peripheral: CoreBluetoothPeripheral,
 ) {
     private val opening = Mutex()
-    private var pending: CompletableDeferred<CbChannel?>? = null
+    private var pending: CompletableDeferred<CoreBluetoothChannel?>? = null
     private val open = mutableSetOf<AppleChannel>()
     private var closed = false
 
@@ -43,7 +43,7 @@ internal class AppleChannelOpener(
         }
 
     /** `didOpen` an L2CAP channel, or null on an error; a channel nobody waits for is closed. */
-    fun opened(channel: CbChannel?) {
+    fun opened(channel: CoreBluetoothChannel?) {
         val waiting = pending
         if (waiting != null) waiting.complete(channel) else channel?.close()
     }
@@ -55,8 +55,8 @@ internal class AppleChannelOpener(
         open.toList().forEach { it.disconnect() }
     }
 
-    private suspend fun request(psm: Int): CbChannel? {
-        val answer = CompletableDeferred<CbChannel?>()
+    private suspend fun request(psm: Int): CoreBluetoothChannel? {
+        val answer = CompletableDeferred<CoreBluetoothChannel?>()
         pending = answer
         bluetooth.openChannel(peripheral, psm)
         return try {

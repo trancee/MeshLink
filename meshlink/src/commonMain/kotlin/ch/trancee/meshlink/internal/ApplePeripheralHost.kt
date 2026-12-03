@@ -53,7 +53,7 @@ internal class ApplePeripheralHost(
 
     /** Unless powered on, the peripheral manager's service, channel and links are gone. */
     override fun peripheralState(state: Long) {
-        if (state != CbState.POWERED_ON) {
+        if (state != CoreBluetoothState.POWERED_ON) {
             published = false
             subscribed.clear()
             links.values.toList().forEach { it.close() }
@@ -63,18 +63,18 @@ internal class ApplePeripheralHost(
     }
 
     /** A failure to advertise matters only while MeshLink advertises. */
-    override fun advertisingStarted(error: CbError?) {
+    override fun advertisingStarted(error: CoreBluetoothError?) {
         if (advertising && error != null) emit(RadioEvent.AdvertisingFailed(RadioFailure.RADIO_ERROR, error.code))
     }
 
-    override fun serviceAdded(error: CbError?) {
+    override fun serviceAdded(error: CoreBluetoothError?) {
         if (error != null) {
             published = false
             emit(RadioEvent.ServeFailed(RadioFailure.RADIO_ERROR, error.code))
         }
     }
 
-    override fun readRequested(request: CbReadRequest) {
+    override fun readRequested(request: CoreBluetoothReadRequest) {
         val value = record
         val capability = request.characteristic.contentEquals(AppleGatt.CAPABILITY)
         val offset = request.offset
@@ -87,7 +87,7 @@ internal class ApplePeripheralHost(
     }
 
     override fun written(
-        central: CbCentral,
+        central: CoreBluetoothCentral,
         characteristic: ByteArray,
         value: ByteArray,
     ) {
@@ -95,7 +95,7 @@ internal class ApplePeripheralHost(
     }
 
     override fun subscribed(
-        central: CbCentral,
+        central: CoreBluetoothCentral,
         characteristic: ByteArray,
     ) {
         if (characteristic.contentEquals(AppleGatt.TO_CENTRAL)) {
@@ -105,7 +105,7 @@ internal class ApplePeripheralHost(
     }
 
     override fun unsubscribed(
-        central: CbCentral,
+        central: CoreBluetoothCentral,
         characteristic: ByteArray,
     ) {
         if (characteristic.contentEquals(AppleGatt.TO_CENTRAL)) {
@@ -118,7 +118,7 @@ internal class ApplePeripheralHost(
         wakeups.value++
     }
 
-    private fun open(central: CbCentral) {
+    private fun open(central: CoreBluetoothCentral) {
         val link = PeripheralLink(central)
         links[central.id] = link
         emit(RadioEvent.Connected(link))
@@ -126,7 +126,7 @@ internal class ApplePeripheralHost(
 
     /** One central's link to this peripheral. */
     private inner class PeripheralLink(
-        private val central: CbCentral,
+        private val central: CoreBluetoothCentral,
     ) : StreamLink(AppleCentralPeer(central.id)) {
         override val attMtu: Int get() = bluetooth.maximumNotifyLength(central) + RadioPort.ATT_HEADER
 

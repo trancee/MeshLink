@@ -16,9 +16,9 @@ private typealias Role = DiagnosticEvent.LinkOpened.Role
 
 /**
  * Renders one event of every catalog code and checks each field against an allowlist (S1, ADR 0020
- * decision 3): an event shows names, numbers, a [PeerRef], a [LinkRef] or a message id, and never a
+ * decision 3): an event shows names, numbers, a [PeerReference], a [LinkReference] or a message id, and never a
  * key, payload, tag, salt, certificate, NodeId or Bluetooth address. An export (decision 6) adds only the
- * configuration, with the mesh ID and mesh key redacted, and a snapshot of names, numbers and [PeerRef]s.
+ * configuration, with the mesh ID and mesh key redacted, and a snapshot of names, numbers and [PeerReference]s.
  */
 class DiagnosticRedactionTest {
     private val root = File(checkNotNull(System.getProperty("reference.root")) { "reference.root is not set" })
@@ -97,8 +97,8 @@ class DiagnosticRedactionTest {
     }
 
     private fun events(
-        peer: PeerRef,
-        link: LinkRef,
+        peer: PeerReference,
+        link: LinkReference,
     ): List<DiagnosticEvent> =
         listOf(
             DiagnosticEvent.Started(SecurityProfile.PostQuantum, Preset.Custom("Quiet chat", Preset.OfflineChat) {}),

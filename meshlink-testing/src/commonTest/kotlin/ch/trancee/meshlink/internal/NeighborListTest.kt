@@ -31,39 +31,41 @@ class NeighborListTest {
 
             // Assert
             val advertised = platforms.map { it.radio.advertisements.map { (at, payload) -> at to tagOf(payload) } }
-            platforms.forEachIndexed { i, platform ->
+            platforms.forEachIndexed { index, platform ->
+                val label = "node $index"
                 val perEnd = platform.radio.ends.map { lists(it) }
-                val kept = perEnd.filterIndexed { e, _ -> platform.radio.ends[e].open }
-                assertTrue(kept.isNotEmpty() && kept.all { it.isNotEmpty() }, "node $i: a kept link without a list")
+                val kept = perEnd.filterIndexed { endIndex, _ -> platform.radio.ends[endIndex].open }
+                assertTrue(kept.isNotEmpty() && kept.all { it.isNotEmpty() }, "$label: a kept link without a list")
                 val sent = perEnd.flatten().distinctBy { it.first }.sortedBy { it.first }
                 // A peripheral link's first list waits for the central's first credit, so it is written late.
                 val paced = perEnd.flatMap { end -> end.drop(1).map { it.first } }.distinct().sorted()
-                assertTrue(paced.zipWithNext { a, b -> b - a }.all { it >= MIN_INTERVAL_MILLIS }, "node $i: interval")
-                val own = advertised[i]
+                val gaps = paced.zipWithNext { earlier, later -> later - earlier }
+                assertTrue(gaps.all { it >= MIN_INTERVAL_MILLIS }, "$label: interval")
+                val own = advertised[index]
                 sent.forEach { (at, list) ->
                     val k = own.indexOfFirst { it.second.contentEquals(list.ownId) }
-                    assertTrue(k >= 0 && own[k].first <= at, "node $i: own_id isn't advertised")
+                    assertTrue(k >= 0 && own[k].first <= at, "$label: own_id isn't advertised")
                     own.getOrNull(k + 1)?.let { (rotatedAt, nextTag) ->
-                        assertTrue(rotatedAt >= at, "node $i: own_id outdated")
-                        assertContentEquals(nextTag, list.nextId, "node $i: next_id isn't what it advertised next")
+                        assertTrue(rotatedAt >= at, "$label: own_id outdated")
+                        assertContentEquals(nextTag, list.nextId, "$label: next_id isn't what it advertised next")
                     }
-                    val others = advertised.filterIndexed { j, _ -> j != i }.flatten().filter { it.first <= at }
+                    val others = advertised.filter { it !== own }.flatten().filter { it.first <= at }
                     assertTrue(list.neighbors.all { entry -> others.any { it.second.contentEquals(entry) } })
                 }
                 val firstSent = sent.first().first
                 own.zipWithNext().filter { (_, rotation) -> rotation.first > firstSent }.forEach { (before, after) ->
                     // A list sent less than the interval before the rotation already announced the next identifier.
                     val last = sent.last { it.first <= after.first }.second
-                    assertContentEquals(before.second, last.ownId, "node $i: no list before rotating")
-                    assertContentEquals(after.second, last.nextId, "node $i: next_id not announced before rotating")
-                    assertTrue(sent.any { it.second.ownId.contentEquals(after.second) }, "node $i: no list after")
+                    assertContentEquals(before.second, last.ownId, "$label: no list before rotating")
+                    assertContentEquals(after.second, last.nextId, "$label: next_id not announced before rotating")
+                    assertTrue(sent.any { it.second.ownId.contentEquals(after.second) }, "$label: no list after")
                 }
                 assertEquals(
-                    nodes[i].peers.value.size,
+                    nodes[index].peers.value.size,
                     sent
                         .last()
                         .second.neighbors.size,
-                    "node $i",
+                    label,
                 )
             }
         }
@@ -183,7 +185,7 @@ class NeighborListTest {
             // Assert
             val end = alice.radio.ends.single()
             val replies = frames(end).filterIsInstance<LinkFrame.ShuffleReply>()
-            val answered = replies.map { r -> r.entries.map { it.toList() } }
+            val answered = replies.map { reply -> reply.entries.map { it.toList() } }
             assertEquals(listOf(emptyList(), listOf(id(1).toList())), answered)
             val shuffles = frames(end).filterIsInstance<LinkFrame.Shuffle>()
             assertEquals(1, shuffles.size)
@@ -219,17 +221,18 @@ class NeighborListTest {
 
             // Assert
             assertTrue(held.all { it <= BUDGET }, "more than d links: $held")
-            assertTrue(platforms.all { p -> p.radio.ends.count { it.open } <= BUDGET })
+            assertTrue(platforms.all { platform -> platform.radio.ends.count { it.open } <= BUDGET })
             val shuffles =
                 platforms.map { platform ->
                     platform.radio.ends.flatMap { end -> written(end).filter { it.second is LinkFrame.Shuffle } }
                 }
             assertTrue(shuffles.flatten().isNotEmpty(), "no shuffle")
-            shuffles.forEachIndexed { i, sent ->
+            shuffles.forEachIndexed { nodeIndex, sent ->
                 val times = sent.map { it.first }.sorted()
-                val gaps = times.zipWithNext { a, b -> b - a }
-                assertTrue(gaps.all { it >= SHUFFLE_INTERVAL_MILLIS }, "node $i: interval")
-                assertTrue(sent.all { (it.second as LinkFrame.Shuffle).entries.size in 1..ENTRIES_MAX }, "node $i")
+                val gaps = times.zipWithNext { earlier, later -> later - earlier }
+                assertTrue(gaps.all { it >= SHUFFLE_INTERVAL_MILLIS }, "node $nodeIndex: interval")
+                val sizes = sent.map { (it.second as LinkFrame.Shuffle).entries.size }
+                assertTrue(sizes.all { it in 1..ENTRIES_MAX }, "node $nodeIndex")
             }
             platforms.flatMap { it.radio.ends }.forEach { end ->
                 val asked = frames(end).count { it is LinkFrame.Shuffle }
@@ -257,7 +260,7 @@ class NeighborListTest {
 
             // Assert
             assertTrue(weak.all { it.radio.ends.isEmpty() }, "a link below the bridge floor")
-            assertTrue(bridged.all { p -> p.radio.ends.any { it.open } }, "no bridge above its floor")
+            assertTrue(bridged.all { platform -> platform.radio.ends.any { it.open } }, "no bridge above its floor")
         }
 
     @Test
@@ -552,7 +555,9 @@ class NeighborListTest {
             val early = connectFake(air, alice)
 
             // Act
-            fakes.zip(malformed).forEachIndexed { i, (fake, frame) -> fake.write(hello(fakeId(i)) + record(frame)) }
+            fakes.zip(malformed).forEachIndexed { index, (fake, frame) ->
+                fake.write(hello(fakeId(index)) + record(frame))
+            }
             early.write(record(LinkFrame.NeighborList(id(1), id(2), emptyList())))
             advanceTimeBy(SETTLE_MILLIS)
 
@@ -602,11 +607,11 @@ class NeighborListTest {
     private fun components(platforms: List<VirtualPlatform>): Int {
         val part = platforms.indices.toMutableList()
 
-        fun root(i: Int): Int = if (part[i] == i) i else root(part[i])
-        platforms.forEachIndexed { i, platform ->
+        fun root(index: Int): Int = if (part[index] == index) index else root(part[index])
+        platforms.forEachIndexed { index, platform ->
             platform.radio.ends.filter { it.open }.forEach { end ->
-                val j = platforms.indexOfFirst { it.radio === end.remote }
-                part[root(i)] = root(j)
+                val remoteIndex = platforms.indexOfFirst { it.radio === end.remote }
+                part[root(index)] = root(remoteIndex)
             }
         }
         return platforms.indices.count { root(it) == it }

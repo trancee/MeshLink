@@ -3,7 +3,7 @@ import MeshLinkTesting
 import XCTest
 
 // The Swift code of the docs/how-to pages, run on the FakeMesh fake and, where a page needs the real
-// node, on the real framework. Each `// region` is copied into a page, and ./gradlew checkDocRegions
+// node, on the real framework. Each `// region` is copied into a page, and ./gradlew checkDocumentationRegions
 // fails when the two differ (ADR 0006 decision 5).
 @MainActor
 final class HowToTests: XCTestCase {

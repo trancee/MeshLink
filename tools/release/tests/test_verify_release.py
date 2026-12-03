@@ -16,7 +16,7 @@ spec = importlib.util.spec_from_file_location("verify_release", MODULE)
 verify = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(verify)
 
-FPR = "26FA11DD4729323B4343824A1234567890123456"
+FINGERPRINT = "26FA11DD4729323B4343824A1234567890123456"
 
 
 class ParserTest(unittest.TestCase):
@@ -39,10 +39,10 @@ class ParserTest(unittest.TestCase):
         status = (
             "[GNUPG:] NEWSIG\n"
             "[GNUPG:] GOODSIG 1234567890123456 MeshLink\n"
-            "[GNUPG:] VALIDSIG AAAA 2026-11-29 1 0 4 0 22 10 00 " + FPR + "\n"
+            "[GNUPG:] VALIDSIG AAAA 2026-11-29 1 0 4 0 22 10 00 " + FINGERPRINT + "\n"
         )
 
-        self.assertEqual({"AAAA", FPR}, verify.valid_signers(status))
+        self.assertEqual({"AAAA", FINGERPRINT}, verify.valid_signers(status))
 
     def test_aBadSignatureNamesNoSigner(self):
         self.assertEqual(set(), verify.valid_signers("[GNUPG:] BADSIG 1234567890123456 MeshLink\n"))
@@ -51,10 +51,10 @@ class ParserTest(unittest.TestCase):
         text = (
             "| Item | Value |\n|---|---|\n"
             "| Maven Central namespace | `ch.trancee` |\n"
-            f"| PGP signing key fingerprint | `{FPR}` |\n"
+            f"| PGP signing key fingerprint | `{FINGERPRINT}` |\n"
         )
 
-        self.assertEqual(FPR, verify.documented_fingerprint(text))
+        self.assertEqual(FINGERPRINT, verify.documented_fingerprint(text))
 
     def test_aTableWithoutAFingerprintRowNamesNone(self):
         self.assertIsNone(verify.documented_fingerprint("| PGP signing key fingerprint | to be created |\n"))
@@ -71,10 +71,10 @@ class ParserTest(unittest.TestCase):
             asked.append(url)
             return b"KEY" if urlsplit(url).hostname == "keyserver.ubuntu.com" else None
 
-        key = verify.public_key(FPR, fetch)
+        key = verify.public_key(FINGERPRINT, fetch)
 
         self.assertEqual(b"KEY", key)
-        self.assertEqual([f"https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x{FPR}"], asked)
+        self.assertEqual([f"https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x{FINGERPRINT}"], asked)
 
     def test_keysOpenpgpOrgIsTheFallback(self):
         asked = []
@@ -83,11 +83,11 @@ class ParserTest(unittest.TestCase):
             asked.append(url)
             return b"KEY" if urlsplit(url).hostname == "keys.openpgp.org" else None
 
-        self.assertEqual(b"KEY", verify.public_key(FPR, fetch))
-        self.assertEqual(f"https://keys.openpgp.org/vks/v1/by-fingerprint/{FPR}", asked[-1])
+        self.assertEqual(b"KEY", verify.public_key(FINGERPRINT, fetch))
+        self.assertEqual(f"https://keys.openpgp.org/vks/v1/by-fingerprint/{FINGERPRINT}", asked[-1])
 
     def test_noKeyserverHavingTheKeyGivesNone(self):
-        self.assertIsNone(verify.public_key(FPR, lambda url: None))
+        self.assertIsNone(verify.public_key(FINGERPRINT, lambda url: None))
 
     def test_theSwiftBinaryTargetGivesUrlAndChecksum(self):
         text = (
@@ -162,9 +162,9 @@ class SwiftReleaseTest(unittest.TestCase):
         errors, out = self.run_swift()
 
         self.assertEqual([], errors, out)
-        gh = [args for args, _ in self.commands if args[:3] == ["gh", "attestation", "verify"]]
+        attestations = [args for args, _ in self.commands if args[:3] == ["gh", "attestation", "verify"]]
         self.assertEqual(["--repo", "trancee/MeshLink", "--signer-workflow",
-                          "trancee/MeshLink/.github/workflows/release.yml"], gh[0][4:])
+                          "trancee/MeshLink/.github/workflows/release.yml"], attestations[0][4:])
         self.assertIn(["swift", "package", "resolve"], [args for args, _ in self.commands])
 
     def test_aManifestPointingElsewhereFails(self):
@@ -204,12 +204,12 @@ class LocalRepositoryTest(unittest.TestCase):
     def setUpClass(cls):
         cls.home = Path(tempfile.mkdtemp())
         cls.home.chmod(0o700)
-        cls.env = {**os.environ, "GNUPGHOME": str(cls.home)}
+        cls.environment = {**os.environ, "GNUPGHOME": str(cls.home)}
         cls.gpg("--quick-gen-key", "Fixture <fixture@invalid>", "ed25519", "sign", "1d")
         listing = cls.gpg("--with-colons", "--list-secret-keys").stdout
-        cls.fpr = next(line.split(":")[9] for line in listing.splitlines() if line.startswith("fpr:"))
+        cls.fingerprint = next(line.split(":")[9] for line in listing.splitlines() if line.startswith("fpr:"))
         cls.key = cls.home / "public.asc"
-        cls.key.write_text(cls.gpg("--armor", "--export", cls.fpr).stdout)
+        cls.key.write_text(cls.gpg("--armor", "--export", cls.fingerprint).stdout)
 
     @classmethod
     def tearDownClass(cls):
@@ -219,12 +219,12 @@ class LocalRepositoryTest(unittest.TestCase):
     def gpg(cls, *args):
         return subprocess.run(
             ["gpg", "--batch", "--quiet", "--passphrase", "", "--pinentry-mode", "loopback", *args],
-            env=cls.env, capture_output=True, text=True, check=True,
+            env=cls.environment, capture_output=True, text=True, check=True,
         )
 
     def setUp(self):
-        self.repo = Path(tempfile.mkdtemp())
-        base = self.repo / "ch/trancee/meshlink"
+        self.repository = Path(tempfile.mkdtemp())
+        base = self.repository / "ch/trancee/meshlink"
         self.publish(base / "lib/1.0", "lib-1.0", {"lib-1.0.jar": b"common"}, "../../lib-android/1.0/lib-android-1.0.module")
         self.publish(base / "lib-android/1.0", "lib-android-1.0", {"lib-android-1.0.aar": b"android"}, None)
 
@@ -240,14 +240,14 @@ class LocalRepositoryTest(unittest.TestCase):
         (directory / f"{base}.module").write_text(json.dumps({"formatVersion": "1.1", "variants": variants}))
         (directory / f"{base}.pom").write_text("<project/>")
         for path in list(directory.iterdir()):
-            self.gpg("--local-user", self.fpr, "--armor", "--detach-sign", "--output", f"{path}.asc", str(path))
+            self.gpg("--local-user", self.fingerprint, "--armor", "--detach-sign", "--output", f"{path}.asc", str(path))
 
     def run_main(self, *extra):
         out = io.StringIO()
         with redirect_stdout(out):
             code = verify.main(
-                ["--repo", str(self.repo), "--version", "1.0", "--artifact", "lib",
-                 "--fingerprint", self.fpr, "--key", str(self.key), *extra]
+                ["--repo", str(self.repository), "--version", "1.0", "--artifact", "lib",
+                 "--fingerprint", self.fingerprint, "--key", str(self.key), *extra]
             )
         return code, out.getvalue()
 
@@ -255,10 +255,10 @@ class LocalRepositoryTest(unittest.TestCase):
         code, out = self.run_main()
 
         self.assertEqual(0, code, out)
-        self.assertIn(f"verified 6 files from 2 modules signed by {self.fpr}", out)
+        self.assertIn(f"verified 6 files from 2 modules signed by {self.fingerprint}", out)
 
     def test_aTamperedArtifactFailsItsDigestAndSignature(self):
-        (self.repo / "ch/trancee/meshlink/lib-android/1.0/lib-android-1.0.aar").write_bytes(b"evil")
+        (self.repository / "ch/trancee/meshlink/lib-android/1.0/lib-android-1.0.aar").write_bytes(b"evil")
 
         code, out = self.run_main()
 
@@ -267,7 +267,7 @@ class LocalRepositoryTest(unittest.TestCase):
         self.assertIn("::error::lib-android/1.0/lib-android-1.0.aar has no valid signature by", out)
 
     def test_aMissingSignatureFails(self):
-        (self.repo / "ch/trancee/meshlink/lib/1.0/lib-1.0.pom.asc").unlink()
+        (self.repository / "ch/trancee/meshlink/lib/1.0/lib-1.0.pom.asc").unlink()
 
         code, out = self.run_main()
 
@@ -281,10 +281,10 @@ class LocalRepositoryTest(unittest.TestCase):
         self.assertIn("has no valid signature by " + "0" * 40, out)
 
     def test_checksumsRequireMatchingSha1Sidecars(self):
-        for path in (self.repo / "ch/trancee/meshlink").rglob("*"):
+        for path in (self.repository / "ch/trancee/meshlink").rglob("*"):
             if path.is_file() and path.suffix != ".asc":
                 Path(f"{path}.sha1").write_text(hashlib.sha1(path.read_bytes()).hexdigest() + "\n")
-        Path(self.repo / "ch/trancee/meshlink/lib/1.0/lib-1.0.jar.sha1").write_text("0" * 40)
+        Path(self.repository / "ch/trancee/meshlink/lib/1.0/lib-1.0.jar.sha1").write_text("0" * 40)
 
         code, out = self.run_main("--checksums")
 
@@ -293,9 +293,9 @@ class LocalRepositoryTest(unittest.TestCase):
         self.assertNotIn("lib-1.0.pom.sha1", out)
 
     def test_aSwiftPackageWhoseZipMatchesItsChecksumVerifies(self):
-        archive = self.repo / "K.zip"
+        archive = self.repository / "K.zip"
         archive.write_bytes(b"zip")
-        manifest = self.repo / "Package.swift"
+        manifest = self.repository / "Package.swift"
         manifest.write_text(
             f'.binaryTarget(\n    name: "MeshLinkKit",\n    url: "{archive.as_uri()}",\n'
             f'    checksum: "{hashlib.sha256(b"zip").hexdigest()}"\n)\n'
@@ -307,9 +307,9 @@ class LocalRepositoryTest(unittest.TestCase):
         self.assertIn("MeshLinkKit ZIP matches its SwiftPM checksum", out)
 
     def test_aSwiftPackageWhoseZipDiffersFails(self):
-        archive = self.repo / "K.zip"
+        archive = self.repository / "K.zip"
         archive.write_bytes(b"other")
-        manifest = self.repo / "Package.swift"
+        manifest = self.repository / "Package.swift"
         manifest.write_text(
             f'.binaryTarget(\n    name: "MeshLinkKit",\n    url: "{archive.as_uri()}",\n    checksum: "{"c" * 64}"\n)\n'
         )

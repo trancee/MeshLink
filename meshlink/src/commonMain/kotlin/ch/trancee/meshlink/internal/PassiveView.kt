@@ -58,9 +58,9 @@ internal class PassiveView<T>(
     /** A copy in random order (Fisher–Yates). */
     private fun <E> List<E>.shuffled(): List<E> {
         val copy = toMutableList()
-        for (i in copy.lastIndex downTo 1) {
-            val j = random.nextInt(0, i + 1)
-            copy[i] = copy[j].also { copy[j] = copy[i] }
+        for (index in copy.lastIndex downTo 1) {
+            val swapIndex = random.nextInt(0, index + 1)
+            copy[index] = copy[swapIndex].also { copy[swapIndex] = copy[index] }
         }
         return copy
     }

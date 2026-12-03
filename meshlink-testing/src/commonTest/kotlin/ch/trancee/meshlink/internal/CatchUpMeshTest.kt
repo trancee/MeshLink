@@ -52,12 +52,12 @@ class CatchUpMeshTest {
 
             // Act
             advanceTimeBy(HOLD_MILLIS)
-            mesh.air.move(mesh.platforms[F].radio, away.first, away.second)
+            mesh.air.move(mesh.platforms[FAR_NODE].radio, away.first, away.second)
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert
-            assertEquals(List(MISSED) { "b$it" }, mesh.inboxes[F].map { it.payload.decodeToString() })
-            val grafts = mesh.ends(F).sumOf { (_, end) -> clearFrames(end).count { it[0] == GRAFT } }
+            assertEquals(List(MISSED) { "b$it" }, mesh.inboxes[FAR_NODE].map { it.payload.decodeToString() })
+            val grafts = mesh.ends(FAR_NODE).sumOf { (_, end) -> clearFrames(end).count { it[0] == GRAFT } }
             assertTrue(grafts > 0, "F sent no GRAFT")
         }
 
@@ -70,13 +70,14 @@ class CatchUpMeshTest {
         val away = leave(mesh)
 
         // Act
-        mesh.air.move(mesh.platforms[F].radio, away.first, away.second)
+        mesh.air.move(mesh.platforms[FAR_NODE].radio, away.first, away.second)
         advanceTimeBy(RETURN_MILLIS)
 
         // Assert
         assertEquals(List(GRID) { off }, mesh.platforms.map(::lastGap))
-        assertEquals(List(MISSED) { "b$it" }, mesh.inboxes[F].map { it.payload.decodeToString() })
-        assertTrue(mesh.ends(F).sumOf { (_, end) -> clearFrames(end).count { it[0] == GRAFT } } > 0, "F sent no GRAFT")
+        assertEquals(List(MISSED) { "b$it" }, mesh.inboxes[FAR_NODE].map { it.payload.decodeToString() })
+        val grafts = mesh.ends(FAR_NODE).sumOf { (_, end) -> clearFrames(end).count { it[0] == GRAFT } }
+        assertTrue(grafts > 0, "F sent no GRAFT")
         val perEnd = mesh.ends().map { (_, end) -> clearFrames(end).count { it[0] == CATCH_UP } }
         assertTrue(perEnd.all { it <= 1 }, "CATCH_UP per link end: $perEnd")
         val open = mesh.ends().filter { (_, end) -> end.open }
@@ -88,8 +89,8 @@ class CatchUpMeshTest {
     private fun TestScope.leave(mesh: Mesh): Pair<Double, Double> {
         advanceTimeBy(SETTLE_MILLIS)
         mesh.inboxes = mesh.nodes.map { inbox(it) }
-        val radio = mesh.platforms[F].radio
-        val at = position(F)
+        val radio = mesh.platforms[FAR_NODE].radio
+        val at = position(FAR_NODE)
         mesh.air.move(radio, AWAY, AWAY)
         advanceTimeBy(GONE_MILLIS)
         repeat(MISSED) {
@@ -105,12 +106,12 @@ class CatchUpMeshTest {
         val platforms =
             List(GRID) { index ->
                 air.platform(StandardTestDispatcher(testScheduler)).also {
-                    val (x, y) = position(index)
-                    air.move(it.radio, x, y)
+                    val (positionX, positionY) = position(index)
+                    air.move(it.radio, positionX, positionY)
                 }
             }
-        CELL_CENTERS.forEach { (x, y) ->
-            repeat(crowd) { air.move(advertiseFake(air, null, profile = WireProfile.UNSECURED), x, y) }
+        CELL_CENTERS.forEach { (positionX, positionY) ->
+            repeat(crowd) { air.move(advertiseFake(air, null, profile = WireProfile.UNSECURED), positionX, positionY) }
         }
         val nodes = platforms.map { node(it) }.onEach { it.start() }
         return Mesh(air, platforms, nodes)
@@ -149,7 +150,7 @@ class CatchUpMeshTest {
     private companion object {
         const val COLUMNS = 3
         const val GRID = 6
-        const val F = 5
+        const val FAR_NODE = 5
         const val SPACING = 25.0
         const val MEDIUM_CROWD = 13
         const val HIGH_CROWD = 60

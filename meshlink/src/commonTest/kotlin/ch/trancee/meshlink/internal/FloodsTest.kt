@@ -17,10 +17,10 @@ import kotlin.test.assertEquals
 // Flood forwarding of broadcasts, the broadcast tree's frames, and unknown flood types, on lanes to three linked peers.
 @OptIn(ExperimentalCoroutinesApi::class)
 class FloodsTest {
-    private val a = nodeId(1)
-    private val b = nodeId(2)
-    private val c = nodeId(3)
-    private val lanes = Lanes().apply { listOf(a, b, c).forEach { open(it) } }
+    private val alice = nodeId(1)
+    private val bob = nodeId(2)
+    private val carol = nodeId(3)
+    private val lanes = Lanes().apply { listOf(alice, bob, carol).forEach { open(it) } }
     private val delivered = mutableListOf<ReceivedMessage>()
     private val diagnosed = mutableListOf<DiagnosticEvent>()
 
@@ -35,7 +35,12 @@ class FloodsTest {
         }
     }
 
-    private suspend fun waiting() = listOf(a, b, c).associateWith { peer -> lanes.drain(peer).map { it.render() } }
+    private suspend fun waiting(): Map<NodeId, List<ByteArray>> =
+        listOf(alice, bob, carol).associateWith { peer ->
+            lanes.drain(peer).map {
+                it.render()
+            }
+        }
 
     @Test
     fun aNewBroadcastIsDeliveredAndFloodedToEveryOtherLinkWithOneHopLess() =
@@ -45,15 +50,15 @@ class FloodsTest {
             val frame = broadcast(hopLimit = 5)
 
             // Act
-            floods.received(a, frame, NOW)
+            floods.received(alice, frame, NOW)
 
             // Assert
             val relayed = frame.copyOf().also { it[1] = 4 }
             val waiting = waiting()
             assertContentEquals(SENDER, delivered.single().sender.toByteArray())
             assertEquals("hello", delivered.single().text())
-            assertEquals(emptyList(), waiting.getValue(a))
-            listOf(b, c).forEach { assertContentEquals(relayed, waiting.getValue(it).single()) }
+            assertEquals(emptyList(), waiting.getValue(alice))
+            listOf(bob, carol).forEach { assertContentEquals(relayed, waiting.getValue(it).single()) }
         }
 
     @Test
@@ -61,15 +66,15 @@ class FloodsTest {
         runTest {
             // Arrange
             val floods = floods()
-            floods.received(a, broadcast(), NOW)
+            floods.received(alice, broadcast(), NOW)
             waiting()
 
             // Act
-            floods.received(b, broadcast(), NOW + LIFETIME + SKEW)
+            floods.received(bob, broadcast(), NOW + LIFETIME + SKEW)
 
             // Assert
             assertEquals(1, delivered.size)
-            assertEquals(listOf(a, b, c).associateWith { emptyList<ByteArray>() }, waiting())
+            assertEquals(listOf(alice, bob, carol).associateWith { emptyList<ByteArray>() }, waiting())
         }
 
     @Test
@@ -79,11 +84,11 @@ class FloodsTest {
             val floods = floods()
 
             // Act
-            floods.received(a, broadcast(hopLimit = 1), NOW)
+            floods.received(alice, broadcast(hopLimit = 1), NOW)
 
             // Assert
             assertEquals(1, delivered.size)
-            assertEquals(listOf(a, b, c).associateWith { emptyList<ByteArray>() }, waiting())
+            assertEquals(listOf(alice, bob, carol).associateWith { emptyList<ByteArray>() }, waiting())
         }
 
     @Test
@@ -104,14 +109,14 @@ class FloodsTest {
                 )
 
             // Act
-            dropped.forEach { floods.received(a, it, NOW) }
-            floods.received(a, broadcast(expiry = NOW - SKEW - 1), NOW)
-            floods.received(a, broadcast(expiry = NOW + LIFETIME_MAX + SKEW + 1), NOW)
+            dropped.forEach { floods.received(alice, it, NOW) }
+            floods.received(alice, broadcast(expiry = NOW - SKEW - 1), NOW)
+            floods.received(alice, broadcast(expiry = NOW + LIFETIME_MAX + SKEW + 1), NOW)
             val nothing = waiting()
-            floods.received(a, valid, NOW)
+            floods.received(alice, valid, NOW)
 
             // Assert
-            assertEquals(listOf(a, b, c).associateWith { emptyList<ByteArray>() }, nothing)
+            assertEquals(listOf(alice, bob, carol).associateWith { emptyList<ByteArray>() }, nothing)
             assertEquals(1, delivered.size)
             assertEquals(listOf(0, 1, 1), waiting().values.map { it.size })
         }
@@ -123,8 +128,8 @@ class FloodsTest {
             val floods = floods()
 
             // Act
-            floods.received(a, broadcast(id = 1, expiry = NOW - SKEW), NOW)
-            floods.received(a, broadcast(id = 2, expiry = NOW + LIFETIME_MAX + SKEW), NOW)
+            floods.received(alice, broadcast(id = 1, expiry = NOW - SKEW), NOW)
+            floods.received(alice, broadcast(id = 2, expiry = NOW + LIFETIME_MAX + SKEW), NOW)
 
             // Assert
             assertEquals(2, delivered.size)
@@ -137,11 +142,11 @@ class FloodsTest {
             val floods = floods(secured = true)
 
             // Act
-            floods.received(a, broadcast(), NOW)
+            floods.received(alice, broadcast(), NOW)
 
             // Assert
             assertEquals(emptyList(), delivered)
-            assertEquals(listOf(a, b, c).associateWith { emptyList<ByteArray>() }, waiting())
+            assertEquals(listOf(alice, bob, carol).associateWith { emptyList<ByteArray>() }, waiting())
         }
 
     @Test
@@ -152,7 +157,7 @@ class FloodsTest {
             val frame = signed()
 
             // Act
-            floods.received(a, frame, NOW)
+            floods.received(alice, frame, NOW)
 
             // Assert
             val origin = Derivations(SodiumCryptoProvider).nodeId(identityKey(2).publicKey)
@@ -170,12 +175,12 @@ class FloodsTest {
             val forged = genuine.copyOf().also { it[it.size - 1] = (it[it.size - 1].toInt() xor 1).toByte() }
 
             // Act
-            floods.received(a, forged, NOW)
+            floods.received(alice, forged, NOW)
             val nothing = waiting()
-            floods.received(a, genuine, NOW)
+            floods.received(alice, genuine, NOW)
 
             // Assert
-            assertEquals(listOf(a, b, c).associateWith { emptyList<ByteArray>() }, nothing)
+            assertEquals(listOf(alice, bob, carol).associateWith { emptyList<ByteArray>() }, nothing)
             assertEquals(1, delivered.size)
             assertEquals(listOf(0, 1, 1), waiting().values.map { it.size })
         }
@@ -188,15 +193,15 @@ class FloodsTest {
             val frame = header(type = UNKNOWN_TYPE, hopLimit = 5) + byteArrayOf(9, 9)
 
             // Act
-            floods.received(a, frame, NOW)
+            floods.received(alice, frame, NOW)
             val waiting = waiting()
-            floods.received(b, frame, NOW)
+            floods.received(bob, frame, NOW)
 
             // Assert
             val relayed = frame.copyOf().also { it[1] = 4 }
             assertEquals(emptyList(), delivered)
-            listOf(b, c).forEach { assertContentEquals(relayed, waiting.getValue(it).single()) }
-            assertEquals(listOf(a, b, c).associateWith { emptyList<ByteArray>() }, waiting())
+            listOf(bob, carol).forEach { assertContentEquals(relayed, waiting.getValue(it).single()) }
+            assertEquals(listOf(alice, bob, carol).associateWith { emptyList<ByteArray>() }, waiting())
             val expected = listOf("ML5003 UnknownRoutedFrameRelayed(type=$UNKNOWN_TYPE) x1")
             assertEquals(expected, diagnosed.map { it.toString() })
         }
@@ -210,9 +215,9 @@ class FloodsTest {
             val lookupRequest = LookupRequest(lookupHeader, tag(0x5a), tag(3), ByteArray(32))
 
             // Act
-            floods.received(a, lookupRequest.encode(), NOW)
-            floods.received(a, broadcast(id = 2), NOW)
-            floods.received(a, header(type = UNKNOWN_TYPE, id = 3, hopLimit = 1), NOW)
+            floods.received(alice, lookupRequest.encode(), NOW)
+            floods.received(alice, broadcast(id = 2), NOW)
+            floods.received(alice, header(type = UNKNOWN_TYPE, id = 3, hopLimit = 1), NOW)
 
             // Assert
             assertEquals(listOf(0, 2, 2), waiting().values.map { it.size }, "the request and the broadcast are relayed")
@@ -227,12 +232,12 @@ class FloodsTest {
             val frame = broadcast(hopLimit = 5)
 
             // Act
-            floods.received(a, frame, NOW) { _, _ -> false }
-            floods.received(c, frame, NOW)
+            floods.received(alice, frame, NOW) { _, _ -> false }
+            floods.received(carol, frame, NOW)
 
             // Assert
             assertEquals(1, delivered.size)
-            assertEquals(listOf(0, 0), listOf(b, c).map { lanes.drain(it).size })
+            assertEquals(listOf(0, 0), listOf(bob, carol).map { lanes.drain(it).size })
             assertEquals(emptyList(), floods.holding.broadcasts(wallMillis()))
         }
 
@@ -251,18 +256,18 @@ class FloodsTest {
             val lookup = LookupRequest(lookupHeader, tag(0x5a), tag(3), ByteArray(32))
 
             // Act
-            unsecured.received(a, broadcast(id = 5), NOW, admits)
-            unsecured.received(a, lookup.encode(), NOW, admits)
-            unsecured.received(a, header(type = UNKNOWN_TYPE, id = 3) + byteArrayOf(9), NOW, admits)
-            unsecured.received(a, broadcast(id = 4, hopLimit = 1), NOW, admits)
-            secured.received(b, signed(), NOW, admits)
+            unsecured.received(alice, broadcast(id = 5), NOW, admits)
+            unsecured.received(alice, lookup.encode(), NOW, admits)
+            unsecured.received(alice, header(type = UNKNOWN_TYPE, id = 3) + byteArrayOf(9), NOW, admits)
+            unsecured.received(alice, broadcast(id = 4, hopLimit = 1), NOW, admits)
+            secured.received(bob, signed(), NOW, admits)
 
             // Assert
             val origin = Derivations(SodiumCryptoProvider).nodeId(identityKey(2).publicKey)
             val expected = listOf(Frame.Broadcast to SENDER, Frame.LookupRequest to null, Frame.Broadcast to origin)
             assertEquals(expected.map { it.first }, asked.map { it.first })
             expected.zip(asked).forEach { (want, got) -> assertContentEquals(want.second, got.second) }
-            val types = listOf(b, c).flatMap { lanes.drain(it) }.map { it.render()[0].toInt() and 0xff }
+            val types = listOf(bob, carol).flatMap { lanes.drain(it) }.map { it.render()[0].toInt() and 0xff }
             assertEquals(0, types.count { it == LookupRequest.TYPE }, "the lookup request over budget is not relayed")
             assertEquals(3, types.count { it == BroadcastFrame.TYPE })
         }
@@ -276,12 +281,12 @@ class FloodsTest {
             val large = small + ByteArray(Reassembly.FRAME_SMALL_MAX - small.size + 1)
 
             // Act
-            floods.received(a, large, NOW)
+            floods.received(alice, large, NOW)
             val nothing = waiting()
-            floods.received(a, small + ByteArray(Reassembly.FRAME_SMALL_MAX - small.size), NOW)
+            floods.received(alice, small + ByteArray(Reassembly.FRAME_SMALL_MAX - small.size), NOW)
 
             // Assert
-            assertEquals(listOf(a, b, c).associateWith { emptyList<ByteArray>() }, nothing)
+            assertEquals(listOf(alice, bob, carol).associateWith { emptyList<ByteArray>() }, nothing)
             assertEquals(listOf(0, 1, 1), waiting().values.map { it.size })
         }
 
@@ -294,11 +299,11 @@ class FloodsTest {
             waiting()
 
             // Act
-            floods.received(a, broadcast(), NOW + LIFETIME + SKEW)
+            floods.received(alice, broadcast(), NOW + LIFETIME + SKEW)
 
             // Assert
             assertEquals(emptyList(), delivered)
-            assertEquals(listOf(a, b, c).associateWith { emptyList<ByteArray>() }, waiting())
+            assertEquals(listOf(alice, bob, carol).associateWith { emptyList<ByteArray>() }, waiting())
         }
 
     @Test
@@ -306,16 +311,16 @@ class FloodsTest {
         runTest {
             // Arrange
             val floods = floods()
-            val d = nodeId(4)
+            val dave = nodeId(4)
 
             // Act
             floods.originate(Parcel(messageId(1), relayed = false, { ByteArray(0) }) {}, NOW + LIFETIME)
-            lanes.open(d)
-            floods.linked(d, NOW * MILLIS_PER_SECOND)
+            lanes.open(dave)
+            floods.linked(dave, NOW * MILLIS_PER_SECOND)
 
             // Assert
             assertEquals(listOf(1, 1, 1), waiting().values.map { it.size })
-            assertEquals(emptyList(), lanes.drain(d))
+            assertEquals(emptyList(), lanes.drain(dave))
         }
 
     @Test
@@ -324,14 +329,14 @@ class FloodsTest {
             // Arrange
             val floods = floods(density = DensityClass.Medium)
             val other = header(type = UNKNOWN_TYPE, id = 2)
-            floods.received(a, broadcast(), NOW)
-            floods.received(a, other, NOW)
+            floods.received(alice, broadcast(), NOW)
+            floods.received(alice, other, NOW)
             waiting()
 
             // Act
-            floods.received(c, other, NOW)
+            floods.received(carol, other, NOW)
             val none = waiting()
-            floods.received(b, broadcast(), NOW)
+            floods.received(bob, broadcast(), NOW)
 
             // Assert
             val prune = LinkFrame.Prune.encode().toList()
@@ -345,19 +350,19 @@ class FloodsTest {
         runTest {
             // Arrange
             val floods = floods(density = DensityClass.Medium)
-            floods.received(a, broadcast(id = 1), NOW)
+            floods.received(alice, broadcast(id = 1), NOW)
             waiting()
             val ihave = LinkFrame.Ihave(listOf(messageId(1), messageId(2), messageId(3)))
 
             // Act
-            floods.plumtree(b, ihave, NOW * MILLIS_PER_SECOND)
-            floods.received(c, broadcast(id = 3), NOW)
+            floods.plumtree(bob, ihave, NOW * MILLIS_PER_SECOND)
+            floods.received(carol, broadcast(id = 3), NOW)
             waiting()
             advanceTimeBy(Plumtree.GRAFT_BASE_MILLIS + 1)
 
             // Assert
             val graft = LinkFrame.Graft(messageId(2)).encode().toList()
-            assertEquals(listOf(graft), lanes.drain(b).map { it.render().toList() })
+            assertEquals(listOf(graft), lanes.drain(bob).map { it.render().toList() })
         }
 
     @Test
@@ -365,22 +370,22 @@ class FloodsTest {
         runTest {
             // Arrange
             val floods = floods(density = DensityClass.Medium)
-            floods.received(a, broadcast(id = 1), NOW)
+            floods.received(alice, broadcast(id = 1), NOW)
             waiting()
 
             // Act
-            floods.plumtree(b, LinkFrame.Prune, NOW * MILLIS_PER_SECOND)
-            floods.plumtree(c, LinkFrame.Prune, NOW * MILLIS_PER_SECOND)
-            floods.unlinked(c)
-            floods.plumtree(a, LinkFrame.Graft(messageId(1)), NOW * MILLIS_PER_SECOND)
+            floods.plumtree(bob, LinkFrame.Prune, NOW * MILLIS_PER_SECOND)
+            floods.plumtree(carol, LinkFrame.Prune, NOW * MILLIS_PER_SECOND)
+            floods.unlinked(carol)
+            floods.plumtree(alice, LinkFrame.Graft(messageId(1)), NOW * MILLIS_PER_SECOND)
             val answer = waiting()
-            floods.received(a, broadcast(id = 2), NOW)
+            floods.received(alice, broadcast(id = 2), NOW)
 
             // Assert
             assertEquals(listOf(1, 0, 0), answer.values.map { it.size })
-            val sizes = waiting().filterKeys { it != a }.mapValues { (_, frames) -> frames.single().size }
-            assertEquals(LinkFrame.Ihave(listOf(messageId(2))).encode().size, sizes.getValue(b))
-            assertEquals(broadcast().size, sizes.getValue(c))
+            val sizes = waiting().filterKeys { it != alice }.mapValues { (_, frames) -> frames.single().size }
+            assertEquals(LinkFrame.Ihave(listOf(messageId(2))).encode().size, sizes.getValue(bob))
+            assertEquals(broadcast().size, sizes.getValue(carol))
         }
 
     @Test
@@ -388,18 +393,18 @@ class FloodsTest {
         runTest {
             // Arrange
             val floods = floods(density = DensityClass.Medium)
-            floods.plumtree(b, LinkFrame.Prune, NOW * MILLIS_PER_SECOND)
+            floods.plumtree(bob, LinkFrame.Prune, NOW * MILLIS_PER_SECOND)
             val own = Parcel(messageId(1), relayed = false, { broadcast() }) {}
 
             // Act
             floods.originate(own, NOW + LIFETIME)
             val first = waiting()
-            floods.plumtree(b, LinkFrame.Graft(messageId(1)), NOW * MILLIS_PER_SECOND)
+            floods.plumtree(bob, LinkFrame.Graft(messageId(1)), NOW * MILLIS_PER_SECOND)
 
             // Assert
             val ihave = LinkFrame.Ihave(listOf(messageId(1))).encode().toList()
-            assertEquals(listOf(ihave), first.getValue(b).map { it.toList() })
-            assertEquals(listOf(broadcast().toList()), lanes.drain(b).map { it.render().toList() })
+            assertEquals(listOf(ihave), first.getValue(bob).map { it.toList() })
+            assertEquals(listOf(broadcast().toList()), lanes.drain(bob).map { it.render().toList() })
         }
 
     @Test
@@ -407,15 +412,15 @@ class FloodsTest {
         runTest {
             // Arrange: broadcast 1 is held but out of the tree's last minute; 3 is this node's own.
             val floods = floods()
-            floods.received(a, broadcast(id = 1), NOW)
+            floods.received(alice, broadcast(id = 1), NOW)
             advanceTimeBy(Plumtree.HOLD_MILLIS / 2)
-            floods.received(a, broadcast(id = 2), NOW + HALF_MINUTE)
+            floods.received(alice, broadcast(id = 2), NOW + HALF_MINUTE)
             floods.originate(Parcel(messageId(3), relayed = false, { broadcast(id = 3) }) {}, NOW + LIFETIME)
-            floods.holding.hold(HeldFrame(a, messageId(9), tag(9), NOW + LIFETIME, ByteArray(10)), 5, wallMillis())
+            floods.holding.hold(HeldFrame(alice, messageId(9), tag(9), NOW + LIFETIME, ByteArray(10)), 5, wallMillis())
             advanceTimeBy(Plumtree.HOLD_MILLIS / 2)
 
             // Act
-            val catchUp = floods.linked(b, wallMillis())
+            val catchUp = floods.linked(bob, wallMillis())
 
             // Assert
             assertEquals(listOf(1, 2, 3).map { messageId(it).toList() }, catchUp.offered.map { it.toList() })
@@ -430,13 +435,13 @@ class FloodsTest {
             // Arrange
             val floods = floods()
             val k = ByteArray(16) { 7 }
-            val copy = HeldFrame(a, messageId(9), tag(9), NOW + LIFETIME, ByteArray(10), tombstoneCommitment(k))
+            val copy = HeldFrame(alice, messageId(9), tag(9), NOW + LIFETIME, ByteArray(10), tombstoneCommitment(k))
             floods.holding.hold(copy, 5, wallMillis())
 
             // Act
             val unsolicited = LinkFrame.CatchUp(emptyList(), emptyList(), listOf(Tombstone(messageId(9), k)))
-            floods.plumtree(b, unsolicited, wallMillis())
-            val catchUp = floods.linked(c, wallMillis())
+            floods.plumtree(bob, unsolicited, wallMillis())
+            val catchUp = floods.linked(carol, wallMillis())
 
             // Assert
             assertEquals(emptyList(), catchUp.held)
@@ -451,13 +456,13 @@ class FloodsTest {
             val frame = broadcast(hopLimit = 5)
 
             // Act
-            floods.received(a, frame, NOW)
-            floods.received(a, header(type = UNKNOWN_TYPE, id = 2), NOW)
+            floods.received(alice, frame, NOW)
+            floods.received(alice, header(type = UNKNOWN_TYPE, id = 2), NOW)
 
             // Assert
             val held = floods.holding.broadcasts(NOW * MILLIS_PER_SECOND).single()
             assertContentEquals(frame.copyOf().also { it[1] = 4 }, held.bytes)
-            assertEquals(a, held.from)
+            assertEquals(alice, held.from)
         }
 
     @Test
@@ -467,11 +472,11 @@ class FloodsTest {
             val floods = floods()
 
             // Act
-            floods.received(a, broadcast(id = 1), NOW)
-            floods.received(a, header(type = UNKNOWN_TYPE, id = 2, hopLimit = 5) + byteArrayOf(9, 9), NOW)
+            floods.received(alice, broadcast(id = 1), NOW)
+            floods.received(alice, header(type = UNKNOWN_TYPE, id = 2, hopLimit = 5) + byteArrayOf(9, 9), NOW)
 
             // Assert
-            assertEquals(listOf(Parcel.Kind.BROADCAST, Parcel.Kind.OTHER), lanes.drain(b).map { it.kind })
+            assertEquals(listOf(Parcel.Kind.BROADCAST, Parcel.Kind.OTHER), lanes.drain(bob).map { it.kind })
             assertEquals(
                 Parcel.Kind.BROADCAST,
                 floods.holding
@@ -486,39 +491,39 @@ class FloodsTest {
         runTest {
             // Arrange: broadcast 1 left the tree's last minute; unicast 9 was never in it.
             val floods = floods()
-            floods.received(a, broadcast(id = 1), NOW)
-            val unicast = HeldFrame(a, messageId(9), tag(9), NOW + LIFETIME, ByteArray(10) { 9 })
+            floods.received(alice, broadcast(id = 1), NOW)
+            val unicast = HeldFrame(alice, messageId(9), tag(9), NOW + LIFETIME, ByteArray(10) { 9 })
             floods.holding.hold(unicast, 5, wallMillis())
             advanceTimeBy(Plumtree.HOLD_MILLIS)
             waiting()
 
             // Act
-            listOf(1, 9, 8).forEach { floods.plumtree(b, LinkFrame.Graft(messageId(it)), wallMillis()) }
+            listOf(1, 9, 8).forEach { floods.plumtree(bob, LinkFrame.Graft(messageId(it)), wallMillis()) }
 
             // Assert
             val relayed = broadcast(id = 1).also { it[1] = 4 }.toList()
-            assertEquals(listOf(relayed, unicast.bytes.toList()), lanes.drain(b).map { it.render().toList() })
+            assertEquals(listOf(relayed, unicast.bytes.toList()), lanes.drain(bob).map { it.render().toList() })
         }
 
     @Test
     fun aHeldUnicastGoesOnceToAClaimingLinkNeverBackAndLeavesTheTreeAlone() =
         runTest {
-            // Arrange: b's link is lazy; unicast 9 came from a.
+            // Arrange: bob's link is lazy; unicast 9 came from alice.
             val floods = floods(density = DensityClass.Medium)
-            floods.plumtree(b, LinkFrame.Prune, NOW * MILLIS_PER_SECOND)
-            val unicast = HeldFrame(a, messageId(9), tag(9), NOW + LIFETIME, ByteArray(10) { 9 })
+            floods.plumtree(bob, LinkFrame.Prune, NOW * MILLIS_PER_SECOND)
+            val unicast = HeldFrame(alice, messageId(9), tag(9), NOW + LIFETIME, ByteArray(10) { 9 })
             floods.holding.hold(unicast, 5, wallMillis())
             waiting()
 
             // Act
-            listOf(a, b, b).forEach { floods.plumtree(it, LinkFrame.Graft(messageId(9)), wallMillis()) }
+            listOf(alice, bob, bob).forEach { floods.plumtree(it, LinkFrame.Graft(messageId(9)), wallMillis()) }
             val answers = waiting()
-            floods.received(c, broadcast(id = 2), NOW)
+            floods.received(carol, broadcast(id = 2), NOW)
 
             // Assert
             assertEquals(listOf(0, 1, 0), answers.values.map { it.size })
             val ihave = LinkFrame.Ihave(listOf(messageId(2))).encode().size
-            assertEquals(ihave, waiting().getValue(b).single().size)
+            assertEquals(ihave, waiting().getValue(bob).single().size)
         }
 
     @Test
@@ -526,16 +531,16 @@ class FloodsTest {
         runTest {
             // Arrange
             val floods = floods(holds = false)
-            val unicast = HeldFrame(a, messageId(9), tag(9), NOW + LIFETIME, ByteArray(10) { 9 })
+            val unicast = HeldFrame(alice, messageId(9), tag(9), NOW + LIFETIME, ByteArray(10) { 9 })
 
             // Act
-            floods.received(a, broadcast(id = 1, hopLimit = 5), NOW)
+            floods.received(alice, broadcast(id = 1, hopLimit = 5), NOW)
             val heldUnicast = floods.holding.hold(unicast, 5, wallMillis())
 
             // Assert
             val relayed = broadcast(id = 1, hopLimit = 4).toList()
-            assertEquals(listOf(relayed), lanes.drain(b).map { it.render().toList() })
-            assertEquals(listOf(relayed), lanes.drain(c).map { it.render().toList() })
+            assertEquals(listOf(relayed), lanes.drain(bob).map { it.render().toList() })
+            assertEquals(listOf(relayed), lanes.drain(carol).map { it.render().toList() })
             assertEquals(false, heldUnicast)
             assertEquals(emptyList(), floods.holding.broadcasts(wallMillis()) + floods.holding.unicasts(wallMillis()))
         }
@@ -547,18 +552,18 @@ class FloodsTest {
         runTest {
             // Arrange
             val floods = floods()
-            floods.received(a, broadcast(id = 1), NOW)
+            floods.received(alice, broadcast(id = 1), NOW)
             waiting()
             val catchUp = LinkFrame.CatchUp(listOf(messageId(1), messageId(2), messageId(3)), emptyList(), emptyList())
 
             // Act
-            floods.plumtree(b, catchUp, NOW * MILLIS_PER_SECOND)
+            floods.plumtree(bob, catchUp, NOW * MILLIS_PER_SECOND)
             advanceTimeBy(Plumtree.GRAFT_BASE_MILLIS + 1)
 
             // Assert
             val grafts = listOf(2, 3).map { LinkFrame.Graft(messageId(it)).encode().toList() }
-            assertEquals(grafts, lanes.drain(b).map { it.render().toList() })
-            assertEquals(listOf(0, 0), listOf(a, c).map { lanes.drain(it).size })
+            assertEquals(grafts, lanes.drain(bob).map { it.render().toList() })
+            assertEquals(listOf(0, 0), listOf(alice, carol).map { lanes.drain(it).size })
         }
 
     @Test
@@ -569,12 +574,12 @@ class FloodsTest {
             val offered = List(LinkFrame.CatchUp.OFFERED_MAX) { messageId(it + 1) }
 
             // Act
-            floods.plumtree(b, LinkFrame.CatchUp(offered, emptyList(), emptyList()), NOW * MILLIS_PER_SECOND)
+            floods.plumtree(bob, LinkFrame.CatchUp(offered, emptyList(), emptyList()), NOW * MILLIS_PER_SECOND)
             advanceTimeBy(Plumtree.GRAFT_BASE_MILLIS + 1)
 
             // Assert
             val grafts = offered.map { LinkFrame.Graft(it).encode().toList() }
-            assertEquals(grafts, lanes.drain(b).map { it.render().toList() })
+            assertEquals(grafts, lanes.drain(bob).map { it.render().toList() })
         }
 
     private fun header(

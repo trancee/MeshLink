@@ -104,24 +104,26 @@ class PlumtreeMeshTest {
             // Arrange: a triangle in one crowd; a first broadcast from A prunes the link between B and C.
             val air = air()
             val platforms = List(3) { air.platform(StandardTestDispatcher(testScheduler)) }
-            TRIANGLE.forEachIndexed { index, (x, y) -> air.move(platforms[index].radio, x, y) }
+            TRIANGLE.forEachIndexed { index, (positionX, positionY) ->
+                air.move(platforms[index].radio, positionX, positionY)
+            }
             repeat(CROWD) { air.move(advertiseFake(air, capability = null), CENTROID.first, CENTROID.second) }
             val nodes = platforms.map { node(it, SecurityProfile.Unsecured) }.onEach { it.start() }
             advanceTimeBy(SETTLE_MILLIS)
-            val (_, b, c) = platforms
+            val (_, nodeB, nodeC) = platforms
             nodes[0].broadcast(payload(0).encodeToByteArray())
             advanceTimeBy(GAP_MILLIS)
-            val pruned = between(b, c).sumOf { end -> clearFrames(end).count { it[0] == PRUNE } }
+            val pruned = between(nodeB, nodeC).sumOf { end -> clearFrames(end).count { it[0] == PRUNE } }
 
             // Act
-            between(b, c).first().drop()
+            between(nodeB, nodeC).first().drop()
             advanceTimeBy(SETTLE_MILLIS)
             nodes[0].broadcast(payload(1).encodeToByteArray())
             advanceTimeBy(GAP_MILLIS)
 
             // Assert
             assertTrue(pruned > 0, "no PRUNE between B and C")
-            val again = between(b, c)
+            val again = between(nodeB, nodeC)
             assertTrue(again.isNotEmpty(), "B and C did not link again")
             assertTrue(again.any { end -> clearFrames(end).any { it[0] == BROADCAST } }, "the new link stayed lazy")
         }
@@ -159,7 +161,9 @@ class PlumtreeMeshTest {
                 }
             }
         val wire = WIRE.getValue(profile)
-        crowds.forEach { (x, y) -> repeat(CROWD) { air.move(advertiseFake(air, null, profile = wire), x, y) } }
+        crowds.forEach { (positionX, positionY) ->
+            repeat(CROWD) { air.move(advertiseFake(air, null, profile = wire), positionX, positionY) }
+        }
         val nodes = platforms.map { node(it, profile) }.onEach { it.start() }
         return Mesh(air, platforms, nodes)
     }

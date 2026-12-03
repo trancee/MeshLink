@@ -13,32 +13,32 @@ def run_gate(status, code=""):
     lines = WORKFLOW.read_text().splitlines()
     gate = lines.index("      - name: Require all Apple phases")
     command = lines[gate + 1].strip().removeprefix("run: ")
-    env = {**os.environ, "APPLE_RESULT": status, "CODE": code}
-    return subprocess.run(["bash", "-c", command], env=env, capture_output=True)
+    environment = {**os.environ, "APPLE_RESULT": status, "CODE": code}
+    return subprocess.run(["bash", "-c", command], env=environment, capture_output=True)
 
 
 def changes_script():
     lines = WORKFLOW.read_text().splitlines()
     start = lines.index("      - id: diff") + 2
-    end = next(i for i in range(start, len(lines)) if not lines[i].startswith("          "))
+    end = next(index for index in range(start, len(lines)) if not lines[index].startswith("          "))
     return "\n".join(line[10:] for line in lines[start:end])
 
 
 def run_changes(paths, event="pull_request"):
     """Commits `paths` on top of an empty commit and returns the `code` output the changes step writes."""
-    with tempfile.TemporaryDirectory() as repo:
-        git = ["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com"]
-        subprocess.run(["git", "init", "-q", repo], check=True)
+    with tempfile.TemporaryDirectory() as repository:
+        git = ["git", "-C", repository, "-c", "user.name=t", "-c", "user.email=t@example.com"]
+        subprocess.run(["git", "init", "-q", repository], check=True)
         subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "base"], check=True)
         for path in paths:
-            file = Path(repo, path)
+            file = Path(repository, path)
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text("x\n")
         subprocess.run([*git, "add", "-A"], check=True)
         subprocess.run([*git, "commit", "-q", "--allow-empty", "-m", "change"], check=True)
-        output = Path(repo, "output")
-        env = {**os.environ, "GITHUB_EVENT_NAME": event, "GITHUB_OUTPUT": str(output)}
-        subprocess.run(["bash", "-c", changes_script()], cwd=repo, env=env, check=True)
+        output = Path(repository, "output")
+        environment = {**os.environ, "GITHUB_EVENT_NAME": event, "GITHUB_OUTPUT": str(output)}
+        subprocess.run(["bash", "-c", changes_script()], cwd=repository, env=environment, check=True)
         return output.read_text().strip()
 
 

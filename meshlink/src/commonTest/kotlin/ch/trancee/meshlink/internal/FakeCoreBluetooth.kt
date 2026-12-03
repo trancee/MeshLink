@@ -6,7 +6,7 @@ package ch.trancee.meshlink.internal
  * [events], all three delegates in one, which a test then calls as CoreBluetooth would.
  */
 internal class FakeCoreBluetooth : CoreBluetooth {
-    override var authorization: Long = CbAuthorization.ALLOWED_ALWAYS
+    override var authorization: Long = CoreBluetoothAuthorization.ALLOWED_ALWAYS
 
     lateinit var delegates: CoreBluetoothDelegates
 
@@ -62,7 +62,7 @@ internal class FakeCoreBluetooth : CoreBluetooth {
     }
 
     override fun respond(
-        request: CbReadRequest,
+        request: CoreBluetoothReadRequest,
         value: ByteArray?,
     ) {
         responses += value
@@ -70,7 +70,7 @@ internal class FakeCoreBluetooth : CoreBluetooth {
     }
 
     override fun notify(
-        central: CbCentral,
+        central: CoreBluetoothCentral,
         value: ByteArray,
     ): Boolean {
         calls += "notify ${central.id} ${value.toHexString()}"
@@ -78,25 +78,25 @@ internal class FakeCoreBluetooth : CoreBluetooth {
         return !notifyQueueFull
     }
 
-    override fun maximumNotifyLength(central: CbCentral): Int = notifyLength
+    override fun maximumNotifyLength(central: CoreBluetoothCentral): Int = notifyLength
 
-    override fun connect(peripheral: CbPeripheral) {
+    override fun connect(peripheral: CoreBluetoothPeripheral) {
         calls += "connect ${peripheral.id}"
     }
 
-    override fun cancel(peripheral: CbPeripheral) {
+    override fun cancel(peripheral: CoreBluetoothPeripheral) {
         calls += "cancel ${peripheral.id}"
     }
 
     override fun discoverServices(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         service: ByteArray,
     ) {
         calls += "discoverServices ${peripheral.id} ${service.toHexString()}"
     }
 
     override fun discoverCharacteristics(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         service: ByteArray,
         characteristics: List<ByteArray>,
     ) {
@@ -104,21 +104,21 @@ internal class FakeCoreBluetooth : CoreBluetooth {
     }
 
     override fun read(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
     ) {
         calls += "read ${peripheral.id} ${characteristic.toHexString()}"
     }
 
     override fun subscribe(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
     ) {
         calls += "subscribe ${peripheral.id} ${characteristic.toHexString()}"
     }
 
     override fun write(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
         value: ByteArray,
     ) {
@@ -126,16 +126,16 @@ internal class FakeCoreBluetooth : CoreBluetooth {
         written += value
     }
 
-    override fun canWrite(peripheral: CbPeripheral): Boolean = !writeQueueFull
+    override fun canWrite(peripheral: CoreBluetoothPeripheral): Boolean = !writeQueueFull
 
-    override fun maximumWriteLength(peripheral: CbPeripheral): Int = writeLength
+    override fun maximumWriteLength(peripheral: CoreBluetoothPeripheral): Int = writeLength
 
-    override fun readRssi(peripheral: CbPeripheral) {
+    override fun readRssi(peripheral: CoreBluetoothPeripheral) {
         calls += "readRssi ${peripheral.id}"
     }
 
     override fun openChannel(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         psm: Int,
     ) {
         calls += "openChannel ${peripheral.id} $psm"
@@ -160,17 +160,17 @@ internal class FakeCoreBluetooth : CoreBluetooth {
 
 internal data class FakePeripheral(
     override val id: String,
-) : CbPeripheral
+) : CoreBluetoothPeripheral
 
 internal data class FakeCentral(
     override val id: String,
-) : CbCentral
+) : CoreBluetoothCentral
 
 internal class FakeReadRequest(
-    override val central: CbCentral,
+    override val central: CoreBluetoothCentral,
     override val characteristic: ByteArray,
     override val offset: Int,
-) : CbReadRequest
+) : CoreBluetoothReadRequest
 
 /**
  * A scripted `CBL2CAPChannel` from [peerId]: [read] hands out [readable] in turn, then reports the
@@ -179,7 +179,7 @@ internal class FakeReadRequest(
  */
 internal class FakeChannel(
     override val peerId: String,
-) : CbChannel {
+) : CoreBluetoothChannel {
     val readable = ArrayDeque<ByteArray>()
 
     val written = mutableListOf<ByteArray>()
@@ -188,7 +188,7 @@ internal class FakeChannel(
 
     var writeFails = false
 
-    var events: CbChannelEvents? = null
+    var events: CoreBluetoothChannelEvents? = null
 
     var closed = 0
 
@@ -196,7 +196,7 @@ internal class FakeChannel(
 
     override val hasBytes: Boolean get() = readable.isNotEmpty()
 
-    override fun open(events: CbChannelEvents) {
+    override fun open(events: CoreBluetoothChannelEvents) {
         this.events = events
     }
 

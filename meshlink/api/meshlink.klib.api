@@ -461,10 +461,10 @@ final class ch.trancee.meshlink/LimitsBuilder { // ch.trancee.meshlink/LimitsBui
         final fun <set-maxUnicastPayload>(kotlin/Int) // ch.trancee.meshlink/LimitsBuilder.maxUnicastPayload.<set-maxUnicastPayload>|<set-maxUnicastPayload>(kotlin.Int){}[0]
 }
 
-final class ch.trancee.meshlink/LinkRef { // ch.trancee.meshlink/LinkRef|null[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // ch.trancee.meshlink/LinkRef.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // ch.trancee.meshlink/LinkRef.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // ch.trancee.meshlink/LinkRef.toString|toString(){}[0]
+final class ch.trancee.meshlink/LinkReference { // ch.trancee.meshlink/LinkReference|null[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ch.trancee.meshlink/LinkReference.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ch.trancee.meshlink/LinkReference.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ch.trancee.meshlink/LinkReference.toString|toString(){}[0]
 }
 
 final class ch.trancee.meshlink/LinkSnapshot { // ch.trancee.meshlink/LinkSnapshot|null[0]
@@ -473,7 +473,7 @@ final class ch.trancee.meshlink/LinkSnapshot { // ch.trancee.meshlink/LinkSnapsh
     final val mtu // ch.trancee.meshlink/LinkSnapshot.mtu|{}mtu[0]
         final fun <get-mtu>(): kotlin/Int // ch.trancee.meshlink/LinkSnapshot.mtu.<get-mtu>|<get-mtu>(){}[0]
     final val peer // ch.trancee.meshlink/LinkSnapshot.peer|{}peer[0]
-        final fun <get-peer>(): ch.trancee.meshlink/PeerRef // ch.trancee.meshlink/LinkSnapshot.peer.<get-peer>|<get-peer>(){}[0]
+        final fun <get-peer>(): ch.trancee.meshlink/PeerReference // ch.trancee.meshlink/LinkSnapshot.peer.<get-peer>|<get-peer>(){}[0]
     final val phy // ch.trancee.meshlink/LinkSnapshot.phy|{}phy[0]
         final fun <get-phy>(): ch.trancee.meshlink/LinkSnapshot.Phy? // ch.trancee.meshlink/LinkSnapshot.phy.<get-phy>|<get-phy>(){}[0]
     final val role // ch.trancee.meshlink/LinkSnapshot.role|{}role[0]
@@ -633,10 +633,10 @@ final class ch.trancee.meshlink/Peer { // ch.trancee.meshlink/Peer|null[0]
         final fun <get-secured>(): kotlin/Boolean // ch.trancee.meshlink/Peer.secured.<get-secured>|<get-secured>(){}[0]
 }
 
-final class ch.trancee.meshlink/PeerRef { // ch.trancee.meshlink/PeerRef|null[0]
-    final fun equals(kotlin/Any?): kotlin/Boolean // ch.trancee.meshlink/PeerRef.equals|equals(kotlin.Any?){}[0]
-    final fun hashCode(): kotlin/Int // ch.trancee.meshlink/PeerRef.hashCode|hashCode(){}[0]
-    final fun toString(): kotlin/String // ch.trancee.meshlink/PeerRef.toString|toString(){}[0]
+final class ch.trancee.meshlink/PeerReference { // ch.trancee.meshlink/PeerReference|null[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ch.trancee.meshlink/PeerReference.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ch.trancee.meshlink/PeerReference.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ch.trancee.meshlink/PeerReference.toString|toString(){}[0]
 }
 
 final class ch.trancee.meshlink/Proximity { // ch.trancee.meshlink/Proximity|null[0]
@@ -764,7 +764,7 @@ sealed class ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/Diagno
 
     final class BearerFallback : ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/DiagnosticEvent.BearerFallback|null[0]
         final val peer // ch.trancee.meshlink/DiagnosticEvent.BearerFallback.peer|{}peer[0]
-            final fun <get-peer>(): ch.trancee.meshlink/PeerRef // ch.trancee.meshlink/DiagnosticEvent.BearerFallback.peer.<get-peer>|<get-peer>(){}[0]
+            final fun <get-peer>(): ch.trancee.meshlink/PeerReference // ch.trancee.meshlink/DiagnosticEvent.BearerFallback.peer.<get-peer>|<get-peer>(){}[0]
         final val reason // ch.trancee.meshlink/DiagnosticEvent.BearerFallback.reason|{}reason[0]
             final fun <get-reason>(): ch.trancee.meshlink/DiagnosticEvent.BearerFallback.Reason // ch.trancee.meshlink/DiagnosticEvent.BearerFallback.reason.<get-reason>|<get-reason>(){}[0]
 
@@ -785,7 +785,7 @@ sealed class ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/Diagno
 
     final class BearerSwitched : ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/DiagnosticEvent.BearerSwitched|null[0]
         final val peer // ch.trancee.meshlink/DiagnosticEvent.BearerSwitched.peer|{}peer[0]
-            final fun <get-peer>(): ch.trancee.meshlink/PeerRef // ch.trancee.meshlink/DiagnosticEvent.BearerSwitched.peer.<get-peer>|<get-peer>(){}[0]
+            final fun <get-peer>(): ch.trancee.meshlink/PeerReference // ch.trancee.meshlink/DiagnosticEvent.BearerSwitched.peer.<get-peer>|<get-peer>(){}[0]
     }
 
     final class BroadcastSignatureInvalid : ch.trancee.meshlink/DiagnosticEvent // ch.trancee.meshlink/DiagnosticEvent.BroadcastSignatureInvalid|null[0]
@@ -823,21 +823,21 @@ sealed class ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/Diagno
         final val attempts // ch.trancee.meshlink/DiagnosticEvent.CertificateLookup.attempts|{}attempts[0]
             final fun <get-attempts>(): kotlin/Int // ch.trancee.meshlink/DiagnosticEvent.CertificateLookup.attempts.<get-attempts>|<get-attempts>(){}[0]
         final val peer // ch.trancee.meshlink/DiagnosticEvent.CertificateLookup.peer|{}peer[0]
-            final fun <get-peer>(): ch.trancee.meshlink/PeerRef // ch.trancee.meshlink/DiagnosticEvent.CertificateLookup.peer.<get-peer>|<get-peer>(){}[0]
+            final fun <get-peer>(): ch.trancee.meshlink/PeerReference // ch.trancee.meshlink/DiagnosticEvent.CertificateLookup.peer.<get-peer>|<get-peer>(){}[0]
     }
 
     final class CertificateLookupUnanswered : ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/DiagnosticEvent.CertificateLookupUnanswered|null[0]
         final val attempts // ch.trancee.meshlink/DiagnosticEvent.CertificateLookupUnanswered.attempts|{}attempts[0]
             final fun <get-attempts>(): kotlin/Int // ch.trancee.meshlink/DiagnosticEvent.CertificateLookupUnanswered.attempts.<get-attempts>|<get-attempts>(){}[0]
         final val peer // ch.trancee.meshlink/DiagnosticEvent.CertificateLookupUnanswered.peer|{}peer[0]
-            final fun <get-peer>(): ch.trancee.meshlink/PeerRef // ch.trancee.meshlink/DiagnosticEvent.CertificateLookupUnanswered.peer.<get-peer>|<get-peer>(){}[0]
+            final fun <get-peer>(): ch.trancee.meshlink/PeerReference // ch.trancee.meshlink/DiagnosticEvent.CertificateLookupUnanswered.peer.<get-peer>|<get-peer>(){}[0]
     }
 
     final class ConnectFailed : ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/DiagnosticEvent.ConnectFailed|null[0]
         final val attempt // ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.attempt|{}attempt[0]
             final fun <get-attempt>(): kotlin/Int // ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.attempt.<get-attempt>|<get-attempt>(){}[0]
         final val link // ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.link|{}link[0]
-            final fun <get-link>(): ch.trancee.meshlink/LinkRef // ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.link.<get-link>|<get-link>(){}[0]
+            final fun <get-link>(): ch.trancee.meshlink/LinkReference // ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.link.<get-link>|<get-link>(){}[0]
         final val platformCode // ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.platformCode|{}platformCode[0]
             final fun <get-platformCode>(): kotlin/Int? // ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.platformCode.<get-platformCode>|<get-platformCode>(){}[0]
         final val reason // ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.reason|{}reason[0]
@@ -891,7 +891,7 @@ sealed class ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/Diagno
 
     final class HandshakeFailed : ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed|null[0]
         final val link // ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed.link|{}link[0]
-            final fun <get-link>(): ch.trancee.meshlink/LinkRef // ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed.link.<get-link>|<get-link>(){}[0]
+            final fun <get-link>(): ch.trancee.meshlink/LinkReference // ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed.link.<get-link>|<get-link>(){}[0]
         final val reason // ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed.reason|{}reason[0]
             final fun <get-reason>(): ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed.Reason // ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed.reason.<get-reason>|<get-reason>(){}[0]
 
@@ -970,7 +970,7 @@ sealed class ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/Diagno
         final val byPeer // ch.trancee.meshlink/DiagnosticEvent.LinkClosed.byPeer|{}byPeer[0]
             final fun <get-byPeer>(): kotlin/Boolean // ch.trancee.meshlink/DiagnosticEvent.LinkClosed.byPeer.<get-byPeer>|<get-byPeer>(){}[0]
         final val peer // ch.trancee.meshlink/DiagnosticEvent.LinkClosed.peer|{}peer[0]
-            final fun <get-peer>(): ch.trancee.meshlink/PeerRef // ch.trancee.meshlink/DiagnosticEvent.LinkClosed.peer.<get-peer>|<get-peer>(){}[0]
+            final fun <get-peer>(): ch.trancee.meshlink/PeerReference // ch.trancee.meshlink/DiagnosticEvent.LinkClosed.peer.<get-peer>|<get-peer>(){}[0]
         final val platformCode // ch.trancee.meshlink/DiagnosticEvent.LinkClosed.platformCode|{}platformCode[0]
             final fun <get-platformCode>(): kotlin/Int? // ch.trancee.meshlink/DiagnosticEvent.LinkClosed.platformCode.<get-platformCode>|<get-platformCode>(){}[0]
         final val reason // ch.trancee.meshlink/DiagnosticEvent.LinkClosed.reason|{}reason[0]
@@ -999,7 +999,7 @@ sealed class ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/Diagno
         final val mtu // ch.trancee.meshlink/DiagnosticEvent.LinkOpened.mtu|{}mtu[0]
             final fun <get-mtu>(): kotlin/Int // ch.trancee.meshlink/DiagnosticEvent.LinkOpened.mtu.<get-mtu>|<get-mtu>(){}[0]
         final val peer // ch.trancee.meshlink/DiagnosticEvent.LinkOpened.peer|{}peer[0]
-            final fun <get-peer>(): ch.trancee.meshlink/PeerRef // ch.trancee.meshlink/DiagnosticEvent.LinkOpened.peer.<get-peer>|<get-peer>(){}[0]
+            final fun <get-peer>(): ch.trancee.meshlink/PeerReference // ch.trancee.meshlink/DiagnosticEvent.LinkOpened.peer.<get-peer>|<get-peer>(){}[0]
         final val role // ch.trancee.meshlink/DiagnosticEvent.LinkOpened.role|{}role[0]
             final fun <get-role>(): ch.trancee.meshlink/DiagnosticEvent.LinkOpened.Role // ch.trancee.meshlink/DiagnosticEvent.LinkOpened.role.<get-role>|<get-role>(){}[0]
 
@@ -1033,7 +1033,7 @@ sealed class ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/Diagno
         final val frame // ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.frame|{}frame[0]
             final fun <get-frame>(): ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.Frame // ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.frame.<get-frame>|<get-frame>(){}[0]
         final val peer // ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.peer|{}peer[0]
-            final fun <get-peer>(): ch.trancee.meshlink/PeerRef // ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.peer.<get-peer>|<get-peer>(){}[0]
+            final fun <get-peer>(): ch.trancee.meshlink/PeerReference // ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.peer.<get-peer>|<get-peer>(){}[0]
 
         final enum class Frame : kotlin/Enum<ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.Frame> { // ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.Frame|null[0]
             enum entry Broadcast // ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.Frame.Broadcast|null[0]
@@ -1053,12 +1053,12 @@ sealed class ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/Diagno
         final val hops // ch.trancee.meshlink/DiagnosticEvent.RouteFound.hops|{}hops[0]
             final fun <get-hops>(): kotlin/Int // ch.trancee.meshlink/DiagnosticEvent.RouteFound.hops.<get-hops>|<get-hops>(){}[0]
         final val peer // ch.trancee.meshlink/DiagnosticEvent.RouteFound.peer|{}peer[0]
-            final fun <get-peer>(): ch.trancee.meshlink/PeerRef // ch.trancee.meshlink/DiagnosticEvent.RouteFound.peer.<get-peer>|<get-peer>(){}[0]
+            final fun <get-peer>(): ch.trancee.meshlink/PeerReference // ch.trancee.meshlink/DiagnosticEvent.RouteFound.peer.<get-peer>|<get-peer>(){}[0]
     }
 
     final class RouteLost : ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/DiagnosticEvent.RouteLost|null[0]
         final val peer // ch.trancee.meshlink/DiagnosticEvent.RouteLost.peer|{}peer[0]
-            final fun <get-peer>(): ch.trancee.meshlink/PeerRef // ch.trancee.meshlink/DiagnosticEvent.RouteLost.peer.<get-peer>|<get-peer>(){}[0]
+            final fun <get-peer>(): ch.trancee.meshlink/PeerReference // ch.trancee.meshlink/DiagnosticEvent.RouteLost.peer.<get-peer>|<get-peer>(){}[0]
     }
 
     final class ScanFailed : ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/DiagnosticEvent.ScanFailed|null[0]

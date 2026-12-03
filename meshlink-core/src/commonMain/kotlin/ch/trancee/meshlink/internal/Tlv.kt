@@ -48,7 +48,7 @@ public class Tlv(
             known: Map<Int, Int?>,
         ): DecodeError? =
             when {
-                tlvs.zipWithNext().any { (a, b) -> a.type >= b.type } -> DecodeError.TLV_ORDER
+                tlvs.zipWithNext().any { (earlier, later) -> earlier.type >= later.type } -> DecodeError.TLV_ORDER
                 tlvs.any { known[it.type]?.let { length -> length != it.value.size } == true } -> DecodeError.TLV_LENGTH
                 tlvs.any { it.type !in known && it.type and CRITICAL_BIT != 0 } -> DecodeError.UNKNOWN_CRITICAL_TLV
                 else -> null

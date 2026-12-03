@@ -54,8 +54,8 @@ internal class ChatMesh(
 
     fun place(
         index: Int,
-        x: Double,
-    ) = air.move(platforms[index].radio, x, 0.0)
+        positionX: Double,
+    ) = air.move(platforms[index].radio, positionX, 0.0)
 
     /** Moves node [index] out of everyone's range. */
     fun leave(index: Int) = air.move(platforms[index].radio, AWAY + index * AWAY, 0.0)

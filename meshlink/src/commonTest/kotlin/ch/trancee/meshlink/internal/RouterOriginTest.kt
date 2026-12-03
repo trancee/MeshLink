@@ -13,10 +13,10 @@ import kotlin.test.assertTrue
 // Router's origin rules (spec "Origin behavior" and "Size classes"), on lanes to three linked peers.
 @OptIn(ExperimentalCoroutinesApi::class)
 class RouterOriginTest {
-    private val a = nodeId(1)
-    private val b = nodeId(2)
-    private val c = nodeId(3)
-    private val lanes = Lanes().apply { listOf(a, b, c).forEach { open(it) } }
+    private val alice = nodeId(1)
+    private val bob = nodeId(2)
+    private val carol = nodeId(3)
+    private val lanes = Lanes().apply { listOf(alice, bob, carol).forEach { open(it) } }
 
     private fun TestScope.router(): Router {
         val floods = Floods(lanes, broadcastCodec(), lowTree(lanes), keptTombstones()) {}
@@ -26,7 +26,7 @@ class RouterOriginTest {
 
     private fun TestScope.nowSeconds() = SchedulerClock(testScheduler).wallClockMillis() / 1_000
 
-    // A message from [source] to [destination] that B relays here with [hopLimit] left.
+    // A message from [source] to [destination] that bob relays here with [hopLimit] left.
     private fun TestScope.message(
         id: Int,
         source: ByteArray,
@@ -62,14 +62,19 @@ class RouterOriginTest {
         router.received(peer, RouteReply(header, target, 5u, 0).encode())
     }
 
-    private suspend fun waiting() = listOf(a, b, c).associateWith { peer -> lanes.drain(peer).map { it.render() } }
+    private suspend fun waiting(): Map<NodeId, List<ByteArray>> =
+        listOf(alice, bob, carol).associateWith { peer ->
+            lanes.drain(peer).map {
+                it.render()
+            }
+        }
 
     @Test
     fun aLowClassOriginFloodsWithTheMaximumHopLimitEvenWithARoute() =
         runTest {
             // Arrange
             val router = router()
-            router.received(b, message(id = 1, source = tag(9), destination = tag(7)))
+            router.received(bob, message(id = 1, source = tag(9), destination = tag(7)))
             waiting()
 
             // Act
@@ -84,7 +89,7 @@ class RouterOriginTest {
         runTest {
             // Arrange
             val router = router()
-            router.received(b, message(id = 1, source = tag(9), destination = tag(7)))
+            router.received(bob, message(id = 1, source = tag(9), destination = tag(7)))
             waiting()
 
             // Act
@@ -101,9 +106,9 @@ class RouterOriginTest {
     @Test
     fun aLowClassReceiptUsesAnActiveRouteElseFloodsWideWithoutARouteRequest() =
         runTest {
-            // Arrange: B shows a reverse route to tag 9.
+            // Arrange: bob shows a reverse route to tag 9.
             val router = router()
-            router.received(b, message(id = 1, source = tag(9), destination = tag(7)))
+            router.received(bob, message(id = 1, source = tag(9), destination = tag(7)))
             waiting()
 
             // Act
@@ -125,9 +130,9 @@ class RouterOriginTest {
     @Test
     fun aLowClassReceiptCarriesTheHopsItsSourcesLastMessageTraveledPlusTwo() =
         runTest {
-            // Arrange: a message from tag 9 arrives here after 4 hops, leaving a reverse route through B.
+            // Arrange: a message from tag 9 arrives here after 4 hops, leaving a reverse route through bob.
             val router = router()
-            router.received(b, message(id = 1, source = tag(9), destination = OWN, hopLimit = 252))
+            router.received(bob, message(id = 1, source = tag(9), destination = OWN, hopLimit = 252))
             waiting()
 
             // Act: one receipt on the route, one flooded after the route lapsed.
@@ -154,9 +159,9 @@ class RouterOriginTest {
     @Test
     fun aLargeMessageGoesOnlyOnARouteFoundByRouteRequestInEveryClass() =
         runTest {
-            // Arrange: C found a route to tag 4.
+            // Arrange: carol found a route to tag 4.
             val router = router()
-            found(router, c, tag(4))
+            found(router, carol, tag(4))
             waiting()
 
             // Act
@@ -172,10 +177,10 @@ class RouterOriginTest {
     @Test
     fun aLargeMessageWithoutAFoundRouteOnlySearchesForOne() =
         runTest {
-            // Arrange: B shows a reverse route to tag 9; C found a route to tag 4.
+            // Arrange: bob shows a reverse route to tag 9; carol found a route to tag 4.
             val router = router()
-            router.received(b, message(id = 1, source = tag(9), destination = tag(7)))
-            found(router, c, tag(4))
+            router.received(bob, message(id = 1, source = tag(9), destination = tag(7)))
+            found(router, carol, tag(4))
             waiting()
 
             // Act: a reverse route, no route, and a resend's new search.

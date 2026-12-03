@@ -57,7 +57,7 @@ Status: accepted (2026-11-08; ticket "What is the diagnostics code catalog?"). V
    - `Warning`: degraded but working.
    - `Error`: a feature is not working.
 3. **Privacy.**
-   - **Peers:** a peer appears as `PeerRef`, a 4 B keyed BLAKE2b hash of its NodeId under a key drawn at random on each `start()`, so events correlate within a session but not across sessions. A link whose peer is not yet authenticated appears as `LinkRef`, a counter per session.
+   - **Peers:** a peer appears as `PeerReference`, a 4 B keyed BLAKE2b hash of its NodeId under a key drawn at random on each `start()`, so events correlate within a session but not across sessions. A link whose peer is not yet authenticated appears as `LinkReference`, a counter per session.
    - **Never in an event:** keys, payloads, routing or conversation tags, advertisement identifiers, lookup salts or certificates.
    - **Allowed:** message IDs the app already holds, and platform status numbers such as GATT 133.
 4. **Flood control.**
@@ -183,7 +183,7 @@ Status: accepted (2026-11-08; ticket "What is the diagnostics code catalog?"). V
   - **Grouped snapshot:** `DiagnosticsSnapshot` holds `configuration`, `profile`, `densityClass` (`null` while the node isn't running), `links`, `queues` (`QueueCounts`: `outgoing`, `held`, `inbox`, `certificates`) and `counters` (`DiagnosticCounters`).
   - **Counters (decision 5):** every reported event is counted by code, before the Debug filter and coalescing, so a failure by reason, a retry or a scan window is the count of its code. Three counts no event carries are explicit: `framesSent`, `framesRelayed` and `handshakesSucceeded`. All reset on each `start()`.
   - **PHY:** each `LinkSnapshot` has `phy`: `Le1M`, `Le2M` or `LeCoded`. Android reads it with `readPhy` when the link opens and follows `onPhyUpdate`; iOS doesn't expose it, so it is `null`.
-  - **Redaction (decision 3):** the configuration shows `meshId = <redacted>`, and a mesh key was already `<redacted>`. Only links past their hellos are listed, each by `PeerRef`.
+  - **Redaction (decision 3):** the configuration shows `meshId = <redacted>`, and a mesh key was already `<redacted>`. Only links past their hellos are listed, each by `PeerReference`.
   - **Export (decision 6):** a JSON document with `"format": 1`, the MeshLink, protocol, platform and OS versions, the snapshot, and the last 500 events emitted after the Debug filter and coalescing, each with its wall-clock time `at`. The history spans starts and is cleared only when the node is created; `ML7001` is not in it. A hand-written encoder in common code writes it, with no new dependency (E3). `format` grows only when a field changes meaning or goes. `DiagnosticsExportReferenceTest` generates the reference from the KDoc and the encoder.
 - **Status:** decisions 5 and 6 and the consequences are updated to match.
 
@@ -211,7 +211,7 @@ Status: accepted (2026-11-08; ticket "What is the diagnostics code catalog?"). V
 
 2026-11-27, relay rate limits (ticket 78):
 
-- **Decision:** a new Debug code, `ML5005` `RelayRateLimited(peer, frame)`, for each flood frame a relay doesn't forward because the peer's link is over its budget (spec "Relay rate limits", D-63). It is coalesced per `PeerRef`, and its symptom is "messages not delivered".
+- **Decision:** a new Debug code, `ML5005` `RelayRateLimited(peer, frame)`, for each flood frame a relay doesn't forward because the peer's link is over its budget (spec "Relay rate limits", D-63). It is coalesced per `PeerReference`, and its symptom is "messages not delivered".
 - **Status:** the catalog table is updated to match.
 
 ## Alternatives

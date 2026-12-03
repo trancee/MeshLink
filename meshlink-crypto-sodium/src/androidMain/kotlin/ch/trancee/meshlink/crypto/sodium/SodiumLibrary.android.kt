@@ -14,8 +14,8 @@ internal object SodiumLibrary {
             loadLibrary = System::loadLibrary,
             load = System::load,
             resource = SodiumLibrary::class.java::getResourceAsStream,
-            os = System.getProperty("os.name"),
-            arch = System.getProperty("os.arch"),
+            operatingSystem = System.getProperty("os.name"),
+            architecture = System.getProperty("os.arch"),
         )
     }
 
@@ -31,17 +31,18 @@ internal fun loadSodiumLibrary(
     loadLibrary: (String) -> Unit,
     load: (String) -> Unit,
     resource: (String) -> InputStream?,
-    os: String?,
-    arch: String?,
+    operatingSystem: String?,
+    architecture: String?,
 ) {
     try {
         loadLibrary(LIBRARY)
         return
     } catch (missing: UnsatisfiedLinkError) {
         val (_, shim) =
-            HOST_SHIMS.firstOrNull { (host, _) -> host.matches("$os $arch") }
+            HOST_SHIMS.firstOrNull { (host, _) -> host.matches("$operatingSystem $architecture") }
                 ?: throw failure(
-                    "MeshLink ships host-test shims for macos-arm64 and linux-x86_64 only, not $os $arch",
+                    "MeshLink ships host-test shims for macos-arm64 and linux-x86_64 only, " +
+                        "not $operatingSystem $architecture",
                     missing,
                 )
         val stream =

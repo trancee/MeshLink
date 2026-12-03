@@ -32,8 +32,8 @@ class ApplePlatformPortTest {
             val missing = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { port.requirements.first() }
 
             // Act
-            bluetooth.events.centralState(CbState.POWERED_ON)
-            bluetooth.events.peripheralState(CbState.POWERED_ON)
+            bluetooth.events.centralState(CoreBluetoothState.POWERED_ON)
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_ON)
 
             // Assert
             assertTrue(missing.isCompleted)

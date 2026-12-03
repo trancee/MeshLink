@@ -58,7 +58,7 @@ class AppleRadioDiscoveryTest {
             radio.startAdvertising(payload)
 
             // Act
-            bluetooth.events.advertisingStarted(CbError(code = 1))
+            bluetooth.events.advertisingStarted(CoreBluetoothError(code = 1))
 
             // Assert
             val failed = assertIs<RadioEvent.AdvertisingFailed>(seen.single())
@@ -75,7 +75,7 @@ class AppleRadioDiscoveryTest {
             // Act
             bluetooth.events.advertisingStarted(error = null)
             radio.stopAdvertising()
-            bluetooth.events.advertisingStarted(CbError(code = null))
+            bluetooth.events.advertisingStarted(CoreBluetoothError(code = null))
 
             // Assert
             assertEquals(emptyList(), seen)

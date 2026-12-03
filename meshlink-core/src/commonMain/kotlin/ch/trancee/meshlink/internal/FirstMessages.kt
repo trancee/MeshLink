@@ -38,7 +38,7 @@ public class FirstMessages(
         readReceipt: Boolean,
         tombstone: Tombstone? = null,
     ): Draft? {
-        val kept = tombstone ?: Tombstone(crypto.randomBytes(MESSAGE_ID), crypto.randomBytes(K))
+        val kept = tombstone ?: Tombstone(crypto.randomBytes(MESSAGE_ID), crypto.randomBytes(K_LENGTH))
         val messageId = kept.messageId
         val k = kept.k
         val seed = crypto.randomBytes(SEED)
@@ -222,7 +222,7 @@ public class FirstMessages(
 
     public companion object {
         private const val MESSAGE_ID = 12
-        private const val K = 16
+        private const val K_LENGTH = 16
         private const val SEED = 32
         private const val REPLY_DIRECTION = 0x02
         private const val SENDER_CERTIFICATE = 0x01
