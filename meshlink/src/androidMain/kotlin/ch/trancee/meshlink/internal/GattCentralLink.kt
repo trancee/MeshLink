@@ -85,7 +85,9 @@ internal class GattCentralLink(
 
     override suspend fun readRssi(): RadioResult<Int> {
         val answer =
-            ready?.let { ready -> exchange.request { GattExchange.legacy(ready.gatt.readRemoteRssi()) } }
+            ready?.let { ready ->
+                exchange.request(GattOperation.RSSI) { GattExchange.legacy(ready.gatt.readRemoteRssi()) }
+            }
         return when {
             answer?.status == BluetoothGatt.GATT_SUCCESS -> RadioResult.Ok(answer.number)
             isClosed -> RadioResult.Failed(RadioFailure.LINK_CLOSED)
@@ -96,7 +98,7 @@ internal class GattCentralLink(
     override suspend fun send(chunk: ByteArray): Boolean {
         val answer =
             ready?.let { ready ->
-                exchange.request {
+                exchange.request(GattOperation.WRITE) {
                     if (isClosed) GattExchange.REFUSED else AndroidGatt.write(ready.gatt, ready.toPeripheral, chunk)
                 }
             }
@@ -121,15 +123,14 @@ internal class GattCentralLink(
         // Also HCI: onPhyRead sets phy whenever it comes, and onPhyUpdate keeps it current.
         gatt.readPhy()
         // Asks for the largest MTU; a refused or failed exchange keeps the default, and a closed link fails discovery.
-        val answer = exchange.request { GattExchange.legacy(gatt.requestMtu(MeshGatt.REQUESTED_ATT_MTU)) }
-        mtu = answer?.takeIf { it.status == BluetoothGatt.GATT_SUCCESS }?.number ?: MeshGatt.DEFAULT_ATT_MTU
+        exchange.request(GattOperation.MTU) { GattExchange.legacy(gatt.requestMtu(MeshGatt.REQUESTED_ATT_MTU)) }
         return discover(gatt)
     }
 
     /** Connects; a callback that closed the link before `connectGatt` returned leaves its client to close here. */
     private suspend fun connect(): BluetoothGatt? =
         exchange
-            .request {
+            .request(GattOperation.CONNECT) {
                 val client = AndroidGatt.connect(context, device, callback)
                 gatt = client
                 when {
@@ -140,7 +141,7 @@ internal class GattCentralLink(
             }?.let { gatt }
 
     private suspend fun discover(gatt: BluetoothGatt): RadioFailure? {
-        val answer = exchange.request { GattExchange.legacy(gatt.discoverServices()) }
+        val answer = exchange.request(GattOperation.DISCOVER) { GattExchange.legacy(gatt.discoverServices()) }
         ready = gatt.getService(MeshGatt.SERVICE)?.let { Ready.of(gatt, it) }
         return when {
             answer?.status != BluetoothGatt.GATT_SUCCESS -> RadioFailure.LINK_CLOSED
@@ -159,7 +160,8 @@ internal class GattCentralLink(
     ) {
         /** Reads the capability record through [exchange], then subscribes to the stream; null if either fails. */
         suspend fun readCapability(exchange: GattExchange): ByteArray? {
-            val answer = exchange.request { GattExchange.legacy(gatt.readCharacteristic(capability)) }
+            val answer =
+                exchange.request(GattOperation.READ) { GattExchange.legacy(gatt.readCharacteristic(capability)) }
             val record = answer?.takeIf { it.status == BluetoothGatt.GATT_SUCCESS }?.bytes
             return record?.takeIf { subscribe(exchange) }
         }
@@ -167,7 +169,8 @@ internal class GattCentralLink(
         private suspend fun subscribe(exchange: GattExchange): Boolean {
             val local = gatt.setCharacteristicNotification(toCentral, true)
             val enable = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
-            val answer = if (local) exchange.request { AndroidGatt.write(gatt, cccd, enable) } else null
+            val write = { AndroidGatt.write(gatt, cccd, enable) }
+            val answer = if (local) exchange.request(GattOperation.DESCRIPTOR_WRITE, start = write) else null
             return answer?.status == BluetoothGatt.GATT_SUCCESS
         }
 
@@ -198,7 +201,7 @@ internal class GattCentralLink(
             newState: Int,
         ) {
             if (status == BluetoothGatt.GATT_SUCCESS && newState == BluetoothProfile.STATE_CONNECTED) {
-                exchange.answer(GattAnswer(status))
+                exchange.answer(GattOperation.CONNECT, GattAnswer(status))
             } else {
                 lost = status
                 close(AndroidGatt.platformCode(status))
@@ -210,7 +213,9 @@ internal class GattCentralLink(
             mtu: Int,
             status: Int,
         ) {
-            exchange.answer(GattAnswer(status, number = mtu))
+            // The stack may change the MTU by itself (Android 14 asks for 517 on connect); only a request awaits it.
+            if (status == BluetoothGatt.GATT_SUCCESS) this@GattCentralLink.mtu = mtu
+            exchange.answer(GattOperation.MTU, GattAnswer(status, number = mtu))
         }
 
         override fun onPhyRead(
@@ -235,7 +240,7 @@ internal class GattCentralLink(
             gatt: BluetoothGatt,
             status: Int,
         ) {
-            exchange.answer(GattAnswer(status))
+            exchange.answer(GattOperation.DISCOVER, GattAnswer(status))
         }
 
         override fun read(
@@ -243,7 +248,7 @@ internal class GattCentralLink(
             value: ByteArray,
             status: Int,
         ) {
-            exchange.answer(GattAnswer(status, bytes = value))
+            exchange.answer(GattOperation.READ, GattAnswer(status, bytes = value))
         }
 
         override fun onReadRemoteRssi(
@@ -251,7 +256,7 @@ internal class GattCentralLink(
             rssi: Int,
             status: Int,
         ) {
-            exchange.answer(GattAnswer(status, number = rssi))
+            exchange.answer(GattOperation.RSSI, GattAnswer(status, number = rssi))
         }
 
         override fun onCharacteristicWrite(
@@ -259,7 +264,7 @@ internal class GattCentralLink(
             characteristic: BluetoothGattCharacteristic,
             status: Int,
         ) {
-            exchange.answer(GattAnswer(status))
+            exchange.answer(GattOperation.WRITE, GattAnswer(status))
         }
 
         override fun onDescriptorWrite(
@@ -267,7 +272,7 @@ internal class GattCentralLink(
             descriptor: BluetoothGattDescriptor,
             status: Int,
         ) {
-            exchange.answer(GattAnswer(status))
+            exchange.answer(GattOperation.DESCRIPTOR_WRITE, GattAnswer(status))
         }
 
         override fun changed(

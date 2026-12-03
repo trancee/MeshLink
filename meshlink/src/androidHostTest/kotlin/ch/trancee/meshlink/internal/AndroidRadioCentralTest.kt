@@ -444,6 +444,39 @@ class AndroidRadioCentralTest {
         }
 
     @Test
+    fun anMtuChangeTheStackStartsLeavesServiceDiscoveryWaiting() =
+        runTest {
+            // Arrange
+            ShadowMeshGatt.answerDiscovery = false
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            val result = async { radio.connect(peer) }
+            runCurrent()
+
+            // Act
+            callback().onMtuChanged(gatt(), GRANTED_MTU, BluetoothGatt.GATT_SUCCESS)
+            runCurrent()
+
+            // Assert
+            assertTrue(result.isActive)
+            result.cancel()
+        }
+
+    @Test
+    fun aSuccessfulMtuChangeTheStackStartsUpdatesAnOpenLinksMtu() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            val link = connected(radio)
+
+            // Act
+            callback().onMtuChanged(gatt(), GRANTED_MTU, BluetoothGatt.GATT_SUCCESS)
+            callback().onMtuChanged(gatt(), SMALL_MTU, BluetoothGatt.GATT_FAILURE)
+
+            // Assert
+            assertEquals(GRANTED_MTU, link.attMtu)
+        }
+
+    @Test
     fun aFailedServiceDiscoveryClosesTheLink() =
         runTest {
             // Arrange

@@ -528,6 +528,43 @@ class AppleRadioCentralTest {
             reading.cancel()
         }
 
+    @Test
+    fun aLateRssiAnswerOfACancelledReadDoesNotAnswerTheNextRequest() =
+        runTest {
+            // Arrange
+            val link = linked()
+            start { link.readRssi() }.cancel()
+            bluetooth.events.rssiRead(peripheral, null)
+            val reading = start { link.readCapability() }
+
+            // Act
+            bluetooth.events.rssiRead(peripheral, -55)
+            bluetooth.events.rssiRead(peripheral, null)
+            val waiting = reading.isActive
+            bluetooth.events.valueUpdated(peripheral, AppleGatt.CAPABILITY, record)
+            bluetooth.events.subscribeAnswered(peripheral, ok = true)
+
+            // Assert
+            assertTrue(waiting)
+            assertContentEquals(record, assertIs<RadioResult.Ok<ByteArray>>(reading.await()).value)
+        }
+
+    @Test
+    fun aLinkWithoutRoomForAChunkFailsItsWriteAndDisconnects() =
+        runTest {
+            // Arrange
+            bluetooth.writeLength = 0
+            val link = linked()
+
+            // Act
+            val result = link.write(byteArrayOf(1))
+
+            // Assert
+            assertEquals(RadioFailure.LINK_CLOSED, failure(result))
+            assertEquals("cancel A", bluetooth.calls.last())
+            assertTrue(bluetooth.written.isEmpty())
+        }
+
     private companion object {
         /** `CBError.Code.peripheralDisconnected`. */
         const val PERIPHERAL_DISCONNECTED = 7

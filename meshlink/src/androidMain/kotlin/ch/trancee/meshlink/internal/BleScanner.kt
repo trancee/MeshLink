@@ -27,7 +27,8 @@ import kotlin.time.TimeSource
  * after a scan failure, since the stack may still register a scan it reported failed (library rule
  * R10). Android throttles an app beyond 5 starts in 30 s, so a start beyond that budget (rule R11)
  * is deferred in [scope] until the oldest start is 30 s old, as measured by [time]; a [stop] before
- * then cancels it.
+ * then cancels it. Bluetooth turning off between the adapter check and a call makes the stack throw;
+ * a start that throws fails and a stop that throws still forgets the scan.
  */
 internal class BleScanner(
     private val adapter: BluetoothAdapter,
@@ -49,14 +50,16 @@ internal class BleScanner(
         return when {
             current != null || deferred != null -> RadioResult.Ok(Unit)
             leScanner == null -> RadioResult.Failed(RadioFailure.RADIO_ERROR)
-            else -> RadioResult.Ok(startWithinBudget(leScanner))
+            startWithinBudget(leScanner) -> RadioResult.Ok(Unit)
+            else -> RadioResult.Failed(RadioFailure.RADIO_ERROR)
         }
     }
 
-    private fun startWithinBudget(leScanner: BluetoothLeScanner) {
+    /** Scans or defers the scan; false if the stack threw because Bluetooth turned off. */
+    private fun startWithinBudget(leScanner: BluetoothLeScanner): Boolean {
         while (starts.firstOrNull()?.let { it.elapsedNow() >= BUDGET_WINDOW } == true) starts.removeFirst()
         if (starts.size < BUDGET) {
-            scan(leScanner)
+            return scan(leScanner)
         } else {
             val wait = BUDGET_WINDOW - starts.first().elapsedNow()
             deferred =
@@ -65,6 +68,7 @@ internal class BleScanner(
                     startDeferred(coroutineContext)
                 }
         }
+        return true
     }
 
     /** Stops scanning and cancels a deferred start; does nothing if neither. */
@@ -72,7 +76,7 @@ internal class BleScanner(
     fun stop() {
         deferred?.cancel()
         deferred = null
-        current?.let { it.scanner.stopScan(it) }
+        current?.let { callback -> ignoringBluetoothOff { callback.scanner.stopScan(callback) } }
         current = null
     }
 
@@ -81,14 +85,16 @@ internal class BleScanner(
     private fun startDeferred(context: CoroutineContext) {
         context.ensureActive()
         deferred = null
-        adapter.bluetoothLeScanner?.let(::scan) ?: emit(RadioEvent.ScanFailed(RadioFailure.RADIO_ERROR))
+        if (adapter.bluetoothLeScanner?.let(::scan) != true) emit(RadioEvent.ScanFailed(RadioFailure.RADIO_ERROR))
     }
 
-    private fun scan(leScanner: BluetoothLeScanner) {
+    /** Starts one scan; false if the stack threw because Bluetooth turned off, which starts none. */
+    private fun scan(leScanner: BluetoothLeScanner): Boolean {
         val callback = Callback(leScanner)
         current = callback
-        starts.addLast(time.markNow())
-        leScanner.startScan(FILTERS, SETTINGS, callback)
+        val started = ignoringBluetoothOff { leScanner.startScan(FILTERS, SETTINGS, callback) }
+        if (started) starts.addLast(time.markNow()) else current = null
+        return started
     }
 
     private inner class Callback(
@@ -119,6 +125,18 @@ internal class BleScanner(
         }
     }
 }
+
+/**
+ * Runs a scanner or advertiser [call]; false if it threw `IllegalStateException`, as
+ * `BluetoothLeUtils.checkAdapterStateOn` does once Bluetooth is off.
+ */
+internal inline fun ignoringBluetoothOff(call: () -> Unit): Boolean =
+    try {
+        call()
+        true
+    } catch (_: IllegalStateException) {
+        false
+    }
 
 /** At most this many scan starts in any [BUDGET_WINDOW] (library rule R11; AOSP `ScanManager`). */
 private const val BUDGET = 5

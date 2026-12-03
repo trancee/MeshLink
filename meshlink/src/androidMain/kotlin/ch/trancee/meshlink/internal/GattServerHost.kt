@@ -4,6 +4,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
 import android.bluetooth.BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
 import android.bluetooth.BluetoothGattServer
 import android.bluetooth.BluetoothGattServerCallback
@@ -20,8 +21,9 @@ import java.util.concurrent.ConcurrentHashMap
 /**
  * Serves the MeshLink GATT service (spec D-13) as peripheral. A central's link begins when it
  * enables notifications on the peripheral-to-central characteristic, which it does after reading the
- * capability record, and ends when it disconnects. Notifications are serialized across the server:
- * each waits for `onNotificationSent` (library rule R14). Opening the server retries (rule R13).
+ * capability record, and ends when it disables them or disconnects, as on iOS. A CCCD read answers
+ * whether the central has a link. Notifications are serialized across the server: each waits for
+ * `onNotificationSent` from its own central (library rule R14). Opening the server retries (rule R13).
  */
 internal class GattServerHost(
     private val context: Context,
@@ -116,7 +118,7 @@ internal class GattServerHost(
 
         override suspend fun send(chunk: ByteArray): Boolean {
             val answer =
-                served.notifications.request(owner = this) {
+                served.notifications.request(GattOperation.NOTIFY, owner = this) {
                     if (isClosed) GattExchange.REFUSED else AndroidGatt.notify(served.server, device, toCentral, chunk)
                 }
             return answer?.status == BluetoothGatt.GATT_SUCCESS
@@ -199,12 +201,27 @@ internal class GattServerHost(
             preparedWrite: Boolean,
             responseNeeded: Boolean,
             offset: Int,
-            value: ByteArray,
+            value: ByteArray?,
         ) {
-            if (characteristic.uuid == MeshGatt.TO_PERIPHERAL) links[device]?.receive(value)
+            if (characteristic.uuid == MeshGatt.TO_PERIPHERAL && value != null) links[device]?.receive(value)
             if (responseNeeded) respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, null)
         }
 
+        override fun onDescriptorReadRequest(
+            device: BluetoothDevice,
+            requestId: Int,
+            offset: Int,
+            descriptor: BluetoothGattDescriptor,
+        ) {
+            if (descriptor.uuid == MeshGatt.CCCD) {
+                val value = if (links.containsKey(device)) ENABLE_NOTIFICATION_VALUE else DISABLE_NOTIFICATION_VALUE
+                respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
+            } else {
+                respond(device, requestId, BluetoothGatt.GATT_READ_NOT_PERMITTED, offset, null)
+            }
+        }
+
+        /** Enabling notifications on the CCCD opens the central's link; disabling them closes it. */
         override fun onDescriptorWriteRequest(
             device: BluetoothDevice,
             requestId: Int,
@@ -212,23 +229,31 @@ internal class GattServerHost(
             preparedWrite: Boolean,
             responseNeeded: Boolean,
             offset: Int,
-            value: ByteArray,
+            value: ByteArray?,
         ) {
-            val enable = descriptor.uuid == MeshGatt.CCCD && value.contentEquals(ENABLE_NOTIFICATION_VALUE)
-            served?.takeIf { enable && !links.containsKey(device) }?.let { current ->
+            if (descriptor.uuid == MeshGatt.CCCD) {
+                when {
+                    value.contentEquals(ENABLE_NOTIFICATION_VALUE) -> subscribe(device)
+                    value.contentEquals(DISABLE_NOTIFICATION_VALUE) -> links[device]?.close()
+                }
+            }
+            if (responseNeeded) respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, null)
+        }
+
+        private fun subscribe(device: BluetoothDevice) {
+            served?.takeIf { !links.containsKey(device) }?.let { current ->
                 val link = PeripheralLink(device, current)
                 links[device] = link
                 current.server.readPhy(device)
                 emit(RadioEvent.Connected(link))
             }
-            if (responseNeeded) respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, null)
         }
 
         override fun onNotificationSent(
             device: BluetoothDevice,
             status: Int,
         ) {
-            served?.let { it.notifications.answer(GattAnswer(status)) }
+            served?.let { it.notifications.answer(GattOperation.NOTIFY, GattAnswer(status), owner = links[device]) }
         }
     }
 }
