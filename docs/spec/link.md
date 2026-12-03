@@ -153,7 +153,7 @@ Vectors: `handshake-payload.json` (framing only; certificate bytes are placehold
 | handshake-neighbor-interval | 2 | s | D-20 |
 
 - A node reassembles at most `handshake-message-max` bytes of Noise message per `HANDSHAKE` frame; a longer one fails the handshake. The largest legal message is `XXhfs` message 2 with a post-quantum certificate, about 2.6 KB.
-- A handshake not complete `handshake-timeout` after its first message closes the bearer.
+- A handshake not complete `handshake-timeout` after the bearer opened closes the bearer, so a peer that opens a bearer and never starts the handshake holds it no longer than one that stalls mid-handshake.
 - A node runs at most one handshake per bearer connection and at most `handshake-half-open-global` handshakes at once. It accepts a new handshake from the same remote device address at most once per `handshake-neighbor-interval`. Excess connections are closed without a reply, with a typed diagnostic.
 
 ## Unsecured link

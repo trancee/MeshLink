@@ -689,6 +689,13 @@
       "source": "ADR 0002 decision"
     },
     {
+      "name": "e2e-session-cache",
+      "value": 64,
+      "unit": "entries",
+      "decision": "-",
+      "source": "ADR 0002 amendment 2026-12-02"
+    },
+    {
       "name": "resolving-key-lifetime",
       "value": 86400,
       "unit": "s",

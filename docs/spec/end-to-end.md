@@ -182,8 +182,9 @@ Vectors: `derivations.json`, derivation `hpke-info`; tier 2 `hpke-seal.json` and
 | e2e-session-max-age | 21,600 | s | D-33 |
 | e2e-session-max-messages | 4,096 | messages | D-33 |
 | e2e-replay-window | 1,024 | nonces | D-33 |
+| e2e-session-cache | 64 | entries | - |
 
-The session cache size is per preset and local (ADR 0002 decision; ADR 0007).
+The session cache holds at most `e2e-session-cache` sessions and evicts the least recently used. Its size is local: peers never learn it (ADR 0002 amendment 2026-12-02).
 
 Vectors: tier 2 `e2e-sessions.json`.
 
