@@ -20,6 +20,9 @@ Version-controlled project commands/platforms/budgets/artifacts refine policy.
 - S7 Crypto/security protocol R recognized conformance/adversarial vectors when available.
 - S8 Pre-merge secret scan R pass; found secret=>revoke+remove reachable history; current-line deletion insufficient.
 - S9 Disclosed vulnerability R merge <=5 business days; CVSS>=9 equivalent <=48h.
+- S10 Identity/certificate/key/membership material X sent to an unauthenticated peer; protocol R authenticate peer before own disclosure wherever its message order allows.
+- S11 Peer-supplied lifetime/expiry/count/size R local upper bound before store/use; out of bound=>reject per spec; X peer-chosen retention.
+- S12 Secret material R wiped by its owner when its lifetime ends, intermediates included; runtime without guaranteed erasure=>best-effort+documented limit.
 
 ## Q: quality
 
@@ -35,6 +38,9 @@ Version-controlled project commands/platforms/budgets/artifacts refine policy.
 - Q10 Closed sets R exhaustive; X default hiding new state/variant/enum.
 - Q11 Long async work R structured concurrency+cancellation; X unbounded polling.
 - Q12 Preconditions D idiomatic validator; custom error/result only caller-visible semantic distinction.
+- Q13 Async completion R matched to its request by operation+owner (peer/request ID); unmatched=>ignored; pending state R cleared on success/failure/cancellation.
+- Q14 Blocking I/O R abortable by cancellation (close/interrupt the resource); X uninterruptible blocking call on a cancellable path.
+- Q15 Queue/buffer/cache/map fed by peers/platform/events R stated bound+overflow behavior+test; published events/snapshots R immutable.
 
 ## T: tests
 
@@ -62,6 +68,8 @@ Version-controlled project commands/platforms/budgets/artifacts refine policy.
 - C8 Public API change R same-change reference docs+examples for every affected platform.
 - C9 API above platform minimum R runtime guard or supported fallback.
 - C10 Published wire protocol R implementation-independent normative spec+conformance vectors; spec=authority; wire change R spec+vectors updated in same change or earlier; implementation divergence=defect.
+- C11 Wire type/field/extension R declared permitted placements; outside them=>unknown (critical=>reject); X one registry accepted everywhere.
+- C12 Platform adapter R typed failure for platform calls that can throw (verified in platform source/docs), validate platform-returned values before use, answer or refuse every request the platform delivers to it.
 
 ## P: performance
 
@@ -95,6 +103,7 @@ Version-controlled project commands/platforms/budgets/artifacts refine policy.
 - O6 Docs-only R repo link/spelling/format/markup checks.
 - O7 Day-to-day conventions R narrow scoped docs; X Constitution duplication.
 - O8 Public docs R human layer (O4) + agent layer (machine-oriented index, contract reference, diagnostic index); both generated from or CI-checked against one source; X hand-maintained divergent copies.
+- O9 Normative value/rule R one defining section; others name+link it, X restate. Accepted decision R implemented or ticketed in same change; X forward reference to finished work ("until ticket N").
 
 ## E: dependencies/tooling
 
@@ -126,9 +135,10 @@ Pre-merge, all applicable:
 - V5 Ownership D designated review for Constitution/security/release/CI/protocol/schema/persistence paths.
 - V6 Lower convention R narrowest relevant doc; X duplication here.
 
-`version=5.0.0; ratified=2026-04-30; amended=2026-11-14`
+`version=5.1.0; ratified=2026-04-30; amended=2026-12-03`
 Amendment: rationale=AI context compression; impact=wording only, IDs/obligations unchanged; migration=none; approval=user "optimize all the files for AI usage...without losing context".
 Amendment 3.1.0: rationale=MeshLink fork of cairn 3.0.1 (hardware-claim evidence, protocol spec authority, AI-consumable docs); impact=T9 expanded, C10+O8 added, no removals; migration=none (greenfield: no claims/protocol/docs yet); approval=user, ticket "Which constitution amendments should MeshLink adopt?" 2026-10-31.
 Amendment 4.0.0: rationale=no CI tool measures Kotlin/Native coverage (Kover lacks native targets, kotlinx-kover#293; Kotlin 2.4.21 rejects `-Xcoverage`), so 100% T3 is unattainable for iosMain; impact=T3 100% line+branch narrowed to targets with a CI coverage tool, unmeasurable targets limited to thin CI-named adapters with on-target tests (obligation relaxed => MAJOR per V3); migration=none (greenfield: no code yet); approval=user, ticket "What is the toolchain and dependency baseline?" 2026-11-01 (ADR 0005).
 Amendment 4.0.1: rationale=docs spelling standard is US English (ADR 0006) and the `typos` CI gate enforces it; impact=spelling only (British "-ll-" past tense of "label" changed to US "-l-"), obligations unchanged (PATCH per V3); migration=removed the CONSTITUTION.md exclusion from `_typos.toml` (V4); approval=user 2026-11-01.
 Amendment 5.0.0: rationale=Android SDK 37 deprecates every pre-API-37 `connectGatt` overload and the pre-API-33 GATT value calls, which remain the only API on supported Android 8 to 16 (ADR 0009), and `-Werror` with no suppression cannot compile them; impact=Q2 relaxed by one narrow exception (obligation relaxed => MAJOR per V3); migration=V4 gate `checkSuppressions` with `config/legacy-platform-apis.txt`; approval=user, ticket 13 "Deprecated legacy APIs vs Q2" option A 2026-11-14.
+Amendment 5.1.0: rationale=the spec audit (SPEC_AUDIT, tickets 85–91) and codebase audit (CODEBASE_AUDIT, tickets 92–100) found defects no rule named: disclosure before peer authentication, unbounded peer-chosen lifetimes, TLVs accepted outside their message, one rule stated differently in two spec sections, stale "until ticket N" comments, callbacks completing the wrong request, uncancellable blocking writes, unguarded throwing platform calls, unbounded queues and unwiped secrets; impact=S10–S12, Q13–Q15, C11–C12, O9 added, no removals (MINOR per V3); migration=code fixed in tickets 85–98 (ADRs 0001, 0002, 0006, 0009, 0012, 0023); Q15 open in tickets 99 and 100; V4 by the PR template's Constitution Check, `tools/spec/check_spec.py` placements (C11) and gate tickets 100 (`Channel.UNLIMITED` ban), 102 and 103 (O9); approval=user 2026-12-03 "we should write down or amend the ADRs of the findings from the SPEC/CODEBASE audit so this won't happen again".

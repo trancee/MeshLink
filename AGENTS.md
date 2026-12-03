@@ -20,6 +20,7 @@ START done iff behavior authority + proof commands known. Ecosystem/version reci
 - refactor => green baseline; preserve behavior; migrate all callers; delete obsolete path. Alias/dead path only for Q7 deprecation.
 - docs-only => source/config/command-backed claims + O6 checks; X unrelated app suite unless executable/generated content affected.
 - review|investigate|explain => read-only unless edits requested; findings R path/lines + limitations.
+- audit report => verify each claim against source/spec/platform source before ticketing; false|partial claim => evidence in ticket (`docs/agents/lessons.md`, "Audits").
 - security|protocol|schema|persistence => applicable ADR + O3 update/create + T10 cases.
 
 ## ASK

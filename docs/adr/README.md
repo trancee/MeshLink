@@ -6,18 +6,18 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 
 | ADR | Title | Status | Version |
 |---|---|---|---|
-| [0001](0001-threat-model-and-profile-guarantees.md) | Threat model and security-profile guarantees | accepted | 5 |
+| [0001](0001-threat-model-and-profile-guarantees.md) | Threat model and security-profile guarantees | accepted | 6 |
 | [0002](0002-noise-suites-and-handshake-patterns.md) | Noise suites and handshake patterns per security profile | accepted | 7 |
 | [0003](0003-installation-identity-key-model.md) | Installation identity key model | accepted | 6 |
 | [0004](0004-crypto-provider-libsodium.md) | libsodium as the crypto provider; Rust only as a test-only reference | accepted | 6 |
 | [0005](0005-toolchain-and-dependency-baseline.md) | Toolchain and dependency baseline | accepted | 14 |
-| [0006](0006-documentation-architecture.md) | Documentation architecture for humans and agents | accepted | 4 |
+| [0006](0006-documentation-architecture.md) | Documentation architecture for humans and agents | accepted | 5 |
 | [0007](0007-public-api-shape.md) | Public API shape and error model | accepted | 22 |
 | [0008](0008-routing-topology-and-density-adaptation.md) | Routing, topology and density adaptation | accepted | 22 |
-| [0009](0009-ble-bearers-and-phy-policy.md) | BLE bearers, PHY policy and link rules | accepted | 10 |
+| [0009](0009-ble-bearers-and-phy-policy.md) | BLE bearers, PHY policy and link rules | accepted | 11 |
 | [0010](0010-discovery-and-advertising.md) | Discovery, advertising and identifier rotation | accepted | 14 |
 | [0011](0011-modules-toggles-and-presets.md) | Modules, feature toggles and presets | accepted | 15 |
-| [0012](0012-wire-format-and-codec.md) | Wire format principles and codec | accepted | 7 |
+| [0012](0012-wire-format-and-codec.md) | Wire format principles and codec | accepted | 8 |
 | [0013](0013-message-lifecycle-and-receipts.md) | Message lifecycle and receipts | accepted | 8 |
 | [0014](0014-store-and-forward.md) | Store-and-forward | accepted | 10 |
 | [0015](0015-message-size-and-compression.md) | Message size and compression | accepted | 4 |
