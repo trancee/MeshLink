@@ -9,8 +9,8 @@ class PlaintextTest {
     fun contentShorterThanItsFixedFieldsIsTruncated() {
         val short = u32(1u) + byteArrayOf(0)
 
-        assertEquals(DecodeError.TRUNCATED, (MessageContent.decode(short, Placement.MESSAGE_UNSECURED) as Decoded.Invalid).error)
-        assertEquals(DecodeError.TRUNCATED, (ReceiptContent.decode(short, Placement.READ_UNSECURED) as Decoded.Invalid).error)
+        assertEquals(DecodeError.TRUNCATED, error(MessageContent.decode(short, Placement.MESSAGE_UNSECURED)))
+        assertEquals(DecodeError.TRUNCATED, error(ReceiptContent.decode(short, Placement.READ_UNSECURED)))
     }
 
     @Test
@@ -19,7 +19,7 @@ class PlaintextTest {
         val content = empty.copyOfRange(LENGTH, empty.size) + ByteArray(MessageContent.PAYLOAD_MAX + 1)
         val bytes = u32(content.size.toUInt()) + content
 
-        assertEquals(DecodeError.OUT_OF_RANGE, (MessageContent.decode(bytes, Placement.MESSAGE_UNSECURED) as Decoded.Invalid).error)
+        assertEquals(DecodeError.OUT_OF_RANGE, error(MessageContent.decode(bytes, Placement.MESSAGE_UNSECURED)))
     }
 
     @Test
@@ -34,6 +34,8 @@ class PlaintextTest {
         val huge = listOf(Tlv(1, ByteArray(HALF_U16)), Tlv(MESSAGE_IDS, ByteArray(HALF_U16)))
         assertFailsWith<IllegalArgumentException> { ReceiptContent(ByteArray(ID), 0u, huge) }
     }
+
+    private fun error(decoded: Decoded<*>): DecodeError = (decoded as Decoded.Invalid).error
 
     private fun message(
         id: ByteArray = ByteArray(ID),

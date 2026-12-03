@@ -285,7 +285,10 @@ abstract class SecuredLinkTest(
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert: the central's own certificate never leaves in a message 3 (spec "Handshake payload").
-            val steps = clearFrames(end).mapNotNull { ((LinkFrame.decode(it) as? Decoded.Valid)?.value as? LinkFrame.Handshake)?.step }
+            val steps =
+                clearFrames(end).mapNotNull {
+                    ((LinkFrame.decode(it) as? Decoded.Valid)?.value as? LinkFrame.Handshake)?.step
+                }
             assertEquals(listOf(1), steps)
             assertEquals(listOf(CloseReason.HANDSHAKE_FAILED), clearCloses(end))
             assertEquals(listOf("ML4001 Certificate"), diagnostics.map { it.label() })

@@ -120,7 +120,8 @@ public class UnsecuredMessaging(
         val frame = (ReadReceipt.decode(bytes) as? Decoded.Valid)?.value
         val owned = frame?.takeIf { owns(it.header.destinationTag, nowSeconds) } ?: return null
         return (owned.container as? Container.Unsecured)?.let { container ->
-            val content = (ReceiptContent.decode(container.plaintext, Placement.READ_UNSECURED) as? Decoded.Valid)?.value
+            val decoded = ReceiptContent.decode(container.plaintext, Placement.READ_UNSECURED)
+            val content = (decoded as? Decoded.Valid)?.value
             content?.let { readIds(owned.header, it, nowSeconds) }?.let { Acknowledgement(container.senderNodeId, it) }
         }
     }

@@ -29,7 +29,12 @@ public sealed interface Content {
 
         /** The end-to-end TLV registry: type to fixed length, or `null` when the length varies. */
         internal val EXTENSIONS: Map<Int, Int?> =
-            mapOf(SENDER_CERTIFICATE to null, READ_RECEIPT_REQUESTED to 0, CONVERSATION_SEED to BLOCK, MESSAGE_IDS to null)
+            mapOf(
+                SENDER_CERTIFICATE to null,
+                READ_RECEIPT_REQUESTED to 0,
+                CONVERSATION_SEED to BLOCK,
+                MESSAGE_IDS to null,
+            )
 
         /** Requires valid fields, with extensions that keep the TLV rules in one of [placements]. */
         internal fun requireFields(
