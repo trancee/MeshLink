@@ -43,6 +43,7 @@ internal fun TestScope.air(
 ): VirtualAir {
     val clock = TestClock(testScheduler)
     val air = VirtualAir(backgroundScope, clock, SeededRandom(seed))
+    air.identities = SeededRandom(seed)
     air.airtimeBytesPerSecond = airtimeBytesPerSecond
     return air
 }
@@ -81,6 +82,8 @@ internal fun nodeId(platform: VirtualPlatform): ByteArray =
 /** A [CryptoProvider] that fails when asked for a new key pair: for reading an identity that must exist. */
 internal object NoNewKeyPairs : CryptoProvider by SodiumCryptoProvider {
     override fun ed25519KeyPair(): Ed25519KeyPair = error("no identity")
+
+    override fun ed25519KeyPair(seed: ByteArray): Ed25519KeyPair = error("no identity")
 }
 
 /** A raw radio that connects to [target] as central and waits for the link to open. */

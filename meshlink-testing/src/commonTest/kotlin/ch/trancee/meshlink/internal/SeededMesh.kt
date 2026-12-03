@@ -36,6 +36,7 @@ internal class SeededMesh(
 ) {
     val air: VirtualAir =
         VirtualAir(scope.backgroundScope, TestClock(scope.testScheduler), SeededRandom(seed), recording = recording)
+            .apply { identities = SeededRandom(seed) }
     private val crypto = SeededCrypto(seed)
     private val hazard = Random(seed)
 
