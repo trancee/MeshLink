@@ -1,6 +1,6 @@
 # 0017: Testing architecture
 
-Status: accepted (2026-11-08; ticket "What is the testing architecture?"). Version: 20 (amended 2026-11-13, release device evidence; 2026-11-13, errata; 2026-11-14, test timeouts; 2026-11-14, sans-IO enforcement; 2026-11-14, system clock; 2026-11-14, Android adapter tests; 2026-11-15, iOS adapter tests; 2026-11-15, lab tools; 2026-11-15, vector runner; 2026-11-16, production randomness; 2026-11-18, fuzzing; 2026-11-21, self-hosted runner; 2026-11-22, density suites; 2026-11-22, Fedora runners; 2026-11-28, reference scenarios; 2026-11-28, Kotlin fake mesh; 2026-11-28, mutation testing; 2026-11-29, hosted release runner; 2026-12-03, unreachable failures).
+Status: accepted (2026-11-08; ticket "What is the testing architecture?"). Version: 21 (amended 2026-11-13, release device evidence; 2026-11-13, errata; 2026-11-14, test timeouts; 2026-11-14, sans-IO enforcement; 2026-11-14, system clock; 2026-11-14, Android adapter tests; 2026-11-15, iOS adapter tests; 2026-11-15, lab tools; 2026-11-15, vector runner; 2026-11-16, production randomness; 2026-11-18, fuzzing; 2026-11-21, self-hosted runner; 2026-11-22, density suites; 2026-11-22, Fedora runners; 2026-11-28, reference scenarios; 2026-11-28, Kotlin fake mesh; 2026-11-28, mutation testing; 2026-11-29, hosted release runner; 2026-12-03, unreachable failures; 2026-12-03, seeded identities).
 
 ## Context
 
@@ -244,3 +244,7 @@ Inputs:
 2026-12-03, unreachable failures (code quality review, ticket 106; [ADR 0024](0024-typed-failures-and-named-invariants.md)):
 
 - **Coverage (T3):** 100% line and branch coverage stays, with no exclusions. A failure branch that no test can reach is not excluded and gets no test-only hook. If a peer, the radio, the clock or a race can cause it, a test reaches it. Otherwise the call site names the invariant with `NoiseResult.expect`, `Draft.sealedBy()` or `Draft.opening()`, and `InvariantTest` tests each helper once. A Kotlin inline elvis, safe call or `minBy` counts as a branch at its call site, so code that cannot reach a branch is restructured: for example, eviction by insertion order replaces a `minBy` scan.
+
+2026-12-03, seeded identities (0.1.0 backlog ticket "DensityTest low link budget is not always used", ticket 113):
+
+- **Determinism (T8, decision 3):** `VirtualAir` seeds node identities too. It has an `identities` stream apart from its latency stream, so seeding identities left every latency draw unchanged, and each new identity's Ed25519 seed is drawn from it. Before, identities came from sodium's randomness, so the link pattern of a test could differ between runs: `DensityTest` failed for 22 of 120 identity seeds. Two airs with equal streams create equal identities, so a test with more than one air gives each its own seed. An assertion on an emergent property must hold at the designed steady state, not at a transient one; the low budget is now proved with a newcomer joining a settled full mesh.

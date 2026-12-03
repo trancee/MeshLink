@@ -63,6 +63,14 @@ internal class VirtualAir(
 ) {
     private val radios = mutableListOf<VirtualRadio>()
 
+    /**
+     * Where each platform's identity seed comes from, apart from [random] so latency draws stay the
+     * same; with it, the same test creates the same node identities on every run (ADR 0017 T8). Two
+     * airs with equal streams create equal identities, so a test with more than one air gives each
+     * its own seed. A test sets it before adding platforms.
+     */
+    var identities: RandomSource = SeededRandom(DEFAULT_IDENTITY_SEED)
+
     /** The bytes per second a link direction's chunks take on the air, or `null` for no airtime. */
     var airtimeBytesPerSecond: Int? = null
 
@@ -90,7 +98,7 @@ internal class VirtualAir(
         le2MPhy: Boolean = false,
     ): VirtualPlatform {
         val radio = radio(peripheralLinkCap = peripheralLinkCap, coc = coc, le2MPhy = le2MPhy)
-        return VirtualPlatform(radio, clock, random, dispatcher)
+        return VirtualPlatform(radio, clock, random, identities, dispatcher)
     }
 
     /**
@@ -236,6 +244,9 @@ internal class VirtualAir(
         const val DEFAULT_ATT_MTU: Int = 247
         const val RSSI_MIN: Int = -80
         const val RSSI_MAX: Int = -40
+
+        /** The seed of [identities] unless a test sets another stream. */
+        const val DEFAULT_IDENTITY_SEED: Long = 0x1D
 
         /** How far apart two radios may be and still hear each other, unless a test sets another range. */
         const val DEFAULT_RANGE: Double = 30.0
