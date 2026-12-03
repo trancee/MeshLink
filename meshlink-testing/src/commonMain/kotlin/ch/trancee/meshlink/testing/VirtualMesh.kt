@@ -16,8 +16,9 @@ import kotlin.time.Duration
  * A simulated Bluetooth mesh for testing an app's MeshLink code without radios.
  *
  * Each [node] is a real [MeshLink] on a virtual radio. Nodes start out of reach of each other; a
- * test links two with [connect] and parts them with [disconnect]. Time is the virtual time of
- * [scope]: a test lets the mesh work with [advance]. The same test produces the same run each time.
+ * test links two with [connect] and parts them with [disconnect]. Time is the virtual time of the
+ * [TestScope] the mesh is built with: a test lets the mesh work with [advance]. The same test
+ * produces the same run each time.
  *
  * Close each node before the test ends.
  */
