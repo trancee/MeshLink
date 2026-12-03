@@ -265,6 +265,73 @@ class AndroidRadioServerTest {
         }
 
     @Test
+    fun descriptorReadsAnswerTheCentralsSubscriptionAndRefuseOtherDescriptors() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            val events = collect(radio)
+            radio.serveCapability(record)
+            val foreign = BluetoothGattDescriptor(MeshGatt.TO_CENTRAL, BluetoothGattDescriptor.PERMISSION_READ)
+            connect(central, events)
+
+            // Act
+            callback().onDescriptorReadRequest(central, REQUEST, 0, cccd)
+            callback().onDescriptorReadRequest(other, REQUEST + 1, 0, cccd)
+            callback().onDescriptorReadRequest(central, REQUEST + 2, 0, foreign)
+
+            // Assert
+            val (subscribed, unsubscribed, refused) = responses().drop(1)
+            assertEquals(SUCCESS to SUCCESS, subscribed.status to unsubscribed.status)
+            assertContentEquals(ENABLE, subscribed.value)
+            assertContentEquals(BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE, unsubscribed.value)
+            assertEquals(REQUEST + 2 to BluetoothGatt.GATT_READ_NOT_PERMITTED, refused.requestId to refused.status)
+        }
+
+    @Test
+    fun disablingNotificationsClosesTheLinkAndKeepsTheConnection() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            val events = collect(radio)
+            radio.serveCapability(record)
+            val link = connect(central, events)
+            val disable = BluetoothGattDescriptor.DISABLE_NOTIFICATION_VALUE
+
+            // Act
+            callback().onDescriptorWriteRequest(central, REQUEST, cccd, false, true, 0, disable)
+            runCurrent()
+            enable(central)
+            runCurrent()
+
+            // Assert
+            assertEquals(link, assertIs<RadioEvent.Disconnected>(events[1]).link)
+            assertIs<RadioEvent.Connected>(events[2])
+            assertFalse(serverShadow().isConnectionCancelled(central))
+            assertEquals(listOf(REQUEST, REQUEST, REQUEST), responses().map { it.requestId })
+        }
+
+    @Test
+    fun writesWithoutAValueDeliverNothingAndAreStillAnswered() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            val events = collect(radio)
+            radio.serveCapability(record)
+            val link = connect(central, events)
+            val received = async { link.incoming.toList() }
+
+            // Act
+            callback().onCharacteristicWriteRequest(central, REQUEST + 1, toPeripheral, false, true, 0, null)
+            callback().onDescriptorWriteRequest(other, REQUEST + 2, cccd, false, true, 0, null)
+            remoteDisconnect(central)
+
+            // Assert
+            assertTrue(received.await().isEmpty())
+            assertEquals(1, events.count { it is RadioEvent.Connected })
+            assertEquals(listOf(REQUEST, REQUEST + 1, REQUEST + 2), responses().map { it.requestId })
+        }
+
+    @Test
     fun writesToThePeripheralCharacteristicArriveOnTheLinkInOrder() =
         runTest {
             // Arrange
@@ -422,6 +489,29 @@ class AndroidRadioServerTest {
             assertTrue(waiting)
             assertIs<RadioResult.Ok<Unit>>(pending.await())
             assertEquals(SMALL_MTU, link.attMtu)
+        }
+
+    @Test
+    fun anotherCentralsSentNotificationLeavesAPendingNotificationWaiting() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            val events = collect(radio)
+            radio.serveCapability(record)
+            val link = connect(central, events)
+            connect(other, events)
+            val pending = async { link.write(byteArrayOf(1)) }
+            runCurrent()
+
+            // Act
+            callback().onNotificationSent(other, BluetoothGatt.GATT_FAILURE)
+            runCurrent()
+            val waiting = pending.isActive
+            callback().onNotificationSent(central, BluetoothGatt.GATT_SUCCESS)
+
+            // Assert
+            assertTrue(waiting)
+            assertIs<RadioResult.Ok<Unit>>(pending.await())
         }
 
     @Test

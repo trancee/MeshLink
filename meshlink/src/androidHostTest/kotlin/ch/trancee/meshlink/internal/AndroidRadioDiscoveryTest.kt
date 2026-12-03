@@ -40,6 +40,7 @@ import kotlin.test.assertTrue
     sdk = [26, 37],
     shadows = [
         ShadowMeshAdvertiser::class,
+        ShadowMeshScanner::class,
         ShadowMeshManager::class,
         ShadowMeshGattServer::class,
         ShadowMeshDevice::class,
@@ -140,6 +141,79 @@ class AndroidRadioDiscoveryTest {
 
             // Assert
             assertEquals(RadioFailure.RADIO_ERROR, assertIs<RadioResult.Failed>(result).reason)
+        }
+
+    @Test
+    fun advertisingWhenBluetoothTurnsOffDuringTheStartFails() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            ShadowMeshAdvertiser.adapterOff = true
+
+            // Act
+            val result = radio.startAdvertising(payload)
+            ShadowMeshAdvertiser.adapterOff = false
+            val again = radio.startAdvertising(payload)
+
+            // Assert
+            assertEquals(RadioFailure.RADIO_ERROR, assertIs<RadioResult.Failed>(result).reason)
+            assertIs<RadioResult.Ok<Unit>>(again)
+            assertTrue(ShadowMeshAdvertiser.stopped.isEmpty())
+        }
+
+    @Test
+    fun scanningWhenBluetoothTurnsOffDuringTheStartFailsAndALaterStartScans() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            ShadowMeshScanner.adapterOff = true
+
+            // Act
+            val result = radio.startScanning()
+            ShadowMeshScanner.adapterOff = false
+            val again = radio.startScanning()
+
+            // Assert
+            assertEquals(RadioFailure.RADIO_ERROR, assertIs<RadioResult.Failed>(result).reason)
+            assertIs<RadioResult.Ok<Unit>>(again)
+            assertEquals(1, shadowOf(adapter.bluetoothLeScanner).activeScans.size)
+        }
+
+    @Test
+    fun stoppingAScanAfterBluetoothTurnedOffReturnsAndForgetsTheScan() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            radio.startScanning()
+            ShadowMeshScanner.adapterOff = true
+
+            // Act
+            radio.stopScanning()
+            ShadowMeshScanner.adapterOff = false
+            radio.startScanning()
+
+            // Assert
+            assertEquals(2, shadowOf(adapter.bluetoothLeScanner).activeScans.size)
+        }
+
+    @Test
+    fun aDeferredStartThatThrowsIsReported() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope, time = testScheduler.timeSource)
+            val events = collect(radio)
+            repeat(BUDGET) {
+                radio.startScanning()
+                radio.stopScanning()
+            }
+            radio.startScanning()
+
+            // Act
+            ShadowMeshScanner.adapterOff = true
+            idle(BUDGET_WINDOW)
+
+            // Assert
+            assertEquals(RadioFailure.RADIO_ERROR, assertIs<RadioEvent.ScanFailed>(events.single()).reason)
         }
 
     @Test

@@ -9,7 +9,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -18,8 +17,9 @@ import java.util.concurrent.atomic.AtomicBoolean
  * R2). The socket's blocking calls run on [io]. Collecting [incoming] reads the socket: each read
  * becomes one chunk, and EOF or a failed read ends the stream and closes the channel. Writes go
  * whole, one at a time; a failed write closes the channel. Closing the socket aborts a blocked
- * connect, read or write, as the platform does, so a caller cancelled during a connect or read,
- * such as a collector that stops early, closes the channel. [onClosed] runs once, when it closes.
+ * connect, read or write, as the platform does, so a caller cancelled during a connect, read or
+ * write, such as a collector that stops early, closes the channel; a half-written frame cannot be
+ * resumed. [onClosed] runs once, when it closes.
  */
 internal class CocChannel(
     override val peer: PeerHandle,
@@ -47,7 +47,7 @@ internal class CocChannel(
 
     override suspend fun write(bytes: ByteArray): RadioResult<Unit> =
         writing.withLock {
-            val sent = !closed.get() && withContext(io) { runCatching { socket.outputStream.write(bytes) }.isSuccess }
+            val sent = !closed.get() && blocking { runCatching { socket.outputStream.write(bytes) }.isSuccess }
             if (!sent) disconnect()
             if (sent) RadioResult.Ok(Unit) else RadioResult.Failed(RadioFailure.LINK_CLOSED)
         }

@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 /**
  * A GATT link's ordered byte stream, either end: [write] cuts the bytes into chunks of at most
  * `attMtu - 3` and [send]s them in order; [receive] queues the peer's chunks on [incoming]. A chunk
- * that fails to send breaks the stream, so the link disconnects.
+ * that fails to send, or an MTU without room for one, breaks the stream, so the link disconnects.
  */
 internal abstract class StreamLink(
     override val peer: PeerHandle,
@@ -26,11 +26,15 @@ internal abstract class StreamLink(
 
     override suspend fun write(bytes: ByteArray): RadioResult<Unit> {
         val size = attMtu - RadioPort.ATT_HEADER
-        val chunks = (bytes.indices step size).map { bytes.copyOfRange(it, minOf(it + size, bytes.size)) }
-        val sent = !isClosed && chunks.all { send(it) }
+        val sent = !isClosed && size > 0 && chunks(bytes, size).all { send(it) }
         if (!sent) disconnect()
         return if (sent) RadioResult.Ok(Unit) else RadioResult.Failed(RadioFailure.LINK_CLOSED)
     }
+
+    private fun chunks(
+        bytes: ByteArray,
+        size: Int,
+    ): List<ByteArray> = (bytes.indices step size).map { bytes.copyOfRange(it, minOf(it + size, bytes.size)) }
 
     override fun disconnect() {
         if (!isClosed) release()

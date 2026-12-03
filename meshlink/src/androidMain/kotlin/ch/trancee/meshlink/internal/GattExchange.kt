@@ -6,6 +6,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+/** The kind of GATT request; only a callback of the same kind answers it. */
+internal enum class GattOperation { CONNECT, MTU, DISCOVER, READ, RSSI, WRITE, DESCRIPTOR_WRITE, NOTIFY }
+
 /** What a GATT callback answered: its [status] and, for some callbacks, a [number] or [bytes]. */
 internal class GattAnswer(
     val status: Int,
@@ -17,7 +20,8 @@ internal class GattAnswer(
  * One GATT request at a time and the callback that answers it (library rules R12 and R14). Android
  * drops or refuses a request issued while another is outstanding, so every request waits for the
  * previous one's callback; a request the stack reports busy retries every [BUSY_RETRY_MILLIS] up to
- * [BUSY_RETRIES] times, and [emit]s one [GattRetried] when it first retries.
+ * [BUSY_RETRIES] times, and [emit]s one [GattRetried] when it first retries. Only a callback of the
+ * request's [GattOperation] and owner answers it; a cancelled request is no longer outstanding.
  */
 internal class GattExchange(
     private val emit: (RadioEvent) -> Unit,
@@ -34,20 +38,32 @@ internal class GattExchange(
      * anything else for a refusal.
      */
     suspend fun request(
+        operation: GattOperation,
         owner: Any? = null,
         start: () -> Int,
     ): GattAnswer? =
         mutex.withLock {
-            val reply = CompletableDeferred<GattAnswer?>()
-            pending = Pending(owner, reply)
-            if (closed) reply.complete(null)
-            if (!reply.isCompleted && !begin(start)) reply.complete(null)
-            reply.await().also { pending = null }
+            val request = Pending(operation, owner, CompletableDeferred())
+            pending = request
+            try {
+                if (closed) request.reply.complete(null)
+                if (!request.reply.isCompleted && !begin(start)) request.reply.complete(null)
+                request.reply.await()
+            } finally {
+                pending = null
+            }
         }
 
-    /** Answers the outstanding request; does nothing if none is outstanding. */
-    fun answer(answer: GattAnswer) {
-        pending?.let { it.reply.complete(answer) }
+    /**
+     * Answers the outstanding request if it is an [operation] request [owner] made; does nothing
+     * otherwise, so a late or unsolicited callback, or one for another central, answers nothing.
+     */
+    fun answer(
+        operation: GattOperation,
+        answer: GattAnswer,
+        owner: Any? = null,
+    ) {
+        pending?.let { if (it.operation == operation && it.owner === owner) it.reply.complete(answer) }
     }
 
     /** Fails the outstanding request if [owner] made it: its answer may never come. */
@@ -76,6 +92,7 @@ internal class GattExchange(
     private fun busy(result: Int): Boolean = result == BUSY || result == LEGACY_BUSY
 
     private class Pending(
+        val operation: GattOperation,
         val owner: Any?,
         val reply: CompletableDeferred<GattAnswer?>,
     )

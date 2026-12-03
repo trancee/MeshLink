@@ -25,14 +25,15 @@ internal class BleAdvertiser(
     fun start(payload: ByteArray): RadioResult<Unit> {
         if (payload.size != RadioPort.ADVERTISEMENT_LENGTH) return RadioResult.Failed(RadioFailure.INVALID_ARGUMENT)
         stop()
-        val started = adapter.bluetoothLeAdvertiser?.let { advertise(it, payload) } != null
+        val started = adapter.bluetoothLeAdvertiser?.let { advertise(it, payload) } == true
         return if (started) RadioResult.Ok(Unit) else RadioResult.Failed(RadioFailure.RADIO_ERROR)
     }
 
+    /** Starts one advertising set; false if the stack threw because Bluetooth turned off. */
     private fun advertise(
         leAdvertiser: BluetoothLeAdvertiser,
         payload: ByteArray,
-    ) {
+    ): Boolean {
         val data =
             AdvertiseData
                 .Builder()
@@ -43,7 +44,10 @@ internal class BleAdvertiser(
                 .build()
         val callback = Callback(leAdvertiser)
         current = callback
-        leAdvertiser.startAdvertisingSet(PARAMETERS, data, null, null, null, callback)
+        val started =
+            ignoringBluetoothOff { leAdvertiser.startAdvertisingSet(PARAMETERS, data, null, null, null, callback) }
+        if (!started) current = null
+        return started
     }
 
     /** Stops advertising; does nothing if it is not advertising. */

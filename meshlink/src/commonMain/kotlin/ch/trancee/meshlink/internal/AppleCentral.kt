@@ -77,7 +77,7 @@ internal class AppleCentral(
     }
 
     override fun connected(peripheral: CbPeripheral) {
-        open[peripheral.id]?.let { it.requests.answer() }
+        open[peripheral.id]?.let { it.requests.answer(AppleRequest.CONNECT) }
     }
 
     override fun connectFailed(
@@ -114,7 +114,11 @@ internal class AppleLinkEvents(
         uuids: List<ByteArray>?,
     ) {
         val requests = links[peripheral.id]?.requests
-        if (uuids != null) requests?.answer(uuids = uuids) else requests?.fail()
+        if (uuids != null) {
+            requests?.answer(AppleRequest.DISCOVER, uuids = uuids)
+        } else {
+            requests?.fail(AppleRequest.DISCOVER)
+        }
     }
 
     /** A read answer of the capability, or a notification of the stream. */
@@ -126,7 +130,8 @@ internal class AppleLinkEvents(
         val link = links[peripheral.id] ?: return
         when {
             characteristic.contentEquals(AppleGatt.CAPABILITY) -> {
-                if (value != null) link.requests.answer(value) else link.requests.fail()
+                val requests = link.requests
+                if (value != null) requests.answer(AppleRequest.READ, value) else requests.fail(AppleRequest.READ)
             }
 
             characteristic.contentEquals(AppleGatt.TO_CENTRAL) && value != null -> {
@@ -140,7 +145,7 @@ internal class AppleLinkEvents(
         ok: Boolean,
     ) {
         val requests = links[peripheral.id]?.requests
-        if (ok) requests?.answer() else requests?.fail()
+        if (ok) requests?.answer(AppleRequest.SUBSCRIBE) else requests?.fail(AppleRequest.SUBSCRIBE)
     }
 
     override fun readyToWrite(peripheral: CbPeripheral) {
@@ -152,7 +157,7 @@ internal class AppleLinkEvents(
         rssi: Int?,
     ) {
         val requests = links[peripheral.id]?.requests
-        if (rssi != null) requests?.answer(rssi = rssi) else requests?.fail()
+        if (rssi != null) requests?.answer(AppleRequest.RSSI, rssi = rssi) else requests?.fail(AppleRequest.RSSI)
     }
 
     /** `didModifyServices`: a link whose MeshLink service went away is over. */

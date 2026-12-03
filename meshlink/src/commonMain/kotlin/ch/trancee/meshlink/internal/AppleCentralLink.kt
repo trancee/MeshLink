@@ -58,10 +58,12 @@ internal class AppleCentralLink(
         return failure?.let { RadioResult.Failed(it, platformCode) } ?: RadioResult.Ok(this)
     }
 
+    private fun subscribeToCentral() = bluetooth.subscribe(peripheral, AppleGatt.TO_CENTRAL)
+
     override suspend fun readCapability(): RadioResult<ByteArray> {
-        val record = requests.request { bluetooth.read(peripheral, AppleGatt.CAPABILITY) }?.value
+        val record = requests.request(AppleRequest.READ) { bluetooth.read(peripheral, AppleGatt.CAPABILITY) }?.value
         val subscribed =
-            record != null && requests.request { bluetooth.subscribe(peripheral, AppleGatt.TO_CENTRAL) } != null
+            record != null && requests.request(AppleRequest.SUBSCRIBE) { subscribeToCentral() } != null
         return when {
             subscribed -> RadioResult.Ok(record)
             isClosed -> RadioResult.Failed(RadioFailure.LINK_CLOSED)
@@ -78,7 +80,7 @@ internal class AppleCentralLink(
 
     /** `CBPeripheral.readRSSI()`, answered by `didReadRSSI`. */
     override suspend fun readRssi(): RadioResult<Int> {
-        val answer = requests.request { bluetooth.readRssi(peripheral) }
+        val answer = requests.request(AppleRequest.RSSI) { bluetooth.readRssi(peripheral) }
         return when {
             answer != null -> RadioResult.Ok(answer.rssi)
             isClosed -> RadioResult.Failed(RadioFailure.LINK_CLOSED)
@@ -101,7 +103,7 @@ internal class AppleCentralLink(
     override fun release() = bluetooth.cancel(peripheral)
 
     override fun closed() {
-        requests.fail()
+        requests.failAny()
         channels.close()
         wakeups.value++
         closing(this)
@@ -110,13 +112,19 @@ internal class AppleCentralLink(
 
     private suspend fun establish(): RadioFailure? {
         val connected =
-            withTimeoutOrNull(CONNECT_TIMEOUT_MILLIS) { requests.request { bluetooth.connect(peripheral) } }
+            withTimeoutOrNull(CONNECT_TIMEOUT_MILLIS) {
+                requests.request(AppleRequest.CONNECT) { bluetooth.connect(peripheral) }
+            }
         val services =
-            connected?.let { requests.request { bluetooth.discoverServices(peripheral, AppleGatt.SERVICE) } }
+            connected?.let {
+                requests.request(AppleRequest.DISCOVER) { bluetooth.discoverServices(peripheral, AppleGatt.SERVICE) }
+            }
         val service = services?.uuids.orEmpty().any { it.contentEquals(AppleGatt.SERVICE) }
         val characteristics =
             if (service) {
-                requests.request { bluetooth.discoverCharacteristics(peripheral, AppleGatt.SERVICE, CHARACTERISTICS) }
+                requests.request(AppleRequest.DISCOVER) {
+                    bluetooth.discoverCharacteristics(peripheral, AppleGatt.SERVICE, CHARACTERISTICS)
+                }
             } else {
                 null
             }
@@ -138,46 +146,64 @@ internal class AppleCentralLink(
     }
 }
 
+/** The kind of CoreBluetooth request; only a callback of the same kind answers it. */
+internal enum class AppleRequest { CONNECT, DISCOVER, READ, SUBSCRIBE, RSSI }
+
 /**
  * One CoreBluetooth request at a time on a link: [request] starts one and waits until a delegate
- * callback calls [answer] or [fail]. A link that is [closed] starts none.
+ * callback of its [AppleRequest] kind calls [answer] or [fail], so a late callback of a cancelled
+ * request answers no other kind. A link that is [closed] starts none.
  */
 internal class AppleRequests(
     private val closed: () -> Boolean,
 ) {
     private val mutex = Mutex()
-    private var pending: CompletableDeferred<Answer?>? = null
+    private var pending: Pending? = null
 
-    /** Starts one request with [action] and waits for its answer; null if it failed or the link closed. */
-    suspend fun request(action: () -> Unit): Answer? =
+    /** Starts one [kind] request with [action] and waits for its answer; null if it failed or the link closed. */
+    suspend fun request(
+        kind: AppleRequest,
+        action: () -> Unit,
+    ): Answer? =
         mutex.withLock {
             if (closed()) return null
-            val answer = CompletableDeferred<Answer?>()
-            pending = answer
-            action()
+            val request = Pending(kind, CompletableDeferred())
+            pending = request
             try {
-                answer.await()
+                action()
+                request.answer.await()
             } finally {
                 pending = null
             }
         }
 
     /**
-     * Answers the pending request: `didConnect`, a discovery with [uuids], a read with [value], a
-     * subscription, or an RSSI read with [rssi].
+     * Answers the pending [kind] request: `didConnect`, a discovery with [uuids], a read with
+     * [value], a subscription, or an RSSI read with [rssi].
      */
     fun answer(
+        kind: AppleRequest,
         value: ByteArray? = null,
         uuids: List<ByteArray> = emptyList(),
         rssi: Int = 0,
     ) {
-        pending?.complete(Answer(value, uuids, rssi))
+        pending?.let { if (it.kind == kind) it.answer.complete(Answer(value, uuids, rssi)) }
     }
 
-    /** Fails the pending request, as a callback with an error does. */
-    fun fail() {
-        pending?.complete(null)
+    /** Fails the pending [kind] request, as a callback with an error does. */
+    fun fail(kind: AppleRequest) {
+        pending?.let { if (it.kind == kind) it.answer.complete(null) }
     }
+
+    /** Fails the pending request, whatever its kind, as the link closing does. */
+    fun failAny() {
+        pending?.let { it.answer.complete(null) }
+    }
+
+    private class Pending(
+        val kind: AppleRequest,
+        val answer: CompletableDeferred<Answer?>,
+    )
 
     /** A callback's successful answer, with the value, UUIDs or RSSI it carried. */
     class Answer(

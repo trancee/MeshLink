@@ -509,6 +509,24 @@ class AndroidRadioChannelTest {
         }
 
     @Test
+    fun cancellingAWriteThatBlocksClosesTheChannel() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            val channel = opened(connected(radio))
+            val shadow = ShadowMeshDevice.channels.single().shadow
+            val writing = launch(Dispatchers.Default) { channel.write(ByteArray(BLOCKING_WRITE_BYTES)) }
+            eventually { while (shadow.outputStreamSink.available() == 0) yield() }
+
+            // Act
+            eventually { writing.cancelAndJoin() }
+
+            // Assert
+            assertEquals(1, shadow.closes.get())
+            assertEquals(RadioFailure.LINK_CLOSED, assertIs<RadioResult.Failed>(channel.write(byteArrayOf(1))).reason)
+        }
+
+    @Test
     fun disconnectingClosesTheSocketOnceAndFailsLaterWrites() =
         runTest {
             // Arrange
@@ -582,5 +600,8 @@ class AndroidRadioChannelTest {
     private companion object {
         const val PSM = 0x0081
         const val WAIT_MILLIS = 5_000L
+
+        /** Far more than the socket's pipe holds, so the write blocks until the socket closes. */
+        const val BLOCKING_WRITE_BYTES = 1 shl 20
     }
 }

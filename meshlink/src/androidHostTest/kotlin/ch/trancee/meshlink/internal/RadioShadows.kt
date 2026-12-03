@@ -16,7 +16,11 @@ import android.bluetooth.le.AdvertiseData
 import android.bluetooth.le.AdvertisingSetCallback
 import android.bluetooth.le.AdvertisingSetParameters
 import android.bluetooth.le.BluetoothLeAdvertiser
+import android.bluetooth.le.BluetoothLeScanner
 import android.bluetooth.le.PeriodicAdvertisingParameters
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanSettings
 import android.content.Context
 import android.os.Build
 import org.robolectric.annotation.Implementation
@@ -27,6 +31,7 @@ import org.robolectric.shadows.ShadowBluetoothAdapter
 import org.robolectric.shadows.ShadowBluetoothDevice
 import org.robolectric.shadows.ShadowBluetoothGatt
 import org.robolectric.shadows.ShadowBluetoothGattServer
+import org.robolectric.shadows.ShadowBluetoothLeScanner
 import org.robolectric.shadows.ShadowBluetoothManager
 import org.robolectric.shadows.ShadowBluetoothServerSocket
 import org.robolectric.shadows.ShadowBluetoothSocket
@@ -48,6 +53,7 @@ import java.util.concurrent.atomic.AtomicInteger
 fun resetRadioShadows() {
     ShadowMeshAdapter.clear()
     ShadowMeshAdvertiser.clear()
+    ShadowMeshScanner.clear()
     ShadowMeshManager.clear()
     ShadowMeshGattServer.clear()
     ShadowMeshDevice.clear()
@@ -117,6 +123,7 @@ class ShadowMeshAdvertiser {
         periodicData: AdvertiseData?,
         callback: AdvertisingSetCallback,
     ) {
+        if (adapterOff) throw IllegalStateException("BT Adapter is not turned ON")
         started += Started(parameters, advertiseData, scanResponse, callback)
     }
 
@@ -129,9 +136,44 @@ class ShadowMeshAdvertiser {
         val started = mutableListOf<Started>()
         val stopped = mutableListOf<AdvertisingSetCallback>()
 
+        /** Throws from `startAdvertisingSet` as the adapter does once Bluetooth is off. */
+        var adapterOff = false
+
         fun clear() {
             started.clear()
             stopped.clear()
+            adapterOff = false
+        }
+    }
+}
+
+/**
+ * Throws from `startScan` and `stopScan` while [adapterOff], as `BluetoothLeUtils.checkAdapterStateOn`
+ * does when Bluetooth turns off between the radio's adapter check and its call.
+ */
+@Implements(BluetoothLeScanner::class)
+class ShadowMeshScanner : ShadowBluetoothLeScanner() {
+    @Implementation
+    override fun startScan(
+        filters: List<ScanFilter>?,
+        settings: ScanSettings?,
+        callback: ScanCallback,
+    ) {
+        if (adapterOff) throw IllegalStateException("BT Adapter is not turned ON")
+        super.startScan(filters, settings, callback)
+    }
+
+    @Implementation
+    override fun stopScan(callback: ScanCallback) {
+        if (adapterOff) throw IllegalStateException("BT Adapter is not turned ON")
+        super.stopScan(callback)
+    }
+
+    companion object {
+        var adapterOff = false
+
+        fun clear() {
+            adapterOff = false
         }
     }
 }
@@ -543,8 +585,8 @@ class ShadowMeshGatt : ShadowBluetoothGatt() {
 }
 
 /**
- * Lets a closed socket end its reads with EOF, as closing a platform socket aborts them, and lets a
- * test replace its input stream or fail its writes.
+ * Lets a closed socket end its reads with EOF and abort a blocked write, as closing a platform
+ * socket does, and lets a test replace its input stream or fail its writes.
  */
 @Implements(BluetoothSocket::class)
 class ShadowMeshSocket : ShadowBluetoothSocket() {
@@ -569,6 +611,7 @@ class ShadowMeshSocket : ShadowBluetoothSocket() {
         closes.incrementAndGet()
         super.close()
         inputStreamFeeder.close()
+        outputStreamSink.close()
     }
 
     companion object {
