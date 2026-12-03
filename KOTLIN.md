@@ -20,6 +20,17 @@ Select latest stable supported by complete Kotlin/Gradle/AGP/JDK/platform tuple;
 - Unsupported local host => explicit unverified + owning CI host/task; X drop targets to pass.
 - Separate fast module-local incremental/cache feedback from fresh clean/forced CI-equivalent completion gates.
 
+## Code rules
+
+Sources: quality review tickets 104–107 (2026-12-04); Constitution Q13–Q15, S12.
+
+- Failures ([ADR 0024](docs/adr/0024-typed-failures-and-named-invariants.md)): failure a peer/radio/clock/race can cause => typed outcome + test reaching it. Failure valid inputs rule out => `NoiseResult.expect("<invariant>")`, `Draft.sealedBy()`, `Draft.opening()`; reason stated at call site. Unsure => typed. X `as <SealedSubtype>`, X `!!` for a result.
+- Sealed `when`: list every variant; X `else`/`-> {}` over a sealed type. Partial consumer => sealed sub-interface (`RadioEvent.Failure`, `RadioEvent.LinkEvent`, `LinkFrame.Plumtree`). Unknown wire kind => `IllegalArgumentException`, X default.
+- Bounded state (Q15): every map/set/queue a peer can grow has a named cap in `docs/spec/data/limits.json` + eviction test. Evict least recent by insertion order (`LinkedHashMap`: remove + reinsert on touch, evict `keys.first()`); X `minBy` scans. State holding secrets (`OpenedMessages`) => wipe on evict + on `stop()` (ADR 0023).
+- Lock-guarded close/cancel races: check `destroyed`/`ensureActive()` inside the same lock as the work (Q13/Q14); check outside the lock != guard.
+- Naming: full words for variables/parameters/properties (`connection`, X `conn`; `message`, X `msg`); `id` and established domain terms (`psk`, `mtu`) allowed. Tests: behavior-sentence names.
+- Detekt/compiler finding => restructure; X `@Suppress` (sole exception: `config/legacy-platform-apis.txt`, `checkSuppressions`), X baseline growth.
+
 ## Tool reference
 
 Snapshot=2026-10-05, refreshed 2026-11-01 where noted; review aid, not pins (pins=ADR 0005); re-check before adoption. Tool role below replaces a separate selection map.
