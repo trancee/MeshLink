@@ -108,6 +108,17 @@ public sealed interface NoiseResult<out T> {
     ) : NoiseResult<Nothing>
 }
 
+/**
+ * The value of a step that cannot fail by construction, such as splitting a complete handshake. A failure
+ * breaks [invariant], a bug: it throws [IllegalStateException] naming it. Steps that can fail, such as
+ * reading a peer's message, handle [NoiseResult.Failed] instead.
+ */
+public fun <T> NoiseResult<T>.expect(invariant: String): T =
+    when (this) {
+        is NoiseResult.Ok -> value
+        is NoiseResult.Failed -> error("$invariant, but the step failed: $failure")
+    }
+
 /** Why a Noise step failed. Each closes the handshake or transport it happened in. */
 public enum class NoiseFailure {
     /** A message ends before a public key it must carry. */

@@ -19,6 +19,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import org.junit.After
 import org.junit.Before
@@ -34,6 +35,7 @@ import java.io.InputStream
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -237,6 +239,23 @@ class AndroidRadioChannelTest {
             assertEquals(1, first.closes)
             assertEquals(1, accepted.closes.get())
             assertEquals(RadioFailure.LINK_CLOSED, assertIs<RadioResult.Failed>(channel.write(byteArrayOf(1))).reason)
+        }
+
+    @Test
+    fun aChannelAcceptedWhileBluetoothTurnsOffIsClosedNotOpened() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            radio.listenForChannels()
+            ShadowMeshServerSocket.onAccepted = { radio.bluetoothOff() }
+
+            // Act
+            val accepted = Shadow.extract<ShadowMeshSocket>(server().connect(device))
+            val opened = eventually { withTimeoutOrNull(QUIET_MILLIS) { radio.events.first() } }
+
+            // Assert
+            assertNull(opened)
+            assertEquals(1, accepted.closes.get())
         }
 
     @Test
@@ -600,6 +619,9 @@ class AndroidRadioChannelTest {
     private companion object {
         const val PSM = 0x0081
         const val WAIT_MILLIS = 5_000L
+
+        /** How long a test waits to see that no event comes. */
+        const val QUIET_MILLIS = 500L
 
         /** Far more than the socket's pipe holds, so the write blocks until the socket closes. */
         const val BLOCKING_WRITE_BYTES = 1 shl 20

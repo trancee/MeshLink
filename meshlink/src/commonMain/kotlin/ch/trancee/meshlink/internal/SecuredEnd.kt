@@ -80,7 +80,7 @@ internal class SecuredEnd(
 ) : Origin {
     private val tags = EndToEndTags(Derivations(crypto))
     private val firsts = Firsts()
-    private val conversations = Conversations { draft, epoch -> keys.codec.sourceTag(draft, epoch) }
+    private val conversations = Conversations { draft, epoch -> draft.sealedBy().source(epoch) }
 
     /** This node's static keys. */
     val keys = KeyRing(crypto, clock)
@@ -102,24 +102,20 @@ internal class SecuredEnd(
     }
 
     override fun destination(draft: Draft): ByteArray =
-        when (val sealer = draft.sealer) {
+        when (val sealer = draft.sealedBy()) {
             is Conversation -> sealer.destination(clock.epoch())
-            else -> tags.publicTag(draft.destination, clock.epoch())
+            is Opening -> tags.publicTag(draft.destination, clock.epoch())
         }
 
-    override fun origin(draft: Draft): ByteArray =
-        when (val sealer = draft.sealer) {
-            is Conversation -> sealer.source(clock.epoch())
-            else -> keys.codec.sourceTag(draft, clock.epoch())
-        }
+    override fun origin(draft: Draft): ByteArray = draft.sealedBy().source(clock.epoch())
 
     override fun frame(
         draft: Draft,
         hopLimit: Int,
     ): ByteArray =
-        when (val sealer = draft.sealer) {
+        when (val sealer = draft.sealedBy()) {
             is Conversation -> sealer.frame(draft, clock.epoch(), hopLimit)
-            else -> keys.codec.frame(draft, clock.epoch(), hopLimit)
+            is Opening -> keys.codec.frame(draft, clock.epoch(), hopLimit)
         }
 
     override fun owns(
@@ -192,8 +188,7 @@ internal class SecuredEnd(
             nowSeconds: Long,
         ) {
             val waiting = outstanding.values.firstOrNull { (_, draft) -> receipt.acknowledges(draft) }
-            val opening = waiting?.let { (_, draft) -> draft.sealer as Opening }
-            val conversation = opening?.adopt(frame, nowSeconds) ?: return
+            val conversation = waiting?.let { (_, draft) -> draft.opening().adopt(frame, nowSeconds) } ?: return
             outstanding.values.remove(waiting)
             sessions.open(conversation, nowSeconds)
             sessions.answered(listOf(waiting.second.messageId))
@@ -217,8 +212,7 @@ internal class SecuredEnd(
      * neither [sessions] nor an unexpired opened message holds it (ADR 0023).
      */
     inner class Receipting : Acknowledger {
-        // The messages opened, by message_id, with how their receipts go, until they expire.
-        private val opened = mutableMapOf<List<Byte>, Pair<Reply, Delivery>>()
+        private val opened = OpenedMessages(sessions::holds)
 
         /** Opens a first message or session [frame] for this node; returns whether [inbox] took it. */
         fun deliver(
@@ -234,8 +228,8 @@ internal class SecuredEnd(
             nowSeconds: Long,
         ) {
             val messageId = (MessageFrame.decode(frame) as? Decoded.Valid)?.let { it.value.header.messageId }
-            forget(nowSeconds)
-            messageId?.let { opened[it.toList()] }?.let { (reply, delivery) ->
+            opened.forget(nowSeconds)
+            messageId?.let { opened[it] }?.let { (reply, delivery) ->
                 receipts.again(reply, delivery.tombstone, delivery.expiry)
             }
         }
@@ -354,31 +348,20 @@ internal class SecuredEnd(
         ): Boolean {
             val sender = NodeId(delivery.sender)
             hooks.heard(sender)
-            forget(nowSeconds)
-            opened[delivery.tombstone.messageId.toList()] = reply to delivery
+            opened.forget(nowSeconds)
+            opened.remember(reply, delivery)
             val message = receipts.reads.message(sender, delivery)
             return inbox.offer(message) { receipts.taken(reply, delivery.tombstone, delivery.expiry) }
         }
 
         /** [sessions] dropped [conversation]: wiped unless an opened message still needs its receipt. */
         fun dropped(conversation: Conversation) {
-            if (opened.values.none { (reply, _) -> reply.conversation === conversation }) conversation.destroy()
+            if (!opened.holds(conversation)) conversation.destroy()
         }
 
-        // An unanswered first message's conversation is never wiped: its answer still opens the session
-        // if the app takes the message late.
-        private fun forget(nowSeconds: Long) {
-            val expired =
-                opened.values.filter { (_, delivery) ->
-                    delivery.expiry.toLong() + UnsecuredMessaging.CLOCK_SKEW_SECONDS < nowSeconds
-                }
-            opened.values.removeAll(expired)
-            expired
-                .map { (reply, _) -> reply }
-                .filter { it !is Reply.First || it.answered }
-                .map { it.conversation }
-                .filterNot(sessions::holds)
-                .forEach(::dropped)
+        /** Forgets every opened message, at the end of a run; see [OpenedMessages.clear]. */
+        fun clear() {
+            opened.clear()
         }
     }
 
@@ -390,8 +373,9 @@ internal class SecuredEnd(
 
 /**
  * This node's static keys for first messages (spec "Static-key rotation"): the current keys, and earlier
- * keys until their certificate's `not_after` plus the grace. Keys are deleted, their secret bytes
- * overwritten with zeros, at the first use at or after that second, or when [prune] runs then.
+ * keys until their certificate's `not_after` plus the grace, at most `static-key-sets-held` sets. Keys are
+ * deleted, their secret bytes overwritten with zeros, at the first use at or after that second, when [prune]
+ * runs then, or when newer keys push them past the bound.
  */
 internal class KeyRing(
     private val crypto: CryptoProvider,
@@ -402,10 +386,14 @@ internal class KeyRing(
     /** The current keys' first messages. */
     val codec: FirstMessages get() = keys.first().codec
 
-    /** This node's [keys] for a new session; those of earlier sessions stay while their grace lasts. */
+    /**
+     * This node's [keys] for a new session; those of earlier sessions stay while their grace lasts, at most
+     * [HELD_MAX] in all: past it, the oldest are deleted first.
+     */
     fun certify(keys: SecuredKeys) {
         prune(clock.seconds())
         this.keys.add(0, Held(keys, keys.certificate.notAfter.toLong() + GRACE_SECONDS))
+        while (this.keys.size > HELD_MAX) this.keys.removeAt(this.keys.lastIndex).wipe()
     }
 
     /** The current keys' certificate. */
@@ -491,6 +479,12 @@ internal class KeyRing(
 
         /** `certificate-renewal-interval`. */
         const val RENEWAL_SECONDS = 43_200L
+
+        /**
+         * `static-key-sets-held`: the three a rotating node can hold at once (current, the earlier one
+         * still valid, and one in its grace), and one a restart certified.
+         */
+        const val HELD_MAX = 4
     }
 }
 

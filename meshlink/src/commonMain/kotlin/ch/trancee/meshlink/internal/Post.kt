@@ -34,7 +34,7 @@ internal interface Mail {
     /** A link-local `CATCH_UP`, `IHAVE`, `GRAFT` or `PRUNE` arrived from [peer] on a link whose hello completed. */
     fun plumtree(
         peer: NodeId,
-        frame: LinkFrame,
+        frame: LinkFrame.Plumtree,
     )
 
     /** A routed frame arrived from [peer] on a link whose hello completed. */
@@ -233,6 +233,7 @@ internal class Post(
         outbox.end()
         receipts.end()
         securedReceipts.end()
+        securedEnd.acknowledger.clear()
         securedEnd.sessions.clear()
         broadcasts.end()
         routed.end()
@@ -321,7 +322,7 @@ internal class Post(
 
     override fun plumtree(
         peer: NodeId,
-        frame: LinkFrame,
+        frame: LinkFrame.Plumtree,
     ) {
         floods.plumtree(peer, frame, clock.wallClockMillis())
         if (frame is LinkFrame.CatchUp) router.handOver.caughtUp(peer, frame.held)

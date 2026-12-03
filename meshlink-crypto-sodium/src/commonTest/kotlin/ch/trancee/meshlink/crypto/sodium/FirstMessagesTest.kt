@@ -112,8 +112,8 @@ class FirstMessagesTest {
             assertContentEquals(draft.messageId, first.header.messageId)
             assertContentEquals(tags.publicTag(bob.static.publicKey, epoch), first.header.destinationTag)
             assertContentEquals(tags.publicTag(bob.static.publicKey, epoch + 1u), retry.header.destinationTag)
-            assertContentEquals(alice.codec.sourceTag(draft, epoch), first.header.sourceTag)
-            assertContentEquals(alice.codec.sourceTag(draft, epoch + 1u), retry.header.sourceTag)
+            assertContentEquals(assertNotNull(draft.sealer).source(epoch), first.header.sourceTag)
+            assertContentEquals(assertNotNull(draft.sealer).source(epoch + 1u), retry.header.sourceTag)
             assertFalse(first.header.sourceTag.contentEquals(retry.header.sourceTag))
             assertContentEquals(draft.commitment, first.commitment)
             assertIs<Container.IkInitiator>(first.container)
@@ -147,7 +147,7 @@ class FirstMessagesTest {
 
         assertFalse(first.messageId.contentEquals(second.messageId))
         assertFalse(first.commitment.contentEquals(second.commitment))
-        assertFalse(alice.codec.sourceTag(first, epoch).contentEquals(alice.codec.sourceTag(second, epoch)))
+        assertFalse(assertNotNull(first.sealer).source(epoch).contentEquals(assertNotNull(second.sealer).source(epoch)))
     }
 
     @Test

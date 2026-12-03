@@ -279,12 +279,13 @@ public enum class Placement(
         val MESSAGES: List<Placement> = listOf(MESSAGE_FIRST, MESSAGE_TRANSPORT, MESSAGE_UNSECURED)
         val RECEIPTS: List<Placement> = entries - MESSAGES.toSet()
 
-        /** The placement of a `DELIVERY_RECEIPT` with container [kind]. */
+        /** The placement of a `DELIVERY_RECEIPT` with container [kind], one a receipt decodes with. */
         fun delivery(kind: Int): Placement =
             when (kind) {
                 Container.IK_RESPONDER -> DELIVERY_REPLY
                 Container.TRANSPORT -> DELIVERY_TRANSPORT
-                else -> DELIVERY_UNSECURED
+                Container.UNSECURED -> DELIVERY_UNSECURED
+                else -> throw IllegalArgumentException("a DELIVERY_RECEIPT has no container kind $kind")
             }
     }
 }

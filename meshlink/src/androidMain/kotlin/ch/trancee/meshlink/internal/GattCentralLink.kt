@@ -118,10 +118,12 @@ internal class GattCentralLink(
 
     private suspend fun establish(): RadioFailure? {
         val gatt = connect() ?: return RadioFailure.PEER_UNREACHABLE
-        // An HCI request, not ATT: nothing waits for onPhyUpdate, and a refusal keeps the link on 1M.
-        if (le2M) gatt.setPreferredPhy(BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_LE_2M_MASK, NO_PREFERRED)
-        // Also HCI: onPhyRead sets phy whenever it comes, and onPhyUpdate keeps it current.
-        gatt.readPhy()
+        // HCI requests, not ATT: nothing waits for onPhyUpdate, and a refusal keeps the link on 1M. onPhyRead sets
+        // phy whenever it comes and onPhyUpdate keeps it current. Without 2M support neither is sent (rule R6).
+        if (le2M) {
+            gatt.setPreferredPhy(BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_LE_2M_MASK, NO_PREFERRED)
+            gatt.readPhy()
+        }
         // Asks for the largest MTU; a refused or failed exchange keeps the default, and a closed link fails discovery.
         exchange.request(GattOperation.MTU) { GattExchange.legacy(gatt.requestMtu(MeshGatt.REQUESTED_ATT_MTU)) }
         return discover(gatt)

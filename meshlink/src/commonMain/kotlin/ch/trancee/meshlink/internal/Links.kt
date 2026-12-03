@@ -143,7 +143,7 @@ internal class Links(
      * the L2CAP CoC channel a peer opened to switch to; reconnects as central after a transient loss of
      * a central link. Other events need nothing.
      */
-    fun accept(event: RadioEvent) {
+    fun accept(event: RadioEvent.LinkEvent) {
         when (event) {
             is RadioEvent.Connected -> {
                 val link = event.link
@@ -169,8 +169,6 @@ internal class Links(
             is RadioEvent.ChannelOpened -> {
                 channels.accept(event.channel)
             }
-
-            else -> {}
         }
     }
 
@@ -541,7 +539,7 @@ internal class Links(
                     passive.merge(frame.entries)
                 }
 
-                is LinkFrame.CatchUp, is LinkFrame.Ihave, is LinkFrame.Graft, LinkFrame.Prune -> {
+                is LinkFrame.Plumtree -> {
                     mail.plumtree(peer, frame)
                 }
 

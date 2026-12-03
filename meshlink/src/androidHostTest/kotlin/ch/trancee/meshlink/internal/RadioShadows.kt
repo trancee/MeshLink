@@ -254,7 +254,17 @@ class ShadowMeshGattServer : ShadowBluetoothGattServer() {
     ): Boolean = notify(device, characteristic, confirm, characteristic.value) == GattExchange.STARTED
 
     @Implementation
+    override fun addService(service: BluetoothGattService): Boolean {
+        if (addServiceFailures > 0) {
+            addServiceFailures--
+            return false
+        }
+        return super.addService(service)
+    }
+
+    @Implementation
     fun readPhy(device: BluetoothDevice) {
+        phyReads++
         gattServerCallback.onPhyRead(device, phy, phy, BluetoothGatt.GATT_SUCCESS)
     }
 
@@ -295,6 +305,12 @@ class ShadowMeshGattServer : ShadowBluetoothGattServer() {
         /** The PHY `readPhy` answers with. */
         var phy = BluetoothDevice.PHY_LE_1M
 
+        /** How many times the radio called `readPhy`. */
+        var phyReads = 0
+
+        /** How many of the next `addService` calls return false. */
+        var addServiceFailures = 0
+
         /** The results of the next notify calls; [GattExchange.STARTED] once used up. */
         val notifyResults = ArrayDeque<Int>()
 
@@ -304,6 +320,8 @@ class ShadowMeshGattServer : ShadowBluetoothGattServer() {
         fun clear() {
             notified.clear()
             phy = BluetoothDevice.PHY_LE_1M
+            phyReads = 0
+            addServiceFailures = 0
             notifyResults.clear()
             sentStatuses.clear()
         }
@@ -439,6 +457,7 @@ class ShadowMeshGatt : ShadowBluetoothGatt() {
 
     @Implementation
     override fun readPhy() {
+        phyReads++
         gattCallback.onPhyRead(gatt, phy, phy, phyStatus)
     }
 
@@ -544,9 +563,10 @@ class ShadowMeshGatt : ShadowBluetoothGatt() {
         /** Every `setPreferredPhy` call's transmit PHYs, receive PHYs and options. */
         val phyRequests = mutableListOf<List<Int>>()
 
-        /** The PHY and status `readPhy` answers with. */
+        /** The PHY and status `readPhy` answers with, and how many times the radio called it. */
         var phy = BluetoothDevice.PHY_LE_1M
         var phyStatus = BluetoothGatt.GATT_SUCCESS
+        var phyReads = 0
         var rssi = 0
         var rssiStatus = BluetoothGatt.GATT_SUCCESS
         var refuseRssi = false
@@ -575,6 +595,7 @@ class ShadowMeshGatt : ShadowBluetoothGatt() {
             phyRequests.clear()
             phy = BluetoothDevice.PHY_LE_1M
             phyStatus = BluetoothGatt.GATT_SUCCESS
+            phyReads = 0
             rssi = 0
             rssiStatus = BluetoothGatt.GATT_SUCCESS
             refuseRssi = false
@@ -655,7 +676,7 @@ class ShadowMeshServerSocket : ShadowBluetoothServerSocket() {
         while (true) {
             if (closed || failed) throw IOException("accept ended")
             val socket = runCatching { super.accept(POLL_MILLIS) }.getOrNull()
-            if (socket != null) return socket
+            if (socket != null) return socket.also { onAccepted() }
         }
     }
 
@@ -682,11 +703,15 @@ class ShadowMeshServerSocket : ShadowBluetoothServerSocket() {
         /** Every server created, in order. */
         val servers = CopyOnWriteArrayList<ShadowMeshServerSocket>()
 
+        /** Runs on the accepting thread after `accept` returns a socket, before the radio sees it. */
+        @Volatile var onAccepted: () -> Unit = {}
+
         /** Ends every waiting `accept` so no test leaves a thread behind. */
         fun clear() {
             servers.forEach { it.failed = true }
             servers.clear()
             nextPsm.set(FIRST_PSM)
+            onAccepted = {}
         }
     }
 }

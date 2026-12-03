@@ -35,6 +35,11 @@ class PlaintextTest {
         assertFailsWith<IllegalArgumentException> { ReceiptContent(ByteArray(ID), 0u, huge) }
     }
 
+    @Test
+    fun aDeliveryReceiptHasNoPlacementForAContainerKindItCannotDecodeWith() {
+        assertFailsWith<IllegalArgumentException> { Placement.delivery(UNKNOWN_KIND) }
+    }
+
     private fun error(decoded: Decoded<*>): DecodeError = (decoded as Decoded.Invalid).error
 
     private fun message(
@@ -51,5 +56,6 @@ class PlaintextTest {
         const val CONVERSATION_SEED = 0x82
         const val MESSAGE_IDS = 0x83
         const val HALF_U16 = 32_768
+        const val UNKNOWN_KIND = 0x7F
     }
 }

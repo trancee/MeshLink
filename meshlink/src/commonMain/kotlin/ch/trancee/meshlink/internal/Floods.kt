@@ -76,7 +76,7 @@ internal class Floods(
     /** A link-local `CATCH_UP`, `IHAVE`, `GRAFT` or `PRUNE` arrived from linked [peer] at wall-clock [nowMillis]. */
     fun plumtree(
         peer: NodeId,
-        frame: LinkFrame,
+        frame: LinkFrame.Plumtree,
         nowMillis: Long,
     ) {
         when (frame) {
@@ -98,7 +98,7 @@ internal class Floods(
                 }
             }
 
-            else -> {
+            LinkFrame.Prune -> {
                 tree.pruned(peer)
             }
         }

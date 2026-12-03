@@ -1,7 +1,10 @@
 package ch.trancee.meshlink.internal
 
 /** What sealed a secured [Draft]: the [Opening] of a first message, or the [Conversation] of a session frame. */
-public sealed interface Sealer
+public sealed interface Sealer {
+    /** The source tag of the frames it seals for [epoch]: the destination tag of the peer's answers. */
+    public fun source(epoch: UInt): ByteArray
+}
 
 /**
  * A first message's open handshake (spec "Sessions", "Adopting"): [replay] gives the initiator's `IK`
@@ -17,7 +20,10 @@ public class Opening internal constructor(
     private val responderNodeId: ByteArray,
     private val messageId: ByteArray,
 ) : Sealer {
+    private val tags = EndToEndTags(Derivations(crypto))
     private var adopted = false
+
+    override fun source(epoch: UInt): ByteArray = tags.conversationTag(secret, RESPONDER_TO_INITIATOR, epoch)
 
     /**
      * The initiator's session from the message 2 in [bytes], or `null` to ignore it. It must decode
@@ -43,8 +49,8 @@ public class Opening internal constructor(
                 content?.let { handshake to it }
             }
         val (handshake, content) = read ?: return null
+        val session = handshake.session().expect("a read IK answer completes the handshake")
         adopted = true
-        val session = (handshake.session() as NoiseResult.Ok).value
         return Conversation(crypto, session, secret, local, responderNodeId, initiator = true).also {
             it.refreshed = senderCertificate(content)
         }
@@ -161,7 +167,7 @@ public class Conversation(
     public fun destination(epoch: UInt): ByteArray = tags.conversationTag(secret, outgoing, epoch)
 
     /** The source tag of this end's frames for [epoch], the peer's destination tag. */
-    public fun source(epoch: UInt): ByteArray = tags.conversationTag(secret, incoming, epoch)
+    override fun source(epoch: UInt): ByteArray = tags.conversationTag(secret, incoming, epoch)
 
     /**
      * Whether [tag] is the peer's destination tag for an epoch [Derivations.recognized] at
@@ -240,10 +246,11 @@ public class Conversation(
     private companion object {
         const val MESSAGE_ID = 12
         const val K_LENGTH = 16
-        const val INITIATOR_TO_RESPONDER = 0x01
-        const val RESPONDER_TO_INITIATOR = 0x02
     }
 }
+
+private const val INITIATOR_TO_RESPONDER = 0x01
+private const val RESPONDER_TO_INITIATOR = 0x02
 
 /** The `MESSAGE` bytes of [draft], tagged for [epoch] with [hopLimit]. */
 public fun Conversation.frame(

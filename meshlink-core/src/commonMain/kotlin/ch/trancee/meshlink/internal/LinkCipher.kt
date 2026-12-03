@@ -22,14 +22,14 @@ public class LinkCipher(
 
     /**
      * [frame] as link records: one, or a `REKEY` first when the sending key has only that record
-     * left. Sealing a `REKEY` rekeys the sending direction after it. `null` once [destroy]ed.
+     * left. Sealing a `REKEY` rekeys the sending direction after it. `null` once [destroy]ed or once the
+     * transport fails to seal.
      */
     public fun seal(frame: ByteArray): ByteArray? =
         when {
             destroyed -> null
-            frame.contentEquals(REKEY) -> record(frame).also { rekey() }
-            sent == REKEY_RECORDS - 1 -> record(REKEY).also { rekey() } + record(frame)
-            else -> record(frame)
+            frame.contentEquals(REKEY) || sent < REKEY_RECORDS - 1 -> records(listOf(frame))
+            else -> records(listOf(REKEY, frame))
         }
 
     /** What record [body] carries. A `REKEY` rekeys the receiving direction after it. Fails once [destroy]ed. */
@@ -56,11 +56,22 @@ public class LinkCipher(
         return frame
     }
 
-    private fun record(frame: ByteArray): ByteArray {
-        sent++
-        // A sending cipher state fails only after 2^64 - 1 records.
-        return LinkRecord.encode((transport.encrypt(frame) as NoiseResult.Ok).value)
-    }
+    // A link's release destroys the transport, possibly while its writer seals: then nothing is sealed.
+    private fun records(frames: List<ByteArray>): ByteArray? =
+        frames.fold(ByteArray(0)) { sealed, frame -> sealed + (record(frame) ?: return null) }
+
+    private fun record(frame: ByteArray): ByteArray? =
+        when (val sealed = transport.encrypt(frame)) {
+            is NoiseResult.Ok -> {
+                sent++
+                if (frame.contentEquals(REKEY)) rekey()
+                LinkRecord.encode(sealed.value)
+            }
+
+            is NoiseResult.Failed -> {
+                null
+            }
+        }
 
     private fun rekey() {
         transport.rekeySending()
