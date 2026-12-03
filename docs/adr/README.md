@@ -28,5 +28,5 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 | [0020](0020-diagnostics-catalog.md) | Diagnostics catalog | accepted | 8 |
 | [0021](0021-change-workflow-and-merge-gates.md) | Change workflow and merge gates | accepted | 4 |
 | [0022](0022-no-mutation-testing-tool.md) | No mutation-testing tool | accepted | 1 |
-| [0023](0023-best-effort-key-wiping.md) | Best-effort key wiping | accepted | 1 |
+| [0023](0023-best-effort-key-wiping.md) | Best-effort key wiping | accepted | 2 |
 | [0024](0024-typed-failures-and-named-invariants.md) | Typed failures and named invariants | accepted | 1 |

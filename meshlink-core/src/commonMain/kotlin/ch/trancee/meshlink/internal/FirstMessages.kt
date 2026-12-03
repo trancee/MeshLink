@@ -108,9 +108,13 @@ public class FirstMessages(
         val opened = (owned.container as? Container.IkInitiator)?.let { one.read(it) }
         return opened?.let { message ->
             val content = (MessageContent.decode(message.plaintext, Placement.MESSAGE_FIRST) as? Decoded.Valid)?.value
-            content?.takeIf { derivations.bound(owned, it, nowSeconds) }?.let {
-                delivery(message, it, keys.certificate.refresh(current, nowSeconds))
-            }
+            val delivery =
+                content?.takeIf { derivations.bound(owned, it, nowSeconds) }?.let {
+                    delivery(message, it, keys.certificate.refresh(current, nowSeconds))
+                }
+            // An answered handshake has split already; destroying it again is harmless.
+            message.handshake.destroy()
+            delivery
         }
     }
 
@@ -131,7 +135,8 @@ public class FirstMessages(
         val seed = crypto.randomBytes(SEED)
         val extensions = listOf(Tlv(SENDER_CERTIFICATE, keys.certificate.encode()), Tlv(CONVERSATION_SEED, seed))
         val plaintext = readPlaintext(messageId, expiry, messageIds, extensions, secured = true)
-        val (message, _) = one.write(responder, plaintext) ?: return null
+        val (message, replay) = one.write(responder, plaintext) ?: return null
+        replay.destroy()
         val secret = tags.conversationSecret(seed, keys.nodeId, derivations.nodeId(responder.ed25519Key))
         return ReadDraft(
             messageId,
@@ -157,6 +162,7 @@ public class FirstMessages(
         val owned = frame?.takeIf { owns(it.header.destinationTag, nowSeconds) } ?: return null
         val opened = (owned.container as? Container.IkInitiator)?.let { one.read(it) }
         return opened?.let { message ->
+            message.handshake.destroy()
             val content = (ReceiptContent.decode(message.plaintext, Placement.READ_FIRST) as? Decoded.Valid)?.value
             content?.let { read ->
                 sender(message, read.extensions.associateBy { it.type })?.let { sender ->
@@ -245,22 +251,24 @@ internal class MessageOne(
     private val prologue = Derivations.e2ePrologue(PROTOCOL_VERSION, profile)
 
     /**
-     * Message 1 to the holder of [responder] carrying [plaintext], and a replay that gives the
-     * initiator's state after it afresh; `null` if [responder]'s keys can't be sealed to.
+     * Message 1 to the holder of [responder] carrying [plaintext], and the [MessageOneReplay] that owns
+     * its ephemeral keys; `null` if [responder]'s keys can't be sealed to, with nothing left to wipe.
      */
     fun write(
         responder: IdentityCertificate,
         plaintext: ByteArray,
-    ): Pair<ByteArray, () -> NoiseHandshake>? {
+    ): Pair<ByteArray, MessageOneReplay>? {
         // Fixed ephemeral keys, so the opening can replay message 1 for each message 2 it tries.
-        val kem = crypto.mlKem768KeyPair().takeIf { pattern == NoisePattern.IK_HFS }
+        val kem = if (pattern == NoisePattern.IK_HFS) crypto.mlKem768KeyPair() else null
         val ephemeral = crypto.x25519KeyPair()
         val noiseKeys =
             NoiseKeys(keys.static, ephemeral = ephemeral, kemKeyPair = kem, remoteStatic = responder.x25519Key)
+        val secrets = listOfNotNull(ephemeral.secretKey, kem?.secretKey)
         val start = { NoiseHandshake(crypto, pattern, NoiseRole.INITIATOR, prologue, noiseKeys) }
-        val sealed = seal(responder, plaintext) ?: return null
-        val message = (start().writeMessage(sealed) as? NoiseResult.Ok)?.value
-        return message?.let { it to { start().also { replay -> replay.writeMessage(sealed) } } }
+        val replay = seal(responder, plaintext)?.let { sealed -> MessageOneReplay(sealed, secrets, start) }
+        val written = replay?.let { owner -> owner.probe()?.let { it to owner } }
+        if (written == null) secrets.forEach { it.fill(0) }
+        return written
     }
 
     /** Message 1 [message] to this node, opened; `null` if it doesn't read or its HPKE seal doesn't open. */
@@ -268,7 +276,9 @@ internal class MessageOne(
         val handshake = NoiseHandshake(crypto, pattern, NoiseRole.RESPONDER, prologue, NoiseKeys(keys.static))
         val read = handshake.readMessage(message.noiseMessage) as? NoiseResult.Ok ?: return null
         val remoteStatic = handshake.remoteStaticKey
-        return open(remoteStatic, read.value)?.let { Opened(handshake, remoteStatic, it) }
+        val plaintext = open(remoteStatic, read.value)
+        if (plaintext == null) handshake.destroy()
+        return plaintext?.let { Opened(handshake, remoteStatic, it) }
     }
 
     /** The certificate encoded in [bytes] if it is valid and binds [remoteStatic]. */
@@ -314,6 +324,35 @@ internal class MessageOne(
 
     private companion object {
         const val PROTOCOL_VERSION = 1
+    }
+}
+
+/**
+ * The initiator's side of one message 1 (spec "Adopting"): [handshake] replays message 1, carrying
+ * [payload], with its fixed ephemeral keys afresh, so each message 2 an [Opening] tries starts from
+ * the same state. It owns those keys' [secrets] and zeroes them when destroyed (ADR 0023).
+ */
+internal class MessageOneReplay(
+    private val payload: ByteArray,
+    private val secrets: List<ByteArray>,
+    private val start: () -> NoiseHandshake,
+) {
+    /** Message 1, written by a probe handshake that is destroyed after; `null` if it can't be written. */
+    fun probe(): ByteArray? {
+        val probe = start()
+        val written = probe.writeMessage(payload)
+        probe.destroy()
+        return when (written) {
+            is NoiseResult.Ok -> written.value
+            is NoiseResult.Failed -> null
+        }
+    }
+
+    /** A fresh initiator handshake that wrote message 1 again, waiting for message 2. */
+    fun handshake(): NoiseHandshake = start().also { it.writeMessage(payload) }
+
+    fun destroy() {
+        secrets.forEach { it.fill(0) }
     }
 }
 

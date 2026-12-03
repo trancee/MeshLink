@@ -19,7 +19,8 @@ public class Derivations(
 
     /**
      * `KDF(ikm, salt, purpose, context, L)`: HKDF-SHA-256 with `info = DS(purpose) ‖ context`; an
-     * empty [salt] means 32 zero bytes.
+     * empty [salt] means 32 zero bytes. The extract output is zeroed (ADR 0023); [ikm], [salt] and the
+     * output stay the caller's.
      */
     public fun kdf(
         ikm: ByteArray,
@@ -27,7 +28,12 @@ public class Derivations(
         domain: Domain,
         context: ByteArray = ByteArray(0),
         length: Int = HASH_LENGTH,
-    ): ByteArray = crypto.hkdfSha256Expand(crypto.hkdfSha256Extract(salt, ikm), domain.encoded + context, length)
+    ): ByteArray {
+        val pseudorandomKey = crypto.hkdfSha256Extract(salt, ikm)
+        val output = crypto.hkdfSha256Expand(pseudorandomKey, domain.encoded + context, length)
+        pseudorandomKey.fill(0)
+        return output
+    }
 
     /** A gated mesh's tag key: `KDF(mesh_key, MeshIdDigest, "mesh-tag-key", "", 32)` (D-05). */
     public fun meshTagKey(

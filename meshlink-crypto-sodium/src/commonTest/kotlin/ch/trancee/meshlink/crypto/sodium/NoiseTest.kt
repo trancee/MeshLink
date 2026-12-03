@@ -563,66 +563,6 @@ private class CountingKem(
     ): ByteArray = crypto.mlKem768Decapsulate(secretKey, ciphertext).also { decapsulations++ }
 }
 
-/**
- * [crypto] keeping every secret it hands to a handshake: DH and KEM shared secrets, HKDF outputs, the
- * rekey output and the key pairs it draws, whose owners must zero them.
- */
-private class SecretRecorder(
-    private val crypto: CryptoProvider,
-) : CryptoProvider by crypto {
-    val secrets = mutableListOf<ByteArray>()
-
-    // The key arrays each AEAD seal was given.
-    val keys = mutableListOf<ByteArray>()
-
-    private fun kept(secret: ByteArray): ByteArray = secret.also { secrets += it }
-
-    override fun x25519KeyPair(): KeyPair = crypto.x25519KeyPair().also { kept(it.secretKey) }
-
-    override fun mlKem768KeyPair(): KeyPair = crypto.mlKem768KeyPair().also { kept(it.secretKey) }
-
-    override fun x25519(
-        secretKey: ByteArray,
-        publicKey: ByteArray,
-    ): CryptoResult<ByteArray> = crypto.x25519(secretKey, publicKey).also { if (it is CryptoResult.Ok) kept(it.value) }
-
-    override fun mlKem768Encapsulate(publicKey: ByteArray): CryptoResult<KemEncapsulation> =
-        crypto.mlKem768Encapsulate(publicKey).also { if (it is CryptoResult.Ok) kept(it.value.sharedSecret) }
-
-    override fun mlKem768Decapsulate(
-        secretKey: ByteArray,
-        ciphertext: ByteArray,
-    ): ByteArray = kept(crypto.mlKem768Decapsulate(secretKey, ciphertext))
-
-    override fun hkdfSha256Extract(
-        salt: ByteArray,
-        ikm: ByteArray,
-    ): ByteArray = kept(crypto.hkdfSha256Extract(kept(salt), ikm))
-
-    override fun hkdfSha256Expand(
-        prk: ByteArray,
-        info: ByteArray,
-        length: Int,
-    ): ByteArray = kept(crypto.hkdfSha256Expand(prk, info, length))
-
-    // Rekey() encrypts 32 zero bytes with empty associated data; nothing else in Noise does.
-    override fun chaCha20Poly1305Seal(
-        key: ByteArray,
-        nonce: ByteArray,
-        plaintext: ByteArray,
-        associatedData: ByteArray,
-    ): ByteArray {
-        keys += key
-        val sealed = crypto.chaCha20Poly1305Seal(key, nonce, plaintext, associatedData)
-        val rekey = associatedData.isEmpty() && plaintext.size == REKEY_INPUT && plaintext.all { it == 0.toByte() }
-        return if (rekey) kept(sealed) else sealed
-    }
-
-    private companion object {
-        const val REKEY_INPUT = 32
-    }
-}
-
 private fun <T> NoiseResult<T>.ok(): T = assertIs<NoiseResult.Ok<T>>(this).value
 
 private fun NoiseResult<*>.assertFailed(failure: NoiseFailure) {

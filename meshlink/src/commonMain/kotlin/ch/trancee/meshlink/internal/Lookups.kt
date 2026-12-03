@@ -160,9 +160,12 @@ internal class Lookups(
         lanes.peers.forEach { lanes.put(it, Parcel(header.messageId, relayed = false, { bytes }) {}) }
     }
 
+    // Ends [target]'s lookup; its request keys are zeroed (ADR 0023).
     private fun forget(target: NodeId) {
         outstanding -= target
-        attempts.values.removeAll { it.target == target }
+        val ended = attempts.filterValues { it.target == target }
+        ended.values.forEach { it.key.secretKey.fill(0) }
+        attempts.keys.removeAll(ended.keys)
     }
 }
 
@@ -260,15 +263,16 @@ internal class LookupAnswers(
     }
 
     // A reply sealing [certificate] to the request, to its salt from a random source, on the asking link;
-    // none for a low-order request key.
+    // none for a low-order request key. Its ephemeral key is zeroed once sealed (ADR 0023).
     private fun reply(
         peer: NodeId,
         request: LookupRequest,
         certificate: IdentityCertificate,
     ) {
         val key = crypto.x25519KeyPair()
-        val sealed =
-            seal.seal(key, request.ephemeralKey, request.salt, request.lookupTag, certificate.encode()) ?: return
+        val sealed = seal.seal(key, request.ephemeralKey, request.salt, request.lookupTag, certificate.encode())
+        key.secretKey.fill(0)
+        if (sealed == null) return
         val expiry = (clock.nowSeconds() + RouteDiscovery.LIFETIME_MIN_SECONDS).toUInt()
         val messageId = crypto.randomBytes(MESSAGE_ID)
         val header = UnicastHeader(Router.HOP_LIMIT_MAX, messageId, expiry, request.salt, crypto.randomBytes(SALT))

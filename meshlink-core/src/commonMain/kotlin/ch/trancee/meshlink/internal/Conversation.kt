@@ -10,18 +10,19 @@ public sealed interface Sealer {
  * A first message's open handshake (spec "Sessions", "Adopting"): [replay] gives the initiator's `IK`
  * or `IKhfs` state after message 1 of [messageId] afresh, so a message 2 that fails leaves it for the
  * real one; and the conversation [secret] between this node, which sent [local] in message 1, and
- * [responderNodeId]. It adopts one message 2.
+ * [responderNodeId]. It adopts one message 2, after which, or once [destroy]ed, its ephemeral keys are
+ * zeroed (ADR 0023). The [secret] stays: open conversations keep deriving reply-to tags from it.
  */
 public class Opening internal constructor(
     private val crypto: CryptoProvider,
-    private val replay: () -> NoiseHandshake,
+    private val replay: MessageOneReplay,
     internal val secret: ByteArray,
     private val local: IdentityCertificate,
     private val responderNodeId: ByteArray,
     private val messageId: ByteArray,
 ) : Sealer {
     private val tags = EndToEndTags(Derivations(crypto))
-    private var adopted = false
+    private var ended = false
 
     override fun source(epoch: UInt): ByteArray = tags.conversationTag(secret, RESPONDER_TO_INITIATOR, epoch)
 
@@ -41,8 +42,8 @@ public class Opening internal constructor(
         val tombstone = frame?.let { it.tombstones.singleOrNull() }
         val mine = tombstone != null && tombstone.messageId.contentEquals(messageId)
         val read =
-            container?.takeIf { mine && !adopted }?.let { ik ->
-                val handshake = replay()
+            container?.takeIf { mine && !ended }?.let { ik ->
+                val handshake = replay.handshake()
                 val plaintext = (handshake.readMessage(ik.noiseMessage) as? NoiseResult.Ok)?.value
                 val content = plaintext?.let { receiptChecked(frame, it, nowSeconds) }
                 if (content == null) handshake.destroy()
@@ -50,10 +51,16 @@ public class Opening internal constructor(
             }
         val (handshake, content) = read ?: return null
         val session = handshake.session().expect("a read IK answer completes the handshake")
-        adopted = true
+        destroy()
         return Conversation(crypto, session, secret, local, responderNodeId, initiator = true).also {
             it.refreshed = senderCertificate(content)
         }
+    }
+
+    /** Zeroes the ephemeral keys; no message 2 is adopted after. */
+    public fun destroy() {
+        ended = true
+        replay.destroy()
     }
 }
 

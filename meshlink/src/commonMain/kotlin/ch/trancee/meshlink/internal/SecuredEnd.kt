@@ -156,7 +156,10 @@ internal class SecuredEnd(
         return conversation != null
     }
 
-    /** This node's first messages that wait for their answers, one per destination. */
+    /**
+     * This node's first messages that wait for their answers, one per destination. A first message's
+     * opening is wiped once its message is done or the run ends (ADR 0023).
+     */
     private inner class Firsts {
         private val outstanding = mutableMapOf<NodeId, Pair<Outbox.Entry, Draft>>()
 
@@ -169,7 +172,9 @@ internal class SecuredEnd(
         fun draft(entry: Outbox.Entry): Draft? {
             val codec = keys.current() ?: return null
             val certificate = lookups.certificate(entry.to)
-            outstanding.values.removeAll { it.first.done }
+            val finished = outstanding.filterValues { (waiting, _) -> waiting.done }
+            finished.values.forEach { (_, draft) -> draft.opening().destroy() }
+            outstanding.keys.removeAll(finished.keys)
             if (certificate == null) lookups.find(entry.to, entry.deadlineMillis)
             val free = certificate?.takeIf { entry.to !in outstanding }
             val draft =
@@ -196,6 +201,12 @@ internal class SecuredEnd(
             lookups.refreshed(peer, conversation.refreshed)
             receipts.arrived(peer, listOf(waiting.second.messageId))
             hooks.opened(peer)
+        }
+
+        /** Wipes and forgets every outstanding first message, at the end of a run. */
+        fun clear() {
+            outstanding.values.forEach { (_, draft) -> draft.opening().destroy() }
+            outstanding.clear()
         }
 
         private fun DeliveryReceipt.acknowledges(draft: Draft): Boolean {
@@ -363,6 +374,13 @@ internal class SecuredEnd(
         fun clear() {
             opened.clear()
         }
+    }
+
+    /** Ends the run: wipes every outstanding first message, forgets every opened message and wipes every session. */
+    fun end() {
+        firsts.clear()
+        acknowledger.clear()
+        sessions.clear()
     }
 
     private companion object {
