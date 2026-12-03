@@ -1,6 +1,6 @@
 # 0024: Typed failures and named invariants
 
-Status: accepted (2026-12-04; code quality review, ticket 106 "Sealed results and frames: no default branches, no unchecked casts"). Version: 1.
+Status: accepted (2026-12-03; code quality review, ticket 106 "Sealed results and frames: no default branches, no unchecked casts"). Version: 1.
 
 ## Context
 
@@ -48,7 +48,7 @@ Status: accepted (2026-12-04; code quality review, ticket 106 "Sealed results an
 
 ## Alternatives
 
-- **Keep every failure typed, including the ones that can't happen.** Rejected (owner, 2026-12-04, option B): the dead branches either fail T3 or need test-only hooks that force a Noise step to fail.
+- **Keep every failure typed, including the ones that can't happen.** Rejected (owner, 2026-12-03, option B): the dead branches either fail T3 or need test-only hooks that force a Noise step to fail.
 - **Exclude invariant branches from coverage.** Rejected (option C): Kover has no annotation that excludes a single branch, and an exclusion list is a second thing to keep in sync. It would also hide a real failure that someone wrongly called impossible.
 - **`!!` / `error()` inline without a helper.** Rejected: each call site adds its own untested branch for the elvis or the cast. A single tested helper keeps the branch count at zero for its callers and keeps the messages uniform.
 

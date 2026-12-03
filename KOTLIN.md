@@ -22,7 +22,7 @@ Select latest stable supported by complete Kotlin/Gradle/AGP/JDK/platform tuple;
 
 ## Code rules
 
-Sources: quality review tickets 104–107 (2026-12-04); Constitution Q13–Q15, S12.
+Sources: quality review tickets 104–107 (2026-12-03); Constitution Q13–Q15, S12.
 
 - Failures ([ADR 0024](docs/adr/0024-typed-failures-and-named-invariants.md)): failure a peer/radio/clock/race can cause => typed outcome + test reaching it. Failure valid inputs rule out => `NoiseResult.expect("<invariant>")`, `Draft.sealedBy()`, `Draft.opening()`; reason stated at call site. Unsure => typed. X `as <SealedSubtype>`, X `!!` for a result.
 - Sealed `when`: list every variant; X `else`/`-> {}` over a sealed type. Partial consumer => sealed sub-interface (`RadioEvent.Failure`, `RadioEvent.LinkEvent`, `LinkFrame.Plumtree`). Unknown wire kind => `IllegalArgumentException`, X default.
