@@ -58,19 +58,31 @@ internal class DiagnosticsHub(
             }
         }
 
-    /** Emits [event] at once, or counts it as a repeat within its code and reference's window. */
+    /**
+     * Emits [event] at once, or counts it as a repeat within its code and reference's window. While
+     * [WINDOWS] windows are open, an event that would open another is emitted at once, uncoalesced.
+     */
     fun report(event: DiagnosticEvent) {
         mutableCounts.update { it + (event.code to (it[event.code] ?: 0L) + 1) }
         if (event.severity == DiagnosticEvent.Severity.Debug && !debug) return
         val key = event.code to event.reference
-        var opened = false
+        var window = Window.Repeated
         windows.update { open ->
             val repeats = open[key]
-            opened = repeats == null
-            open + (key to if (repeats == null) Repeats(0, event) else Repeats(repeats.count + 1, event))
+            window =
+                when {
+                    repeats != null -> Window.Repeated
+                    open.size < WINDOWS -> Window.Opened
+                    else -> Window.Full
+                }
+            when {
+                repeats != null -> open + (key to Repeats(repeats.count + 1, event))
+                window == Window.Opened -> open + (key to Repeats(0, event))
+                else -> open
+            }
         }
-        if (opened) {
-            deliver(event)
+        if (window != Window.Repeated) deliver(event)
+        if (window == Window.Opened) {
             scope.launch {
                 delay(WINDOW_MS)
                 flush(key)
@@ -130,7 +142,7 @@ internal class DiagnosticsHub(
     private fun flush(key: Any) {
         val repeats = windows.getAndUpdate { it - key }.getValue(key)
         if (repeats.count > 0) {
-            repeats.latest.count = repeats.count
+            repeats.latest.coalesced = repeats.count
             deliver(repeats.latest)
         }
     }
@@ -163,6 +175,8 @@ internal class DiagnosticsHub(
         val atMillis: Long,
     )
 
+    private enum class Window { Repeated, Opened, Full }
+
     private class Repeats(
         val count: Int,
         val latest: DiagnosticEvent,
@@ -177,6 +191,7 @@ internal class DiagnosticsHub(
     private companion object {
         const val WINDOW_MS = 10_000L
         const val BUFFER = 256
+        const val WINDOWS = 256
         const val HISTORY = 500
         const val PEER_KEY_BYTES = 32
         const val PEER_HASH_BYTES = 16
