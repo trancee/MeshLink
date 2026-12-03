@@ -1,6 +1,6 @@
 # 0009: BLE bearers, PHY policy and link rules
 
-Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 10 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes).
+Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 11 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules).
 
 ## Context
 
@@ -167,3 +167,12 @@ Measured, medians unless noted:
 2026-11-25, central-only nodes (0.1.0 backlog ticket "Run phones that can't advertise MESH as central-only nodes"):
 
 - **Support tiers (decision 9):** Android 8.0 and 8.1 (API 26–27) run as central-only nodes: they scan and connect as central and never advertise, because the platform truncates the advertised MESH UUID (ADR 0010 amendments of 2026-11-15 and 2026-11-25). They report `Running(setOf(CentralOnly(LegacyUuidBug)))` (ADR 0007 amendment of 2026-11-25). Android 9 advertises and stays allowed but not fully supported.
+
+2026-12-03, platform adapter rules (codebase audit tickets 92–96; Constitution 5.1.0 C12, Q13–Q15):
+
+- **Requests and answers (Q13):** an adapter completes a pending platform request only with the callback for that operation and that owner: device for a central, central for the GATT server. A late answer to a cancelled request, an unsolicited `onMtuChanged` (Android 14 negotiates the MTU itself) and `onNotificationSent` for another central are ignored. Pending state is cleared in `finally`, so cancellation can't leave the queue waiting (ticket 92).
+- **Every request is answered (C12):** a GATT server answers or refuses every read, write and descriptor request the platform delivers, and a CCCD disable ends the link as `didUnsubscribeFrom` does on iOS (ticket 93). A request left unanswered stalls the central until the ATT timeout.
+- **Blocking I/O (Q14):** every blocking socket call, write included, runs in `blocking {}`, so cancelling the caller closes the channel and aborts the call (ticket 94).
+- **Throwing platform calls (C12):** a platform call that throws, checked in AOSP or Apple source and not assumed, fails as `RadioFailure.RADIO_ERROR` instead of throwing. `startScan`, `stopScan` and `startAdvertisingSet` throw once Bluetooth is off; `stopAdvertisingSet` and `openGattServer` don't, and stay unguarded (ticket 95).
+- **Platform values (C12):** values the platform returns are validated before use. An ATT MTU of 3 or less fails the write as a closed link instead of throwing (ticket 96).
+- **Queues (Q15):** the radio and stream channels still use `Channel.UNLIMITED`; ticket 100 bounds them, and ticket 99 bounds the diagnostics history. The iOS CoC streams stay on the main run loop until ticket 97's device runs.

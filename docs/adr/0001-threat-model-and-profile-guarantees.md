@@ -1,6 +1,6 @@
 # 0001: Threat model and security-profile guarantees
 
-Status: accepted (2026-10-31; ticket "What is the threat model, and what does each security profile guarantee?"). Version: 5 (amended 2026-11-02, ADRs 0010 and 0012; 2026-11-03, ADR 0014; 2026-11-08, ADR 0016).
+Status: accepted (2026-10-31; ticket "What is the threat model, and what does each security profile guarantee?"). Version: 6 (amended 2026-11-02, ADRs 0010 and 0012; 2026-11-03, ADR 0014; 2026-11-08, ADR 0016; 2026-12-03, audit lessons).
 
 Terminology note (2026-11-01, ADR 0007): the profile written `none` here is named `unsecured` everywhere else, because Swift's `.none` collides with `Optional.none`. Meaning unchanged.
 
@@ -76,3 +76,9 @@ None: greenfield, nothing released. Any change to a guarantee in the reference t
 
 - **Routing tags:** public tags derive from the certified static key, not the identity key, so a holder of a node's certificate recognizes its public tags for at most about 25 h. After the first message of a session, both directions use conversation tags only the two ends can compute; relays see only that the destination was contacted. `unsecured` keeps NodeId-based tags.
 - **Neighbor lists** carry on-air advertisement identifiers and go only to direct neighbors.
+
+2026-12-03, audit lessons (spec audit tickets 85 and 88, codebase audit ticket 98; Constitution 5.1.0 S10–S12):
+
+- **Disclosure order (S10):** a node sends its certificate, and in a gated mesh its resolving key, only to a peer whose certificate and static key it has checked. In `XX` the initiator checks the responder after message 2 and before message 3 ([D-68](../spec/decisions.md#d-68-initiator-checks-the-responder-before-message-3)); a responder it would reject learns nothing about it (A2, A5).
+- **Peer-chosen lifetimes (S11):** every lifetime, count or size a peer sends has a local upper bound before MeshLink stores or uses it. A received resolving key whose `not_after` lies beyond two `resolving-key-lifetime` plus 30 s is dropped ([D-70](../spec/decisions.md#d-70-a-resolving-key-expires-at-most-two-lifetimes-from-now)), so a peer can't make another node keep its key for good (A4, A5).
+- **Secret lifetime (S12):** secrets are wiped when their owner ends, best effort on managed runtimes ([ADR 0023](0023-best-effort-key-wiping.md)). The A7 guarantees are unchanged: wiping narrows the window, it doesn't add forward secrecy.

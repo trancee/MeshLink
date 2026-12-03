@@ -1,6 +1,6 @@
 # 0006: Documentation architecture for humans and agents
 
-Status: accepted (2026-11-01; ticket "What documentation architecture serves humans and AI agents?"). Version: 4 (amended 2026-11-09, ADR headers and pre-push privacy gate; 2026-11-13, docs site for 0.1.0; 2026-11-28, region markers).
+Status: accepted (2026-11-01; ticket "What documentation architecture serves humans and AI agents?"). Version: 5 (amended 2026-11-09, ADR headers and pre-push privacy gate; 2026-11-13, docs site for 0.1.0; 2026-11-28, region markers; 2026-12-03, audit lessons).
 
 ## Context
 
@@ -121,3 +121,10 @@ Facts verified 2026-11-01 from primary sources (release pages, project docs):
 - **Marker syntax (decision 5):** a Markdown line `<!-- region: <path>#<name> -->` directly before a fenced block ties the block to a region of a test source. `<path>` is relative to the repository root and must be a Kotlin file under a `src/<set>Test/` directory or a Swift file under a `Tests/` directory. The region lies between the lines `// region <name>` and `// endregion`, and the check compares it with its common indentation removed. Each step shows the Kotlin block first, then the Swift block.
 - **Platform-only code (decision 5):** a Kotlin region comes from `commonTest` unless its code exists on one platform only. Then it comes from that platform's test source set, such as the Robolectric tests in `androidHostTest` for `MeshPlatform.android(context)`.
 - **The check (Risks):** `./gradlew checkDocumentationRegions`, part of `check`, fails on a changed block, an orphan marker, an unclosed fence, a missing file or region, and a path outside the test sources; `build-logic`'s `DocumentationRegionsTest` covers each case. `./gradlew updateDocumentationRegions` rewrites the blocks from their regions. Dependency snippets (Gradle, SwiftPM) can't come from tests and stay unmarked.
+
+2026-12-03, audit lessons (spec audit tickets 87, 89, 90 and 91; Constitution 5.1.0 O9):
+
+- **One definition per rule (decision 3):** "one source per fact" covers normative rules, not only values. A rule such as when a timer starts or when a certificate lapses is stated in one spec section; every other section names the rule and links it. The audit found `not_after` against `not_after + 30 s` (D-46, ticket 87) and "first message" against "bearer open" for `handshake-timeout` (D-20, ticket 89) in two sections each.
+- **Decisions are implemented or ticketed (decision 2):** a spec or ADR decision lands with its implementation, or with a ticket that names it. ADR 0002 sized the session cache per preset while no preset set one, and `Sessions.CAPACITY` said "until ticket 53" after ticket 53 was done (ticket 91). Code and docs refer to tickets as provenance, never as a promise ("until ticket N").
+- **Ambiguity is a defect (decision 2):** a rule that leaves an outcome open, such as whether an invalid first lookup reply ends the wait (ticket 90), is fixed like a conflict.
+- **Gates:** tickets 102 (restated rules and values in the spec) and 103 (forward ticket references) automate these checks; until they land, the PR template's Constitution Check lists O9.

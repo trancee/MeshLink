@@ -1,6 +1,6 @@
 # 0012: Wire format principles and codec
 
-Status: accepted (2026-11-02; ticket "What is the wire format, and which codec implements it?"). Version: 7 (amended 2026-11-03, ADRs 0014 and 0015; 2026-11-08, ADRs 0016, 0018 and 0019; 2026-11-08, protocol spec).
+Status: accepted (2026-11-02; ticket "What is the wire format, and which codec implements it?"). Version: 8 (amended 2026-11-03, ADRs 0014 and 0015; 2026-11-08, ADRs 0016, 0018 and 0019; 2026-11-08, protocol spec; 2026-12-03, TLV placements).
 
 ## Context
 
@@ -111,3 +111,7 @@ None: greenfield. The amendments to ADRs 0003 and 0010, the threat model and the
 - **Fragments (decision 4, [C-01](../spec/decisions.md#c-01)):** a fragment costs 4 B: the 1 B frame type plus the 1 B stream ID and the 2 B index.
 - **Versioning (decision 6, [C-08](../spec/decisions.md#c-08)):** the version byte has no major and minor parts. Each value is a separate version; peers select the highest value both list. Compatible additions use new frame types or non-critical TLVs and keep the byte (ADR 0019 decision 3).
 - **Frame type ranges (decision 7):** `0x00` reserved; `0x01`–`0x3F` link-local; `0x40`–`0x7F` routed unicast; `0x80`–`0xBF` routed flood or broadcast; `0xC0`–`0xFE` reserved for future versions; `0xFF` reserved. The top bit of a TLV type marks it critical.
+
+2026-12-03, TLV placements (spec audit ticket 86; Constitution 5.1.0 C11):
+
+- **Placements:** every TLV type belongs to one context (capability record, handshake payload or end-to-end plaintext), and every end-to-end TLV also lists the messages it may appear in. Outside them it counts as unknown: critical means `unknown-critical-tlv`, non-critical means ignored ([D-69](../spec/decisions.md#d-69-end-to-end-tlvs-are-known-only-in-their-placements)). One registry for every end-to-end plaintext had let a message carry `MESSAGE_IDS` and a session message a `CONVERSATION_SEED`. A new TLV type declares its context, and its placements if it is end-to-end, in `docs/spec/data/tlv-types.json` when it is added.
