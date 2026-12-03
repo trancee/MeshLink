@@ -9,7 +9,9 @@ package ch.trancee.meshlink
  * with [DiagnosticsBuilder.debug] on.
  *
  * Repeats of one code and reference within 10 s are coalesced: the first is emitted at once, and
- * the window's repeats, if any, as one event with the latest fields and their [count]. The diagnostic
+ * the window's repeats, if any, as one event with the latest fields and their [count]. At most 256
+ * windows are open at once; an event for a new code and reference beyond them is emitted at once and
+ * not coalesced. An emitted event never changes afterwards. The diagnostic
  * reference (`docs/reference/diagnostics.md`) lists every code with its likely cause and fix.
  */
 public sealed class DiagnosticEvent(
@@ -22,8 +24,10 @@ public sealed class DiagnosticEvent(
      * How many occurrences this event stands for: 1, or the number of repeats of its code and
      * reference coalesced in the 10 s after the previous event emitted for them.
      */
-    public var count: Int = 1
-        internal set
+    public val count: Int get() = coalesced
+
+    // Set once by the diagnostics hub, before the event is delivered.
+    internal var coalesced: Int = 1
 
     /** The peer or link that, with the code, makes a repeat; `null` for an event about neither. */
     internal open val reference: Any? get() = null

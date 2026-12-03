@@ -729,11 +729,10 @@ open class ch.trancee.meshlink/PresetSettings { // ch.trancee.meshlink/PresetSet
 sealed class ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/DiagnosticEvent|null[0]
     final val code // ch.trancee.meshlink/DiagnosticEvent.code|{}code[0]
         final fun <get-code>(): kotlin/String // ch.trancee.meshlink/DiagnosticEvent.code.<get-code>|<get-code>(){}[0]
+    final val count // ch.trancee.meshlink/DiagnosticEvent.count|{}count[0]
+        final fun <get-count>(): kotlin/Int // ch.trancee.meshlink/DiagnosticEvent.count.<get-count>|<get-count>(){}[0]
     final val severity // ch.trancee.meshlink/DiagnosticEvent.severity|{}severity[0]
         final fun <get-severity>(): ch.trancee.meshlink/DiagnosticEvent.Severity // ch.trancee.meshlink/DiagnosticEvent.severity.<get-severity>|<get-severity>(){}[0]
-
-    final var count // ch.trancee.meshlink/DiagnosticEvent.count|{}count[0]
-        final fun <get-count>(): kotlin/Int // ch.trancee.meshlink/DiagnosticEvent.count.<get-count>|<get-count>(){}[0]
 
     open fun toString(): kotlin/String // ch.trancee.meshlink/DiagnosticEvent.toString|toString(){}[0]
 

@@ -33,7 +33,7 @@ class DiagnosticsExportTest {
                 counters,
             )
         val closed = DiagnosticEvent.LinkClosed(peer, DiagnosticEvent.LinkClosed.Reason.ConnectionLost, false, 8)
-        closed.count = 2
+        closed.coalesced = 2
         val history =
             listOf(
                 DiagnosticsHub.Recorded(DiagnosticEvent.Started(SecurityProfile.Unsecured, Preset.OfflineChat), 1_000),
