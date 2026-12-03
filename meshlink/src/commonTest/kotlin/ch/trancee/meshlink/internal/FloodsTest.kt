@@ -501,6 +501,27 @@ class FloodsTest {
         }
 
     @Test
+    fun aHeldUnicastGoesOnceToAClaimingLinkNeverBackAndLeavesTheTreeAlone() =
+        runTest {
+            // Arrange: b's link is lazy; unicast 9 came from a.
+            val floods = floods(density = DensityClass.Medium)
+            floods.plumtree(b, LinkFrame.Prune, NOW * MILLIS_PER_SECOND)
+            val unicast = HeldFrame(a, messageId(9), tag(9), NOW + LIFETIME, ByteArray(10) { 9 })
+            floods.holding.hold(unicast, 5, wallMillis())
+            waiting()
+
+            // Act
+            listOf(a, b, b).forEach { floods.plumtree(it, LinkFrame.Graft(messageId(9)), wallMillis()) }
+            val answers = waiting()
+            floods.received(c, broadcast(id = 2), NOW)
+
+            // Assert
+            assertEquals(listOf(0, 1, 0), answers.values.map { it.size })
+            val ihave = LinkFrame.Ihave(listOf(messageId(2))).encode().size
+            assertEquals(ihave, waiting().getValue(b).single().size)
+        }
+
+    @Test
     fun withHoldingOffARelayStillFloodsABroadcastButHoldsNothing() =
         runTest {
             // Arrange

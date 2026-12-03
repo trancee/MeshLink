@@ -352,7 +352,6 @@ abstract class SecuredLinkTest(
                     "hello" to Pair({ listOf(record(LinkFrame.PlainHello(1, digest(MESH), FAKE_ID))) }, "Protocol"),
                     "unknown type" to Pair({ listOf(record(byteArrayOf(0x3F, 0x01))) }, "Protocol"),
                     "step 2 first" to Pair({ listOf(handshake(SECOND, GARBAGE)) }, "Protocol"),
-                    "unspoken version" to Pair({ listOf(handshake(1, GARBAGE, version = 2)) }, "Protocol"),
                     "zero ephemeral" to Pair({ listOf(handshake(1, ByteArray(message1Bytes))) }, "Decrypt"),
                     "repeated step 2" to Pair({ listOf(message1(it), handshake(SECOND, GARBAGE)) }, "Protocol"),
                     "changed version" to

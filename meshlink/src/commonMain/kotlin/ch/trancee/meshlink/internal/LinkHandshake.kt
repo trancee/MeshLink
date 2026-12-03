@@ -2,6 +2,7 @@ package ch.trancee.meshlink.internal
 
 import ch.trancee.meshlink.DiagnosticEvent.HandshakeFailed
 import ch.trancee.meshlink.DiagnosticEvent.HandshakeLimitDropped
+import ch.trancee.meshlink.DiagnosticEvent.ProtocolVersionRejected
 import ch.trancee.meshlink.NodeId
 
 /**
@@ -65,7 +66,8 @@ internal class LinkHandshake(
         val limit = if (spoken) handshakes.admit(handle) else null
         return when {
             !spoken -> {
-                fail(HandshakeFailed.Reason.Protocol)
+                handshakes.report(ProtocolVersionRejected(frame.version))
+                HandshakeStep.Unsupported
             }
 
             limit != null -> {
@@ -168,6 +170,9 @@ internal sealed interface HandshakeStep {
 
     /** Closes with `HANDSHAKE_FAILED` in clear. */
     data object Failed : HandshakeStep
+
+    /** Closes with `UNSUPPORTED_VERSION` in clear: the central chose a version this node doesn't speak. */
+    data object Unsupported : HandshakeStep
 
     /** Closes the bearer without a reply (D-20). */
     data object Dropped : HandshakeStep

@@ -37,6 +37,8 @@ internal val acceptanceSteps =
         certificateLookupSteps()
         securedMessagingSteps()
         securedLinkSteps()
+        securedCatchUpSteps()
+        versionSteps()
         referenceScenarioSteps()
     }
 

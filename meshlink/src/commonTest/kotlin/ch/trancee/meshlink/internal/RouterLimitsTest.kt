@@ -90,6 +90,22 @@ class RouterLimitsTest {
         }
 
     @Test
+    fun aFloodedUnicastOverBudgetIsStillRememberedSoALaterCopyIsSeen() =
+        runTest {
+            // Arrange
+            val router = router()
+            val frame = message(id = 1, destination = tag(7))
+            router.received(b, frame)
+
+            // Act
+            router.received(c, frame)
+
+            // Assert
+            assertEquals(listOf(b to Frame.Unicast), limits.asked)
+            assertEquals(listOf(0, 0, 0), waiting())
+        }
+
+    @Test
     fun theRouterAsksItsLimitsForBroadcastsAndLookupRequestsAndTellsThemOfAClosedLink() =
         runTest {
             // Arrange

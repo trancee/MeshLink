@@ -101,8 +101,9 @@ class RotationTest {
             // Assert
             val next = assertIs<LinkFrame.ResolvingKeyUpdate>(announced.single()).next
             assertEquals(current.notAfter + DAY_SECONDS, next.notAfter)
-            val lateFrames = Sealed(lateTransport, alice.radio.ends[lateEnd], clock).frames()
-            val sentLater = assertIs<LinkFrame.ResolvingKeyUpdate>(lateFrames.first())
+            // The first encrypted frame on a new link (spec "RESOLVING_KEY_UPDATE").
+            val lateFrames = Sealed(lateTransport, alice.radio.ends[lateEnd], clock).all()
+            val sentLater = assertIs<LinkFrame.ResolvingKeyUpdate>(lateFrames.first(), "$lateFrames")
             assertContentEquals(next.key, sentLater.next.key)
             assertContentEquals(current.key, decodePayload(late.received).resolvingKey?.key)
             val firstUse =

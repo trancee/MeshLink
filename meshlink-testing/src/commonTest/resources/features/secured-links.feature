@@ -25,3 +25,8 @@ Feature: Secured links
       | profile      |
       | classical    |
       | post-quantum |
+
+  Scenario: A node linking to a secured peer gets every broadcast that peer's long catch-up offers
+    Given Alice, linked to Carol in a classical mesh, sent 84 broadcasts while Bob was away
+    When Bob comes into range of Alice alone
+    Then Bob receives Alice's 84 broadcasts once each, and his link to Alice stays open
