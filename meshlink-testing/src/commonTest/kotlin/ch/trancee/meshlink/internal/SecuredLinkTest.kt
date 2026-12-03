@@ -265,7 +265,7 @@ abstract class SecuredLinkTest(
         }
 
     @Test
-    fun aCentralSendsMessageThreeThenClosesAResponderWithoutAValidCertificate() =
+    fun aCentralClosesAResponderWithoutAValidCertificateBeforeMessageThree() =
         runTest {
             // Arrange
             val air = air()
@@ -284,13 +284,10 @@ abstract class SecuredLinkTest(
             radio.ends.single().write(handshake(SECOND, ok(noise.writeMessage(EMPTY))))
             advanceTimeBy(SETTLE_MILLIS)
 
-            // Assert
-            val (frames, rest) = written(end, 2)
-            val (message3, close) = frames[1] to rest.single()
-            assertEquals(THIRD, handshakeIn(message3).step)
-            ok(noise.readMessage(handshakeIn(message3).noiseMessage))
-            val transport = ok(noise.split())
-            assertContentEquals(LinkFrame.Close(CloseReason.HANDSHAKE_FAILED).encode(), open(transport, close))
+            // Assert: the central's own certificate never leaves in a message 3 (spec "Handshake payload").
+            val steps = clearFrames(end).mapNotNull { ((LinkFrame.decode(it) as? Decoded.Valid)?.value as? LinkFrame.Handshake)?.step }
+            assertEquals(listOf(1), steps)
+            assertEquals(listOf(CloseReason.HANDSHAKE_FAILED), clearCloses(end))
             assertEquals(listOf("ML4001 Certificate"), diagnostics.map { it.label() })
             assertFalse(end.open)
             assertEquals(emptyList(), node.peers.value)

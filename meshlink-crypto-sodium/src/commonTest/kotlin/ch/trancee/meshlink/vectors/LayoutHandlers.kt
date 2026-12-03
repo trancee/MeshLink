@@ -17,6 +17,7 @@ import ch.trancee.meshlink.internal.LookupReply
 import ch.trancee.meshlink.internal.LookupRequest
 import ch.trancee.meshlink.internal.MessageContent
 import ch.trancee.meshlink.internal.MessageFrame
+import ch.trancee.meshlink.internal.Placement
 import ch.trancee.meshlink.internal.ReadReceipt
 import ch.trancee.meshlink.internal.ReceiptContent
 import ch.trancee.meshlink.internal.RecordReader
@@ -377,14 +378,29 @@ internal val unicastFrame: Handler =
         assertEquals(decoded["body"].string, frame.body.hex(), "body")
     }
 
-/** `inner-plaintext.json`: [message] for the `inner-message` groups, else receipts; `secured` per group. */
+/** The placement a vector group names, such as `MESSAGE 0x01`. */
+private fun placement(name: String): Placement =
+    when (name) {
+        "MESSAGE 0x01" -> Placement.MESSAGE_FIRST
+        "MESSAGE 0x03" -> Placement.MESSAGE_TRANSPORT
+        "MESSAGE 0x04" -> Placement.MESSAGE_UNSECURED
+        "DELIVERY_RECEIPT 0x02" -> Placement.DELIVERY_REPLY
+        "DELIVERY_RECEIPT 0x03" -> Placement.DELIVERY_TRANSPORT
+        "DELIVERY_RECEIPT 0x04" -> Placement.DELIVERY_UNSECURED
+        "READ_RECEIPT 0x01" -> Placement.READ_FIRST
+        "READ_RECEIPT 0x03" -> Placement.READ_TRANSPORT
+        "READ_RECEIPT 0x04" -> Placement.READ_UNSECURED
+        else -> fail("unknown placement $name")
+    }
+
+/** `inner-plaintext.json`: [message] for the `inner-message` groups, else receipts; `placement` per group. */
 internal fun innerContent(message: Boolean): Handler =
     layout<Content>(
         { case, bytes ->
-            val secured = case.group["secured"].bool
-            if (message) MessageContent.decode(bytes, secured) else ReceiptContent.decode(bytes, secured)
+            val placement = placement(case.group["placement"].string)
+            if (message) MessageContent.decode(bytes, placement) else ReceiptContent.decode(bytes, placement)
         },
-        { case, content -> content.encode(case.group["secured"].bool) },
+        { case, content -> content.encode(placement(case.group["placement"].string).secured) },
     ) { decoded, content ->
         assertEquals(decoded["message_id"].string, content.messageId.hex(), "message_id")
         assertEquals(decoded["expiry"].uInt, content.expiry, "expiry")

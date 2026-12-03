@@ -20,9 +20,9 @@ Tier 1 covers every byte layout (encode and decode) and every hash-only derivati
 | [handshake-payload.json](handshake-payload.json) | 8 | Link handshake payload TLVs |
 | [link-frames.json](link-frames.json) | 75 | Every link-local frame |
 | [routed-frames.json](routed-frames.json) | 59 | Every routed frame, containers, unknown routed types |
-| [inner-plaintext.json](inner-plaintext.json) | 19 | End-to-end plaintext, extensions and padding |
+| [inner-plaintext.json](inner-plaintext.json) | 32 | End-to-end plaintext, extensions, their placement and padding |
 
-Total: 265 tests.
+Total: 278 tests.
 
 Layouts that contain signatures, keys, Noise messages or ciphertexts use fixed placeholder bytes. Those tests carry the flag `Placeholder` and test only the framing.
 
@@ -38,7 +38,7 @@ The format follows Wycheproof. Each file has a JSON Schema next to it (`*.schema
 | `generatorVersion` | Version of the generator: `gen_vectors.py` for tier 1, `tools/reference` for tier 2 |
 | `numberOfTests` | Number of tests in the file |
 | `notes` | Meaning of each flag used |
-| `testGroups[]` | Groups. A layout group has `layout` (and `secured` for plaintexts); a derivation group has `derivation` and `domain`; a tier 2 group has `type` |
+| `testGroups[]` | Groups. A layout group has `layout` (and `placement` for plaintexts: frame and container kind, such as `MESSAGE 0x01`); a derivation group has `derivation` and `domain`; a tier 2 group has `type` |
 | `tests[].tcId` | Test number, unique in the file, from 1 |
 | `tests[].comment` | What the test shows |
 | `tests[].flags` | Flags, explained in `notes` |
@@ -68,7 +68,7 @@ The format follows Wycheproof. Each file has a JSON Schema next to it (`*.schema
 | `reserved-type` | Frame type `0x00` or `0xC0`–`0xFF` |
 | `version-order` | Capability version list not strictly descending |
 | `tlv-order` | TLV types not strictly ascending |
-| `unknown-critical-tlv` | Unknown TLV with bit 7 set |
+| `unknown-critical-tlv` | Unknown TLV with bit 7 set, or a known one outside its placement |
 | `tlv-length` | Known TLV with the wrong fixed length |
 | `bad-padding` | Secured plaintext padding not zero, too long or misaligned; or padding in `unsecured` |
 | `bad-signature` | Ed25519 signature does not verify under the certificate's key |

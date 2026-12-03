@@ -226,7 +226,8 @@ def _check_range(v, lo, hi):
         raise DecodeError("out-of-range")
 
 
-def decode_tlvs(r, context):
+def decode_tlvs(r, context, placement=None):
+    """Decodes TLVs of [context]; in [placement], a registered TLV not placed there counts as unknown."""
     out, last = [], -1
     while r.left():
         t = r.take(1)[0]
@@ -236,6 +237,8 @@ def decode_tlvs(r, context):
             raise DecodeError("tlv-order")
         last = t
         e = TLVS.get((context, t))
+        if e is not None and placement is not None and placement not in e["placements"]:
+            e = None
         if e is None:
             if t & 0x80:
                 raise DecodeError("unknown-critical-tlv")
@@ -279,7 +282,7 @@ def decode_fields(r, fields):
             out[name] = decode_tlvs(r, f[2])
         elif k == "tlvblock":
             n = struct.unpack(">H", r.take(2))[0]
-            out[name] = decode_tlvs(Reader(r.take(n)), f[2])
+            out[name] = decode_tlvs(Reader(r.take(n)), f[2], f[3] if len(f) > 3 else None)
         elif k == "union":
             kind = r.take(1)[0]
             if kind not in f[2]:
@@ -568,7 +571,14 @@ INNER = {
 }
 
 
-def decode_inner(data, content, secured):
+def placement_content(placement):
+    """The content ("message" or "receipt") and whether it is secured, of a placement like "MESSAGE 0x01"."""
+    frame, kind = placement.split()
+    return ("message" if frame == "MESSAGE" else "receipt"), kind != "0x04"
+
+
+def decode_inner(data, placement):
+    content, secured = placement_content(placement)
     r = Reader(data)
     n = struct.unpack(">I", r.take(4))[0]
     body = r.take(n)
@@ -580,13 +590,14 @@ def decode_inner(data, content, secured):
     elif pad:
         raise DecodeError("bad-padding")
     cr = Reader(body)
-    out = decode_fields(cr, INNER[content])
+    out = decode_fields(cr, [f + (placement,) if f[0] == "tlvblock" else f for f in INNER[content]])
     if cr.left():
         raise DecodeError("trailing-bytes")
     return out
 
 
-def encode_inner(f, content, secured):
+def encode_inner(f, placement):
+    content, secured = placement_content(placement)
     body = encode_fields(f, INNER[content])
     b = u32(len(body)) + body
     if secured:

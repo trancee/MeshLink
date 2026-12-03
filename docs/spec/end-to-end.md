@@ -116,16 +116,18 @@ Vectors: `inner-plaintext.json`.
 
 ### Plaintext extensions
 
-(ADR 0012 decision 7; ADR 0014 decision 10; ADR 0013 decision 3; ADR 0016 decision 2; [D-31], [D-60].)
+(ADR 0012 decision 7; ADR 0014 decision 10; ADR 0013 decision 3; ADR 0016 decision 2; [D-31], [D-60], [D-69].)
 
 <!-- data: tlv-types.json context=e2e -->
 
-| Code | Name | Critical | Length |
-|---|---|---|---|
-| 0x01 | SENDER_CERTIFICATE | no | variable |
-| 0x04 | READ_RECEIPT_REQUESTED | no | 0 |
-| 0x82 | CONVERSATION_SEED | yes | 32 |
-| 0x83 | MESSAGE_IDS | yes | variable |
+| Code | Name | Critical | Length | Placements |
+|---|---|---|---|---|
+| 0x01 | SENDER_CERTIFICATE | no | variable | `MESSAGE 0x01`, `DELIVERY_RECEIPT 0x02`, `DELIVERY_RECEIPT 0x03`, `READ_RECEIPT 0x01` |
+| 0x04 | READ_RECEIPT_REQUESTED | no | 0 | `MESSAGE 0x01`, `MESSAGE 0x03`, `MESSAGE 0x04` |
+| 0x82 | CONVERSATION_SEED | yes | 32 | `MESSAGE 0x01`, `READ_RECEIPT 0x01` |
+| 0x83 | MESSAGE_IDS | yes | variable | `DELIVERY_RECEIPT 0x02`, `DELIVERY_RECEIPT 0x03`, `DELIVERY_RECEIPT 0x04`, `READ_RECEIPT 0x01`, `READ_RECEIPT 0x03`, `READ_RECEIPT 0x04` |
+
+A placement is the frame and the container kind that carry the plaintext. A TLV is known only in its placements; anywhere else it counts as unknown ([README](README.md#tlvs), [D-69]). So a misplaced `CONVERSATION_SEED` or `MESSAGE_IDS` fails the plaintext (`unknown-critical-tlv`), and the receiver MUST drop the frame; a misplaced `SENDER_CERTIFICATE` or `READ_RECEIPT_REQUESTED` is ignored, whatever its length.
 
 - `SENDER_CERTIFICATE`: the sender's current certificate. REQUIRED in every `IK_INITIATOR` plaintext, because the responder may not know the sender; the receiver MUST validate it and check that its `x25519_key` equals the Noise remote static key. Otherwise it is a refresh (ADR 0014 decision 10, [D-60]): a node MUST attach it to every `IK` reply and delivery receipt it seals while the peer's copy of its certificate is past half its validity and the current one is newer, and never to read receipts. The receiver MUST validate a refresh for the NodeId of the session's peer; it does not check the key against the session, because a rotated certificate binds new static keys. A valid refresh replaces the cached certificate if its `not_after` is later.
 - `READ_RECEIPT_REQUESTED`: the sender asks for a read receipt (ADR 0013 decision 3). Messages only.

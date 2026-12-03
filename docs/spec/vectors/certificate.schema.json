@@ -44,8 +44,8 @@
           "layout": {
             "type": "string"
           },
-          "secured": {
-            "type": "boolean"
+          "placement": {
+            "type": "string"
           },
           "tests": {
             "type": "array",

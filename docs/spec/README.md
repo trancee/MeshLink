@@ -64,6 +64,7 @@ TLVs extend the capability record, the link handshake payload and the end-to-end
 - An unknown TLV with bit 7 clear MUST be ignored. An unknown TLV with bit 7 set MUST fail the enclosing structure (`unknown-critical-tlv`); in a handshake this fails the handshake.
 - A known TLV whose length differs from its registered fixed length is an error (`tlv-length`).
 - TLV types are scoped by context (capability, handshake, end-to-end). The registry is in [data/tlv-types.json](data/tlv-types.json).
+- An end-to-end TLV is also scoped by placement, the frame and container kind that carry it ([end-to-end.md](end-to-end.md#plaintext-extensions)). Outside its placements it is unknown, and the two rules above apply ([D-69]).
 
 ## Derivation rules
 

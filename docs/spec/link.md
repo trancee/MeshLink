@@ -131,7 +131,10 @@ Message 1 has an empty payload. Messages 2 and 3 each carry a TLV sequence, encr
 - `CERTIFICATE` (required): the sender's current certificate ([identity.md](identity.md#identity-certificate)).
 - `RESOLVING_KEY` (gated meshes only): the sender's current resolving key (32 B) followed by its `not_after` (`u32`). A node in an open mesh MUST NOT send it and MUST ignore it.
 
-After message 3, each side MUST check the peer's certificate ([identity.md](identity.md#validation)) and that the Noise remote static key equals the certificate's `x25519_key`. The peer is then known by the NodeId of the certificate's identity key. Failure closes the link with `HANDSHAKE_FAILED`.
+Each side MUST check the peer's certificate ([identity.md](identity.md#validation)) and that the Noise remote static key equals the certificate's `x25519_key`. The peer is then known by the NodeId of the certificate's identity key ([D-68]).
+
+- The initiator checks after reading message 2 and before writing message 3. On failure it MUST NOT send message 3: it closes the link with `HANDSHAKE_FAILED` in a cleartext record, so its own certificate never reaches a responder it rejected.
+- The responder checks after reading message 3. On failure it closes the link with `HANDSHAKE_FAILED` in an encrypted record.
 
 Vectors: `handshake-payload.json` (framing only; certificate bytes are placeholders). Handshake vectors are tier 2.
 

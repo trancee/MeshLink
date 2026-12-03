@@ -54,6 +54,24 @@
             ],
             "minimum": 0
           },
+          "placements": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "enum": [
+                "MESSAGE 0x01",
+                "MESSAGE 0x03",
+                "MESSAGE 0x04",
+                "DELIVERY_RECEIPT 0x02",
+                "DELIVERY_RECEIPT 0x03",
+                "DELIVERY_RECEIPT 0x04",
+                "READ_RECEIPT 0x01",
+                "READ_RECEIPT 0x03",
+                "READ_RECEIPT 0x04"
+              ]
+            }
+          },
           "decision": {
             "type": "string",
             "pattern": "^(-|D-[0-9]{2})$"
@@ -63,7 +81,30 @@
             "minLength": 1
           }
         },
-        "additionalProperties": false
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "context": {
+                  "const": "e2e"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "placements"
+              ]
+            },
+            "else": {
+              "not": {
+                "required": [
+                  "placements"
+                ]
+              }
+            }
+          }
+        ]
       }
     }
   },

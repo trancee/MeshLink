@@ -1,6 +1,6 @@
 # 0002: Noise suites and handshake patterns per security profile
 
-Status: accepted (2026-10-31; ticket "What handshake and crypto suite does each security profile use?"). Version: 5 (amended 2026-11-01, libp2p alignment; 2026-11-08, protocol spec; 2026-11-16, protocol names; 2026-11-25, large end-to-end messages).
+Status: accepted (2026-10-31; ticket "What handshake and crypto suite does each security profile use?"). Version: 6 (amended 2026-11-01, libp2p alignment; 2026-11-08, protocol spec; 2026-11-16, protocol names; 2026-11-25, large end-to-end messages; 2026-12-02, initiator certificate check).
 
 Terminology note (2026-11-01, ADR 0007): the profile written `none` here is named `unsecured` everywhere else, because Swift's `.none` collides with `Optional.none`. Meaning unchanged.
 
@@ -71,3 +71,9 @@ None: greenfield. A suite change is a new protocol version with new vectors (C6,
 - **Context:** Noise revision 34 §3 limits every Noise message to 65,535 B. A large message (ADR 0015 decision 1) carries up to 131,072 B of payload in one `IK`/`IKhfs` message 1 or one transport message.
 - **Decision:** end-to-end Noise messages may exceed 65,535 B, up to `frame-max` (139,264 B), as a documented deviation from Noise. The end-to-end containers carry `u32` lengths. Link handshake messages stay at most 4,096 B.
 - **Consequence:** a generic Noise library that enforces the limit cannot open a large message; MeshLink's own Noise implementation does not enforce it. ChaCha20-Poly1305 (RFC 8439) is safe far beyond this size. MeshLink has no third-party Noise peers.
+
+2026-12-02, initiator certificate check ([D-68](../spec/decisions.md#d-68-initiator-checks-the-responder-before-message-3), spec audit 1.2):
+
+- **Context:** the link spec had both sides check the peer's certificate after `XX` message 3. Message 3 carries the initiator's certificate and, in a gated mesh, its resolving key, so an initiator sent them to a responder it was about to reject.
+- **Decision:** the initiator checks the responder's certificate and static key after message 2. On failure it sends no message 3 and closes with `HANDSHAKE_FAILED` in clear. The responder checks after message 3, as before.
+- **Consequence:** no wire format change; an initiator's identity reaches only responders it accepts.

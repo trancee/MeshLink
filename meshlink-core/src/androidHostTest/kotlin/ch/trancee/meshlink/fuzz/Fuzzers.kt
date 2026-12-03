@@ -14,6 +14,7 @@ import ch.trancee.meshlink.internal.LookupReply
 import ch.trancee.meshlink.internal.LookupRequest
 import ch.trancee.meshlink.internal.MessageContent
 import ch.trancee.meshlink.internal.MessageFrame
+import ch.trancee.meshlink.internal.Placement
 import ch.trancee.meshlink.internal.ReadReceipt
 import ch.trancee.meshlink.internal.ReceiptContent
 import ch.trancee.meshlink.internal.RecordReader
@@ -121,21 +122,21 @@ object LookupReplyFuzzer {
     fun fuzzerTestOneInput(data: ByteArray): Unit = roundTrip(data, LookupReply.decode(data)) { it.encode() }
 }
 
-/** Both the secured and the unsecured framing. */
+/** Every message placement. */
 object MessageContentFuzzer {
     @JvmStatic
     fun fuzzerTestOneInput(data: ByteArray): Unit =
-        listOf(true, false).forEach { secured ->
-            roundTrip(data, MessageContent.decode(data, secured)) { it.encode(secured) }
+        Placement.MESSAGES.forEach { placement ->
+            roundTrip(data, MessageContent.decode(data, placement)) { it.encode(placement.secured) }
         }
 }
 
-/** Both the secured and the unsecured framing. */
+/** Every receipt placement. */
 object ReceiptContentFuzzer {
     @JvmStatic
     fun fuzzerTestOneInput(data: ByteArray): Unit =
-        listOf(true, false).forEach { secured ->
-            roundTrip(data, ReceiptContent.decode(data, secured)) { it.encode(secured) }
+        Placement.RECEIPTS.forEach { placement ->
+            roundTrip(data, ReceiptContent.decode(data, placement)) { it.encode(placement.secured) }
         }
 }
 

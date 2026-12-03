@@ -9,8 +9,8 @@ class PlaintextTest {
     fun contentShorterThanItsFixedFieldsIsTruncated() {
         val short = u32(1u) + byteArrayOf(0)
 
-        assertEquals(DecodeError.TRUNCATED, (MessageContent.decode(short, secured = false) as Decoded.Invalid).error)
-        assertEquals(DecodeError.TRUNCATED, (ReceiptContent.decode(short, secured = false) as Decoded.Invalid).error)
+        assertEquals(DecodeError.TRUNCATED, (MessageContent.decode(short, Placement.MESSAGE_UNSECURED) as Decoded.Invalid).error)
+        assertEquals(DecodeError.TRUNCATED, (ReceiptContent.decode(short, Placement.READ_UNSECURED) as Decoded.Invalid).error)
     }
 
     @Test
@@ -19,7 +19,7 @@ class PlaintextTest {
         val content = empty.copyOfRange(LENGTH, empty.size) + ByteArray(MessageContent.PAYLOAD_MAX + 1)
         val bytes = u32(content.size.toUInt()) + content
 
-        assertEquals(DecodeError.OUT_OF_RANGE, (MessageContent.decode(bytes, secured = false) as Decoded.Invalid).error)
+        assertEquals(DecodeError.OUT_OF_RANGE, (MessageContent.decode(bytes, Placement.MESSAGE_UNSECURED) as Decoded.Invalid).error)
     }
 
     @Test

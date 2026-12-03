@@ -38,7 +38,7 @@ public class Opening internal constructor(
             container?.takeIf { mine && !adopted }?.let { ik ->
                 val handshake = replay()
                 val plaintext = (handshake.readMessage(ik.noiseMessage) as? NoiseResult.Ok)?.value
-                val content = plaintext?.let { receiptChecked(frame, it, nowSeconds, secured = true) }
+                val content = plaintext?.let { receiptChecked(frame, it, nowSeconds) }
                 content?.let { handshake to it }
             }
         val (handshake, content) = read ?: return null
@@ -179,7 +179,7 @@ public class Conversation(
         val frame = (MessageFrame.decode(bytes) as? Decoded.Valid)?.value
         val owned = frame?.takeIf { owns(it.header.destinationTag, nowSeconds) } ?: return null
         val plaintext = open(owned.container)
-        val content = plaintext?.let { MessageContent.decode(it, secured = true) as? Decoded.Valid }?.value
+        val content = plaintext?.let { MessageContent.decode(it, Placement.MESSAGE_TRANSPORT) as? Decoded.Valid }?.value
         return content?.takeIf { derivations.bound(owned, it, nowSeconds) }?.let {
             Delivery(peer, it.payload, Tombstone(it.messageId, it.k), it.expiry, it.readReceiptRequested)
         }
@@ -197,7 +197,7 @@ public class Conversation(
         val frame = (ReadReceipt.decode(bytes) as? Decoded.Valid)?.value
         val owned = frame?.takeIf { owns(it.header.destinationTag, nowSeconds) } ?: return null
         val plaintext = open(owned.container)
-        val content = plaintext?.let { (ReceiptContent.decode(it, secured = true) as? Decoded.Valid)?.value }
+        val content = plaintext?.let { (ReceiptContent.decode(it, Placement.READ_TRANSPORT) as? Decoded.Valid)?.value }
         return content?.let { readIds(owned.header, it, nowSeconds) }
     }
 
@@ -213,7 +213,7 @@ public class Conversation(
         val frame = (DeliveryReceipt.decode(bytes) as? Decoded.Valid)?.value
         val owned = frame?.takeIf { owns(it.header.destinationTag, nowSeconds) }
         val plaintext = owned?.let { open(it.container) }
-        val content = plaintext?.let { receiptChecked(owned, it, nowSeconds, secured = true) } ?: return null
+        val content = plaintext?.let { receiptChecked(owned, it, nowSeconds) } ?: return null
         refreshed = senderCertificate(content)
         return owned.tombstones.map { it.messageId }
     }
