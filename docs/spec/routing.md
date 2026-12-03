@@ -409,7 +409,8 @@ sealed = ChaCha20-Poly1305(key, nonce = 12 zero bytes, aad = empty, certificate)
 The key is used once, so the zero nonce is safe. A classical seal is used in both profiles (ADR 0018 decision 5). The responder MUST reject an all-zero `shared`.
 
 - The reply travels the reverse route of its salt. A relay passes on only the first reply per salt and drops the rest (ADR 0018 amendment).
-- The requester opens the first reply, validates the certificate ([identity.md](identity.md#validation)) for the NodeId it looked up, caches it, and drops later replies.
+- The requester takes the first valid reply: it opens each reply, validates the certificate ([identity.md](identity.md#validation)) for the NodeId it looked up, caches the first that passes, and drops later replies. A reply that fails to open or validate is dropped, and the requester keeps waiting.
+- A relay can't open a reply, so it can't tell a forged one from a real one. A neighbor on the reverse path that sends a forged reply first makes relays drop the real one, and that attempt fails. The requester's next retry uses a new salt and floods again, so it can take another path; a forger on every path to the NodeId blocks the lookup, as it could block any frame.
 - The certificate cache holds at most `certificate-cache` certificates of other nodes, filled only from links, `IK` senders and the node's own lookups.
 
 <!-- data: limits.json -->

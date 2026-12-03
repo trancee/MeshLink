@@ -112,7 +112,7 @@ public class FirstMessages(
         val owned = frame?.takeIf { owns(it.header.destinationTag, nowSeconds) } ?: return null
         val opened = (owned.container as? Container.IkInitiator)?.let { one.read(it) }
         return opened?.let { message ->
-            val content = (MessageContent.decode(message.plaintext, secured = true) as? Decoded.Valid)?.value
+            val content = (MessageContent.decode(message.plaintext, Placement.MESSAGE_FIRST) as? Decoded.Valid)?.value
             content?.takeIf { derivations.bound(owned, it, nowSeconds) }?.let {
                 delivery(message, it, keys.certificate.refresh(current, nowSeconds))
             }
@@ -162,7 +162,7 @@ public class FirstMessages(
         val owned = frame?.takeIf { owns(it.header.destinationTag, nowSeconds) } ?: return null
         val opened = (owned.container as? Container.IkInitiator)?.let { one.read(it) }
         return opened?.let { message ->
-            val content = (ReceiptContent.decode(message.plaintext, secured = true) as? Decoded.Valid)?.value
+            val content = (ReceiptContent.decode(message.plaintext, Placement.READ_FIRST) as? Decoded.Valid)?.value
             content?.let { read ->
                 sender(message, read.extensions.associateBy { it.type })?.let { sender ->
                     readIds(owned.header, read, nowSeconds)?.let {

@@ -560,6 +560,30 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Consequences:** a route loss mid-path still turns a low-class message into a network-wide flood. The 5-hop cap saved 10 % at the busiest node but made the first copy miss more often: origin resends rose 2.3 times and route replies 77 %, so delivery leans on the 60 s resends and is likely slower (the harness measures no latency). The busiest node stays 9 % under the band.
 - **Alternatives:** the two relay caps and the origin bound above.
 
+### D-68 Initiator checks the responder before message 3
+
+- **Question:** message 2 already carries the responder's certificate. Should the initiator check it before message 3, which sends the initiator's own certificate and resolving key (SPEC_AUDIT 1.2)?
+- **Decision:** yes. The initiator checks the responder's certificate and static key after reading message 2. On failure it sends no message 3 and closes with `HANDSHAKE_FAILED` in clear; the responder still checks after message 3 ([Handshake payload](link.md#handshake-payload)). Owner decision 2026-12-02.
+- **Evidence:** in `XX` the initiator learns the responder's static key in message 2 (`s`, `es`), so every input to the check is known then. Sending message 3 to a responder it will reject gives an active attacker who completes message 2 the initiator's identity certificate and, in a gated mesh, its resolving key, for nothing.
+- **Consequences:** a rejected responder learns only that the initiator closed; it no longer receives the initiator's certificate. The responder's view of a valid initiator is unchanged.
+- **Alternatives:** check both sides after message 3 (the earlier text): simpler symmetry, but it discloses the initiator's identity to a responder it rejects.
+
+### D-69 End-to-end TLVs are known only in their placements
+
+- **Question:** the end-to-end TLV registry was one table for every plaintext, so a message could carry `MESSAGE_IDS` or a session message a `CONVERSATION_SEED`, and both decoders accepted it (SPEC_AUDIT 1.3). Which TLV may appear where, and what happens to one that appears elsewhere?
+- **Decision:** each end-to-end TLV lists its placements, the frame and container kind that may carry it ([Plaintext extensions](end-to-end.md#plaintext-extensions)). Outside them it counts as unknown: a critical one fails the plaintext (`unknown-critical-tlv`), another one is ignored whatever its length. Owner decision 2026-12-02.
+- **Evidence:** the prose already said "only there" for `CONVERSATION_SEED` and `MESSAGE_IDS`, and "never to read receipts" for refreshes, but no decoder rule enforced it. Reusing the unknown-TLV rule needs no new error code, keeps forward compatibility (a later version may place a non-critical TLV somewhere new), and lets the vectors test it.
+- **Consequences:** decoders take the placement, not only whether the plaintext is secured. `inner-plaintext.json` groups name their placement. An `unsecured` message with a `CONVERSATION_SEED`, valid before, is now dropped.
+- **Alternatives:** a new error code for a misplaced TLV: more precise, but a second path for the same outcome. Ignore every misplaced TLV: keeps the bytes in a plaintext that a sender should never have built, and lets a seed or ID list be read where it means nothing.
+
+### D-70 A resolving key expires at most two lifetimes from now
+
+- **Question:** a receiver stored any `RESOLVING_KEY_UPDATE` whose `not_after` had not passed and kept a node's two keys with the latest `not_after` (SPEC_AUDIT 3.2). A key with a `not_after` years away would stay one of the two for good. How late may a received key expire?
+- **Decision:** a receiver drops, without storing, a key whose `not_after` is later than now plus two `resolving-key-lifetime` plus 30 s of clock skew ([Resolving key update](link.md#resolving-key-update)). Owner decision 2026-12-02.
+- **Evidence:** a node announces its next key `resolving-key-lead` and one epoch before its current one expires, with `not_after` one lifetime after the current one's, so an honest key expires less than two lifetimes after it is sent. 30 s is the skew already allowed for certificates ([D-46]).
+- **Consequences:** a peer can no longer pin a key past the window; the worst a peer can do is hold a slot for two days. No wire change.
+- **Alternatives:** one lifetime: rejects an honest next key sent up to a lead early. No cap: a peer pins its own keys, and a node with a clock days ahead pins its keys at every receiver.
+
 ## Conflicts resolved
 
 Each entry names the ADR text and the problem found while writing the specification, and how the owner resolved it on 2026-11-08.

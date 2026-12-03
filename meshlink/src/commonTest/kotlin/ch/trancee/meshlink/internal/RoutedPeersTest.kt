@@ -345,13 +345,14 @@ class RoutedPeersTest {
     @Test
     fun aSecuredRoutedPeerLeavesWhenItsCertificateLapsesBeforeItsRoute() =
         runTest {
+            // The certificate lapses at not_after + 30 s (spec "Validation", D-46): 90 s from now.
             val (peers, lookups) = securedRouted()
             val brief = certificate(5, validity = 60.seconds)
             foundPublic(brief, lifeMillis = 120_000)
             lookups.linked(securedId(5), brief)
             peers.heard(securedId(5))
 
-            advanceTimeBy(59_999)
+            advanceTimeBy(89_999)
             runCurrent()
             val before = listed()
             advanceTimeBy(1)

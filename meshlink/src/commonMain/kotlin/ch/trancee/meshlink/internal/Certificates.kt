@@ -3,8 +3,9 @@ package ch.trancee.meshlink.internal
 /**
  * The certificates of other nodes this node holds (ADR 0018 decision 7, spec "Certificate lookup"):
  * at most [CAPACITY], the least recently used evicted first, one per NodeId with the latest
- * `not_after`, each dropped once the wall clock reaches its `not_after`. The caller validates each
- * certificate it puts. Runs on the node's serial dispatcher.
+ * `not_after`, each dropped once the wall clock reaches its `not_after` plus the 30 s clock skew, the end
+ * of its validity (spec "Validation", D-46). The caller validates each certificate it puts. Runs on the
+ * node's serial dispatcher.
  */
 internal class Certificates {
     private val byNode = LinkedHashMap<String, Held>()
@@ -16,7 +17,7 @@ internal class Certificates {
         nowSeconds: Long,
     ) {
         prune(nowSeconds)
-        if (nowSeconds >= certificate.notAfter.toLong()) return
+        if (expired(certificate, nowSeconds)) return
         val key = nodeId.toHexString()
         val held = byNode.remove(key)
         val later = held != null && held.certificate.notAfter > certificate.notAfter
@@ -52,8 +53,13 @@ internal class Certificates {
     }
 
     private fun prune(nowSeconds: Long) {
-        byNode.values.removeAll { nowSeconds >= it.certificate.notAfter.toLong() }
+        byNode.values.removeAll { expired(it.certificate, nowSeconds) }
     }
+
+    private fun expired(
+        certificate: IdentityCertificate,
+        nowSeconds: Long,
+    ): Boolean = nowSeconds >= certificate.lapseSeconds
 
     private class Held(
         val nodeId: ByteArray,
@@ -65,3 +71,7 @@ internal class Certificates {
         const val CAPACITY: Int = 64
     }
 }
+
+/** The Unix second this certificate stops being usable: its `not_after` plus the 30 s clock skew (D-46). */
+internal val IdentityCertificate.lapseSeconds: Long
+    get() = notAfter.toLong() + IdentityCertificate.CLOCK_SKEW_SECONDS

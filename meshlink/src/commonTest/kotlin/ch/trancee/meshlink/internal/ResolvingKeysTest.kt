@@ -127,10 +127,26 @@ class ResolvingKeysTest {
     }
 
     @Test
+    fun aKeyExpiringLaterThanTwoLifetimesAndTheSkewFromNowIsNotStored() {
+        // Arrange: a next key expires at most two lifetimes from now; 30 s of skew is allowed.
+        val keys = ResolvingKeys(SodiumCryptoProvider, START)
+        val latest = key(1, START_SECONDS + 2 * LIFETIME + SKEW)
+        val tooLate = key(2, START_SECONDS + 2 * LIFETIME + SKEW + 1)
+
+        // Act
+        keys.learn(PEER, latest, START)
+        keys.learn(id(1), tooLate, START)
+
+        // Assert
+        val resolved = listOf(latest, tooLate).map { keys.resolve(tag(it, EPOCH_NOW.toLong()), EPOCH_NOW, START) }
+        assertEquals(listOf(PEER, null), resolved)
+    }
+
+    @Test
     fun aPeerKeepsItsTwoLatestKeys() {
         // Arrange
         val keys = ResolvingKeys(SodiumCryptoProvider, START)
-        val stored = (1..3).map { key(it, START_SECONDS + it * LIFETIME) }
+        val stored = (1..3).map { key(it, START_SECONDS + it * LIFETIME / 2) }
 
         // Act
         listOf(stored[1], stored[0], stored[1], stored[2]).forEach { keys.learn(PEER, it, START) }
@@ -187,6 +203,7 @@ class ResolvingKeysTest {
         const val START = START_SECONDS * MILLIS
         const val LIFETIME = 86_400L
         const val LEAD = 3_600L
+        const val SKEW = 30L
         const val EPOCH = 300L
         const val NODE_ID_LENGTH = 32
         const val TAG_LENGTH = 8

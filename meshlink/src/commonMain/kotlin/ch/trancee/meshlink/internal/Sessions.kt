@@ -115,7 +115,7 @@ internal class Sessions(
     }
 
     companion object {
-        /** The session cache size until ticket 53 sets one per preset. */
+        /** Spec `e2e-session-cache`: the sessions a node holds. */
         const val CAPACITY: Int = 64
 
         // e2e-session-max-age.

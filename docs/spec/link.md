@@ -131,7 +131,10 @@ Message 1 has an empty payload. Messages 2 and 3 each carry a TLV sequence, encr
 - `CERTIFICATE` (required): the sender's current certificate ([identity.md](identity.md#identity-certificate)).
 - `RESOLVING_KEY` (gated meshes only): the sender's current resolving key (32 B) followed by its `not_after` (`u32`). A node in an open mesh MUST NOT send it and MUST ignore it.
 
-After message 3, each side MUST check the peer's certificate ([identity.md](identity.md#validation)) and that the Noise remote static key equals the certificate's `x25519_key`. The peer is then known by the NodeId of the certificate's identity key. Failure closes the link with `HANDSHAKE_FAILED`.
+Each side MUST check the peer's certificate ([identity.md](identity.md#validation)) and that the Noise remote static key equals the certificate's `x25519_key`. The peer is then known by the NodeId of the certificate's identity key ([D-68]).
+
+- The initiator checks after reading message 2 and before writing message 3. On failure it MUST NOT send message 3: it closes the link with `HANDSHAKE_FAILED` in a cleartext record, so its own certificate never reaches a responder it rejected.
+- The responder checks after reading message 3. On failure it closes the link with `HANDSHAKE_FAILED` in an encrypted record.
 
 Vectors: `handshake-payload.json` (framing only; certificate bytes are placeholders). Handshake vectors are tier 2.
 
@@ -150,7 +153,7 @@ Vectors: `handshake-payload.json` (framing only; certificate bytes are placehold
 | handshake-neighbor-interval | 2 | s | D-20 |
 
 - A node reassembles at most `handshake-message-max` bytes of Noise message per `HANDSHAKE` frame; a longer one fails the handshake. The largest legal message is `XXhfs` message 2 with a post-quantum certificate, about 2.6 KB.
-- A handshake not complete `handshake-timeout` after its first message closes the bearer.
+- A handshake not complete `handshake-timeout` after the bearer opened closes the bearer, so a peer that opens a bearer and never starts the handshake holds it no longer than one that stalls mid-handshake.
 - A node runs at most one handshake per bearer connection and at most `handshake-half-open-global` handshakes at once. It accepts a new handshake from the same remote device address at most once per `handshake-neighbor-interval`. Excess connections are closed without a reply, with a typed diagnostic.
 
 ## Unsecured link
@@ -425,7 +428,7 @@ Maximum: 7,127 B, so `CATCH_UP` is always a small frame.
 
 Total: 37 B. Gated meshes only, on encrypted links.
 
-A node sends its next resolving key on every link at least `resolving-key-lead` before it starts using it, and, once it has one, to each new link as the first encrypted frame after the handshake. A receiver stores it with its `not_after` and starts precomputing its tags ([discovery.md](discovery.md#resolvable-tag)). A receiver drops the frame without storing anything on a cleartext link, in an open mesh, or when `not_after` has passed. A frame of the wrong length closes the link with `PROTOCOL_ERROR`, like any malformed frame.
+A node sends its next resolving key on every link at least `resolving-key-lead` before it starts using it, and, once it has one, to each new link as the first encrypted frame after the handshake. A receiver stores it with its `not_after` and starts precomputing its tags ([discovery.md](discovery.md#resolvable-tag)). A receiver drops the frame without storing anything on a cleartext link, in an open mesh, when `not_after` has passed, or when `not_after` is later than two `resolving-key-lifetime` and 30 s from now ([D-70]). An honest next key expires at most two lifetimes after it is sent, so a later one would only push the sender's other keys out of the two the receiver holds. A frame of the wrong length closes the link with `PROTOCOL_ERROR`, like any malformed frame.
 
 ## Flow control
 

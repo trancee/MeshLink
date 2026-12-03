@@ -88,7 +88,7 @@ def vector_schema(kind, name):
                 "properties": dict(base, encoded=HEX, decoded={"type": "object"}, error={"type": "string"}),
                 "additionalProperties": False}
         group = {"type": "object", "required": ["layout", "tests"],
-                 "properties": {"layout": {"type": "string"}, "secured": {"type": "boolean"},
+                 "properties": {"layout": {"type": "string"}, "placement": {"type": "string"},
                                 "tests": {"type": "array", "items": test}},
                  "additionalProperties": False}
     return {
@@ -129,7 +129,7 @@ def _decode(layout, data, group):
     if layout == "handshake-payload":
         return m.decode_handshake_payload(data), "valid"
     if layout.startswith("inner-"):
-        return m.decode_inner(data, layout[6:], group["secured"]), "valid"
+        return m.decode_inner(data, group["placement"]), "valid"
     raise AssertionError(layout)
 
 
@@ -608,41 +608,78 @@ def gen_routed_frames():
 
 def gen_inner():
     f = File("inner-plaintext.json", "MeshLink/1 end-to-end plaintext", "layout",
-             {"Framing": "The plaintext that Noise or HPKE encrypts, or that kind 0x04 carries in clear."})
+             {"Framing": "The plaintext that Noise or HPKE encrypts, or that kind 0x04 carries in clear.",
+              "Placement": "A TLV outside its placement counts as unknown: critical fails, other ignored."})
     seed = {"type": "0x82", "value": dh("conversation-seed", 32)}
     rr = {"type": "0x04", "value": ""}
     cert = {"type": "0x01", "value": sample_certificate(1).hex()}
     ids = {"type": "0x83", "value": MID[0] + MID[1]}
-    for secured in (True, False):
-        g = f.group(layout="inner-message", secured=secured)
+    for placement in ("MESSAGE 0x01", "MESSAGE 0x04"):
+        secured = placement != "MESSAGE 0x04"
+        g = f.group(layout="inner-message", placement=placement)
         msg = {"message_id": MID[0], "expiry": EXPIRY, "k": dh("tombstone-k-0", 16), "extensions": [],
                "payload": b"hi".hex()}
-        a = add_ok(f, g, "short message", m.encode_inner(msg, "message", secured))
-        add_ok(f, g, "first message with seed, receipt request and certificate",
-               m.encode_inner(dict(msg, extensions=[cert, rr, seed]), "message", secured), [PLACEHOLDER])
+        a = add_ok(f, g, "short message", m.encode_inner(msg, placement))
         if secured:
+            add_ok(f, g, "first message with seed, receipt request and certificate",
+                   m.encode_inner(dict(msg, extensions=[cert, rr, seed]), placement), [PLACEHOLDER])
             add_ok(f, g, "content already a multiple of 32 B", m.encode_inner(dict(msg, payload="00" * 28),
-                                                                              "message", True), ["Padding"])
+                                                                              placement), ["Padding"])
             add_bad(f, g, "non-zero padding byte", a[:-1] + b"\x01", "bad-padding", ["Padding"])
             add_bad(f, g, "32 B of padding", a + bytes(32), "bad-padding", ["Padding"])
             add_bad(f, g, "total not a multiple of 32", a[:-1], "bad-padding", ["Padding"])
+            add_bad(f, g, "MESSAGE_IDS in a message", m.encode_inner(dict(msg, extensions=[ids]), placement),
+                    "unknown-critical-tlv", ["Placement"])
         else:
             add_bad(f, g, "padding in unsecured", a + b"\x00", "bad-padding", ["Padding"])
+            add_bad(f, g, "conversation seed in unsecured", m.encode_inner(dict(msg, extensions=[rr, seed]),
+                                                                            placement),
+                    "unknown-critical-tlv", ["Placement"])
+            add_ok(f, g, "sender certificate in unsecured is ignored",
+                   m.encode_inner(dict(msg, extensions=[cert, rr]), placement), [PLACEHOLDER, "Placement"])
         add_bad(f, g, "content length beyond the buffer", m.u32(4096) + bytes(28), "truncated", ["Truncated"])
         add_bad(f, g, "unknown critical TLV", m.encode_inner(dict(msg, extensions=[{"type": "0xA0", "value": ""}]),
-                                                             "message", secured), "unknown-critical-tlv",
-                ["UnknownTlv"])
-        add_bad(f, g, "conversation seed of 16 B",
-                m.encode_inner(dict(msg, extensions=[{"type": "0x82", "value": "00" * 16}]), "message", secured),
-                "tlv-length", ["BadLength"])
-        g = f.group(layout="inner-receipt", secured=secured)
-        rc = {"message_id": MID[2], "expiry": EXPIRY, "extensions": [ids]}
-        add_ok(f, g, "receipt listing two message IDs", m.encode_inner(rc, "receipt", secured))
-        body = m.encode_fields(rc, m.INNER["receipt"]) + b"\x00"
-        raw = m.u32(len(body)) + body
+                                                             placement), "unknown-critical-tlv", ["UnknownTlv"])
         if secured:
-            raw += bytes(-len(raw) % 32)
-        add_bad(f, g, "trailing byte inside the content", raw, "trailing-bytes", ["TrailingBytes"])
+            add_bad(f, g, "conversation seed of 16 B",
+                    m.encode_inner(dict(msg, extensions=[{"type": "0x82", "value": "00" * 16}]), placement),
+                    "tlv-length", ["BadLength"])
+    g = f.group(layout="inner-message", placement="MESSAGE 0x03")
+    msg = {"message_id": MID[1], "expiry": EXPIRY, "k": dh("tombstone-k-1", 16), "extensions": [rr],
+           "payload": b"hi".hex()}
+    add_ok(f, g, "session message asking for a read receipt", m.encode_inner(msg, "MESSAGE 0x03"))
+    add_ok(f, g, "sender certificate in a session message is ignored",
+           m.encode_inner(dict(msg, extensions=[cert, rr]), "MESSAGE 0x03"), [PLACEHOLDER, "Placement"])
+    add_bad(f, g, "conversation seed in a session message",
+            m.encode_inner(dict(msg, extensions=[rr, seed]), "MESSAGE 0x03"), "unknown-critical-tlv", ["Placement"])
+    for placement in ("DELIVERY_RECEIPT 0x02", "DELIVERY_RECEIPT 0x03", "DELIVERY_RECEIPT 0x04",
+                      "READ_RECEIPT 0x01", "READ_RECEIPT 0x03", "READ_RECEIPT 0x04"):
+        secured = not placement.endswith("0x04")
+        g = f.group(layout="inner-receipt", placement=placement)
+        rc = {"message_id": MID[2], "expiry": EXPIRY, "extensions": [ids]}
+        add_ok(f, g, "receipt listing two message IDs", m.encode_inner(rc, placement))
+        if placement == "DELIVERY_RECEIPT 0x03":
+            add_ok(f, g, "certificate refresh", m.encode_inner(dict(rc, extensions=[cert, ids]), placement),
+                   [PLACEHOLDER])
+            add_ok(f, g, "READ_RECEIPT_REQUESTED of 1 B in a receipt is ignored",
+                   m.encode_inner(dict(rc, extensions=[{"type": "0x04", "value": "00"}, ids]), placement),
+                   ["Placement"])
+            add_bad(f, g, "conversation seed in a delivery receipt",
+                    m.encode_inner(dict(rc, extensions=[seed, ids]), placement), "unknown-critical-tlv",
+                    ["Placement"])
+        if placement == "READ_RECEIPT 0x01":
+            add_ok(f, g, "first read receipt with certificate and seed",
+                   m.encode_inner(dict(rc, extensions=[cert, seed, ids]), placement), [PLACEHOLDER])
+        if placement == "READ_RECEIPT 0x03":
+            add_bad(f, g, "conversation seed in a session read receipt",
+                    m.encode_inner(dict(rc, extensions=[seed, ids]), placement), "unknown-critical-tlv",
+                    ["Placement"])
+        if placement in ("DELIVERY_RECEIPT 0x03", "READ_RECEIPT 0x04"):
+            body = m.encode_fields(rc, m.INNER["receipt"]) + b"\x00"
+            raw = m.u32(len(body)) + body
+            if secured:
+                raw += bytes(-len(raw) % 32)
+            add_bad(f, g, "trailing byte inside the content", raw, "trailing-bytes", ["TrailingBytes"])
     f.write()
     return f
 

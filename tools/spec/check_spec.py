@@ -111,6 +111,11 @@ KEYS = {"limits.json": ("name",), "frame-types.json": ("code",), "tlv-types.json
         "domain-strings.json": ("purpose",), "codes.json": ("registry", "code"), "constants.json": ("name",)}
 
 
+# Each end-to-end placement: a frame and a container kind it allows (end-to-end.md "Containers").
+PLACEMENTS = {"MESSAGE 0x01", "MESSAGE 0x03", "MESSAGE 0x04", "DELIVERY_RECEIPT 0x02", "DELIVERY_RECEIPT 0x03",
+              "DELIVERY_RECEIPT 0x04", "READ_RECEIPT 0x01", "READ_RECEIPT 0x03", "READ_RECEIPT 0x04"}
+
+
 def entries(name):
     return load(os.path.join(m.DATA, name))["entries"]
 
@@ -133,6 +138,11 @@ def check_registries():
     for e in entries("tlv-types.json"):
         if bool(int(e["code"], 16) & 0x80) != e["critical"]:
             fail("tlv-types.json: %s critical flag disagrees with the top bit" % e["code"])
+        if ("placements" in e) != (e["context"] == "e2e"):
+            fail("tlv-types.json: %s %s placements belong to end-to-end TLVs only" % (e["context"], e["code"]))
+        for placement in e.get("placements", []):
+            if placement not in PLACEMENTS:
+                fail("tlv-types.json: %s placement %s is no frame and container kind" % (e["code"], placement))
     for e in entries("domain-strings.json"):
         if e["string"] != "MeshLink/1 " + e["purpose"] or len(e["string"]) > 255:
             fail("domain-strings.json: bad string for %s" % e["purpose"])
@@ -148,9 +158,11 @@ MARKER = re.compile(r"<!--\s*data:\s*([\w.-]+)((?:\s+[\w-]+=[\w.-]+)*)\s*-->")
 def norm(v):
     if v is None:
         return "-"
+    if isinstance(v, list):
+        return ", ".join(norm(x) for x in v)
     if isinstance(v, bool):
         return "yes" if v else "no"
-    s = str(v).strip().strip("`").strip()
+    s = str(v).replace("`", "").strip()
     if s in ("—", "–", ""):
         return "-"
     if re.fullmatch(r"\d{1,3}(,\d{3})+", s):
@@ -312,9 +324,11 @@ CODECS = {
 def codec(group):
     lay = group["layout"]
     if lay.startswith("inner-"):
-        content, sec = lay[6:], group["secured"]
-        return (lambda d: (m.decode_inner(d, content, sec), "valid"),
-                lambda f: m.encode_inner(f, content, sec))
+        placement = group["placement"]
+        if m.placement_content(placement)[0] != lay[6:]:
+            fail("inner-plaintext.json: placement %s in a %s group" % (placement, lay))
+        return (lambda d: (m.decode_inner(d, placement), "valid"),
+                lambda f: m.encode_inner(f, placement))
     return CODECS[lay]
 
 
@@ -488,7 +502,7 @@ def tier2_first_message(g, t, where):
         fail("%s: both prologues must be the e2e prologue for profile 0x%02x" % (where, profile))
     plaintext, payload = b(t["plaintext"]), b(t["payload"])
     try:
-        content = m.decode_inner(plaintext, "message", True)
+        content = m.decode_inner(plaintext, "MESSAGE 0x01")
     except m.DecodeError as e:
         return fail("%s: plaintext %s" % (where, e.code))
     tlvs = {x["type"]: b(x["value"]) for x in content["extensions"]}
@@ -586,11 +600,11 @@ def tier2_e2e_session(g, t, where):
     size = X25519 + ((KEM_PUBLIC + TAG) if kem else 0) + (X25519 + TAG) + len(payload) + TAG
     if len(b(g["message_1"])) != size:
         fail("%s: message_1 is %d B, expected %d" % (where, len(b(g["message_1"])), size))
-    if not kem and m.decode_inner(payload, "message", True)["message_id"] != first_id:
+    if not kem and m.decode_inner(payload, "MESSAGE 0x01")["message_id"] != first_id:
         fail("%s: the IK payload is the first message's plaintext" % where)
     try:
         receipt = b(g["receipt_plaintext"])
-        tlvs = {x["type"]: x["value"] for x in m.decode_inner(receipt, "receipt", True)["extensions"]}
+        tlvs = {x["type"]: x["value"] for x in m.decode_inner(receipt, "DELIVERY_RECEIPT 0x02")["extensions"]}
     except m.DecodeError as e:
         return fail("%s: receipt_plaintext %s" % (where, e.code))
     if tlvs != {"0x83": first_id}:
@@ -613,7 +627,7 @@ def tier2_e2e_session(g, t, where):
                 + (len(plaintext) + TAG).to_bytes(4, "big") or len(container) != 13 + len(plaintext) + TAG:
             fail("%s: frame %d is not kind TRANSPORT at its nonce with plaintext + tag" % (where, n))
         try:
-            m.decode_inner(plaintext, "message", True)
+            m.decode_inner(plaintext, "MESSAGE 0x03")
         except m.DecodeError as e:
             fail("%s: frame %d plaintext %s" % (where, n, e.code))
         seen = accepted[f["from"]]

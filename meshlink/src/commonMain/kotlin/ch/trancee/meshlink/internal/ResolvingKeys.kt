@@ -55,13 +55,16 @@ internal class ResolvingKeys(
         return following
     }
 
-    /** Stores [key] for [peer] unless it has expired at [nowMillis]. */
+    /**
+     * Stores [key] for [peer] unless it has expired at [nowMillis] or expires later than two
+     * lifetimes and the 30 s clock skew from then, which no honest next key does (D-70).
+     */
     fun learn(
         peer: NodeId,
         key: ResolvingKey,
         nowMillis: Long,
     ) {
-        if (!expired(key, nowMillis)) {
+        if (!expired(key, nowMillis) && key.notAfter.toLong() <= nowMillis / MILLIS + LATEST_SECONDS) {
             val held = peers.remove(peer).orEmpty().filterNot { it.key.contentEquals(key.key) }
             peers[peer] = (held + key).sortedByDescending { it.notAfter }.take(KEYS_PER_PEER)
             if (peers.size > PEERS) peers.remove(peers.keys.first())
@@ -121,6 +124,9 @@ internal class ResolvingKeys(
 
         /** Spec `resolving-key-lead`. */
         private const val LEAD_SECONDS = 3_600L
+
+        // Two lifetimes plus `IdentityCertificate.CLOCK_SKEW_SECONDS`.
+        private const val LATEST_SECONDS = 2 * 86_400L + IdentityCertificate.CLOCK_SKEW_SECONDS
         private const val BYTE = 0xFFL
     }
 }

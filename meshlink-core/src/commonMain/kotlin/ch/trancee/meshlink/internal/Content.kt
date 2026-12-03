@@ -23,12 +23,28 @@ public sealed interface Content {
         private const val BLOCK = 32
         internal const val MESSAGE_ID = 12
 
-        /** The end-to-end TLV registry: type to fixed length, or `null` when the length varies. */
-        internal val EXTENSIONS: Map<Int, Int?> = mapOf(0x01 to null, 0x04 to 0, 0x82 to BLOCK, 0x83 to null)
+        internal const val SENDER_CERTIFICATE = 0x01
+        internal const val CONVERSATION_SEED = 0x82
+        internal const val MESSAGE_IDS = 0x83
 
-        internal fun requireFields(content: Content) {
+        /** The end-to-end TLV registry: type to fixed length, or `null` when the length varies. */
+        internal val EXTENSIONS: Map<Int, Int?> =
+            mapOf(
+                SENDER_CERTIFICATE to null,
+                READ_RECEIPT_REQUESTED to 0,
+                CONVERSATION_SEED to BLOCK,
+                MESSAGE_IDS to null,
+            )
+
+        /** Requires valid fields, with extensions that keep the TLV rules in one of [placements]. */
+        internal fun requireFields(
+            content: Content,
+            placements: List<Placement>,
+        ) {
             require(content.messageId.size == MESSAGE_ID) { "message_id must be $MESSAGE_ID bytes" }
-            require(Tlv.violation(content.extensions, EXTENSIONS) == null) { "extensions break the TLV rules" }
+            require(placements.any { Tlv.violation(content.extensions, it.extensions) == null }) {
+                "extensions break the TLV rules"
+            }
             require(Tlv.encode(content.extensions).size <= U16_MAX) { "extensions must fit a u16 length" }
         }
 
@@ -66,12 +82,16 @@ public sealed interface Content {
             }
         }
 
-        /** The TLVs between [start] and [end] of [content]; [end] must not pass the content's end. */
+        /**
+         * The TLVs between [start] and [end] of [content], where [placement] fixes which are known;
+         * [end] must not pass the content's end.
+         */
         internal fun extensions(
             content: ByteArray,
             start: Int,
             end: Int,
-        ): Decoded<List<Tlv>> = Tlv.decode(content.copyOf(end), start, EXTENSIONS)
+            placement: Placement,
+        ): Decoded<List<Tlv>> = Tlv.decode(content.copyOf(end), start, placement.extensions)
 
         private const val ZERO: Byte = 0
     }
@@ -89,7 +109,7 @@ public class MessageContent(
     public val payload: ByteArray,
 ) : Content {
     init {
-        Content.requireFields(this)
+        Content.requireFields(this, Placement.MESSAGES)
         require(k.size == K) { "k must be $K bytes" }
         require(payload.size <= PAYLOAD_MAX) { "payload must be at most $PAYLOAD_MAX bytes, not ${payload.size}" }
     }
@@ -112,19 +132,32 @@ public class MessageContent(
         private const val EXTENSIONS_LENGTH_AT = K_AT + K
         private const val EXTENSIONS_AT = EXTENSIONS_LENGTH_AT + 2
 
-        /** Decodes a framed message plaintext; never throws. */
+        /** Decodes a framed message plaintext that travels in [placement]; never throws. */
         public fun decode(
             bytes: ByteArray,
-            secured: Boolean,
-        ): Decoded<MessageContent> = Content.unframe(bytes, secured).then(::content)
+            placement: Placement,
+        ): Decoded<MessageContent> = Content.unframe(bytes, placement.secured).then { content(it, placement) }
 
-        private fun content(bytes: ByteArray): Decoded<MessageContent> {
+        private fun content(
+            bytes: ByteArray,
+            placement: Placement,
+        ): Decoded<MessageContent> {
             val complete = bytes.size >= EXTENSIONS_AT
             val end = if (complete) EXTENSIONS_AT + bytes.u16(EXTENSIONS_LENGTH_AT) else Int.MAX_VALUE
             return when {
-                end > bytes.size -> Decoded.Invalid(DecodeError.TRUNCATED)
-                bytes.size - end > PAYLOAD_MAX -> Decoded.Invalid(DecodeError.OUT_OF_RANGE)
-                else -> Content.extensions(bytes, EXTENSIONS_AT, end).then { Decoded.Valid(message(bytes, it, end)) }
+                end > bytes.size -> {
+                    Decoded.Invalid(DecodeError.TRUNCATED)
+                }
+
+                bytes.size - end > PAYLOAD_MAX -> {
+                    Decoded.Invalid(DecodeError.OUT_OF_RANGE)
+                }
+
+                else -> {
+                    Content.extensions(bytes, EXTENSIONS_AT, end, placement).then {
+                        Decoded.Valid(message(bytes, it, end))
+                    }
+                }
             }
         }
 
@@ -150,7 +183,7 @@ public class ReceiptContent(
     override val extensions: List<Tlv>,
 ) : Content {
     init {
-        Content.requireFields(this)
+        Content.requireFields(this, Placement.RECEIPTS)
     }
 
     override fun encode(secured: Boolean): ByteArray {
@@ -163,19 +196,32 @@ public class ReceiptContent(
         private const val EXTENSIONS_LENGTH_AT = EXPIRY_AT + 4
         private const val EXTENSIONS_AT = EXTENSIONS_LENGTH_AT + 2
 
-        /** Decodes a framed receipt plaintext; never throws. */
+        /** Decodes a framed receipt plaintext that travels in [placement]; never throws. */
         public fun decode(
             bytes: ByteArray,
-            secured: Boolean,
-        ): Decoded<ReceiptContent> = Content.unframe(bytes, secured).then(::content)
+            placement: Placement,
+        ): Decoded<ReceiptContent> = Content.unframe(bytes, placement.secured).then { content(it, placement) }
 
-        private fun content(bytes: ByteArray): Decoded<ReceiptContent> {
+        private fun content(
+            bytes: ByteArray,
+            placement: Placement,
+        ): Decoded<ReceiptContent> {
             val complete = bytes.size >= EXTENSIONS_AT
             val end = if (complete) EXTENSIONS_AT + bytes.u16(EXTENSIONS_LENGTH_AT) else Int.MAX_VALUE
             return when {
-                end > bytes.size -> Decoded.Invalid(DecodeError.TRUNCATED)
-                end < bytes.size -> Decoded.Invalid(DecodeError.TRAILING_BYTES)
-                else -> Content.extensions(bytes, EXTENSIONS_AT, end).then { Decoded.Valid(receipt(bytes, it)) }
+                end > bytes.size -> {
+                    Decoded.Invalid(DecodeError.TRUNCATED)
+                }
+
+                end < bytes.size -> {
+                    Decoded.Invalid(DecodeError.TRAILING_BYTES)
+                }
+
+                else -> {
+                    Content.extensions(bytes, EXTENSIONS_AT, end, placement).then {
+                        Decoded.Valid(receipt(bytes, it))
+                    }
+                }
             }
         }
 
@@ -185,3 +231,64 @@ public class ReceiptContent(
         ): ReceiptContent = ReceiptContent(bytes.copyOf(Content.MESSAGE_ID), bytes.u32(EXPIRY_AT), extensions)
     }
 }
+
+/**
+ * Where an end-to-end plaintext travels: its frame and container [kind] (spec "Plaintext
+ * extensions"). A placement allows some of the end-to-end TLVs; any other counts as unknown there, so
+ * a misplaced critical TLV fails the plaintext and a misplaced other one is ignored.
+ */
+public enum class Placement(
+    public val kind: Int,
+    allowed: Set<Int>,
+) {
+    /** A first `MESSAGE`, kind `0x01`. */
+    MESSAGE_FIRST(Container.IK_INITIATOR, setOf(SENDER, READ_RECEIPT_REQUESTED, SEED)),
+
+    /** A `MESSAGE` in a session, kind `0x03`. */
+    MESSAGE_TRANSPORT(Container.TRANSPORT, setOf(READ_RECEIPT_REQUESTED)),
+
+    /** An `unsecured` `MESSAGE`, kind `0x04`. */
+    MESSAGE_UNSECURED(Container.UNSECURED, setOf(READ_RECEIPT_REQUESTED)),
+
+    /** A `DELIVERY_RECEIPT` carrying `IK` message 2, kind `0x02`. */
+    DELIVERY_REPLY(Container.IK_RESPONDER, setOf(SENDER, IDS)),
+
+    /** A `DELIVERY_RECEIPT` in a session, kind `0x03`. */
+    DELIVERY_TRANSPORT(Container.TRANSPORT, setOf(SENDER, IDS)),
+
+    /** An `unsecured` `DELIVERY_RECEIPT`, kind `0x04`. */
+    DELIVERY_UNSECURED(Container.UNSECURED, setOf(IDS)),
+
+    /** A first `READ_RECEIPT`, kind `0x01`. */
+    READ_FIRST(Container.IK_INITIATOR, setOf(SENDER, SEED, IDS)),
+
+    /** A `READ_RECEIPT` in a session, kind `0x03`. */
+    READ_TRANSPORT(Container.TRANSPORT, setOf(IDS)),
+
+    /** An `unsecured` `READ_RECEIPT`, kind `0x04`. */
+    READ_UNSECURED(Container.UNSECURED, setOf(IDS)),
+    ;
+
+    /** Whether the plaintext is encrypted, so padded. */
+    public val secured: Boolean get() = kind != Container.UNSECURED
+
+    /** The TLVs known here: type to fixed length, or `null` when the length varies. */
+    internal val extensions: Map<Int, Int?> = Content.EXTENSIONS.filterKeys { it in allowed }
+
+    internal companion object {
+        val MESSAGES: List<Placement> = listOf(MESSAGE_FIRST, MESSAGE_TRANSPORT, MESSAGE_UNSECURED)
+        val RECEIPTS: List<Placement> = entries - MESSAGES.toSet()
+
+        /** The placement of a `DELIVERY_RECEIPT` with container [kind]. */
+        fun delivery(kind: Int): Placement =
+            when (kind) {
+                Container.IK_RESPONDER -> DELIVERY_REPLY
+                Container.TRANSPORT -> DELIVERY_TRANSPORT
+                else -> DELIVERY_UNSECURED
+            }
+    }
+}
+
+private const val SENDER = Content.SENDER_CERTIFICATE
+private const val SEED = Content.CONVERSATION_SEED
+private const val IDS = Content.MESSAGE_IDS

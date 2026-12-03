@@ -22,6 +22,7 @@ import ch.trancee.meshlink.internal.NoisePattern
 import ch.trancee.meshlink.internal.NoiseResult
 import ch.trancee.meshlink.internal.NoiseRole
 import ch.trancee.meshlink.internal.Opening
+import ch.trancee.meshlink.internal.Placement
 import ch.trancee.meshlink.internal.ReadReceipt
 import ch.trancee.meshlink.internal.ReceiptContent
 import ch.trancee.meshlink.internal.SecuredKeys
@@ -90,7 +91,7 @@ class ConversationTest {
                 val info = Derivations.hpkeInfo(opened.alice.static.publicKey, opened.bob.nodeId)
                 (Hpke(crypto).open(it.secretKey, info, payload) as CryptoResult.Ok).value
             } ?: payload
-        val content = (MessageContent.decode(padded, secured = true) as Decoded.Valid).value
+        val content = (MessageContent.decode(padded, Placement.MESSAGE_FIRST) as Decoded.Valid).value
         val seed = content.extensions.single { it.type == CONVERSATION_SEED }.value
         return tags.conversationSecret(seed, opened.alice.nodeId, opened.bob.nodeId)
     }

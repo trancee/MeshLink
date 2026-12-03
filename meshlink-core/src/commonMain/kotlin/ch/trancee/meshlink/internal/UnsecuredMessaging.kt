@@ -120,7 +120,8 @@ public class UnsecuredMessaging(
         val frame = (ReadReceipt.decode(bytes) as? Decoded.Valid)?.value
         val owned = frame?.takeIf { owns(it.header.destinationTag, nowSeconds) } ?: return null
         return (owned.container as? Container.Unsecured)?.let { container ->
-            val content = (ReceiptContent.decode(container.plaintext, secured = false) as? Decoded.Valid)?.value
+            val decoded = ReceiptContent.decode(container.plaintext, Placement.READ_UNSECURED)
+            val content = (decoded as? Decoded.Valid)?.value
             content?.let { readIds(owned.header, it, nowSeconds) }?.let { Acknowledgement(container.senderNodeId, it) }
         }
     }
@@ -175,7 +176,7 @@ public class UnsecuredMessaging(
         nowSeconds: Long,
     ): Delivery? {
         val container = frame.container as? Container.Unsecured ?: return null
-        val content = (MessageContent.decode(container.plaintext, secured = false) as? Decoded.Valid)?.value
+        val content = (MessageContent.decode(container.plaintext, Placement.MESSAGE_UNSECURED) as? Decoded.Valid)?.value
         return content?.takeIf { derivations.bound(frame, it, nowSeconds) }?.let {
             val tombstone = Tombstone(it.messageId, it.k)
             Delivery(container.senderNodeId, it.payload, tombstone, it.expiry, it.readReceiptRequested)
@@ -187,7 +188,7 @@ public class UnsecuredMessaging(
         nowSeconds: Long,
     ): Acknowledgement? {
         val container = frame.container as? Container.Unsecured ?: return null
-        val ids = receiptIds(frame, container.plaintext, nowSeconds, secured = false)
+        val ids = receiptIds(frame, container.plaintext, nowSeconds)
         return ids?.let { Acknowledgement(container.senderNodeId, it) }
     }
 
@@ -259,15 +260,14 @@ internal fun receiptIds(
     frame: DeliveryReceipt,
     plaintext: ByteArray,
     nowSeconds: Long,
-    secured: Boolean,
 ): List<ByteArray>? {
-    val content = receiptChecked(frame, plaintext, nowSeconds, secured)
+    val content = receiptChecked(frame, plaintext, nowSeconds)
     return content?.let { _ -> frame.tombstones.map { it.messageId } }
 }
 
 /**
  * The receipt content of [frame]'s opened [plaintext] if it is a receipt for it at Unix second [nowSeconds] (spec
- * "Delivery receipts"), else `null`: it decodes, padded if [secured], repeats the header's `message_id` and
+ * "Delivery receipts"), else `null`: it decodes for its container kind, repeats the header's `message_id` and
  * `expiry`, and lists in `MESSAGE_IDS` the IDs of the tombstones in the same order; and its expiry lies within
  * `message-lifetime-max` of now, allowing `clock-skew` either way.
  */
@@ -275,9 +275,9 @@ internal fun receiptChecked(
     frame: DeliveryReceipt,
     plaintext: ByteArray,
     nowSeconds: Long,
-    secured: Boolean,
 ): ReceiptContent? {
-    val content = (ReceiptContent.decode(plaintext, secured) as? Decoded.Valid)?.value
+    val placement = Placement.delivery(frame.container.kind)
+    val content = (ReceiptContent.decode(plaintext, placement) as? Decoded.Valid)?.value
     val ids = frame.tombstones.map { it.messageId }
     val listed = content?.let { receipt -> receipt.extensions.firstOrNull { it.type == MESSAGE_IDS }?.value }
     val matches =

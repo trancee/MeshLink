@@ -7,6 +7,7 @@ import ch.trancee.meshlink.internal.Derivations
 import ch.trancee.meshlink.internal.LinkRecord
 import ch.trancee.meshlink.internal.MessageContent
 import ch.trancee.meshlink.internal.MessageFrame
+import ch.trancee.meshlink.internal.Placement
 import ch.trancee.meshlink.internal.ReadReceipt
 import ch.trancee.meshlink.internal.Reassembly
 import ch.trancee.meshlink.internal.ReceiptContent
@@ -85,7 +86,7 @@ class UnsecuredMessagingTest {
         assertEquals(tombstones.map { it.encode().toList() }, frame.tombstones.map { it.encode().toList() })
         val container = assertIs<Container.Unsecured>(frame.container)
         assertContentEquals(bob, container.senderNodeId)
-        val content = (ReceiptContent.decode(container.plaintext, secured = false) as Decoded.Valid).value
+        val content = (ReceiptContent.decode(container.plaintext, Placement.READ_UNSECURED) as Decoded.Valid).value
         assertContentEquals(receipt.messageId, content.messageId)
         assertEquals(EXPIRY, content.expiry)
         assertEquals(listOf(MESSAGE_IDS), content.extensions.map { it.type })
@@ -146,7 +147,7 @@ class UnsecuredMessagingTest {
         assertContentEquals(derivations.unsecuredTag(alice, epoch), frame.header.sourceTag)
         val container = assertIs<Container.Unsecured>(frame.container)
         assertContentEquals(alice, container.senderNodeId)
-        val content = (MessageContent.decode(container.plaintext, secured = false) as Decoded.Valid).value
+        val content = (MessageContent.decode(container.plaintext, Placement.MESSAGE_UNSECURED) as Decoded.Valid).value
         assertContentEquals(derivations.tombstoneCommitment(content.k), frame.commitment)
         assertContentEquals(draft.messageId, content.messageId)
         assertEquals(EXPIRY, content.expiry)
@@ -242,6 +243,17 @@ class UnsecuredMessagingTest {
     }
 
     @Test
+    fun aMisplacedCriticalExtensionDropsAMessageAndAMisplacedOtherOneIsIgnored() {
+        val seed = content(extensions = listOf(Tlv(CONVERSATION_SEED, ByteArray(SEED))))
+        val ids = Container.Unsecured(alice, misplaced(Tlv(MESSAGE_IDS, MESSAGE_ID)))
+        val certificate = content(extensions = listOf(Tlv(SENDER_CERTIFICATE, byteArrayOf(1))))
+
+        assertNull(receiver.accept(frame(seed), NOW), "CONVERSATION_SEED")
+        assertNull(receiver.accept(frame(ids), NOW), "MESSAGE_IDS")
+        assertNotNull(receiver.accept(frame(certificate), NOW), "SENDER_CERTIFICATE")
+    }
+
+    @Test
     fun aCommitmentThatIsNotTheHashOfKIsDropped() {
         assertNull(receiver.accept(frame(content(), commitment = ByteArray(COMMITMENT)), NOW))
     }
@@ -317,6 +329,8 @@ class UnsecuredMessagingTest {
                 "other message_id" to readFrame(listOf(Tlv(MESSAGE_IDS, MESSAGE_ID)), contentId = ByteArray(ID_12)),
                 "other expiry" to readFrame(listOf(Tlv(MESSAGE_IDS, MESSAGE_ID)), contentExpiry = EXPIRY + 1u),
                 "not a receipt" to readFrame(plaintext = byteArrayOf(1)),
+                "misplaced CONVERSATION_SEED" to
+                    readFrame(listOf(Tlv(CONVERSATION_SEED, ByteArray(SEED)), Tlv(MESSAGE_IDS, MESSAGE_ID))),
             )
 
         assertNotNull(sender.read(readFrame(listOf(Tlv(MESSAGE_IDS, most))), NOW))
@@ -370,9 +384,17 @@ class UnsecuredMessagingTest {
     private fun content(
         messageId: ByteArray = MESSAGE_ID,
         expiry: UInt = EXPIRY,
+        extensions: List<Tlv> = emptyList(),
     ): Container.Unsecured {
-        val plaintext = MessageContent(messageId, expiry, K, emptyList(), PAYLOAD).encode(secured = false)
+        val plaintext = MessageContent(messageId, expiry, K, extensions, PAYLOAD).encode(secured = false)
         return Container.Unsecured(alice, plaintext)
+    }
+
+    // A message plaintext with [tlv], which no message placement allows, so no MessageContent holds it:
+    // built with an unknown non-critical type in its place, then retyped.
+    private fun misplaced(tlv: Tlv): ByteArray {
+        val plaintext = MessageContent(MESSAGE_ID, EXPIRY, K, listOf(Tlv(STAND_IN, tlv.value)), PAYLOAD)
+        return plaintext.encode(secured = false).also { it[FIRST_TLV] = tlv.type.toByte() }
     }
 
     private fun frame(
@@ -385,12 +407,19 @@ class UnsecuredMessagingTest {
     }
 
     private companion object {
+        const val STAND_IN = 0x03
+
+        // content_length (4), then message_id, expiry, k and extensions_length (34).
+        const val FIRST_TLV = 38
         const val NOW = 1_798_762_200L
         const val ID = 32
         const val ID_12 = 12
         const val COMMITMENT = 16
         const val TRANSPORT_MINIMUM = 17
+        const val SENDER_CERTIFICATE = 0x01
+        const val CONVERSATION_SEED = 0x82
         const val MESSAGE_IDS = 0x83
+        const val SEED = 32
         val EXPIRY = (NOW + 300).toUInt()
         val PAYLOAD = "hello".encodeToByteArray()
         val MESSAGE_ID = ByteArray(ID_12) { 7 }

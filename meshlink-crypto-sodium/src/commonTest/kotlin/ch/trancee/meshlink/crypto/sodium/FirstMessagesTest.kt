@@ -15,6 +15,7 @@ import ch.trancee.meshlink.internal.NoiseKeys
 import ch.trancee.meshlink.internal.NoisePattern
 import ch.trancee.meshlink.internal.NoiseResult
 import ch.trancee.meshlink.internal.NoiseRole
+import ch.trancee.meshlink.internal.Placement
 import ch.trancee.meshlink.internal.ReadReceipt
 import ch.trancee.meshlink.internal.Reassembly
 import ch.trancee.meshlink.internal.ReceiptContent
@@ -128,7 +129,7 @@ class FirstMessagesTest {
         val responder =
             NoiseHandshake(crypto, NoisePattern.IK, NoiseRole.RESPONDER, PROLOGUE_CLASSICAL, NoiseKeys(bob.static))
         val padded = (responder.readMessage(container.noiseMessage) as NoiseResult.Ok).value
-        val content = (MessageContent.decode(padded, secured = true) as Decoded.Valid).value
+        val content = (MessageContent.decode(padded, Placement.MESSAGE_FIRST) as Decoded.Valid).value
         val seed = content.extensions.single { it.type == CONVERSATION_SEED }.value
 
         val secret = tags.conversationSecret(seed, alice.nodeId, bob.nodeId)
@@ -353,7 +354,7 @@ class FirstMessagesTest {
         val responder =
             NoiseHandshake(crypto, NoisePattern.IK, NoiseRole.RESPONDER, PROLOGUE_CLASSICAL, NoiseKeys(alice.static))
         val padded = (responder.readMessage(container.noiseMessage) as NoiseResult.Ok).value
-        val content = (ReceiptContent.decode(padded, secured = true) as Decoded.Valid).value
+        val content = (ReceiptContent.decode(padded, Placement.READ_FIRST) as Decoded.Valid).value
         val seed = content.extensions.single { it.type == CONVERSATION_SEED }.value
 
         val secret = tags.conversationSecret(seed, bob.nodeId, alice.nodeId)
