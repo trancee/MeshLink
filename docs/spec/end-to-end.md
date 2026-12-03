@@ -183,8 +183,9 @@ Vectors: `derivations.json`, derivation `hpke-info`; tier 2 `hpke-seal.json` and
 | e2e-session-max-messages | 4,096 | messages | D-33 |
 | e2e-replay-window | 1,024 | nonces | D-33 |
 | e2e-session-cache | 64 | entries | - |
+| e2e-opened-messages | 1,000 | messages | D-72 |
 
-The session cache holds at most `e2e-session-cache` sessions and evicts the least recently used. Its size is local: peers never learn it (ADR 0002 amendment 2026-12-02).
+The session cache holds at most `e2e-session-cache` sessions and evicts the least recently used. Its size is local: peers never learn it (ADR 0002 amendment 2026-12-02). A responder remembers at most `e2e-opened-messages` opened messages for their receipts and forgets the oldest first ([D-72]).
 
 Vectors: tier 2 `e2e-sessions.json`.
 
@@ -221,7 +222,7 @@ Vectors: `derivations.json`, derivations `conversation-secret` and `conversation
 | 36 | 28 × count | tombstones | entries | Each: message ID (12 B) then `k` (16 B), in clear |
 | var | var | container | container | Kind `0x02`, `0x03` or `0x04` |
 
-- The destination sends a delivery receipt for every unicast `MESSAGE` once its app takes it, and again for every later copy. It never delivers a message twice.
+- The destination sends a delivery receipt for every unicast `MESSAGE` once its app takes it, and again for every later copy while it remembers the message (`e2e-opened-messages` in a secured profile, [D-72]). It never delivers a message twice.
 - A receipt acknowledges up to `receipt-batch-max` messages from one sender in one session. A destination waits at most `receipt-batch-delay` to fill a batch.
 - The plaintext's `MESSAGE_IDS` MUST list the same IDs as the tombstones, in the same order. The sender MUST ignore a receipt whose lists differ.
 - The receipt's routing header has its own fresh `message_id` and an `expiry` equal to the latest expiry of the acknowledged messages.

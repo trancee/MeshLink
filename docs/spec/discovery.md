@@ -164,4 +164,12 @@ Vectors: `capability.json`.
 
 ## Informative: scanning and peer choice
 
-Scan schedules, the density estimator, the bridge rule and the stale-address rule are local choices (ADR 0008 decisions 1 to 3 and amendments; ADR 0010 decision 6). They do not affect interoperability.
+Scan schedules, the density estimator, the bridge rule and the stale-address rule are local choices (ADR 0008 decisions 1 to 3 and amendments; ADR 0010 decision 6). They do not affect interoperability. MeshLink forgets a candidate without an identifier after `candidate-unheard-max` unheard. It keeps at most `scan-candidates-max` candidates and `stale-addresses-max` stale addresses, and forgets the least recently heard first.
+
+<!-- data: limits.json -->
+
+| Name | Value | Unit | Decision |
+|---|---|---|---|
+| candidate-unheard-max | 600,000 | ms | - |
+| scan-candidates-max | 256 | entries | - |
+| stale-addresses-max | 256 | entries | - |

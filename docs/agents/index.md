@@ -38,6 +38,7 @@ Every document with its type, its authority and its status. When two documents d
 | [`docs/adr/0021-change-workflow-and-merge-gates.md`](../adr/0021-change-workflow-and-merge-gates.md) | 0021: Change workflow and merge gates | adr | 4 | accepted |
 | [`docs/adr/0022-no-mutation-testing-tool.md`](../adr/0022-no-mutation-testing-tool.md) | 0022: No mutation-testing tool | adr | 4 | accepted |
 | [`docs/adr/0023-best-effort-key-wiping.md`](../adr/0023-best-effort-key-wiping.md) | 0023: Best-effort key wiping | adr | 4 | accepted |
+| [`docs/adr/0024-typed-failures-and-named-invariants.md`](../adr/0024-typed-failures-and-named-invariants.md) | 0024: Typed failures and named invariants | adr | 4 | accepted |
 | [`docs/adr/README.md`](../adr/README.md) | Architecture decision records | navigation | 5 | generated |
 | [`docs/agents/contract.md`](contract.md) | Contract reference | agents | 5 | generated |
 | [`docs/agents/domain.md`](domain.md) | Domain Docs | agents | 6 | current |

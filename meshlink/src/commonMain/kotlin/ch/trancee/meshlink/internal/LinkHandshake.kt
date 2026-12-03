@@ -32,8 +32,8 @@ internal class LinkHandshake(
         version = selected
         expected = SECOND
         val noise = handshakes.noise(NoiseRole.INITIATOR, versions, selected).also { noise = it }
-        // Message 1 is only the ephemeral key, which writing can't reject.
-        return HandshakeStep.Send(frame(FIRST, (noise.writeMessage(ByteArray(0)) as NoiseResult.Ok).value))
+        val message = noise.writeMessage(ByteArray(0)).expect("message 1 carries only public keys")
+        return HandshakeStep.Send(frame(FIRST, message))
     }
 
     /** The next step after the peer's [frame], or after an undecodable frame if `null`. */
@@ -90,34 +90,40 @@ internal class LinkHandshake(
         noise: NoiseHandshake,
         frame: LinkFrame.Handshake,
     ): HandshakeStep {
-        // The responder's message 2 runs `ee` and `es` on the initiator's ephemeral key, so it can fail.
         val payload = (noise.readMessage(frame.noiseMessage) as? NoiseResult.Ok)?.value
-        // The initiator checks the responder's certificate before message 3 reveals its own
-        // (spec "Handshake payload"); the responder checks the initiator's after message 3.
-        val verifies = payload != null && frame.step != FIRST
-        val peer = if (verifies) handshakes.verify(payload, noise.remoteStaticKey) else null
-        val replies = payload != null && (frame.step == FIRST || (frame.step == SECOND && peer != null))
-        val reply = if (replies) noise.writeMessage(handshakes.payload()) else null
         return when {
-            payload == null || reply is NoiseResult.Failed -> {
+            payload == null -> {
                 fail(HandshakeFailed.Reason.Decrypt)
             }
 
+            // The responder's message 2 runs `ee` and `es` on the initiator's ephemeral key, so it can fail.
             frame.step == FIRST -> {
-                expected = THIRD
-                HandshakeStep.Send(frame(SECOND, (reply as NoiseResult.Ok).value))
+                when (val reply = noise.writeMessage(handshakes.payload())) {
+                    is NoiseResult.Ok -> {
+                        expected = THIRD
+                        HandshakeStep.Send(frame(SECOND, reply.value))
+                    }
+
+                    is NoiseResult.Failed -> {
+                        fail(HandshakeFailed.Reason.Decrypt)
+                    }
+                }
             }
 
+            // The responder checks the initiator's certificate after message 3.
             frame.step == THIRD -> {
-                complete(noise, null, peer)
+                complete(noise, null, handshakes.verify(payload, noise.remoteStaticKey))
             }
 
-            peer == null -> {
-                fail(HandshakeFailed.Reason.Certificate)
-            }
-
+            // The initiator checks the responder's certificate before message 3 reveals its own (spec
+            // "Handshake payload").
             else -> {
-                complete(noise, frame(THIRD, (reply as NoiseResult.Ok).value), peer)
+                val peer =
+                    handshakes.verify(payload, noise.remoteStaticKey)
+                        ?: return fail(HandshakeFailed.Reason.Certificate)
+                // Message 2's `ee` proved the responder's ephemeral key that message 3's `se` uses.
+                val message = noise.writeMessage(handshakes.payload()).expect("message 3 after message 2 writes")
+                complete(noise, frame(THIRD, message), peer)
             }
         }
     }
@@ -127,8 +133,7 @@ internal class LinkHandshake(
         reply: LinkFrame.Handshake?,
         peer: NodeId?,
     ): HandshakeStep {
-        // A complete handshake always splits.
-        val transport = (noise.split() as NoiseResult.Ok).value
+        val transport = noise.split().expect("a complete handshake splits")
         end()
         if (peer == null) {
             handshakes.report(HandshakeFailed(link, HandshakeFailed.Reason.Certificate))

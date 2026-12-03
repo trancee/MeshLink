@@ -118,6 +118,66 @@ class ScannerCandidateTest {
             assertEquals(listOf(true, false), known)
         }
 
+    @Test
+    fun anIdentifierlessCandidateUnheardForTenMinutesIsForgottenAtTheNextSighting() =
+        runTest {
+            // Arrange
+            val scanner = scanner(null)
+            val other = FakePeripheral("B")
+            advanceTimeBy(FIRST)
+            bluetooth.events.discovered(peripheral, emptyList(), rssi = RSSI)
+            runCurrent()
+
+            // Act
+            advanceTimeBy(FORGOTTEN - FIRST)
+            bluetooth.events.discovered(other, emptyList(), rssi = RSSI)
+            runCurrent()
+
+            // Assert
+            assertEquals(setOf(ApplePeer(other)), scanner.candidates.value.keys)
+        }
+
+    @Test
+    fun aScannerKeepsAtMostTheCapOfCandidatesAndForgetsTheLeastRecentlyHeard() =
+        runTest {
+            // Arrange
+            val scanner = scanner(null)
+            val sighted = List(CANDIDATES_MAX + 1) { FakePeripheral("P$it") }
+            advanceTimeBy(FIRST)
+
+            // Act
+            sighted.forEach {
+                bluetooth.events.discovered(it, emptyList(), rssi = RSSI)
+                runCurrent()
+                advanceTimeBy(1)
+            }
+
+            // Assert
+            assertEquals(sighted.drop(1).map(::ApplePeer).toSet(), scanner.candidates.value.keys)
+        }
+
+    @Test
+    fun aScannerKeepsAtMostTheCapOfStaleAddressesAndForgetsTheLeastRecentlySeen() =
+        runTest {
+            // Arrange
+            val scanner = scanner(null)
+            val stale = List(STALE_MAX + 1) { FakePeripheral("S$it") }
+            advanceTimeBy(FIRST)
+            stale.forEach {
+                scanner.vet(ApplePeer(it), null)
+                advanceTimeBy(1)
+            }
+
+            // Act
+            listOf(stale.first(), stale.last()).forEach {
+                bluetooth.events.discovered(it, emptyList(), rssi = RSSI)
+                runCurrent()
+            }
+
+            // Assert
+            assertEquals(setOf(ApplePeer(stale.first())), scanner.candidates.value.keys)
+        }
+
     /** A central scanner of this test's mesh that resolves tags with [keys], running from now on. */
     private fun TestScope.scanner(keys: ResolvingKeys?): Scanner {
         val clock = SchedulerClock(this)
@@ -160,5 +220,12 @@ class ScannerCandidateTest {
 
         /** The first scan window over [GAP_MILLIS] after `FIRST + 3`. */
         const val AFTER_GAP = 64_000L
+
+        /** One millisecond past 10 minutes after [FIRST], in a scan window. */
+        const val FORGOTTEN = FIRST + 600_001L
+
+        /** How many candidates, and how many stale addresses, a scanner keeps. */
+        const val CANDIDATES_MAX = 256
+        const val STALE_MAX = 256
     }
 }

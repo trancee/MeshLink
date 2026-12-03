@@ -32,7 +32,7 @@ internal class AndroidRadio(
     private val inbox = Channel<RadioEvent>(Channel.UNLIMITED)
     private val advertiser = BleAdvertiser(adapter, ::emit)
     private val scanner = BleScanner(adapter, scope, time, ::emit)
-    private val server = GattServerHost(app, manager, scope, ::emit)
+    private val server = GattServerHost(app, manager, scope, { supportsLe2MPhy }, ::emit)
     private val listener = CocListener(adapter, scope, io, ::emit)
 
     // Ticket 31 maps the platform's cap, if any; none until then.

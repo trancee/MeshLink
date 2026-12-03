@@ -382,6 +382,53 @@ class SecuredEndTest {
         }
 
     @Test
+    fun anEndedNodeWipesADroppedSessionEvenWhileAnOpenedMessageStillNeedsItsReceipt() =
+        runTest {
+            // Arrange
+            val (alice, bob) = node(1) to node(2)
+            session(alice, bob)
+            val conversation = assertNotNull(bob.end.sessions.current(alice.nodeId, nowSeconds()))
+            val draft = assertNotNull(alice.end.draft(entry(bob.nodeId, SECOND)))
+            assertTrue(bob.end.deliver(alice.end.frame(draft, hopLimit = 5), nowSeconds()))
+
+            // Act
+            bob.end.acknowledger.clear()
+            bob.end.sessions.clear()
+
+            // Assert
+            assertNull(conversation.draft(SECOND, expiry()))
+        }
+
+    @Test
+    fun aNodeRemembersAtMostTheCapOfOpenedMessagesAndACopyOfTheOldestGetsNoReceipt() =
+        runTest {
+            // Arrange
+            val (alice, bob) = node(1) to node(2)
+            session(alice, bob)
+            val frames =
+                List(OPENED_MAX + 1) {
+                    val draft = assertNotNull(alice.end.draft(entry(bob.nodeId, SECOND)))
+                    alice.end.frame(draft, hopLimit = 5).also { frame ->
+                        assertTrue(bob.end.deliver(frame, nowSeconds()))
+                        bob.inbox.messages.first()
+                    }
+                }
+            advanceTimeBy(501)
+            val before = bob.replies.size
+
+            // Act
+            bob.end.acknowledger.repeated(frames.first(), nowSeconds())
+            advanceTimeBy(501)
+            val afterOldest = bob.replies.size
+            bob.end.acknowledger.repeated(frames.last(), nowSeconds())
+            advanceTimeBy(501)
+
+            // Assert
+            assertEquals(before, afterOldest)
+            assertEquals(before + 1, bob.replies.size)
+        }
+
+    @Test
     fun aFirstMessageTakenAfterItExpiredStillOpensAWorkingSession() =
         runTest {
             // Arrange
@@ -618,6 +665,9 @@ class SecuredEndTest {
         const val GRACE_SECONDS = 3_630L
         const val KEY = 32
         const val LIFETIME = 60L
+
+        /** Spec `e2e-opened-messages`. */
+        const val OPENED_MAX = 1_000
         val SECOND = "second".encodeToByteArray()
         val TOMBSTONE = Tombstone(ByteArray(12), ByteArray(16))
         const val EXPIRY = 4_000_000_000u

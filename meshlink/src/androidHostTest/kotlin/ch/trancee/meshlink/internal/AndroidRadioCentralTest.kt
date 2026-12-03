@@ -131,9 +131,11 @@ class AndroidRadioCentralTest {
         }
 
     @Test
+    @Config(sdk = [37])
     fun theLinkReportsThePhyTheStackReadsAfterConnecting() =
         runTest {
             // Arrange
+            Shadows.shadowOf(adapter).setIsLe2MPhySupported(true)
             ShadowMeshGatt.phy = BluetoothDevice.PHY_LE_2M
             val radio = AndroidRadio(context, manager, adapter, backgroundScope)
 
@@ -180,6 +182,7 @@ class AndroidRadioCentralTest {
             // Assert
             assertFalse(radio.supportsLe2MPhy)
             assertTrue(ShadowMeshGatt.phyRequests.isEmpty())
+            assertEquals(0, ShadowMeshGatt.phyReads)
         }
 
     @Test

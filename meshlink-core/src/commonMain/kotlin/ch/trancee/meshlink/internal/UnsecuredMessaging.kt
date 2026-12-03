@@ -377,6 +377,12 @@ public class Draft internal constructor(
 ) {
     /** The `message_id` of every frame of this draft. */
     public val messageId: ByteArray get() = tombstone.messageId
+
+    /** The [sealer] of a secured draft, which always has one; an `unsecured` draft throws. */
+    public fun sealedBy(): Sealer = sealer ?: error("an unsecured draft has no sealer")
+
+    /** The [Opening] of a first message's draft, which always has one; any other draft throws. */
+    public fun opening(): Opening = sealer as? Opening ?: error("only a first message's draft has an opening")
 }
 
 /**

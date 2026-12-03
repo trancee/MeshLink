@@ -68,6 +68,32 @@ class LinkCipherTest {
     }
 
     @Test
+    fun aCipherWhoseTransportClosedUnderItSealsNothing() {
+        // A link's release destroys the cipher while its writer may be past the destroyed check.
+        val transport = transport(toResponder, toInitiator)
+        val initiator = LinkCipher(transport, clock)
+
+        transport.destroy()
+
+        assertNull(initiator.seal(frame))
+        assertNull(initiator.seal(rekey))
+    }
+
+    @Test
+    fun aCipherWhoseTransportClosedUnderItSealsNothingWhenItsKeyIsDueARekey() {
+        // Arrange
+        val transport = transport(toResponder, toInitiator)
+        val initiator = LinkCipher(transport, clock)
+        repeat(LinkCipher.REKEY_RECORDS - 1) { initiator.sealed(frame) }
+
+        // Act
+        transport.destroy()
+
+        // Assert
+        assertNull(initiator.seal(frame))
+    }
+
+    @Test
     fun sealingAddsTagLengthBytesToTheBody() {
         val body = bodies(initiator().sealed(frame)).single()
 

@@ -9,6 +9,9 @@ public sealed interface LinkFrame {
     /** The frame's bytes. */
     public fun encode(): ByteArray
 
+    /** A link-local frame of the broadcast tree and catch-up (spec "Plumtree", "Catch-up"). */
+    public sealed interface Plumtree : LinkFrame
+
     /**
      * `FRAGMENT` (spec "Fragments"): piece [number] of stream [streamId], [last] if it ends the
      * stream, carrying 1 to [DATA_MAX] bytes of the fragmented frame.
@@ -225,7 +228,7 @@ public sealed interface LinkFrame {
         public val offered: List<ByteArray>,
         public val held: List<Held>,
         public val tombstones: List<Tombstone>,
-    ) : LinkFrame {
+    ) : Plumtree {
         init {
             require(offered.size <= OFFERED_MAX) { "a CATCH_UP offers $OFFERED_MAX IDs at most, not ${offered.size}" }
             require(offered.all { it.size == MESSAGE_ID }) { "every message ID must be $MESSAGE_ID bytes" }
@@ -332,7 +335,7 @@ public sealed interface LinkFrame {
      */
     public class Ihave(
         public val messageIds: List<ByteArray>,
-    ) : LinkFrame {
+    ) : Plumtree {
         init {
             require(messageIds.size in COUNTS) { "an IHAVE carries 1 to $IDS_MAX message IDs, not ${messageIds.size}" }
             require(messageIds.all { it.size == MESSAGE_ID }) { "every message ID must be $MESSAGE_ID bytes" }
@@ -353,7 +356,7 @@ public sealed interface LinkFrame {
     /** `GRAFT` (spec "Plumtree", D-26): asks the peer for the frame of [messageId] and makes the link eager. */
     public class Graft(
         public val messageId: ByteArray,
-    ) : LinkFrame {
+    ) : Plumtree {
         init {
             require(messageId.size == MESSAGE_ID) { "message_id must be $MESSAGE_ID bytes" }
         }
@@ -374,7 +377,7 @@ public sealed interface LinkFrame {
     }
 
     /** `PRUNE` (spec "Plumtree", D-26): the link becomes lazy in both directions. */
-    public data object Prune : LinkFrame {
+    public data object Prune : Plumtree {
         internal const val TYPE = 0x0D
         private const val LENGTH = 1
 

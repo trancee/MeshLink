@@ -63,6 +63,7 @@ Total: 1,354 B. Both totals match ADR 0012 decision 9 and the "about 140 B / 1.3
 | certificate-validity-max | 86,400 | s | - |
 | certificate-renewal-interval | 43,200 | s | - |
 | static-key-grace | 3,630 | s | - |
+| static-key-sets-held | 4 | entries | D-71 |
 
 ### Signature
 
@@ -94,7 +95,7 @@ Vectors: `certificate.json` (layout only; signatures are placeholders) and `deri
 (ADR 0003 amendment; ADR 0014 decision 9; ADR 0016 decision 1.)
 
 - A node issues a new certificate with fresh X25519 (and X-Wing) static keys every 12 h. Each certificate is valid for 24 h, so two are valid at once.
-- A node MUST keep the static private keys of a certificate until its `not_after` plus 3,630 s (the 1 h maximum message lifetime plus 30 s of skew), then delete them. It accepts `IK` messages and public tags for every certificate whose keys it still holds.
+- A node MUST keep the static private keys of a certificate until its `not_after` plus 3,630 s (the 1 h maximum message lifetime plus 30 s of skew), then delete them. It holds at most `static-key-sets-held` sets: when a restart certifies more, it deletes the oldest first ([D-71]). It accepts `IK` messages and public tags for every certificate whose keys it still holds.
 - A node attaches its current certificate to `IK` replies and delivery receipts whenever the peer's copy is past half its validity and the current one is newer (ADR 0014 decision 10, [D-60](decisions.md#d-60-certificate-refresh-in-sessions)); see [end-to-end.md](end-to-end.md#plaintext-extensions).
 - A sender never seals to an expired certificate: the cache drops a certificate at its `not_after` plus 30 s, where its validity ends ([Validation](#validation), [D-46]), and a message to a peer whose certificate it no longer holds waits `Queued` for a lookup ([routing.md](routing.md#certificate-lookup)).
 - The certificate is also sent in every link handshake ([link.md](link.md#handshake-payload)).

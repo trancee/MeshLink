@@ -87,6 +87,13 @@
       "source": "ADR 0014 decision 9"
     },
     {
+      "name": "static-key-sets-held",
+      "value": 4,
+      "unit": "entries",
+      "decision": "D-71",
+      "source": "ADR 0014 amendment 2026-12-03"
+    },
+    {
       "name": "clock-skew",
       "value": 30,
       "unit": "s",
@@ -696,6 +703,13 @@
       "source": "ADR 0002 amendment 2026-12-02"
     },
     {
+      "name": "e2e-opened-messages",
+      "value": 1000,
+      "unit": "messages",
+      "decision": "D-72",
+      "source": "ADR 0014 amendment 2026-12-03"
+    },
+    {
       "name": "resolving-key-lifetime",
       "value": 86400,
       "unit": "s",
@@ -715,6 +729,27 @@
       "unit": "entries",
       "decision": "-",
       "source": "ADR 0010 decision 4"
+    },
+    {
+      "name": "candidate-unheard-max",
+      "value": 600000,
+      "unit": "ms",
+      "decision": "-",
+      "source": "ADR 0010 decision 6"
+    },
+    {
+      "name": "scan-candidates-max",
+      "value": 256,
+      "unit": "entries",
+      "decision": "-",
+      "source": "ADR 0010 decision 6"
+    },
+    {
+      "name": "stale-addresses-max",
+      "value": 256,
+      "unit": "entries",
+      "decision": "-",
+      "source": "ADR 0010 decision 6"
     },
     {
       "name": "duplicate-drain-timeout",

@@ -57,25 +57,20 @@ public class FirstMessages(
         return Draft(responder.x25519Key, kept, expiry, commitment, Container.IkInitiator(message), opening)
     }
 
-    /** The `MESSAGE` bytes of [draft] tagged for [epoch] with [hopLimit]; a retry re-tags the same container. */
+    /**
+     * The `MESSAGE` bytes of [draft], a first message of this codec's, tagged for [epoch] with [hopLimit];
+     * a retry re-tags the same container. Its source tag is its [Opening]'s reply-to tag.
+     */
     public fun frame(
         draft: Draft,
         epoch: UInt,
         hopLimit: Int,
     ): ByteArray {
+        val opening = draft.sealedBy()
         val destination = tags.publicTag(draft.destination, epoch)
-        val header = UnicastHeader(hopLimit, draft.messageId, draft.expiry, destination, sourceTag(draft, epoch))
+        val header = UnicastHeader(hopLimit, draft.messageId, draft.expiry, destination, opening.source(epoch))
         return MessageFrame(header, draft.commitment, draft.container).encode()
     }
-
-    /**
-     * The source tag for [epoch] of [draft], a first message of this codec's: its conversation's tag for
-     * direction `0x02`, the reply-to tag.
-     */
-    public fun sourceTag(
-        draft: Draft,
-        epoch: UInt,
-    ): ByteArray = tags.conversationTag((draft.sealer as Opening).secret, REPLY_DIRECTION, epoch)
 
     /**
      * Whether [tag] is this node's public tag for an epoch [Derivations.recognized] at
@@ -210,11 +205,16 @@ public class FirstMessages(
         val tombstone = Tombstone(content.messageId, content.k)
         val receiptId = crypto.randomBytes(MESSAGE_ID)
         val plaintext = receiptPlaintext(receiptId, content.expiry, listOf(tombstone), secured = true, refresh)
-        val written = handshake.writeMessage(plaintext) as? NoiseResult.Ok ?: return null
-        val session = (handshake.session() as NoiseResult.Ok).value
+        // A post-quantum answer encapsulates to the initiator's KEM key, which can fail.
+        val written =
+            when (val answer = handshake.writeMessage(plaintext)) {
+                is NoiseResult.Ok -> answer.value
+                is NoiseResult.Failed -> return null
+            }
+        val session = handshake.session().expect("a written IK answer completes the handshake")
         val secret = tags.conversationSecret(seed, senderNodeId, keys.nodeId)
         val conversation = Conversation(crypto, session, secret, keys.certificate, senderNodeId, initiator = false)
-        val container = Container.IkResponder(written.value)
+        val container = Container.IkResponder(written)
         val answer = ReceiptDraft(senderNodeId, receiptId, content.expiry, listOf(tombstone), container)
         val message = Delivery(senderNodeId, content.payload, tombstone, content.expiry, content.readReceiptRequested)
         return FirstDelivery(sender, message, conversation, answer)

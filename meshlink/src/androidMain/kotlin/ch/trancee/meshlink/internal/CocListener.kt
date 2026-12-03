@@ -52,8 +52,10 @@ internal class CocListener(
 
     /** Closes the server and every channel it accepted, as when Bluetooth turns off. */
     fun close() {
-        stop()
-        accepted.forEach { it.disconnect() }
+        synchronized(lock) {
+            stop()
+            accepted.forEach { it.disconnect() }
+        }
     }
 
     private fun start(
@@ -79,8 +81,9 @@ internal class CocListener(
         var socket = runCatching { started.server.accept() }.getOrNull()
         while (socket != null) {
             val channel = CocChannel(AndroidPeer(socket.remoteDevice), socket, io, accepted::remove)
-            accepted += channel
-            emit(RadioEvent.ChannelOpened(channel))
+            // A channel accepted while the server closed would outlive close(); it closes instead.
+            val kept = synchronized(lock) { (listening === started).also { if (it) accepted += channel } }
+            if (kept) emit(RadioEvent.ChannelOpened(channel)) else channel.disconnect()
             socket = runCatching { started.server.accept() }.getOrNull()
         }
         val failed = synchronized(lock) { listening === started }

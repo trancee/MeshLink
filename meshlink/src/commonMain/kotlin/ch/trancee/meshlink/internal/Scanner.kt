@@ -47,7 +47,7 @@ internal class ScanSchedule(
  * A sighting without a payload, as a backgrounded iPhone advertises (ADR 0010 decision 5), makes
  * its address an identifier-less candidate, which the links dial to read the advertisement from the
  * capability record and [vet]. An address that fails vetting is stale: sightings of it add no
- * candidate until it goes unseen for [STALE_FORGET_MILLIS].
+ * candidate until it goes unseen for [UNHEARD_FORGET_MILLIS].
  */
 internal class Scanner(
     private val radio: RadioPort,
@@ -73,7 +73,7 @@ internal class Scanner(
      */
     val candidates: StateFlow<Map<PeerHandle, Candidate>> = mutableCandidates
 
-    /** The stale addresses, with when each was last sighted on the monotonic clock. */
+    /** The stale addresses, with when each was last sighted on the monotonic clock, least recent first. */
     private val stale = mutableMapOf<PeerHandle, Long>()
 
     /**
@@ -87,7 +87,7 @@ internal class Scanner(
     private val mutableAdvertisingLost = MutableStateFlow(false)
 
     /** Reports a radio failure and returns its reason; see [reportFailure]. */
-    private val failed: (RadioEvent) -> RadioFailure? = { event ->
+    private val failed: (RadioEvent.Failure) -> RadioFailure? = { event ->
         reportFailure(event, diagnose) { radio.lose(mutableAdvertisingLost) }
     }
 
@@ -114,7 +114,7 @@ internal class Scanner(
         role: LinkRole?,
         recognition: Recognition,
         coc: Boolean,
-        onLinkEvent: (RadioEvent) -> Unit,
+        onLinkEvent: (RadioEvent.LinkEvent) -> Unit,
         onSighting: (PeerHandle, NodeId?, Int) -> Unit,
     ) {
         try {
@@ -249,7 +249,7 @@ internal class Scanner(
     private fun dispatch(
         event: RadioEvent,
         recognition: Recognition,
-        onLinkEvent: (RadioEvent) -> Unit,
+        onLinkEvent: (RadioEvent.LinkEvent) -> Unit,
         onSighting: (PeerHandle, NodeId?, Int) -> Unit,
     ): RadioFailure? =
         when (event) {
@@ -257,11 +257,11 @@ internal class Scanner(
                 sighted(event.sighting, recognition, onSighting).let { null }
             }
 
-            is RadioEvent.Connected, is RadioEvent.Disconnected, is RadioEvent.ChannelOpened -> {
+            is RadioEvent.LinkEvent -> {
                 onLinkEvent(event).let { null }
             }
 
-            is RadioEvent.AdvertisingFailed, is RadioEvent.ScanFailed, is RadioEvent.ServeFailed -> {
+            is RadioEvent.Failure -> {
                 failed(event)
             }
 
@@ -287,14 +287,21 @@ internal class Scanner(
         if (anonymous) estimator.heardAnonymous(sighting.peer)
         val heard = clock.monotonicMillis()
         mutableCandidates.update { candidates ->
+            // An identifier-less candidate keeps until it goes unheard too long; another while its
+            // identifier is current.
             val current =
                 candidates.filterValues { candidate ->
-                    candidate.advertisement.let { it == null || discovery.accept(it.encode(), epoch) != null }
+                    when (val advertisement = candidate.advertisement) {
+                        null -> heard - candidate.heard <= UNHEARD_FORGET_MILLIS
+                        else -> discovery.accept(advertisement.encode(), epoch) != null
+                    }
                 }
             when {
                 sighted != null || anonymous -> {
                     val candidate = candidate(current[sighting.peer], sighted, heard, id, sighting.rssi)
-                    current + (sighting.peer to candidate)
+                    // Kept in the order last heard, so the first is the least recently heard.
+                    val updated = current - sighting.peer + (sighting.peer to candidate)
+                    if (updated.size > CANDIDATES_MAX) updated - updated.keys.first() else updated
                 }
 
                 else -> {
@@ -327,13 +334,13 @@ internal class Scanner(
     }
 
     /**
-     * Whether [handle] is not stale. Forgets the stale addresses unseen for [STALE_FORGET_MILLIS]
+     * Whether [handle] is not stale. Forgets the stale addresses unseen for [UNHEARD_FORGET_MILLIS]
      * first, and records this sighting of a stale one.
      */
     private fun fresh(handle: PeerHandle): Boolean {
         val now = clock.monotonicMillis()
-        stale.values.removeAll { now - it > STALE_FORGET_MILLIS }
-        val known = handle in stale
+        stale.values.removeAll { now - it > UNHEARD_FORGET_MILLIS }
+        val known = stale.remove(handle) != null
         if (known) stale[handle] = now
         return !known
     }
@@ -349,7 +356,9 @@ internal class Scanner(
     ): Boolean {
         val accepted = advertisement?.let { discovery.accept(it, epoch()) } != null
         if (!accepted) {
+            stale.remove(handle)
             stale[handle] = clock.monotonicMillis()
+            if (stale.size > STALE_MAX) stale.remove(stale.keys.first())
             diagnose(DiagnosticEvent.StaleAddressMarked())
             estimator.forget(handle)
             mutableCandidates.update { it - handle }
@@ -366,8 +375,17 @@ internal class Scanner(
         /** How long each scan window lasts, in every class and [Power]. */
         const val ON_MILLIS: Long = 4_000
 
-        /** How long a stale address stays stale without a sighting (ticket 32, Q4). */
-        private const val STALE_FORGET_MILLIS = 600_000L
+        /**
+         * Spec `candidate-unheard-max`: how long an identifier-less candidate may go unheard, and how long
+         * a stale address stays stale without a sighting (ticket 32, Q4).
+         */
+        private const val UNHEARD_FORGET_MILLIS = 600_000L
+
+        /** Spec `scan-candidates-max`: past it, a scanner forgets the least recently heard candidate. */
+        private const val CANDIDATES_MAX = 256
+
+        /** Spec `stale-addresses-max`: past it, a scanner forgets the least recently seen stale address. */
+        private const val STALE_MAX = 256
 
         /** How long a candidate may go unheard and keep when it was first heard (bridge rule). */
         private const val GAP_MILLIS = 60_000L
@@ -412,7 +430,7 @@ private fun RadioResult.Failed.serveFailed() = RadioEvent.ServeFailed(reason, pl
  * A lost advertisement calls [loseAdvertising], for the rest of the run, and returns `null`.
  */
 private fun reportFailure(
-    event: RadioEvent,
+    event: RadioEvent.Failure,
     diagnose: (DiagnosticEvent) -> Unit,
     loseAdvertising: () -> Unit,
 ): RadioFailure? =
@@ -428,9 +446,8 @@ private fun reportFailure(
             event.reason
         }
 
-        else -> {
-            val lost = event as RadioEvent.AdvertisingFailed
-            diagnose(DiagnosticEvent.AdvertisingFailed(lost.platformCode))
+        is RadioEvent.AdvertisingFailed -> {
+            diagnose(DiagnosticEvent.AdvertisingFailed(event.platformCode))
             loseAdvertising()
             null
         }

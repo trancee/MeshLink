@@ -112,10 +112,13 @@ public sealed interface RadioEvent {
         public val sighting: Sighting,
     ) : RadioEvent
 
+    /** A link or channel to this radio opened, or a link closed: what the node's links handle. */
+    public sealed interface LinkEvent : RadioEvent
+
     /** A central opened [link] to this radio, which is its peripheral. */
     public class Connected(
         public val link: RadioLink,
-    ) : RadioEvent
+    ) : LinkEvent
 
     /**
      * [link] closed, whichever side or the air closed it. Its [RadioLink.incoming] has completed.
@@ -125,7 +128,7 @@ public sealed interface RadioEvent {
     public class Disconnected(
         public val link: RadioLink,
         public val transient: Boolean = false,
-    ) : RadioEvent
+    ) : LinkEvent
 
     /**
      * A central opened [channel] to this radio, which listens for channels. Its [RadioStream.peer]
@@ -133,7 +136,10 @@ public sealed interface RadioEvent {
      */
     public class ChannelOpened(
         public val channel: RadioStream,
-    ) : RadioEvent
+    ) : LinkEvent
+
+    /** A radio operation failed after its start returned [RadioResult.Ok]. */
+    public sealed interface Failure : RadioEvent
 
     /**
      * Advertising failed for [reason] after its start returned [RadioResult.Ok], as platforms that
@@ -143,7 +149,7 @@ public sealed interface RadioEvent {
     public class AdvertisingFailed(
         public val reason: RadioFailure,
         public val platformCode: Int? = null,
-    ) : RadioEvent
+    ) : Failure
 
     /**
      * Scanning failed for [reason] after its start returned [RadioResult.Ok], as platforms that
@@ -155,7 +161,7 @@ public sealed interface RadioEvent {
         public val reason: RadioFailure,
         public val platformCode: Int? = null,
         public val registrationFailed: Boolean = false,
-    ) : RadioEvent
+    ) : Failure
 
     /**
      * Serving the capability record failed for [reason] after its start returned [RadioResult.Ok],
@@ -165,7 +171,7 @@ public sealed interface RadioEvent {
     public class ServeFailed(
         public val reason: RadioFailure,
         public val platformCode: Int? = null,
-    ) : RadioEvent
+    ) : Failure
 
     /**
      * A GATT request found the platform's stack busy and is being retried; reported once per

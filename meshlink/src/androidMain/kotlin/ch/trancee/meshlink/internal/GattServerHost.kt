@@ -14,7 +14,10 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
@@ -29,12 +32,14 @@ internal class GattServerHost(
     private val context: Context,
     private val manager: BluetoothManager,
     private val scope: CoroutineScope,
+    private val le2M: () -> Boolean,
     private val emit: (RadioEvent) -> Unit,
 ) {
     @Volatile private var record = ByteArray(0)
 
     @Volatile private var served: Served? = null
 
+    private val lock = Any()
     private var opening: Job? = null
     private val links = ConcurrentHashMap<BluetoothDevice, PeripheralLink>()
     private val mtus = ConcurrentHashMap<BluetoothDevice, Int>()
@@ -45,35 +50,53 @@ internal class GattServerHost(
     fun serve(record: ByteArray): RadioResult<Unit> {
         if (record.size > RadioPort.CAPABILITY_RECORD_MAX) return RadioResult.Failed(RadioFailure.INVALID_ARGUMENT)
         this.record = record.copyOf()
-        if (served == null && opening?.isActive != true && !open()) {
-            opening = scope.launch { retryOpen() }
+        synchronized(lock) {
+            if (served == null && opening?.isActive != true && !open()) {
+                opening = scope.launch { retryOpen() }
+            }
         }
         return RadioResult.Ok(Unit)
     }
 
-    /** Closes the server and every link, as when Bluetooth turns off; [serve] opens it again. */
+    /**
+     * Closes the server and every link, as when Bluetooth turns off; [serve] opens it again. Holds the lock
+     * [serve] and the retries open under, since Bluetooth turning off arrives on the main thread.
+     */
     fun close() {
-        opening?.cancel()
-        served?.let {
-            it.server.close()
-            it.notifications.close()
+        synchronized(lock) {
+            opening?.cancel()
+            served?.let {
+                it.server.close()
+                it.notifications.close()
+            }
+            served = null
+            links.values.forEach { it.close() }
+            mtus.clear()
+            phys.clear()
         }
-        served = null
-        links.values.forEach { it.close() }
-        mtus.clear()
-        phys.clear()
     }
 
+    // A server whose service the stack won't start adding is closed, so the next attempt opens a fresh one.
     private fun open(): Boolean {
         val server = manager.openGattServer(context, callback) ?: return false
         val service = MeshGatt.service()
-        served = Served(server, service.getCharacteristic(MeshGatt.TO_CENTRAL), emit)
-        server.addService(service)
-        return true
+        val added = server.addService(service)
+        if (added) served = Served(server, service.getCharacteristic(MeshGatt.TO_CENTRAL), emit) else server.close()
+        return added
     }
 
     private suspend fun retryOpen() {
-        val opened = OPEN_RETRY_MILLIS.any { wait -> delay(wait).let { open() } }
+        val retrying = currentCoroutineContext().job
+        val opened =
+            OPEN_RETRY_MILLIS.any { wait ->
+                delay(wait)
+                // Bluetooth turning off cancels the retries, possibly between the wait and the lock.
+                synchronized(lock) {
+                    retrying.ensureActive()
+                    open()
+                }
+            }
+        retrying.ensureActive()
         if (!opened) emit(RadioEvent.ServeFailed(RadioFailure.RADIO_ERROR))
     }
 
@@ -244,7 +267,8 @@ internal class GattServerHost(
             served?.takeIf { !links.containsKey(device) }?.let { current ->
                 val link = PeripheralLink(device, current)
                 links[device] = link
-                current.server.readPhy(device)
+                // Without 2M support a PHY command can abort the stack (rule R6); onPhyUpdate still reports the PHY.
+                if (le2M()) current.server.readPhy(device)
                 emit(RadioEvent.Connected(link))
             }
         }

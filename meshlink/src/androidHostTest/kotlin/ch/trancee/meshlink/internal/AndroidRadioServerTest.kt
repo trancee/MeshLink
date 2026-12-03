@@ -21,8 +21,10 @@ import org.junit.Test
 import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
+import kotlin.concurrent.thread
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -146,6 +148,26 @@ class AndroidRadioServerTest {
             assertEquals(2, beforeSecondRetry)
             assertEquals(3, ShadowMeshManager.opens)
             assertEquals(1, ShadowMeshManager.servers.size)
+            assertTrue(events.isEmpty())
+        }
+
+    @Test
+    fun aServiceTheStackWillNotAddClosesTheServerAndIsRetried() =
+        runTest {
+            // Arrange
+            ShadowMeshGattServer.addServiceFailures = 1
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            val events = collect(radio)
+
+            // Act
+            radio.serveCapability(record)
+            advanceTimeBy(FIRST_RETRY_MILLIS)
+            runCurrent()
+
+            // Assert
+            val (refused, opened) = ShadowMeshManager.servers.map { Shadow.extract<ShadowMeshGattServer>(it) }
+            assertTrue(refused.isClosed)
+            assertFalse(opened.isClosed)
             assertTrue(events.isEmpty())
         }
 
@@ -536,9 +558,28 @@ class AndroidRadioServerTest {
         }
 
     @Test
+    fun aPhoneWithout2MReadsNoPhyForACentral() =
+        runTest {
+            // Arrange
+            Shadows.shadowOf(adapter).setIsLe2MPhySupported(false)
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            val events = collect(radio)
+            radio.serveCapability(record)
+
+            // Act
+            val link = connect(central, events)
+
+            // Assert
+            assertEquals(0, ShadowMeshGattServer.phyReads)
+            assertNull(link.phy)
+        }
+
+    @Test
+    @Config(sdk = [37])
     fun aCentralsLinkReportsThePhyTheStackReadsEachSuccessfulUpdateAndNoneForAnUnknownPhy() =
         runTest {
             // Arrange
+            Shadows.shadowOf(adapter).setIsLe2MPhySupported(true)
             ShadowMeshGattServer.phy = BluetoothDevice.PHY_LE_2M
             val radio = AndroidRadio(context, manager, adapter, backgroundScope)
             val events = collect(radio)
@@ -605,6 +646,28 @@ class AndroidRadioServerTest {
             enable(central, stale)
             assertEquals(1, responses().size)
             assertEquals(2, events.size)
+        }
+
+    @Test
+    fun bluetoothOffRacingServeLeavesNoServerOpenAfterTheLastTurnOff() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            val rounds = 2_000
+            val racing =
+                listOf(
+                    thread { repeat(rounds) { radio.bluetoothOff() } },
+                    thread { repeat(rounds) { radio.serveCapability(record) } },
+                    thread { repeat(rounds) { radio.serveCapability(record) } },
+                )
+
+            // Act
+            racing.forEach { it.join() }
+            radio.bluetoothOff()
+
+            // Assert
+            val open = ShadowMeshManager.servers.count { !Shadow.extract<ShadowMeshGattServer>(it).isClosed }
+            assertEquals(0, open, "servers left open")
         }
 
     @Test

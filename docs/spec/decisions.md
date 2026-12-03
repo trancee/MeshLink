@@ -584,6 +584,22 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Consequences:** a peer can no longer pin a key past the window; the worst a peer can do is hold a slot for two days. No wire change.
 - **Alternatives:** one lifetime: rejects an honest next key sent up to a lead early. No cap: a peer pins its own keys, and a node with a clock days ahead pins its keys at every receiver.
 
+### D-71 A node holds at most four static-key sets
+
+- **Question:** every start certifies new static keys, and a node kept each set until its certificate's `not_after` plus `static-key-grace`, about 25 h. A node started and stopped over and over held a set per start and tried each on every first message (quality review, ticket 107). How many sets may a node hold?
+- **Decision:** at most `static-key-sets-held` (4). When a new set pushes past it, the node deletes the oldest set first and overwrites its secret keys. Owner decision 2026-12-03.
+- **Evidence:** with a 12 h renewal and 24 h validity, rotation alone holds at most three sets at once: the current one, the earlier one still valid, and one in its grace. One more covers a restart.
+- **Consequences:** after more than one restart within a certificate's life, a first message sealed to a deleted set opens nowhere; its sender retries and refreshes the certificate by lookup. Rotation without restarts never deletes a set early. No wire change.
+- **Alternatives:** reuse the unexpired set across starts: bounds the set without deleting keys early, but keeps credentials beyond one run. A cap of 8: more restarts covered, twice the work per first message.
+
+### D-72 A responder remembers at most 1,000 opened messages
+
+- **Question:** a responder kept every opened message until it expired, so it could acknowledge each later copy in the right conversation, with no count bound, and kept them across `stop()` (quality review, ticket 107). How many does it keep?
+- **Decision:** at most `e2e-opened-messages` (1,000), the same as `tombstone-store` and `read-tracking`. Past it, it forgets the oldest; a later copy of a forgotten message gets no receipt. `stop()` forgets them all and wipes their conversations. Owner decision 2026-12-03.
+- **Evidence:** a message lives at most `message-lifetime-max` (1 h), so 1,000 covers more than 16 messages a minute for the whole lifetime. The other per-message stores already use 1,000.
+- **Consequences:** under a heavier load the sender of a forgotten message retries until its own expiry instead of getting a second receipt. No wire change.
+- **Alternatives:** 256: less memory, forgotten sooner under bursts.
+
 ## Conflicts resolved
 
 Each entry names the ADR text and the problem found while writing the specification, and how the owner resolved it on 2026-11-08.

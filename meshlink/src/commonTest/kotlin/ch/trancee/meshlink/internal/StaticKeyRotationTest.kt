@@ -71,6 +71,31 @@ class StaticKeyRotationTest {
         }
 
     @Test
+    fun aNodeStartedOverAndOverHoldsOnlyTheNewestFourKeySetsAndWipesTheOldest() =
+        runTest {
+            // Arrange
+            val clock = SchedulerClock(testScheduler)
+            val ring = KeyRing(crypto, clock)
+            val sets = List(HELD_KEY_SETS + 1) { securedKeys(clock, seed = 1) }
+            val owned = { keys: SecuredKeys ->
+                val epoch = Derivations.epoch(nowSeconds())
+                ring.owns(tags.publicTag(keys.static.publicKey, epoch), nowSeconds())
+            }
+
+            // Act
+            sets.forEach(ring::certify)
+
+            // Assert
+            assertEquals(listOf(false) + List(HELD_KEY_SETS) { true }, sets.map(owned))
+            assertTrue(
+                sets
+                    .first()
+                    .static.secretKey
+                    .all { it == ZERO },
+            )
+        }
+
+    @Test
     fun aRotatingNodeIssuesACertificateEveryTwelveHoursEachValidForADay() =
         runTest {
             // Arrange
@@ -253,6 +278,9 @@ class StaticKeyRotationTest {
 
     private companion object {
         const val GRACE_SECONDS = 3_630L
+
+        /** `static-key-sets-held`. */
+        const val HELD_KEY_SETS = 4
         const val MILLIS = 1_000L
         const val ZERO: Byte = 0
         const val RENEWAL = 43_200L

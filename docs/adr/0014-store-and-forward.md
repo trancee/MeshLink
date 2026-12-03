@@ -1,6 +1,6 @@
 # 0014: Store-and-forward
 
-Status: accepted (2026-11-03; ticket "How does store-and-forward work?"). Version: 10 (amended 2026-11-03, ADR 0015; 2026-11-08, ADRs 0016 and 0018, and the stage F simulation; 2026-11-08, protocol spec; 2026-11-13, errata; 2026-11-24, store-and-forward built; 2026-11-25, tombstones built; 2026-11-25, static-key rotation built).
+Status: accepted (2026-11-03; ticket "How does store-and-forward work?"). Version: 11 (amended 2026-11-03, ADR 0015; 2026-11-08, ADRs 0016 and 0018, and the stage F simulation; 2026-11-08, protocol spec; 2026-11-13, errata; 2026-11-24, store-and-forward built; 2026-11-25, tombstones built; 2026-11-25, static-key rotation built; 2026-12-03, bounded node state).
 
 ## Context
 
@@ -105,3 +105,8 @@ Status: accepted (2026-11-03; ticket "How does store-and-forward work?"). Versio
 2026-11-25, static-key rotation built (0.1.0 backlog ticket "Rotate static keys and drop expired certificates"):
 
 - **Refresh (decision 10; [D-60](../spec/decisions.md#d-60-certificate-refresh-in-sessions)):** a refresh is attached to every `IK` reply and delivery receipt while the peer's copy is past half its validity and a newer certificate exists, and to no read receipt. The receiver validates it for the session peer's NodeId without the static-key check that `IK` message 1 gets, since a rotated certificate binds new static keys.
+
+2026-12-03, bounded node state (quality review, ticket 107):
+
+- **Static keys held (decision 9; [D-71](../spec/decisions.md#d-71-a-node-holds-at-most-four-static-key-sets)):** a node holds at most 4 static-key sets. A restart past that deletes and wipes the oldest set before its grace ends.
+- **Opened messages ([D-72](../spec/decisions.md#d-72-a-responder-remembers-at-most-1000-opened-messages)):** a secured responder remembers at most 1,000 opened messages to acknowledge their later copies, and forgets them on `stop()`.

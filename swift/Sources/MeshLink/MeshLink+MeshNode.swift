@@ -39,13 +39,14 @@ extension MeshLink: MeshNode {
 }
 
 // Follows a SKIE flow as an AsyncStream; ending the stream cancels the Kotlin collection. Collection
-// runs off the main actor and maps each Kotlin element to a Sendable Swift value there.
-private func mapped<S: AsyncSequence, T: Sendable>(_ flow: S, _ transform: @escaping @Sendable (S.Element) -> T) -> AsyncStream<T> {
+// runs off the main actor and maps each Kotlin element to a Sendable Swift value there. A flow that
+// fails ends the stream as a flow that completes does.
+func mapped<S: AsyncSequence, T: Sendable>(_ flow: S, _ transform: @escaping @Sendable (S.Element) -> T) -> AsyncStream<T> {
     let flow = Unchecked(flow)
     return AsyncStream { continuation in
         let task = Task.detached {
+            defer { continuation.finish() }
             for try await element in flow.value { continuation.yield(transform(element)) }
-            continuation.finish()
         }
         continuation.onTermination = { _ in task.cancel() }
     }
