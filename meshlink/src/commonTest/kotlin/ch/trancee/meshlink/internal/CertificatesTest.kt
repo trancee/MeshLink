@@ -36,13 +36,13 @@ class CertificatesTest {
         }
 
     @Test
-    fun aCertificateIsDroppedAtItsNotAfter() =
+    fun aCertificateIsDroppedThirtySecondsAfterItsNotAfter() =
         runTest {
-            // Arrange
+            // Arrange: usable up to, not including, not_after + 30 s (spec "Validation", D-46).
             val cache = Certificates()
             val (nodeId, certificate) = issue(1, validity = 1.hours)
             cache.put(nodeId, certificate, nowSeconds())
-            advanceTimeBy(1.hours.inWholeMilliseconds - 1_000)
+            advanceTimeBy(1.hours.inWholeMilliseconds + SKEW_MILLIS - 1_000)
             val before = cache.get(nodeId, nowSeconds())
             val countBefore = cache.count(nowSeconds())
 
@@ -63,10 +63,10 @@ class CertificatesTest {
             val short = issue(1, validity = 1.hours)
             val rest = (2..Certificates.CAPACITY).map { issue(it) }
             (listOf(short) + rest).forEach { cache.put(it.first, it.second, nowSeconds()) }
-            advanceTimeBy(1.hours.inWholeMilliseconds)
+            advanceTimeBy(1.hours.inWholeMilliseconds + SKEW_MILLIS)
             val late = issue(Certificates.CAPACITY + 1)
             val stale = issue(Certificates.CAPACITY + 2, validity = 1.hours)
-            advanceTimeBy(1.hours.inWholeMilliseconds)
+            advanceTimeBy(1.hours.inWholeMilliseconds + SKEW_MILLIS)
 
             // Act
             cache.put(late.first, late.second, nowSeconds())
@@ -127,5 +127,9 @@ class CertificatesTest {
         val keys = StaticKeys(crypto.x25519KeyPair().publicKey, null)
         val certificate = IdentityCertificate.issue(crypto, SchedulerClock(testScheduler), identity, keys, validity)
         return Derivations(crypto).nodeId(identity.publicKey) to certificate
+    }
+
+    private companion object {
+        const val SKEW_MILLIS = IdentityCertificate.CLOCK_SKEW_SECONDS * 1_000
     }
 }

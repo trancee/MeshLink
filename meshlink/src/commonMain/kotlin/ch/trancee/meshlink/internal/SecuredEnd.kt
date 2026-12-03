@@ -531,7 +531,7 @@ internal class SecuredPeerTags(
     override val secured: Boolean = true
 
     override fun key(id: NodeId): PeerKey? =
-        lookups.certificate(id)?.let { PeerKey(it.x25519Key, it.notAfter.toLong() * MILLIS_PER_SECOND) }
+        lookups.certificate(id)?.let { PeerKey(it.x25519Key, it.lapseSeconds * MILLIS_PER_SECOND) }
 
     override fun tag(
         key: ByteArray,
