@@ -278,6 +278,50 @@ class SecuredEndTest {
         }
 
     @Test
+    fun aFirstMessageDoneBeforeItsAnswerIsWipedOnTheNextDraftAndAdoptsNoAnswer() =
+        runTest {
+            // Arrange
+            val (alice, bob) = node(1) to node(2)
+            val first = entry(bob.nodeId)
+            val (opening, answer) = answered(alice, bob, first)
+            first.done = true
+
+            // Act
+            alice.end.draft(entry(bob.nodeId))
+
+            // Assert
+            assertNull(opening.adopt(answer, nowSeconds()))
+        }
+
+    @Test
+    fun anEndedNodeWipesItsOutstandingFirstMessagesAndAdoptsNoAnswer() =
+        runTest {
+            // Arrange
+            val (alice, bob) = node(1) to node(2)
+            val (opening, answer) = answered(alice, bob, entry(bob.nodeId))
+
+            // Act
+            alice.end.end()
+
+            // Assert
+            assertNull(opening.adopt(answer, nowSeconds()))
+        }
+
+    // The opening of [from]'s first message of [entry] and the answer frame [to] sent for it.
+    private suspend fun TestScope.answered(
+        from: SecuredNode,
+        to: SecuredNode,
+        entry: Outbox.Entry,
+    ): Pair<Opening, ByteArray> {
+        knows(from, to)
+        val draft = assertNotNull(from.end.draft(entry))
+        assertTrue(to.end.deliver(from.end.frame(draft, hopLimit = 5), nowSeconds()))
+        to.inbox.messages.first()
+        runCurrent()
+        return assertIs<Opening>(draft.sealer) to to.replies.last().frame(5)
+    }
+
+    @Test
     fun aSessionCarriesLaterMessagesBothWaysToConversationTagsAndTheirReceiptsInIt() =
         runTest {
             // Arrange

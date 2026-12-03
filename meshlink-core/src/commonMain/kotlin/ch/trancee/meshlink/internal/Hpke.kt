@@ -34,7 +34,7 @@ public class Hpke(
         info: ByteArray,
     ): CryptoResult<HpkeContext> =
         when (val shared = crypto.xWingDecapsulate(secretKey, enc)) {
-            is CryptoResult.Ok -> CryptoResult.Ok(keySchedule(shared.value, info))
+            is CryptoResult.Ok -> CryptoResult.Ok(keySchedule(shared.value, info).also { shared.value.fill(0) })
             is CryptoResult.Failed -> shared
         }
 
@@ -65,8 +65,14 @@ public class Hpke(
         if (payload.size < OVERHEAD) return CryptoResult.Failed(CryptoFailure.AUTHENTICATION_FAILED)
         val enc = payload.copyOf(ENC_LENGTH)
         return when (val receiver = receiver(secretKey, enc, info)) {
-            is CryptoResult.Ok -> receiver.value.open(EMPTY, payload.copyOfRange(ENC_LENGTH, payload.size))
-            is CryptoResult.Failed -> receiver
+            is CryptoResult.Ok -> {
+                val context = receiver.value
+                context.open(EMPTY, payload.copyOfRange(ENC_LENGTH, payload.size)).also { context.destroy() }
+            }
+
+            is CryptoResult.Failed -> {
+                receiver
+            }
         }
     }
 
@@ -77,6 +83,7 @@ public class Hpke(
         when (encapsulation) {
             is CryptoResult.Ok -> {
                 val context = keySchedule(encapsulation.value.sharedSecret, info)
+                encapsulation.value.sharedSecret.fill(0)
                 CryptoResult.Ok(Sender(encapsulation.value.ciphertext, context))
             }
 
@@ -90,11 +97,17 @@ public class Hpke(
         plaintext: ByteArray,
     ): CryptoResult<ByteArray> =
         when (sender) {
-            is CryptoResult.Ok -> CryptoResult.Ok(sender.value.enc + sender.value.context.seal(EMPTY, plaintext))
-            is CryptoResult.Failed -> sender
+            is CryptoResult.Ok -> {
+                val context = sender.value.context
+                CryptoResult.Ok(sender.value.enc + context.seal(EMPTY, plaintext)).also { context.destroy() }
+            }
+
+            is CryptoResult.Failed -> {
+                sender
+            }
         }
 
-    /** RFC 9180 `KeySchedule` in base mode: empty `psk` and `psk_id`. */
+    /** RFC 9180 `KeySchedule` in base mode: empty `psk` and `psk_id`. The caller zeroes [sharedSecret]. */
     private fun keySchedule(
         sharedSecret: ByteArray,
         info: ByteArray,
@@ -104,12 +117,15 @@ public class Hpke(
         val infoHash = labels.extract(EMPTY, "info_hash", info)
         val context = byteArrayOf(MODE_BASE) + pskIdHash + infoHash
         val secret = labels.extract(sharedSecret, "secret", EMPTY)
-        return HpkeContext(
-            labels,
-            key = labels.expand(secret, "key", context, KEY_LENGTH),
-            baseNonce = labels.expand(secret, "base_nonce", context, NONCE_LENGTH),
-            exporterSecret = labels.expand(secret, "exp", context, HASH_LENGTH),
-        )
+        val keys =
+            HpkeContext(
+                labels,
+                key = labels.expand(secret, "key", context, KEY_LENGTH),
+                baseNonce = labels.expand(secret, "base_nonce", context, NONCE_LENGTH),
+                exporterSecret = labels.expand(secret, "exp", context, HASH_LENGTH),
+            )
+        listOf(pskIdHash, infoHash, context, secret).forEach { it.fill(0) }
+        return keys
     }
 
     public companion object {
@@ -133,12 +149,14 @@ public class HpkeContext internal constructor(
     public val exporterSecret: ByteArray,
 ) {
     private var sequence = 0L
+    private var destroyed = false
 
     /** `ContextS.Seal(aad, pt)`: [plaintext] with its 16-byte tag appended. */
     public fun seal(
         associatedData: ByteArray,
         plaintext: ByteArray,
     ): ByteArray {
+        check(!destroyed) { DESTROYED }
         val ciphertext = labels.crypto.chaCha20Poly1305Seal(key, nonce(), plaintext, associatedData)
         sequence++
         return ciphertext
@@ -149,6 +167,7 @@ public class HpkeContext internal constructor(
         associatedData: ByteArray,
         ciphertext: ByteArray,
     ): CryptoResult<ByteArray> {
+        check(!destroyed) { DESTROYED }
         val opened = labels.crypto.chaCha20Poly1305Open(key, nonce(), ciphertext, associatedData)
         if (opened is CryptoResult.Ok) sequence++
         return opened
@@ -158,7 +177,19 @@ public class HpkeContext internal constructor(
     public fun export(
         exporterContext: ByteArray,
         length: Int,
-    ): ByteArray = labels.expand(exporterSecret, "sec", exporterContext, length)
+    ): ByteArray {
+        check(!destroyed) { DESTROYED }
+        return labels.expand(exporterSecret, "sec", exporterContext, length)
+    }
+
+    /**
+     * Zeroes [key], [baseNonce] and [exporterSecret] (ADR 0023); [seal], [open] and [export] then
+     * throw. The holder of a context from [Hpke.sender] or [Hpke.receiver] destroys it when done.
+     */
+    public fun destroy() {
+        destroyed = true
+        listOf(key, baseNonce, exporterSecret).forEach { it.fill(0) }
+    }
 
     /** `base_nonce XOR I2OSP(seq, 12)`. */
     private fun nonce(): ByteArray {
@@ -193,6 +224,7 @@ internal class HpkeLabels(
     }
 }
 
+private const val DESTROYED = "The HPKE context was destroyed"
 private const val MODE_BASE: Byte = 0x00
 private const val KEY_LENGTH = 32
 private const val NONCE_LENGTH = 12

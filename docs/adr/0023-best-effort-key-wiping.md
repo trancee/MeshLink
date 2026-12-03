@@ -1,6 +1,6 @@
 # 0023: Best-effort key wiping
 
-Status: accepted (2026-12-02; 0.1.0 backlog ticket "Secrets are wiped when their owner ends", ticket 98; CODEBASE_AUDIT S1, S2, I3). Version: 1.
+Status: accepted (2026-12-02; 0.1.0 backlog ticket "Secrets are wiped when their owner ends", ticket 98; CODEBASE_AUDIT S1, S2, I3). Version: 2 (amended 2026-12-03, ticket 108).
 
 ## Context
 
@@ -21,6 +21,11 @@ Status: accepted (2026-12-02; 0.1.0 backlog ticket "Secrets are wiped when their
    - A **Noise step** zeroes each intermediate right after use: DH results, KEM shared secrets, the HKDF pseudorandom key and output, each `MixKey` and `Split()` output once copied into its cipher state, the replaced chaining key, and the `Rekey()` output.
    - A **link** destroys its `LinkCipher` when it is released, and its `LinkHandshake` destroys an unfinished handshake.
    - **`Sessions`** reports each session it drops: on eviction, expiry, wear-out or settlement, and when the node stops. The receipt bookkeeping (`SecuredEnd`) owns the conversation from then on: a message already opened in that session may still need its receipt sealed when the app takes it, until the message expires. It destroys the conversation's ciphers once neither `Sessions` nor an unexpired opened message still holds it.
+   - A **first message** (`FirstMessages`) owns its fixed ephemeral X25519 and ML-KEM key pairs through a `MessageOneReplay`, which rebuilds the initiator's handshake after message 1 on demand. The probe that writes message 1 and every rebuilt handshake that reads no answer are destroyed at once. The draft's **`Opening`** destroys the replay once it adopts an answer or is destroyed; **`SecuredEnd`** destroys the opening of each outstanding first message whose message is done, and all of them when the node stops. A responder destroys its handshake after `read`, whether it answered or failed, and a read receipt sent as a first message destroys its replay at once.
+   - An **`HpkeContext`** zeroes its key, base nonce and exporter secret when destroyed, and then refuses to seal, open or export. One-shot `Hpke.seal` and `Hpke.open` destroy their context; `sender` and `receiver` zero the KEM shared secret and every key-schedule intermediate.
+   - **`Derivations.kdf`** zeroes its extract output; its salt, input key material and output stay the caller's.
+   - **`LookupSeal`** zeroes the X25519 shared secret, its own salt buffer and the derived key after each seal or open.
+   - **`Lookups`** zeroes the ephemeral key of every request of a lookup when the lookup ends: answered, past its deadline or stopped with the node. An answer zeroes its ephemeral key once sealed, also when a low-order request key refuses the seal.
    - The **sodium provider** zeroes the random seed it drew for a key pair or an encapsulation, and the combined buffers it splits into secret and public parts.
 2. **A destroyed cipher refuses work.** A destroyed `CipherState` seals and opens nothing: `NoiseTransport` fails with `CLOSED`, `EndToEndSession.seal` returns `null`, and `LinkCipher.seal` returns `null`, so the link fails the write. No path encrypts with a zeroed key.
 3. **Native code checks its own inputs.** The JNI bridge throws `IllegalArgumentException` for an array whose length doesn't fit the primitive, instead of relying on the Kotlin wrappers' checks. It zeroes its stack outputs (`blake2b` included) and every array copy the JVM hands it before releasing that copy. `IosKeychain` zeroes the seed's copy with `memset_s`.
@@ -29,7 +34,7 @@ Status: accepted (2026-12-02; 0.1.0 backlog ticket "Secrets are wiped when their
    - The installation identity key and the current static key while the node runs: every handshake needs them. Rotation and deletion follow [ADR 0003](0003-installation-identity-key-model.md).
    - A conversation whose first message was opened but not yet answered: the app may take that message after it expired, and its receipt still opens the session, so wiping would leave a dead session. Its ciphers go to the collector.
    - A dropped conversation that an opened message still needs: it is wiped when that message's entry is forgotten, which happens on the next taken or repeated message after expiry, not at the moment of expiry. Stopping the node does not wipe it.
-   - A conversation's secret and a first message's opening state (its fixed ephemeral and KEM key pairs): drafts waiting for a receipt keep deriving tags and replaying message 1 with them, and drafts aren't tracked by owner. They go with the draft to the collector.
+   - A conversation's secret: drafts waiting for a receipt keep deriving reply-to tags from it until they expire past the clock skew, and an adopted session shares it. It goes with the draft to the collector. A first message's ephemeral key pairs are wiped (decision 1, amendment 2026-12-03).
    - The mesh key (psk) and any key the app passes in configuration: the app owns them.
    - Message payloads, which are the app's data, and the read-only copy of the seed a Keychain read returns (an immutable `CFData`).
 
@@ -52,4 +57,8 @@ Status: accepted (2026-12-02; 0.1.0 backlog ticket "Secrets are wiped when their
 
 ## Amendments
 
-None.
+2026-12-03, remaining owners (ticket 108; CODEBASE_AUDIT follow-up S12):
+
+- **Context:** a review after ticket 98 found secrets still left to the collector: the responder's first-message handshake, the initiator's first-message ephemerals and probe handshake, HPKE contexts and their key schedule, the `kdf` extract output, the lookup seal's shared secret and key, and the ephemeral keys of lookups and their answers. `MessageOne.write` also drew an ML-KEM key pair for every first message and dropped it unwiped when the pattern had no KEM.
+- **Change:** decision 1 lists the new owners: first messages, `Opening` and `SecuredEnd`'s outstanding first messages, `HpkeContext`, `Derivations.kdf`, `LookupSeal` and `Lookups`. A first message draws an ML-KEM key pair only for `IKhfs`. Decision 5 keeps only the conversation secret unwiped.
+- **Tests:** a shared recording provider in `meshlink-crypto-sodium` checks the HPKE, `kdf`, `LookupSeal` and first-message buffers are zero after each path; `SecuredEndTest` checks a done or stopped first message adopts no answer; `LookupsTest` checks the request and answer keys are zero.

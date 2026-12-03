@@ -1,6 +1,6 @@
 # Wipe handshake, HPKE and lookup secrets (S12)
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 
 ## Behavior
@@ -14,12 +14,12 @@ ADR 0023 best-effort wiping, gaps found 2026-12-03:
 
 ## Acceptance criteria
 
-- [ ] Tests observe the wiped buffers (pattern of ticket 98) on each path, red before the fix.
-- [ ] ADR 0023 lists the covered owners.
+- [x] Tests observe the wiped buffers (pattern of ticket 98) on each path, red before the fix.
+- [x] ADR 0023 lists the covered owners.
 
 ## Proof commands
 
-- `./gradlew :meshlink-core:jvmTest :meshlink:testAndroidHostTest`
+- `./gradlew :meshlink-crypto-sodium:testAndroidHostTest :meshlink:testAndroidHostTest` (`meshlink-core` has no JVM target; its crypto tests run in `meshlink-crypto-sodium`)
 
 ## Devices needed
 

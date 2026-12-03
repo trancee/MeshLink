@@ -48,6 +48,7 @@ class LookupsTest {
         seed: Int,
         profile: WireProfile = WireProfile.CLASSICAL,
         density: DensityClass = DensityClass.Medium,
+        crypto: CryptoProvider = this@LookupsTest.crypto,
     ): Node {
         val lanes = Lanes().apply { listOf(alice, bob, carol).forEach { open(it) } }
         val hub = DiagnosticsHub(backgroundScope, debug = true, crypto = crypto)
@@ -528,6 +529,60 @@ class LookupsTest {
         }
 
     @Test
+    fun aLookupZeroesItsRequestKeysOnceAnsweredAtItsDeadlineOrWhenItsRunEnds() =
+        runTest {
+            // Arrange
+            val keys = List(3) { DrawnKeys() }
+            val (answered, lapsed, ended) = keys.map { node(1, crypto = it) }
+            val target = NodeId(derivations.nodeId(identityKey(9).publicKey))
+            val responder = node(2)
+            val reply = answered(answered, responder, responder.nodeId)
+            lapsed.lookups.find(target, clock().wallClockMillis() + LAPSE_MILLIS)
+            ended.lookups.find(target, deadline())
+            runCurrent()
+
+            // Act
+            answered.lookups.replied(reply)
+            advanceTimeBy(LAPSE_MILLIS * 2)
+            ended.lookups.end()
+
+            // Assert
+            keys.forEach { drawn ->
+                assertTrue(drawn.secrets.isNotEmpty())
+                assertTrue(drawn.secrets.all { secret -> secret.all { it == 0.toByte() } })
+            }
+        }
+
+    @Test
+    fun aReplyAndARefusalOfALowOrderRequestZeroTheirEphemeralKeys() =
+        runTest {
+            // Arrange
+            val drawn = DrawnKeys()
+            val responder = node(2, crypto = drawn)
+            val requester = node(1)
+            requester.lookups.find(NodeId(responder.nodeId), deadline())
+            runCurrent()
+            val request = requester.lanes.requests(alice).single()
+            val header = FloodHeader(request.header.hopLimit, messageId(9), request.header.expiry)
+            val lowOrder = LookupRequest(header, request.salt, request.lookupTag, ByteArray(32))
+
+            // Act
+            responder.lookups.answers.requested(alice, request, nowSeconds())
+            responder.lookups.answers.requested(alice, lowOrder, nowSeconds())
+
+            // Assert
+            assertEquals(2, drawn.secrets.size)
+            assertTrue(drawn.secrets.all { secret -> secret.all { it == 0.toByte() } })
+        }
+
+    // Sodium, recording the secret key of every X25519 key pair it draws.
+    private class DrawnKeys : CryptoProvider by SodiumCryptoProvider {
+        val secrets = mutableListOf<ByteArray>()
+
+        override fun x25519KeyPair(): KeyPair = SodiumCryptoProvider.x25519KeyPair().also { secrets += it.secretKey }
+    }
+
+    @Test
     fun anEndedRunStopsItsLookups() =
         runTest {
             // Arrange
@@ -619,5 +674,8 @@ class LookupsTest {
         // Past a 1-second certificate's not_after and the 30-second clock skew.
         const val EXPIRED_MILLIS = 31_000L
         const val SIGNATURE = 64
+
+        // A lookup deadline that passes before its first retry.
+        const val LAPSE_MILLIS = 1_000L
     }
 }
