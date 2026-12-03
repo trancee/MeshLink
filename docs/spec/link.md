@@ -428,7 +428,7 @@ Maximum: 7,127 B, so `CATCH_UP` is always a small frame.
 
 Total: 37 B. Gated meshes only, on encrypted links.
 
-A node sends its next resolving key on every link at least `resolving-key-lead` before it starts using it, and, once it has one, to each new link as the first encrypted frame after the handshake. A receiver stores it with its `not_after` and starts precomputing its tags ([discovery.md](discovery.md#resolvable-tag)). A receiver drops the frame without storing anything on a cleartext link, in an open mesh, or when `not_after` has passed. A frame of the wrong length closes the link with `PROTOCOL_ERROR`, like any malformed frame.
+A node sends its next resolving key on every link at least `resolving-key-lead` before it starts using it, and, once it has one, to each new link as the first encrypted frame after the handshake. A receiver stores it with its `not_after` and starts precomputing its tags ([discovery.md](discovery.md#resolvable-tag)). A receiver drops the frame without storing anything on a cleartext link, in an open mesh, when `not_after` has passed, or when `not_after` is later than two `resolving-key-lifetime` and 30 s from now ([D-70]). An honest next key expires at most two lifetimes after it is sent, so a later one would only push the sender's other keys out of the two the receiver holds. A frame of the wrong length closes the link with `PROTOCOL_ERROR`, like any malformed frame.
 
 ## Flow control
 

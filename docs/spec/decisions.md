@@ -576,6 +576,14 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Consequences:** decoders take the placement, not only whether the plaintext is secured. `inner-plaintext.json` groups name their placement. An `unsecured` message with a `CONVERSATION_SEED`, valid before, is now dropped.
 - **Alternatives:** a new error code for a misplaced TLV: more precise, but a second path for the same outcome. Ignore every misplaced TLV: keeps the bytes in a plaintext that a sender should never have built, and lets a seed or ID list be read where it means nothing.
 
+### D-70 A resolving key expires at most two lifetimes from now
+
+- **Question:** a receiver stored any `RESOLVING_KEY_UPDATE` whose `not_after` had not passed and kept a node's two keys with the latest `not_after` (SPEC_AUDIT 3.2). A key with a `not_after` years away would stay one of the two for good. How late may a received key expire?
+- **Decision:** a receiver drops, without storing, a key whose `not_after` is later than now plus two `resolving-key-lifetime` plus 30 s of clock skew ([Resolving key update](link.md#resolving-key-update)). Owner decision 2026-12-02.
+- **Evidence:** a node announces its next key `resolving-key-lead` and one epoch before its current one expires, with `not_after` one lifetime after the current one's, so an honest key expires less than two lifetimes after it is sent. 30 s is the skew already allowed for certificates ([D-46]).
+- **Consequences:** a peer can no longer pin a key past the window; the worst a peer can do is hold a slot for two days. No wire change.
+- **Alternatives:** one lifetime: rejects an honest next key sent up to a lead early. No cap: a peer pins its own keys, and a node with a clock days ahead pins its keys at every receiver.
+
 ## Conflicts resolved
 
 Each entry names the ADR text and the problem found while writing the specification, and how the owner resolved it on 2026-11-08.
