@@ -5,11 +5,14 @@
  * _base, crypto_aead_chacha20poly1305_ietf_encrypt and _decrypt, crypto_kem_mlkem768_seed_keypair,
  * _enc_deterministic and _dec, crypto_kem_xwing_seed_keypair, _enc_deterministic and _dec,
  * randombytes_buf and sodium_memzero. JNI_OnLoad registers the natives, so it is the only exported
- * symbol. The Kotlin side validates every length, so a libsodium error on caller-controlled input is a
- * bug and throws IllegalStateException; a refusal of peer-controlled bytes returns NULL with no
- * exception pending. Fixed-size secrets are copied into stack buffers that are zeroed before return.
+ * symbol. The Kotlin side validates every length, and the bridge checks them again before libsodium
+ * reads memory: a wrong length or count throws IllegalArgumentException. A libsodium error on
+ * caller-controlled input is a bug and throws IllegalStateException; a refusal of peer-controlled
+ * bytes returns NULL with no exception pending. Fixed-size secrets are copied into stack buffers, and
+ * any copy the VM makes of an array's elements is zeroed, before return (ADR 0023).
  */
 #include <jni.h>
+#include <stdint.h>
 #include <sodium.h>
 
 #define SODIUM_PACKAGE "ch/trancee/meshlink/crypto/sodium/"
@@ -22,28 +25,62 @@ static void throw_state(JNIEnv *env, const char *message) {
     }
 }
 
-/* A Java array's elements, borrowed read-only: give_back releases them without copying back. */
+static void throw_argument(JNIEnv *env, const char *message) {
+    jclass type = (*env)->FindClass(env, "java/lang/IllegalArgumentException");
+    if (type != NULL) {
+        (*env)->ThrowNew(env, type, message);
+    }
+}
+
+/*
+ * A Java array's elements, borrowed: give_back releases them without copying back, and
+ * give_back_result copies them back first. Either zeroes a copy the VM made.
+ */
 typedef struct {
     jbyteArray array;
     jbyte *bytes;
     jsize length;
+    jboolean copy;
 } borrowed;
 
 static int borrow(JNIEnv *env, jbyteArray array, borrowed *out) {
     out->array = array;
+    out->copy = JNI_FALSE;
     out->length = (*env)->GetArrayLength(env, array);
-    out->bytes = (*env)->GetByteArrayElements(env, array, NULL);
+    out->bytes = (*env)->GetByteArrayElements(env, array, &out->copy);
     return out->bytes != NULL;
 }
 
 static void give_back(JNIEnv *env, borrowed *b) {
+    if (b->copy) {
+        sodium_memzero(b->bytes, (size_t) b->length);
+    }
     (*env)->ReleaseByteArrayElements(env, b->array, b->bytes, JNI_ABORT);
+}
+
+static void give_back_result(JNIEnv *env, borrowed *b) {
+    if (b->copy) {
+        (*env)->ReleaseByteArrayElements(env, b->array, b->bytes, JNI_COMMIT);
+    }
+    give_back(env, b);
+}
+
+/* A new array of length elements, borrowed for writing; NULL with an exception pending if that fails. */
+static int borrow_new(JNIEnv *env, jsize length, borrowed *out) {
+    jbyteArray array = (*env)->NewByteArray(env, length);
+    return array != NULL && borrow(env, array, out);
 }
 
 #define BYTES(b) ((const unsigned char *) (b).bytes)
 
-static void copy_in(JNIEnv *env, jbyteArray array, unsigned char *out, jsize length) {
+/* Copies exactly length bytes of array into out; throws IllegalArgumentException for any other length. */
+static int copy_in(JNIEnv *env, jbyteArray array, unsigned char *out, jsize length) {
+    if (array == NULL || (*env)->GetArrayLength(env, array) != length) {
+        throw_argument(env, "wrong input length");
+        return 0;
+    }
     (*env)->GetByteArrayRegion(env, array, 0, length, (jbyte *) out);
+    return 1;
 }
 
 static jbyteArray new_array(JNIEnv *env, const unsigned char *bytes, jsize length) {
@@ -58,30 +95,31 @@ static jbyteArray blake2b(JNIEnv *env, jobject self, jint out_length, jbyteArray
     (void) self;
     unsigned char out[crypto_generichash_blake2b_BYTES_MAX];
     unsigned char key_bytes[crypto_generichash_blake2b_KEYBYTES_MAX];
-    jsize key_length = 0;
-    if (key != NULL) {
-        key_length = (*env)->GetArrayLength(env, key);
+    jsize key_length = key == NULL ? 0 : (*env)->GetArrayLength(env, key);
+    if (out_length < 1 || out_length > crypto_generichash_blake2b_BYTES_MAX ||
+        key_length > crypto_generichash_blake2b_KEYBYTES_MAX) {
+        throw_argument(env, "wrong BLAKE2b key or output length");
+        return NULL;
+    }
+    if (key_length > 0) {
         (*env)->GetByteArrayRegion(env, key, 0, key_length, (jbyte *) key_bytes);
     }
-    jsize input_length = (*env)->GetArrayLength(env, input);
-    jbyte *input_bytes = (*env)->GetByteArrayElements(env, input, NULL);
-    if (input_bytes == NULL) {
+    borrowed in;
+    if (!borrow(env, input, &in)) {
         sodium_memzero(key_bytes, sizeof key_bytes);
         return NULL;
     }
-    int status = crypto_generichash_blake2b(out, (size_t) out_length, (const unsigned char *) input_bytes,
-                                            (unsigned long long) input_length, key_length == 0 ? NULL : key_bytes,
-                                            (size_t) key_length);
-    (*env)->ReleaseByteArrayElements(env, input, input_bytes, JNI_ABORT);
+    int status = crypto_generichash_blake2b(out, (size_t) out_length, BYTES(in), (unsigned long long) in.length,
+                                            key_length == 0 ? NULL : key_bytes, (size_t) key_length);
+    give_back(env, &in);
     sodium_memzero(key_bytes, sizeof key_bytes);
+    jbyteArray result = NULL;
     if (status != 0) {
         throw_state(env, "crypto_generichash_blake2b failed");
-        return NULL;
+    } else {
+        result = new_array(env, out, out_length);
     }
-    jbyteArray result = (*env)->NewByteArray(env, out_length);
-    if (result != NULL) {
-        (*env)->SetByteArrayRegion(env, result, 0, out_length, (const jbyte *) out);
-    }
+    sodium_memzero(out, sizeof out);
     return result;
 }
 
@@ -130,27 +168,34 @@ static jbyteArray hkdf_sha256_extract(JNIEnv *env, jobject self, jbyteArray salt
 static jbyteArray hkdf_sha256_expand(JNIEnv *env, jobject self, jbyteArray prk, jbyteArray info, jint length) {
     (void) self;
     unsigned char prk_bytes[crypto_kdf_hkdf_sha256_KEYBYTES];
-    copy_in(env, prk, prk_bytes, crypto_kdf_hkdf_sha256_KEYBYTES);
-    jbyteArray result = (*env)->NewByteArray(env, length);
-    jbyte *out = result == NULL ? NULL : (*env)->GetByteArrayElements(env, result, NULL);
+    if (length < 0) {
+        throw_argument(env, "negative HKDF output length");
+        return NULL;
+    }
+    if (!copy_in(env, prk, prk_bytes, crypto_kdf_hkdf_sha256_KEYBYTES)) {
+        return NULL;
+    }
+    borrowed out = {0};
     borrowed info_in;
-    if (out == NULL || !borrow(env, info, &info_in)) {
-        if (out != NULL) {
-            (*env)->ReleaseByteArrayElements(env, result, out, JNI_ABORT);
+    int has_out = borrow_new(env, length, &out);
+    if (!has_out || !borrow(env, info, &info_in)) {
+        if (has_out) {
+            give_back(env, &out);
         }
         sodium_memzero(prk_bytes, sizeof prk_bytes);
         return NULL;
     }
-    int status = crypto_kdf_hkdf_sha256_expand((unsigned char *) out, (size_t) length, (const char *) info_in.bytes,
-                                               (size_t) info_in.length, prk_bytes);
+    int status = crypto_kdf_hkdf_sha256_expand((unsigned char *) out.bytes, (size_t) length,
+                                               (const char *) info_in.bytes, (size_t) info_in.length, prk_bytes);
     give_back(env, &info_in);
     sodium_memzero(prk_bytes, sizeof prk_bytes);
-    (*env)->ReleaseByteArrayElements(env, result, out, 0);
     if (status != 0) {
+        give_back(env, &out);
         throw_state(env, "crypto_kdf_hkdf_sha256_expand failed");
         return NULL;
     }
-    return result;
+    give_back_result(env, &out);
+    return out.array;
 }
 
 static jbyteArray ed25519_public_key(JNIEnv *env, jobject self, jbyteArray seed) {
@@ -158,7 +203,9 @@ static jbyteArray ed25519_public_key(JNIEnv *env, jobject self, jbyteArray seed)
     unsigned char seed_bytes[crypto_sign_ed25519_SEEDBYTES];
     unsigned char public_key[crypto_sign_ed25519_PUBLICKEYBYTES];
     unsigned char secret_key[crypto_sign_ed25519_SECRETKEYBYTES];
-    (*env)->GetByteArrayRegion(env, seed, 0, crypto_sign_ed25519_SEEDBYTES, (jbyte *) seed_bytes);
+    if (!copy_in(env, seed, seed_bytes, crypto_sign_ed25519_SEEDBYTES)) {
+        return NULL;
+    }
     int status = crypto_sign_ed25519_seed_keypair(public_key, secret_key, seed_bytes);
     sodium_memzero(seed_bytes, sizeof seed_bytes);
     sodium_memzero(secret_key, sizeof secret_key);
@@ -166,11 +213,7 @@ static jbyteArray ed25519_public_key(JNIEnv *env, jobject self, jbyteArray seed)
         throw_state(env, "crypto_sign_ed25519_seed_keypair failed");
         return NULL;
     }
-    jbyteArray result = (*env)->NewByteArray(env, crypto_sign_ed25519_PUBLICKEYBYTES);
-    if (result != NULL) {
-        (*env)->SetByteArrayRegion(env, result, 0, crypto_sign_ed25519_PUBLICKEYBYTES, (const jbyte *) public_key);
-    }
-    return result;
+    return new_array(env, public_key, crypto_sign_ed25519_PUBLICKEYBYTES);
 }
 
 static jbyteArray ed25519_sign(JNIEnv *env, jobject self, jbyteArray seed, jbyteArray message) {
@@ -179,11 +222,14 @@ static jbyteArray ed25519_sign(JNIEnv *env, jobject self, jbyteArray seed, jbyte
     unsigned char public_key[crypto_sign_ed25519_PUBLICKEYBYTES];
     unsigned char secret_key[crypto_sign_ed25519_SECRETKEYBYTES];
     unsigned char signature[crypto_sign_ed25519_BYTES];
-    borrowed message_in;
-    if (!borrow(env, message, &message_in)) {
+    if (!copy_in(env, seed, seed_bytes, crypto_sign_ed25519_SEEDBYTES)) {
         return NULL;
     }
-    copy_in(env, seed, seed_bytes, crypto_sign_ed25519_SEEDBYTES);
+    borrowed message_in;
+    if (!borrow(env, message, &message_in)) {
+        sodium_memzero(seed_bytes, sizeof seed_bytes);
+        return NULL;
+    }
     int status = crypto_sign_ed25519_seed_keypair(public_key, secret_key, seed_bytes);
     if (status == 0) {
         status = crypto_sign_ed25519_detached(signature, NULL, BYTES(message_in), (unsigned long long) message_in.length,
@@ -204,12 +250,14 @@ static jboolean ed25519_verify(JNIEnv *env, jobject self, jbyteArray public_key,
     (void) self;
     unsigned char public_key_bytes[crypto_sign_ed25519_PUBLICKEYBYTES];
     unsigned char signature_bytes[crypto_sign_ed25519_BYTES];
+    if (!copy_in(env, public_key, public_key_bytes, crypto_sign_ed25519_PUBLICKEYBYTES) ||
+        !copy_in(env, signature, signature_bytes, crypto_sign_ed25519_BYTES)) {
+        return JNI_FALSE;
+    }
     borrowed message_in;
     if (!borrow(env, message, &message_in)) {
         return JNI_FALSE;
     }
-    copy_in(env, public_key, public_key_bytes, crypto_sign_ed25519_PUBLICKEYBYTES);
-    copy_in(env, signature, signature_bytes, crypto_sign_ed25519_BYTES);
     int status = crypto_sign_ed25519_verify_detached(signature_bytes, BYTES(message_in),
                                                      (unsigned long long) message_in.length, public_key_bytes);
     give_back(env, &message_in);
@@ -220,7 +268,9 @@ static jbyteArray x25519_public_key(JNIEnv *env, jobject self, jbyteArray secret
     (void) self;
     unsigned char secret_key_bytes[crypto_scalarmult_curve25519_SCALARBYTES];
     unsigned char public_key[crypto_scalarmult_curve25519_BYTES];
-    copy_in(env, secret_key, secret_key_bytes, crypto_scalarmult_curve25519_SCALARBYTES);
+    if (!copy_in(env, secret_key, secret_key_bytes, crypto_scalarmult_curve25519_SCALARBYTES)) {
+        return NULL;
+    }
     int status = crypto_scalarmult_curve25519_base(public_key, secret_key_bytes);
     sodium_memzero(secret_key_bytes, sizeof secret_key_bytes);
     if (status != 0) {
@@ -235,8 +285,10 @@ static jbyteArray x25519(JNIEnv *env, jobject self, jbyteArray secret_key, jbyte
     unsigned char secret_key_bytes[crypto_scalarmult_curve25519_SCALARBYTES];
     unsigned char public_key_bytes[crypto_scalarmult_curve25519_BYTES];
     unsigned char shared[crypto_scalarmult_curve25519_BYTES];
-    copy_in(env, secret_key, secret_key_bytes, crypto_scalarmult_curve25519_SCALARBYTES);
-    copy_in(env, public_key, public_key_bytes, crypto_scalarmult_curve25519_BYTES);
+    if (!copy_in(env, public_key, public_key_bytes, crypto_scalarmult_curve25519_BYTES) ||
+        !copy_in(env, secret_key, secret_key_bytes, crypto_scalarmult_curve25519_SCALARBYTES)) {
+        return NULL;
+    }
     int status = crypto_scalarmult_curve25519(shared, secret_key_bytes, public_key_bytes);
     sodium_memzero(secret_key_bytes, sizeof secret_key_bytes);
     jbyteArray result = status == 0 ? new_array(env, shared, crypto_scalarmult_curve25519_BYTES) : NULL;
@@ -249,39 +301,39 @@ static jbyteArray chacha20poly1305_seal(JNIEnv *env, jobject self, jbyteArray ke
     (void) self;
     unsigned char key_bytes[crypto_aead_chacha20poly1305_ietf_KEYBYTES];
     unsigned char nonce_bytes[crypto_aead_chacha20poly1305_ietf_NPUBBYTES];
+    if (plaintext == NULL ||
+        (*env)->GetArrayLength(env, plaintext) > INT32_MAX - crypto_aead_chacha20poly1305_ietf_ABYTES) {
+        throw_argument(env, "plaintext too long");
+        return NULL;
+    }
+    if (!copy_in(env, nonce, nonce_bytes, crypto_aead_chacha20poly1305_ietf_NPUBBYTES) ||
+        !copy_in(env, key, key_bytes, crypto_aead_chacha20poly1305_ietf_KEYBYTES)) {
+        return NULL;
+    }
     borrowed message;
     borrowed ad;
-    if (!borrow(env, plaintext, &message)) {
-        return NULL;
-    }
-    if (!borrow(env, associated_data, &ad)) {
-        give_back(env, &message);
-        return NULL;
-    }
-    jsize sealed_length = message.length + crypto_aead_chacha20poly1305_ietf_ABYTES;
-    jbyteArray result = (*env)->NewByteArray(env, sealed_length);
-    jbyte *out = result == NULL ? NULL : (*env)->GetByteArrayElements(env, result, NULL);
+    borrowed out = {0};
     int status = -1;
-    if (out != NULL) {
-        copy_in(env, key, key_bytes, crypto_aead_chacha20poly1305_ietf_KEYBYTES);
-        copy_in(env, nonce, nonce_bytes, crypto_aead_chacha20poly1305_ietf_NPUBBYTES);
-        status = crypto_aead_chacha20poly1305_ietf_encrypt((unsigned char *) out, NULL, BYTES(message),
-                                                           (unsigned long long) message.length, BYTES(ad),
-                                                           (unsigned long long) ad.length, NULL, nonce_bytes,
-                                                           key_bytes);
-        sodium_memzero(key_bytes, sizeof key_bytes);
-        (*env)->ReleaseByteArrayElements(env, result, out, 0);
+    if (borrow(env, plaintext, &message)) {
+        if (borrow(env, associated_data, &ad)) {
+            if (borrow_new(env, message.length + crypto_aead_chacha20poly1305_ietf_ABYTES, &out)) {
+                status = crypto_aead_chacha20poly1305_ietf_encrypt((unsigned char *) out.bytes, NULL, BYTES(message),
+                                                                   (unsigned long long) message.length, BYTES(ad),
+                                                                   (unsigned long long) ad.length, NULL, nonce_bytes,
+                                                                   key_bytes);
+                if (status == 0) {
+                    give_back_result(env, &out);
+                } else {
+                    give_back(env, &out);
+                    throw_state(env, "crypto_aead_chacha20poly1305_ietf_encrypt failed");
+                }
+            }
+            give_back(env, &ad);
+        }
+        give_back(env, &message);
     }
-    give_back(env, &ad);
-    give_back(env, &message);
-    if (out == NULL) {
-        return NULL;
-    }
-    if (status != 0) {
-        throw_state(env, "crypto_aead_chacha20poly1305_ietf_encrypt failed");
-        return NULL;
-    }
-    return result;
+    sodium_memzero(key_bytes, sizeof key_bytes);
+    return status == 0 ? out.array : NULL;
 }
 
 static jbyteArray chacha20poly1305_open(JNIEnv *env, jobject self, jbyteArray key, jbyteArray nonce,
@@ -289,37 +341,46 @@ static jbyteArray chacha20poly1305_open(JNIEnv *env, jobject self, jbyteArray ke
     (void) self;
     unsigned char key_bytes[crypto_aead_chacha20poly1305_ietf_KEYBYTES];
     unsigned char nonce_bytes[crypto_aead_chacha20poly1305_ietf_NPUBBYTES];
+    if (ciphertext == NULL || (*env)->GetArrayLength(env, ciphertext) < crypto_aead_chacha20poly1305_ietf_ABYTES) {
+        throw_argument(env, "ciphertext shorter than its tag");
+        return NULL;
+    }
+    if (!copy_in(env, nonce, nonce_bytes, crypto_aead_chacha20poly1305_ietf_NPUBBYTES) ||
+        !copy_in(env, key, key_bytes, crypto_aead_chacha20poly1305_ietf_KEYBYTES)) {
+        return NULL;
+    }
     borrowed sealed;
     borrowed ad;
-    if (!borrow(env, ciphertext, &sealed)) {
-        return NULL;
-    }
-    if (!borrow(env, associated_data, &ad)) {
-        give_back(env, &sealed);
-        return NULL;
-    }
-    jbyteArray result = (*env)->NewByteArray(env, sealed.length - crypto_aead_chacha20poly1305_ietf_ABYTES);
-    jbyte *out = result == NULL ? NULL : (*env)->GetByteArrayElements(env, result, NULL);
+    borrowed out = {0};
     int status = -1;
-    if (out != NULL) {
-        copy_in(env, key, key_bytes, crypto_aead_chacha20poly1305_ietf_KEYBYTES);
-        copy_in(env, nonce, nonce_bytes, crypto_aead_chacha20poly1305_ietf_NPUBBYTES);
-        status = crypto_aead_chacha20poly1305_ietf_decrypt((unsigned char *) out, NULL, NULL, BYTES(sealed),
-                                                           (unsigned long long) sealed.length, BYTES(ad),
-                                                           (unsigned long long) ad.length, nonce_bytes, key_bytes);
-        sodium_memzero(key_bytes, sizeof key_bytes);
-        (*env)->ReleaseByteArrayElements(env, result, out, status == 0 ? 0 : JNI_ABORT);
+    if (borrow(env, ciphertext, &sealed)) {
+        if (borrow(env, associated_data, &ad)) {
+            if (borrow_new(env, sealed.length - crypto_aead_chacha20poly1305_ietf_ABYTES, &out)) {
+                status = crypto_aead_chacha20poly1305_ietf_decrypt((unsigned char *) out.bytes, NULL, NULL,
+                                                                   BYTES(sealed), (unsigned long long) sealed.length,
+                                                                   BYTES(ad), (unsigned long long) ad.length,
+                                                                   nonce_bytes, key_bytes);
+                if (status == 0) {
+                    give_back_result(env, &out);
+                } else {
+                    give_back(env, &out);
+                }
+            }
+            give_back(env, &ad);
+        }
+        give_back(env, &sealed);
     }
-    give_back(env, &ad);
-    give_back(env, &sealed);
-    return status == 0 ? result : NULL;
+    sodium_memzero(key_bytes, sizeof key_bytes);
+    return status == 0 ? out.array : NULL;
 }
 
 static jbyteArray mlkem768_keypair(JNIEnv *env, jobject self, jbyteArray seed) {
     (void) self;
     unsigned char seed_bytes[crypto_kem_mlkem768_SEEDBYTES];
     unsigned char keys[crypto_kem_mlkem768_PUBLICKEYBYTES + crypto_kem_mlkem768_SECRETKEYBYTES];
-    copy_in(env, seed, seed_bytes, crypto_kem_mlkem768_SEEDBYTES);
+    if (!copy_in(env, seed, seed_bytes, crypto_kem_mlkem768_SEEDBYTES)) {
+        return NULL;
+    }
     int status = crypto_kem_mlkem768_seed_keypair(keys, keys + crypto_kem_mlkem768_PUBLICKEYBYTES, seed_bytes);
     sodium_memzero(seed_bytes, sizeof seed_bytes);
     jbyteArray result = NULL;
@@ -337,8 +398,10 @@ static jbyteArray mlkem768_encapsulate(JNIEnv *env, jobject self, jbyteArray pub
     unsigned char public_key_bytes[crypto_kem_mlkem768_PUBLICKEYBYTES];
     unsigned char seed_bytes[32];
     unsigned char out[crypto_kem_mlkem768_CIPHERTEXTBYTES + crypto_kem_mlkem768_SHAREDSECRETBYTES];
-    copy_in(env, public_key, public_key_bytes, crypto_kem_mlkem768_PUBLICKEYBYTES);
-    copy_in(env, seed, seed_bytes, (jsize) sizeof seed_bytes);
+    if (!copy_in(env, public_key, public_key_bytes, crypto_kem_mlkem768_PUBLICKEYBYTES) ||
+        !copy_in(env, seed, seed_bytes, (jsize) sizeof seed_bytes)) {
+        return NULL;
+    }
     int status = crypto_kem_mlkem768_enc_deterministic(out, out + crypto_kem_mlkem768_CIPHERTEXTBYTES,
                                                        public_key_bytes, seed_bytes);
     sodium_memzero(seed_bytes, sizeof seed_bytes);
@@ -352,8 +415,10 @@ static jbyteArray mlkem768_decapsulate(JNIEnv *env, jobject self, jbyteArray sec
     unsigned char secret_key_bytes[crypto_kem_mlkem768_SECRETKEYBYTES];
     unsigned char ciphertext_bytes[crypto_kem_mlkem768_CIPHERTEXTBYTES];
     unsigned char shared[crypto_kem_mlkem768_SHAREDSECRETBYTES];
-    copy_in(env, secret_key, secret_key_bytes, crypto_kem_mlkem768_SECRETKEYBYTES);
-    copy_in(env, ciphertext, ciphertext_bytes, crypto_kem_mlkem768_CIPHERTEXTBYTES);
+    if (!copy_in(env, ciphertext, ciphertext_bytes, crypto_kem_mlkem768_CIPHERTEXTBYTES) ||
+        !copy_in(env, secret_key, secret_key_bytes, crypto_kem_mlkem768_SECRETKEYBYTES)) {
+        return NULL;
+    }
     int status = crypto_kem_mlkem768_dec(shared, ciphertext_bytes, secret_key_bytes);
     sodium_memzero(secret_key_bytes, sizeof secret_key_bytes);
     jbyteArray result = NULL;
@@ -371,7 +436,9 @@ static jbyteArray xwing_public_key(JNIEnv *env, jobject self, jbyteArray seed) {
     unsigned char seed_bytes[crypto_kem_xwing_SEEDBYTES];
     unsigned char public_key[crypto_kem_xwing_PUBLICKEYBYTES];
     unsigned char secret_key[crypto_kem_xwing_SECRETKEYBYTES];
-    copy_in(env, seed, seed_bytes, crypto_kem_xwing_SEEDBYTES);
+    if (!copy_in(env, seed, seed_bytes, crypto_kem_xwing_SEEDBYTES)) {
+        return NULL;
+    }
     int status = crypto_kem_xwing_seed_keypair(public_key, secret_key, seed_bytes);
     sodium_memzero(seed_bytes, sizeof seed_bytes);
     sodium_memzero(secret_key, sizeof secret_key);
@@ -387,8 +454,10 @@ static jbyteArray xwing_encapsulate(JNIEnv *env, jobject self, jbyteArray public
     unsigned char public_key_bytes[crypto_kem_xwing_PUBLICKEYBYTES];
     unsigned char seed_bytes[64];
     unsigned char out[crypto_kem_xwing_CIPHERTEXTBYTES + crypto_kem_xwing_SHAREDSECRETBYTES];
-    copy_in(env, public_key, public_key_bytes, crypto_kem_xwing_PUBLICKEYBYTES);
-    copy_in(env, seed, seed_bytes, (jsize) sizeof seed_bytes);
+    if (!copy_in(env, public_key, public_key_bytes, crypto_kem_xwing_PUBLICKEYBYTES) ||
+        !copy_in(env, seed, seed_bytes, (jsize) sizeof seed_bytes)) {
+        return NULL;
+    }
     int status = crypto_kem_xwing_enc_deterministic(out, out + crypto_kem_xwing_CIPHERTEXTBYTES, public_key_bytes,
                                                     seed_bytes);
     sodium_memzero(seed_bytes, sizeof seed_bytes);
@@ -402,8 +471,10 @@ static jbyteArray xwing_decapsulate(JNIEnv *env, jobject self, jbyteArray secret
     unsigned char secret_key_bytes[crypto_kem_xwing_SECRETKEYBYTES];
     unsigned char ciphertext_bytes[crypto_kem_xwing_CIPHERTEXTBYTES];
     unsigned char shared[crypto_kem_xwing_SHAREDSECRETBYTES];
-    copy_in(env, secret_key, secret_key_bytes, crypto_kem_xwing_SECRETKEYBYTES);
-    copy_in(env, ciphertext, ciphertext_bytes, crypto_kem_xwing_CIPHERTEXTBYTES);
+    if (!copy_in(env, ciphertext, ciphertext_bytes, crypto_kem_xwing_CIPHERTEXTBYTES) ||
+        !copy_in(env, secret_key, secret_key_bytes, crypto_kem_xwing_SECRETKEYBYTES)) {
+        return NULL;
+    }
     int status = crypto_kem_xwing_dec(shared, ciphertext_bytes, secret_key_bytes);
     sodium_memzero(secret_key_bytes, sizeof secret_key_bytes);
     jbyteArray result = status == 0 ? new_array(env, shared, crypto_kem_xwing_SHAREDSECRETBYTES) : NULL;
@@ -413,17 +484,17 @@ static jbyteArray xwing_decapsulate(JNIEnv *env, jobject self, jbyteArray secret
 
 static jbyteArray random_bytes(JNIEnv *env, jobject self, jint count) {
     (void) self;
-    jbyteArray result = (*env)->NewByteArray(env, count);
-    if (result == NULL) {
+    if (count < 0) {
+        throw_argument(env, "negative random byte count");
         return NULL;
     }
-    jbyte *bytes = (*env)->GetByteArrayElements(env, result, NULL);
-    if (bytes == NULL) {
+    borrowed out = {0};
+    if (!borrow_new(env, count, &out)) {
         return NULL;
     }
-    randombytes_buf(bytes, (size_t) count);
-    (*env)->ReleaseByteArrayElements(env, result, bytes, 0);
-    return result;
+    randombytes_buf(out.bytes, (size_t) count);
+    give_back_result(env, &out);
+    return out.array;
 }
 
 static const JNINativeMethod HASHING[] = {

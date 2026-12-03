@@ -9,6 +9,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertTrue
 
 /**
  * The global half-open bound (spec "Handshake limits", D-20), which the link budget keeps links from
@@ -36,6 +37,31 @@ class HandshakesTest {
         assertEquals(HandshakeLimitDropped.Limit.Global, responder)
         assertEquals(HandshakeStep.Dropped, initiator)
         assertIs<HandshakeStep.Send>(freed)
+    }
+
+    @Test
+    fun aLinkHandshakeThatEndsUnfinishedZeroesItsEphemeralKey() {
+        // Arrange
+        val ephemerals = mutableListOf<ByteArray>()
+        val crypto =
+            object : CryptoProvider by SodiumCryptoProvider {
+                override fun x25519KeyPair(): KeyPair {
+                    val pair = SodiumCryptoProvider.x25519KeyPair()
+                    ephemerals += pair.secretKey
+                    return pair
+                }
+            }
+        val credentials =
+            LinkCredentials.issue(crypto, Fixed, crypto.ed25519KeyPair(), WireProfile.CLASSICAL, ByteArray(DIGEST))
+        val link = Handshakes(crypto, Fixed, credentials, null, hub(crypto)).link(Handle(), VERSIONS)
+        ephemerals.clear()
+        assertIs<HandshakeStep.Send>(link.start(VERSION))
+
+        // Act
+        link.end()
+
+        // Assert
+        assertTrue(ephemerals.single().all { it == 0.toByte() })
     }
 
     @Test

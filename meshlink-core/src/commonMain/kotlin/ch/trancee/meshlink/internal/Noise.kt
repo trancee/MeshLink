@@ -132,6 +132,7 @@ public enum class NoiseFailure {
 /**
  * A Noise cipher state: a 32-byte key and the implicit 64-bit nonce, starting at [nonce]. The nonce
  * `2^64 − 1` is never used; at it, encrypting and decrypting fail with [NoiseFailure.NONCE_EXHAUSTED].
+ * Once [destroy]ed, its key is zero and every call fails with [NoiseFailure.CLOSED] (ADR 0023).
  */
 public class CipherState(
     private val crypto: CryptoProvider,
@@ -139,6 +140,7 @@ public class CipherState(
     private var nonce: ULong = 0u,
 ) {
     private var key = key.copyOf()
+    private var destroyed = false
 
     init {
         require(key.size == KEY_LENGTH) { "A Noise cipher key is $KEY_LENGTH bytes" }
@@ -149,10 +151,10 @@ public class CipherState(
         plaintext: ByteArray,
         associatedData: ByteArray = EMPTY,
     ): NoiseResult<ByteArray> =
-        if (nonce == MAX_NONCE) {
-            NoiseResult.Failed(NoiseFailure.NONCE_EXHAUSTED)
-        } else {
-            NoiseResult.Ok(seal(associatedData, plaintext))
+        when {
+            destroyed -> NoiseResult.Failed(NoiseFailure.CLOSED)
+            nonce == MAX_NONCE -> NoiseResult.Failed(NoiseFailure.NONCE_EXHAUSTED)
+            else -> NoiseResult.Ok(seal(associatedData, plaintext))
         }
 
     /** `DecryptWithAd`: the plaintext of [ciphertext] at the next nonce; the nonce advances only on success. */
@@ -161,15 +163,21 @@ public class CipherState(
         associatedData: ByteArray = EMPTY,
     ): NoiseResult<ByteArray> =
         when {
+            destroyed -> NoiseResult.Failed(NoiseFailure.CLOSED)
             nonce == MAX_NONCE -> NoiseResult.Failed(NoiseFailure.NONCE_EXHAUSTED)
             else -> open(associatedData, ciphertext)?.let { NoiseResult.Ok(it) } ?: AUTHENTICATION_FAILED
         }
 
-    /** `Rekey()`: the key becomes the first 32 bytes of `ENCRYPT(k, 2^64 − 1, empty, 32 zeros)`; the nonce stays. */
+    /**
+     * `Rekey()`: the key becomes the first 32 bytes of `ENCRYPT(k, 2^64 − 1, empty, 32 zeros)`; the nonce stays.
+     * A destroyed state stays destroyed.
+     */
     public fun rekey() {
+        if (destroyed) return
         val next = crypto.chaCha20Poly1305Seal(key, nonceBytes(MAX_NONCE), ByteArray(KEY_LENGTH), EMPTY)
-        destroy()
+        key.fill(0)
         key = next.copyOf(KEY_LENGTH)
+        next.fill(0)
     }
 
     internal fun seal(
@@ -187,20 +195,22 @@ public class CipherState(
 
     /**
      * `SetNonce(n)` then `DecryptWithAd`, without moving the implicit nonce: the plaintext of
-     * [ciphertext] at [n], or `null` if it doesn't open or [n] is the reserved `2^64 − 1`.
+     * [ciphertext] at [n], or `null` if it doesn't open, [n] is the reserved `2^64 − 1` or the state is destroyed.
      */
     internal fun openAt(
         n: ULong,
         associatedData: ByteArray,
         ciphertext: ByteArray,
     ): ByteArray? =
-        if (n == MAX_NONCE) {
+        if (destroyed || n == MAX_NONCE) {
             null
         } else {
             (crypto.chaCha20Poly1305Open(key, nonceBytes(n), ciphertext, associatedData) as? CryptoResult.Ok)?.value
         }
 
-    internal fun destroy() {
+    /** Zeroes the key; from now on every call fails. */
+    public fun destroy() {
+        destroyed = true
         key.fill(0)
     }
 
@@ -235,14 +245,15 @@ private class SymmetricState(
 
     fun mixKey(input: ByteArray) {
         val (chaining, key) = hkdf(input, 2)
-        chainingKey = chaining
+        replaceChainingKey(chaining)
         replaceCipher(key)
     }
 
     fun mixKeyAndHash(input: ByteArray) {
         val (chaining, hashInput, key) = hkdf(input, THREE_OUTPUTS)
-        chainingKey = chaining
+        replaceChainingKey(chaining)
         mixHash(hashInput)
+        hashInput.fill(0)
         replaceCipher(key)
     }
 
@@ -259,7 +270,10 @@ private class SymmetricState(
     /** The initiator's sending and receiving cipher states. */
     fun split(): Pair<CipherState, CipherState> {
         val (first, second) = hkdf(EMPTY, 2)
-        return CipherState(crypto, first) to CipherState(crypto, second)
+        val states = CipherState(crypto, first) to CipherState(crypto, second)
+        first.fill(0)
+        second.fill(0)
+        return states
     }
 
     fun destroy() {
@@ -267,9 +281,16 @@ private class SymmetricState(
         chainingKey.fill(0)
     }
 
+    private fun replaceChainingKey(next: ByteArray) {
+        chainingKey.fill(0)
+        chainingKey = next
+    }
+
+    // The cipher state keeps its own copy of the key, so the caller's is zeroed.
     private fun replaceCipher(key: ByteArray) {
         cipher?.destroy()
         cipher = CipherState(crypto, key)
+        key.fill(0)
     }
 
     /** Noise's `HKDF(ck, input, outputs)`: HKDF-SHA-256 with salt `ck` and empty `info`, split in 32-byte outputs. */
@@ -277,15 +298,18 @@ private class SymmetricState(
         input: ByteArray,
         outputs: Int,
     ): List<ByteArray> {
-        val okm = crypto.hkdfSha256Expand(crypto.hkdfSha256Extract(chainingKey, input), EMPTY, HASH_LENGTH * outputs)
-        return List(outputs) { okm.copyOfRange(HASH_LENGTH * it, HASH_LENGTH * (it + 1)) }
+        val prk = crypto.hkdfSha256Extract(chainingKey, input)
+        val okm = crypto.hkdfSha256Expand(prk, EMPTY, HASH_LENGTH * outputs)
+        prk.fill(0)
+        return List(outputs) { okm.copyOfRange(HASH_LENGTH * it, HASH_LENGTH * (it + 1)) }.also { okm.fill(0) }
     }
 }
 
 /**
  * One side of a Noise handshake (`HandshakeState`). Call [writeMessage] and [readMessage] in pattern
- * order, then [split] once [isComplete]. Any failure closes the handshake: its keys are erased and
- * every later call fails with [NoiseFailure.CLOSED], as does every call after [split].
+ * order, then [split] once [isComplete]. Any failure, [split] or [destroy] closes the handshake: its
+ * keys and the key pairs it drew itself are zeroed (never the caller's [NoiseKeys], ADR 0023) and every
+ * later call fails with [NoiseFailure.CLOSED].
  *
  * @param prologue bytes both sides must agree on; they are hashed before the first message.
  */
@@ -298,9 +322,12 @@ public class NoiseHandshake(
 ) {
     private val initiator = role == NoiseRole.INITIATOR
     private val static = keys.static
+    private val ownEphemeral = keys.ephemeral == null
     private val ephemeral = keys.ephemeral ?: crypto.x25519KeyPair()
     private val psk = keys.psk ?: EMPTY
-    private val kem by lazy { keys.kemKeyPair ?: crypto.mlKem768KeyPair() }
+    private val givenKem = keys.kemKeyPair
+    private var drawnKem: KeyPair? = null
+    private val kem: KeyPair get() = givenKem ?: drawnKem ?: crypto.mlKem768KeyPair().also { drawnKem = it }
     private val encapsulationSeed = keys.encapsulationSeed
     private val symmetric = SymmetricState(crypto, pattern.protocolName)
     private var remoteEphemeral = EMPTY
@@ -337,7 +364,7 @@ public class NoiseHandshake(
                 index++
                 NoiseResult.Ok(parts.reduce(ByteArray::plus))
             } else {
-                close(failure)
+                NoiseResult.Failed(failure)
             }
         }
 
@@ -348,8 +375,8 @@ public class NoiseHandshake(
             val failure = pattern.messages[index].firstNotNullOfOrNull { read(it, reader) }
             val payload = if (failure == null) symmetric.decryptAndHash(reader.rest()) else null
             when {
-                failure != null -> close(failure)
-                payload == null -> close(NoiseFailure.AUTHENTICATION_FAILED)
+                failure != null -> NoiseResult.Failed(failure)
+                payload == null -> NoiseResult.Failed(NoiseFailure.AUTHENTICATION_FAILED)
                 else -> NoiseResult.Ok(payload).also { index++ }
             }
         }
@@ -362,14 +389,15 @@ public class NoiseHandshake(
             }
 
             !isComplete -> {
-                close(NoiseFailure.OUT_OF_ORDER)
+                destroy()
+                NoiseResult.Failed(NoiseFailure.OUT_OF_ORDER)
             }
 
             else -> {
                 val (first, second) = symmetric.split()
                 val (sending, receiving) = if (initiator) first to second else second to first
                 val transport = NoiseTransport(symmetric.hash.copyOf(), remoteStatic, sending, receiving)
-                close(NoiseFailure.CLOSED)
+                destroy()
                 NoiseResult.Ok(transport)
             }
         }
@@ -384,11 +412,12 @@ public class NoiseHandshake(
             }
 
             index == pattern.messages.size || (index % 2 == 0) != (writing == initiator) -> {
-                close(NoiseFailure.OUT_OF_ORDER)
+                destroy()
+                NoiseResult.Failed(NoiseFailure.OUT_OF_ORDER)
             }
 
             else -> {
-                step()
+                step().also { if (it is NoiseResult.Failed) destroy() }
             }
         }
 
@@ -433,6 +462,7 @@ public class NoiseHandshake(
             is CryptoResult.Ok -> {
                 parts += symmetric.encryptAndHash(result.value.ciphertext)
                 symmetric.mixKey(result.value.sharedSecret)
+                result.value.sharedSecret.fill(0)
                 null
             }
 
@@ -468,7 +498,9 @@ public class NoiseHandshake(
             NoiseToken.EKEM1 -> {
                 // The tag is checked before decapsulation, so a changed ciphertext never reaches the KEM.
                 reader.takeHashed(KEM_CIPHERTEXT_LENGTH) {
-                    symmetric.mixKey(crypto.mlKem768Decapsulate(kem.secretKey, it))
+                    val shared = crypto.mlKem768Decapsulate(kem.secretKey, it)
+                    symmetric.mixKey(shared)
+                    shared.fill(0)
                 }
             }
 
@@ -516,6 +548,7 @@ public class NoiseHandshake(
         when (val shared = crypto.x25519(local.secretKey, remote)) {
             is CryptoResult.Ok -> {
                 symmetric.mixKey(shared.value)
+                shared.value.fill(0)
                 null
             }
 
@@ -524,10 +557,12 @@ public class NoiseHandshake(
             }
         }
 
-    private fun close(failure: NoiseFailure): NoiseResult.Failed {
+    /** Closes the handshake, zeroing its keys and the key pairs it drew; closing it again changes nothing. */
+    public fun destroy() {
         closed = true
         symmetric.destroy()
-        return NoiseResult.Failed(failure)
+        if (ownEphemeral) ephemeral.secretKey.fill(0)
+        drawnKem?.let { it.secretKey.fill(0) }
     }
 
     private class Reader(
@@ -561,8 +596,8 @@ public class NoiseHandshake(
 
 /**
  * The two cipher states of a finished handshake, with its [handshakeHash] and the peer's
- * [remoteStatic] key. Transport messages carry no associated data. A failure closes both directions;
- * every later call fails with [NoiseFailure.CLOSED].
+ * [remoteStatic] key. Transport messages carry no associated data. A failure or [destroy] closes both
+ * directions, zeroing their keys; every later call fails with [NoiseFailure.CLOSED].
  */
 public class NoiseTransport(
     public val handshakeHash: ByteArray,
@@ -584,16 +619,19 @@ public class NoiseTransport(
     /** `Rekey()` on the receiving cipher state, after processing the record that announces it. */
     public fun rekeyReceiving(): NoiseResult<Unit> = guard { NoiseResult.Ok(receiving.rekey()) }
 
+    /** Closes both directions and zeroes their keys. */
+    public fun destroy() {
+        closed = true
+        sending.destroy()
+        receiving.destroy()
+    }
+
     private fun <T> guard(step: () -> NoiseResult<T>): NoiseResult<T> =
         if (closed) {
             NoiseResult.Failed(NoiseFailure.CLOSED)
         } else {
             step().also {
-                if (it is NoiseResult.Failed) {
-                    closed = true
-                    sending.destroy()
-                    receiving.destroy()
-                }
+                if (it is NoiseResult.Failed) destroy()
             }
         }
 }

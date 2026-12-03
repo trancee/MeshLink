@@ -1,6 +1,6 @@
 # Secrets are wiped when their owner ends
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 
 ## Behavior
@@ -13,9 +13,9 @@ Long-lived keys are wiped (`SecuredEnd.wipe`, `SymmetricState.destroy`, `Identit
 
 ## Acceptance criteria
 
-- [ ] ADR accepted; `LinkCipher` and `EndToEndSession` gain `destroy`, called on close and eviction.
-- [ ] Handshake intermediates are zeroed after use; tests observe zeroed buffers.
-- [ ] JNI functions reject bad lengths in C; `IosKeychain` uses `memset_s`.
+- [x] ADR accepted; `LinkCipher` and `EndToEndSession` gain `destroy`, called on close and eviction.
+- [x] Handshake intermediates are zeroed after use; tests observe zeroed buffers.
+- [x] JNI functions reject bad lengths in C; `IosKeychain` uses `memset_s`.
 
 ## Proof commands
 

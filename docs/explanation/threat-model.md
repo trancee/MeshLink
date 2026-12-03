@@ -94,6 +94,8 @@ Links and interactive end-to-end sessions use ephemeral keys, so a key stolen la
 
 A stolen installation key lets A7 impersonate that node and read store-and-forward messages addressed to it until the app performs an identity reset. Peers then see a key change, which MeshLink always reports as a typed event and never accepts silently. There is no revocation protocol in v1, because a stolen key could forge revocations as well. Keys at rest are protected by the platform keystore (Android Keystore; iOS Keychain, this device only).
 
+In memory, MeshLink zeroes link and session keys, handshake ephemerals and every handshake intermediate when their owner ends: the link closes, the session is dropped, the handshake finishes or fails ([ADR 0023](../adr/0023-best-effort-key-wiping.md)). This is best effort. On Android and the JVM the garbage collector may have copied a key before it was zeroed. A session that an opened message still owes a receipt stays in memory until that message expires, and a session whose first message is still unanswered is left to the collector.
+
 ### Certificate validity edges
 
 A certificate is valid from `not_before` up to, but not including, `not_after`, at most 24 h. To tolerate the 30 s clock skew of [ADR 0008](../adr/0008-routing-topology-and-density-adaptation.md), a receiver accepts it, for sealing and for every other use, from `not_before − 30 s` until just before `not_after + 30 s` ([identity.md, Validation](../spec/identity.md#validation)). The analysis below (ticket 21) asks what each extended edge gives an attacker. It finds that no profile guarantee changes, so [ADR 0001](../adr/0001-threat-model-and-profile-guarantees.md) is not amended.

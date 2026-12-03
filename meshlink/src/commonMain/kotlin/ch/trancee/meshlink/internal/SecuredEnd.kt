@@ -85,8 +85,8 @@ internal class SecuredEnd(
     /** This node's static keys. */
     val keys = KeyRing(crypto, clock)
 
-    /** This node's end-to-end sessions. */
-    val sessions = Sessions()
+    /** This node's end-to-end sessions; each one dropped is wiped once no opened message needs its receipt. */
+    val sessions = Sessions { acknowledger.dropped(it) }
 
     /**
      * [entry]'s message sealed with the current session to its destination; else as a first message, or
@@ -213,7 +213,8 @@ internal class SecuredEnd(
      * The delivery and read receipts of this node: it acknowledges each message it opened in the message's
      * conversation, and takes the answers to its first messages and its sessions' receipts. Its read
      * receipts go in the current session with their destination once it is confirmed, else as first
-     * messages to its certificate; it takes those that come either way.
+     * messages to its certificate; it takes those that come either way. A conversation is wiped once
+     * neither [sessions] nor an unexpired opened message holds it (ADR 0023).
      */
     inner class Receipting : Acknowledger {
         // The messages opened, by message_id, with how their receipts go, until they expire.
@@ -304,7 +305,12 @@ internal class SecuredEnd(
             val receipt =
                 when (reply) {
                     is Reply.First -> {
-                        reply.answer.also { if (!reply.answered) open(reply) }
+                        if (!reply.answered) {
+                            reply.answered = true
+                            sessions.open(conversation, clock.seconds())
+                            hooks.opened(NodeId(conversation.peer))
+                        }
+                        reply.answer
                     }
 
                     is Reply.Session -> {
@@ -320,12 +326,6 @@ internal class SecuredEnd(
                     }
                 hooks.receipt(outgoing)
             }
-        }
-
-        private fun open(reply: Reply.First) {
-            reply.answered = true
-            sessions.open(reply.conversation, clock.seconds())
-            hooks.opened(NodeId(reply.conversation.peer))
         }
 
         private fun first(
@@ -360,10 +360,25 @@ internal class SecuredEnd(
             return inbox.offer(message) { receipts.taken(reply, delivery.tombstone, delivery.expiry) }
         }
 
+        /** [sessions] dropped [conversation]: wiped unless an opened message still needs its receipt. */
+        fun dropped(conversation: Conversation) {
+            if (opened.values.none { (reply, _) -> reply.conversation === conversation }) conversation.destroy()
+        }
+
+        // An unanswered first message's conversation is never wiped: its answer still opens the session
+        // if the app takes the message late.
         private fun forget(nowSeconds: Long) {
-            opened.values.removeAll { (_, delivery) ->
-                delivery.expiry.toLong() + UnsecuredMessaging.CLOCK_SKEW_SECONDS < nowSeconds
-            }
+            val expired =
+                opened.values.filter { (_, delivery) ->
+                    delivery.expiry.toLong() + UnsecuredMessaging.CLOCK_SKEW_SECONDS < nowSeconds
+                }
+            opened.values.removeAll(expired)
+            expired
+                .map { (reply, _) -> reply }
+                .filter { it !is Reply.First || it.answered }
+                .map { it.conversation }
+                .filterNot(sessions::holds)
+                .forEach(::dropped)
         }
     }
 

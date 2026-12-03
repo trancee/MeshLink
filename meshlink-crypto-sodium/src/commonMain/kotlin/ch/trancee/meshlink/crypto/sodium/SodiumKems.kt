@@ -20,7 +20,7 @@ internal object SodiumKems :
     private const val X_WING_CIPHERTEXT_LENGTH = 1120
     private const val KEM_SHARED_SECRET_LENGTH = 32
 
-    override fun mlKem768KeyPair(): KeyPair = mlKem768KeyPair(SodiumRandom.randomBytes(ML_KEM_768_SEED_LENGTH))
+    override fun mlKem768KeyPair(): KeyPair = withRandomSeed(ML_KEM_768_SEED_LENGTH) { mlKem768KeyPair(it) }
 
     override fun mlKem768KeyPair(seed: ByteArray): KeyPair {
         requireLength("ML-KEM-768 seed", seed, ML_KEM_768_SEED_LENGTH)
@@ -28,11 +28,11 @@ internal object SodiumKems :
         return KeyPair(
             secretKey = keys.copyOfRange(ML_KEM_768_PUBLIC_KEY_LENGTH, keys.size),
             publicKey = keys.copyOf(ML_KEM_768_PUBLIC_KEY_LENGTH),
-        )
+        ).also { keys.fill(0) }
     }
 
     override fun mlKem768Encapsulate(publicKey: ByteArray): CryptoResult<KemEncapsulation> =
-        mlKem768Encapsulate(publicKey, SodiumRandom.randomBytes(ML_KEM_768_ENCAPSULATION_SEED_LENGTH))
+        withRandomSeed(ML_KEM_768_ENCAPSULATION_SEED_LENGTH) { mlKem768Encapsulate(publicKey, it) }
 
     override fun mlKem768Encapsulate(
         publicKey: ByteArray,
@@ -52,7 +52,7 @@ internal object SodiumKems :
         return sodiumMlKem768Decapsulate(secretKey, ciphertext)
     }
 
-    override fun xWingKeyPair(): KeyPair = xWingKeyPair(SodiumRandom.randomBytes(X_WING_SEED_LENGTH))
+    override fun xWingKeyPair(): KeyPair = withRandomSeed(X_WING_SEED_LENGTH) { xWingKeyPair(it) }
 
     override fun xWingKeyPair(seed: ByteArray): KeyPair {
         requireLength("X-Wing seed", seed, X_WING_SEED_LENGTH)
@@ -60,7 +60,7 @@ internal object SodiumKems :
     }
 
     override fun xWingEncapsulate(publicKey: ByteArray): CryptoResult<KemEncapsulation> =
-        xWingEncapsulate(publicKey, SodiumRandom.randomBytes(X_WING_ENCAPSULATION_SEED_LENGTH))
+        withRandomSeed(X_WING_ENCAPSULATION_SEED_LENGTH) { xWingEncapsulate(publicKey, it) }
 
     override fun xWingEncapsulate(
         publicKey: ByteArray,
@@ -86,7 +86,9 @@ internal object SodiumKems :
             CryptoResult.Failed(CryptoFailure.INVALID_PUBLIC_KEY)
         } else {
             val split = output.size - KEM_SHARED_SECRET_LENGTH
-            CryptoResult.Ok(KemEncapsulation(output.copyOf(split), output.copyOfRange(split, output.size)))
+            val encapsulation = KemEncapsulation(output.copyOf(split), output.copyOfRange(split, output.size))
+            output.fill(0)
+            CryptoResult.Ok(encapsulation)
         }
 }
 

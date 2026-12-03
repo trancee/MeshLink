@@ -572,7 +572,7 @@ abstract class SecuredLinkTest(
                 writtenByNode += written(end, 1).second.size
                 advanceTimeBy(SETTLE_MILLIS + 2)
                 writtenByNode += written(end, 1).second.size
-                link.write(fake.seal(LinkFrame.Rekey.encode()) + fake.seal(UNKNOWN_FRAME))
+                link.write(assertNotNull(fake.seal(LinkFrame.Rekey.encode())) + assertNotNull(fake.seal(UNKNOWN_FRAME)))
             }
             advanceTimeBy(SETTLE_MILLIS)
 
@@ -620,7 +620,11 @@ abstract class SecuredLinkTest(
                 val transport = initiate(FakePeer(wire, TestClock(testScheduler)), link, end)
                 val cipher = LinkCipher(transport, TestClock(testScheduler))
                 val sealer: (ByteArray) -> ByteArray =
-                    if (rekeying) cipher::seal else { frame -> seal(transport, frame) }
+                    if (rekeying) {
+                        { frame -> assertNotNull(cipher.seal(frame)) }
+                    } else {
+                        { frame -> seal(transport, frame) }
+                    }
                 // The CREDIT that initiate sent is the key's first record.
                 (2..2 * LinkCipher.REKEY_RECORDS).chunked(BATCH).forEach { batch ->
                     link.write(concat(batch.map { sealer(UNKNOWN_FRAME) }))

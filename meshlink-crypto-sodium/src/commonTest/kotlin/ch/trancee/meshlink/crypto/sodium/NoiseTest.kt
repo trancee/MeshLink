@@ -229,6 +229,24 @@ class NoiseTest {
     }
 
     @Test
+    fun aDestroyedCipherStateIsZeroedSealsAndOpensNothingAndARekeyLeavesItSo() {
+        val key = ByteArray(KEY_LENGTH) { (it + 1).toByte() }
+        val cipher = CipherState(crypto, key)
+        val ciphertext = CipherState(crypto, key).encrypt(payloads[0]).ok()
+        val recorder = SecretRecorder(crypto)
+        val zeroed = CipherState(recorder, key)
+        zeroed.encrypt(payloads[0]).ok()
+
+        cipher.destroy()
+        cipher.rekey()
+        zeroed.destroy()
+
+        cipher.encrypt(payloads[0]).assertFailed(NoiseFailure.CLOSED)
+        cipher.decrypt(ciphertext).assertFailed(NoiseFailure.CLOSED)
+        assertTrue(recorder.keys.all { used -> used.all { it == 0.toByte() } })
+    }
+
+    @Test
     fun aTransportClosesWhenItsSendingNonceRunsOut() {
         val key = ByteArray(KEY_LENGTH)
         val transport =
@@ -420,6 +438,56 @@ class NoiseTest {
     }
 
     @Test
+    fun aSplitHandshakeLeavesNoIntermediateSecret() {
+        NoisePattern.entries.forEach { pattern ->
+            val recorder = SecretRecorder(crypto)
+            val (initiator, responder) = sides(pattern, seed = null, provider = recorder)
+            handshake(initiator, responder)
+            initiator
+                .split()
+                .ok()
+                .rekeySending()
+                .ok()
+            responder
+                .split()
+                .ok()
+                .rekeyReceiving()
+                .ok()
+
+            assertTrue(recorder.secrets.size > 2, "$pattern recorded too few secrets")
+            assertTrue(recorder.secrets.all { secret -> secret.all { it == 0.toByte() } }, "$pattern left a secret")
+        }
+    }
+
+    @Test
+    fun aDestroyedHandshakeLeavesNoSecretAndRefusesEveryStep() {
+        val recorder = SecretRecorder(crypto)
+        val (initiator, responder) = sides(NoisePattern.XX_HFS, seed = null, provider = recorder)
+        assertContentEquals(payloads[0], responder.readMessage(initiator.writeMessage(payloads[0]).ok()).ok())
+
+        initiator.destroy()
+        responder.destroy()
+
+        assertTrue(recorder.secrets.all { secret -> secret.all { it == 0.toByte() } })
+        initiator.assertClosed()
+        responder.assertClosed()
+    }
+
+    @Test
+    fun aDestroyedTransportRefusesEveryStep() {
+        val (initiator, responder) = complete(NoisePattern.XX)
+        val record = initiator.encrypt(payloads[0]).ok()
+
+        initiator.destroy()
+        responder.destroy()
+
+        initiator.encrypt(payloads[0]).assertFailed(NoiseFailure.CLOSED)
+        responder.decrypt(record).assertFailed(NoiseFailure.CLOSED)
+        initiator.rekeySending().assertFailed(NoiseFailure.CLOSED)
+        responder.rekeyReceiving().assertFailed(NoiseFailure.CLOSED)
+    }
+
+    @Test
     fun keysMatchThePattern() {
         val static = keyPair(SeededRandom(0))
 
@@ -493,6 +561,66 @@ private class CountingKem(
         secretKey: ByteArray,
         ciphertext: ByteArray,
     ): ByteArray = crypto.mlKem768Decapsulate(secretKey, ciphertext).also { decapsulations++ }
+}
+
+/**
+ * [crypto] keeping every secret it hands to a handshake: DH and KEM shared secrets, HKDF outputs, the
+ * rekey output and the key pairs it draws, whose owners must zero them.
+ */
+private class SecretRecorder(
+    private val crypto: CryptoProvider,
+) : CryptoProvider by crypto {
+    val secrets = mutableListOf<ByteArray>()
+
+    // The key arrays each AEAD seal was given.
+    val keys = mutableListOf<ByteArray>()
+
+    private fun kept(secret: ByteArray): ByteArray = secret.also { secrets += it }
+
+    override fun x25519KeyPair(): KeyPair = crypto.x25519KeyPair().also { kept(it.secretKey) }
+
+    override fun mlKem768KeyPair(): KeyPair = crypto.mlKem768KeyPair().also { kept(it.secretKey) }
+
+    override fun x25519(
+        secretKey: ByteArray,
+        publicKey: ByteArray,
+    ): CryptoResult<ByteArray> = crypto.x25519(secretKey, publicKey).also { if (it is CryptoResult.Ok) kept(it.value) }
+
+    override fun mlKem768Encapsulate(publicKey: ByteArray): CryptoResult<KemEncapsulation> =
+        crypto.mlKem768Encapsulate(publicKey).also { if (it is CryptoResult.Ok) kept(it.value.sharedSecret) }
+
+    override fun mlKem768Decapsulate(
+        secretKey: ByteArray,
+        ciphertext: ByteArray,
+    ): ByteArray = kept(crypto.mlKem768Decapsulate(secretKey, ciphertext))
+
+    override fun hkdfSha256Extract(
+        salt: ByteArray,
+        ikm: ByteArray,
+    ): ByteArray = kept(crypto.hkdfSha256Extract(kept(salt), ikm))
+
+    override fun hkdfSha256Expand(
+        prk: ByteArray,
+        info: ByteArray,
+        length: Int,
+    ): ByteArray = kept(crypto.hkdfSha256Expand(prk, info, length))
+
+    // Rekey() encrypts 32 zero bytes with empty associated data; nothing else in Noise does.
+    override fun chaCha20Poly1305Seal(
+        key: ByteArray,
+        nonce: ByteArray,
+        plaintext: ByteArray,
+        associatedData: ByteArray,
+    ): ByteArray {
+        keys += key
+        val sealed = crypto.chaCha20Poly1305Seal(key, nonce, plaintext, associatedData)
+        val rekey = associatedData.isEmpty() && plaintext.size == REKEY_INPUT && plaintext.all { it == 0.toByte() }
+        return if (rekey) kept(sealed) else sealed
+    }
+
+    private companion object {
+        const val REKEY_INPUT = 32
+    }
 }
 
 private fun <T> NoiseResult<T>.ok(): T = assertIs<NoiseResult.Ok<T>>(this).value

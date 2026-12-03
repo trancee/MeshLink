@@ -39,6 +39,7 @@ public class Opening internal constructor(
                 val handshake = replay()
                 val plaintext = (handshake.readMessage(ik.noiseMessage) as? NoiseResult.Ok)?.value
                 val content = plaintext?.let { receiptChecked(frame, it, nowSeconds) }
+                if (content == null) handshake.destroy()
                 content?.let { handshake to it }
             }
         val (handshake, content) = read ?: return null
@@ -95,6 +96,14 @@ public class Conversation(
         private set
 
     /**
+     * Zeroes the session's keys: it drafts and opens nothing more. The conversation [secret] stays, so its tags
+     * still name the messages it sealed (ADR 0023).
+     */
+    public fun destroy() {
+        session.destroy()
+    }
+
+    /**
      * A new message of [payload] to [peer] with [tombstone]'s `message_id` and secret, fresh ones if
      * `null`, sealed at the next nonce; `null` once the nonces run out. [readReceipt] asks the peer for a
      * read receipt; [tombstone] is the message's when it is sealed again after another session lapsed
@@ -110,7 +119,8 @@ public class Conversation(
         val messageId = kept.messageId
         val k = kept.k
         val requested = listOfNotNull(Tlv(READ_RECEIPT_REQUESTED, ByteArray(0)).takeIf { readReceipt })
-        val sealed = seal(MessageContent(messageId, expiry, k, requested, payload).encode(secured = true))
+        val content = MessageContent(messageId, expiry, k, requested, payload).encode(secured = true)
+        val sealed = session.seal(content)?.also { sent++ }
         val commitment = derivations.tombstoneCommitment(k)
         return sealed?.let { Draft(peer, kept, expiry, commitment, it, this) }
     }
@@ -126,7 +136,8 @@ public class Conversation(
         refresh: IdentityCertificate? = null,
     ): ReceiptDraft? {
         val messageId = crypto.randomBytes(MESSAGE_ID)
-        val sealed = seal(receiptPlaintext(messageId, expiry, tombstones, secured = true, refresh))
+        val plaintext = receiptPlaintext(messageId, expiry, tombstones, secured = true, refresh)
+        val sealed = session.seal(plaintext)?.also { sent++ }
         return sealed?.let { ReceiptDraft(peer, messageId, expiry, tombstones, it) }
     }
 
@@ -141,7 +152,8 @@ public class Conversation(
         expiry: UInt,
     ): ReadDraft? {
         val messageId = crypto.randomBytes(MESSAGE_ID)
-        val sealed = seal(readPlaintext(messageId, expiry, messageIds, emptyList(), secured = true))
+        val plaintext = readPlaintext(messageId, expiry, messageIds, emptyList(), secured = true)
+        val sealed = session.seal(plaintext)?.also { sent++ }
         return sealed?.let { ReadDraft(messageId, expiry, it, ::destination, ::source) }
     }
 
@@ -217,8 +229,6 @@ public class Conversation(
         refreshed = senderCertificate(content)
         return owned.tombstones.map { it.messageId }
     }
-
-    private fun seal(plaintext: ByteArray): Container.Transport? = session.seal(plaintext)?.also { sent++ }
 
     private fun open(container: Container): ByteArray? {
         val opened = if (container is Container.Transport) session.open(container) else null

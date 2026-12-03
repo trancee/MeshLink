@@ -28,6 +28,15 @@ internal object SodiumRandom : RandomBytes {
     }
 }
 
+/** What [use] makes of a fresh random seed of [length] bytes, which is zeroed after (ADR 0023). */
+internal inline fun <T> withRandomSeed(
+    length: Int,
+    use: (ByteArray) -> T,
+): T {
+    val seed = SodiumRandom.randomBytes(length)
+    return use(seed).also { seed.fill(0) }
+}
+
 /** Throws [IllegalArgumentException] unless [bytes], named [name] in the message, is [length] bytes. */
 internal fun requireLength(
     name: String,

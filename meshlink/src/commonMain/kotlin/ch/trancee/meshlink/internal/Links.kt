@@ -747,6 +747,7 @@ internal class Links(
         conn.credits.stop()
         channels.release(conn)
         conn.secure?.end()
+        conn.cipher?.destroy()
         conn.reassembly.clear()
         val id = conn.peer
         if (id == null) opening--
@@ -851,14 +852,14 @@ internal class Links(
                 // Nothing follows a CLOSE, not even a reply to a frame read while draining, and a
                 // CLOSE never follows a record cut short.
                 if (closing && (frame !is LinkFrame.Close || credits.torn)) return@withLock
-                if (bytes.size <= plainMax) {
-                    bearer.write(seal(bytes), credited)
-                } else {
-                    val dataMax = plainMax - LinkFrame.Fragment.HEADER
-                    LinkFrame.Fragment.split(stream(), bytes, dataMax).forEach {
-                        bearer.write(seal(it.encode()), credited)
+                val pieces =
+                    if (bytes.size <= plainMax) {
+                        listOf(bytes)
+                    } else {
+                        val dataMax = plainMax - LinkFrame.Fragment.HEADER
+                        LinkFrame.Fragment.split(stream(), bytes, dataMax).map { it.encode() }
                     }
-                }
+                for (piece in pieces) if (!put(piece, credited)) break
                 if (frame == LinkFrame.BearerSwitch) bearer.switched()
             }
         }
@@ -894,13 +895,18 @@ internal class Links(
         }
 
         /**
-         * [frame] as a record, encrypted once secured, and then after a `REKEY` record when the
-         * sending key has one record left. Only the writer calls it, holding [writing], so nonces
-         * follow the record order.
+         * Writes [frame] as one record, encrypted once secured, and then after a `REKEY` record when
+         * the sending key has one record left; whether it was written. A released link destroyed its
+         * cipher and writes nothing. Only the writer calls it, holding [writing], so nonces follow the
+         * record order.
          */
-        private fun seal(frame: ByteArray): ByteArray {
-            val secured = cipher ?: return LinkRecord.encode(frame)
-            return secured.seal(frame)
+        private suspend fun put(
+            frame: ByteArray,
+            credited: Boolean,
+        ): Boolean {
+            val secured = cipher
+            val record = if (secured == null) LinkRecord.encode(frame) else secured.seal(frame) ?: return false
+            return bearer.write(record, credited) is RadioResult.Ok
         }
 
         /**
@@ -941,7 +947,7 @@ internal class Links(
 
         private suspend fun record(frame: ByteArray): Settled =
             writing.withLock {
-                val written = !closing && bearer.write(seal(frame), crediting) is RadioResult.Ok
+                val written = !closing && put(frame, crediting)
                 if (written) Settled.SENT else Settled.FAILED
             }
 

@@ -39,6 +39,8 @@ class SecuredEndTest {
 
     private fun TestScope.expiry() = (nowSeconds() + LIFETIME).toUInt()
 
+    private fun TestScope.afterExpiry() = nowSeconds() + LIFETIME + UnsecuredMessaging.CLOCK_SKEW_SECONDS + 1
+
     private fun TestScope.nowSeconds() = SchedulerClock(testScheduler).wallClockMillis() / 1_000
 
     private fun TestScope.epoch() = Derivations.epoch(nowSeconds())
@@ -322,6 +324,80 @@ class SecuredEndTest {
             assertContentEquals(answer.frame(5), bob.replies[2].frame(5))
             assertFalse(bob.replies[1].messageId.contentEquals(bob.replies[3].messageId))
             assertEquals(listOf(alice.nodeId), bob.opened)
+        }
+
+    @Test
+    fun aSessionMessageTakenAfterItsSessionWasDroppedStillGetsItsReceipt() =
+        runTest {
+            // Arrange
+            val (alice, bob) = node(1) to node(2)
+            session(alice, bob)
+            val draft = assertNotNull(alice.end.draft(entry(bob.nodeId, SECOND)))
+            assertTrue(bob.end.deliver(alice.end.frame(draft, hopLimit = 5), nowSeconds()))
+            bob.end.sessions.clear()
+
+            // Act
+            bob.inbox.messages.first()
+            advanceTimeBy(501)
+            alice.end.acknowledger.acknowledged(bob.replies.last().frame(5), nowSeconds())
+
+            // Assert
+            assertEquals(bob.nodeId to listOf(draft.messageId.toList()), alice.arrived.last())
+        }
+
+    @Test
+    fun aDroppedSessionIsWipedOnceNoOpenedMessageStillNeedsItsReceipt() =
+        runTest {
+            // Arrange
+            val (alice, bob) = node(1) to node(2)
+            session(alice, bob)
+            val conversation = assertNotNull(bob.end.sessions.current(alice.nodeId, nowSeconds()))
+            bob.end.sessions.clear()
+            val whileNeeded = conversation.draft(SECOND, expiry())
+
+            // Act
+            bob.end.acknowledger.repeated(byteArrayOf(MessageFrame.TYPE.toByte()), afterExpiry())
+
+            // Assert
+            assertNotNull(whileNeeded)
+            assertNull(conversation.draft(SECOND, expiry()))
+        }
+
+    @Test
+    fun aSessionNoOpenedMessageNeedsIsWipedWhenDropped() =
+        runTest {
+            // Arrange
+            val (alice, bob) = node(1) to node(2)
+            session(alice, bob)
+            val conversation = assertNotNull(bob.end.sessions.current(alice.nodeId, nowSeconds()))
+            bob.end.acknowledger.repeated(byteArrayOf(MessageFrame.TYPE.toByte()), afterExpiry())
+            val whileHeld = conversation.draft(SECOND, expiry())
+
+            // Act
+            bob.end.sessions.clear()
+
+            // Assert
+            assertNotNull(whileHeld)
+            assertNull(conversation.draft(SECOND, expiry()))
+        }
+
+    @Test
+    fun aFirstMessageTakenAfterItExpiredStillOpensAWorkingSession() =
+        runTest {
+            // Arrange
+            val (alice, bob) = node(1) to node(2)
+            knows(alice, bob)
+            val draft = assertNotNull(alice.end.draft(entry(bob.nodeId)))
+            assertTrue(bob.end.deliver(alice.end.frame(draft, hopLimit = 5), nowSeconds()))
+            bob.end.acknowledger.repeated(byteArrayOf(MessageFrame.TYPE.toByte()), afterExpiry())
+
+            // Act
+            bob.inbox.messages.first()
+            runCurrent()
+
+            // Assert
+            assertEquals(listOf(alice.nodeId), bob.opened)
+            assertNotNull(assertNotNull(bob.end.sessions.current(alice.nodeId, nowSeconds())).draft(SECOND, expiry()))
         }
 
     @Test
