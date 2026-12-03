@@ -31,7 +31,7 @@ class ScannerScheduleTest {
             // Assert
             val expected =
                 listOf(4_000L, 12_000L, 16_000L, 2_500L, 8_000L, 12_000L).map { off ->
-                    listOf(0L, ON, ON + off, 2 * ON + off, 2 * ON + 2 * off).zip(CALLS)
+                    listOf(0L, SCAN_ON, SCAN_ON + off, 2 * SCAN_ON + off, 2 * SCAN_ON + 2 * off).zip(CALLS)
                 }
             assertEquals(expected, schedules)
         }
@@ -67,7 +67,10 @@ class ScannerScheduleTest {
 
             // Assert
             val restStarts = listOf(ten, vettedAfter, staleBefore, identified).map { it[2].first }
-            assertEquals(listOf(ON + MEDIUM_OFF, ON + LOW_OFF, ON + LOW_OFF, ON + MEDIUM_OFF), restStarts)
+            assertEquals(
+                listOf(SCAN_ON + MEDIUM_OFF, SCAN_ON + LOW_OFF, SCAN_ON + LOW_OFF, SCAN_ON + MEDIUM_OFF),
+                restStarts,
+            )
         }
 
     @Test
@@ -83,7 +86,7 @@ class ScannerScheduleTest {
             val again = schedule(rig) { _, _ -> }
 
             // Assert
-            assertEquals(ON + LOW_OFF, again[2].first)
+            assertEquals(SCAN_ON + LOW_OFF, again[2].first)
         }
 
     /** A central scanner with [policy] and [pinned] on a fake CoreBluetooth, on [scope]'s clock. */
@@ -157,7 +160,7 @@ class ScannerScheduleTest {
         const val WALL_START_MILLIS = 1_767_225_600_000L
         val EPOCH = Derivations.epoch(WALL_START_MILLIS / 1_000L)
         val CALLS = listOf("scan", "stopScan", "scan", "stopScan", "scan")
-        const val ON = 4_000L
+        const val SCAN_ON = 4_000L
         const val LOW_OFF = 4_000L
         const val MEDIUM_OFF = 12_000L
         const val STEP = 500L

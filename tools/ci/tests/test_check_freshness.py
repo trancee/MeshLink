@@ -61,7 +61,7 @@ jobs:
 
 
 def metadata(*versions):
-    return "<metadata><versioning>" + "".join(f"<version>{v}</version>" for v in versions) + "</versioning></metadata>"
+    return "<metadata><versioning>" + "".join(f"<version>{version}</version>" for version in versions) + "</versioning></metadata>"
 
 
 def release(tag):
@@ -136,7 +136,7 @@ class CheckFreshnessTest(unittest.TestCase):
                 ("lychee", "0.24.2", "0.25.0"),
                 ("markdownlint-cli2", "0.24.0", "0.24.2"),
             ],
-            [(f.name, f.current, f.latest) for f in report.findings],
+            [(finding.name, finding.current, finding.latest) for finding in report.findings],
         )
         self.assertEqual(
             ["android-minSdk", "jdk-toolchain", "robolectric-sdk37", "floor-netty", "floor-guava"],
@@ -145,7 +145,7 @@ class CheckFreshnessTest(unittest.TestCase):
         self.assertEqual(
             [("agp", "9.3.3", "9.4.0", "Google Maven `com.android.tools.build:gradle`"),
              ("Gradle", "9.7.1", "9.9.3", "services.gradle.org")],
-            [(f.name, f.current, f.latest, f.source) for f in report.held],
+            [(finding.name, finding.current, finding.latest, finding.source) for finding in report.held],
         )
 
     def test_reports_the_first_stable_zensical_release(self):
@@ -166,7 +166,7 @@ class CheckFreshnessTest(unittest.TestCase):
             root = repository(root, CATALOG.replace('android-compileSdk = "37"', 'android-compileSdk = "37.1"'))
             report = freshness.check(root, fetcher({"https://dl.google.com/android/repository/repository2-4.xml": sdk}))
 
-        self.assertIn(("android-compileSdk", "37.1", "37.2"), [(f.name, f.current, f.latest) for f in report.findings])
+        self.assertIn(("android-compileSdk", "37.1", "37.2"), [(finding.name, finding.current, finding.latest) for finding in report.findings])
 
     def test_catalog_version_without_a_source_fails(self):
         with tempfile.TemporaryDirectory() as root:

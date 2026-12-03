@@ -424,12 +424,12 @@ class AndroidRadioChannelTest {
                     override fun read(): Int = pipe.read()
 
                     override fun read(
-                        b: ByteArray,
-                        off: Int,
-                        len: Int,
+                        buffer: ByteArray,
+                        offset: Int,
+                        length: Int,
                     ): Int {
                         reading.complete(Unit)
-                        return pipe.read(b, off, len)
+                        return pipe.read(buffer, offset, length)
                     }
                 }
             val collecting = launch(Dispatchers.Default) { channel.incoming.collect {} }
@@ -454,9 +454,9 @@ class AndroidRadioChannelTest {
                     override fun read(): Int = throw IOException("reset")
 
                     override fun read(
-                        b: ByteArray,
-                        off: Int,
-                        len: Int,
+                        buffer: ByteArray,
+                        offset: Int,
+                        length: Int,
                     ): Int = throw IOException("reset")
                 }
 

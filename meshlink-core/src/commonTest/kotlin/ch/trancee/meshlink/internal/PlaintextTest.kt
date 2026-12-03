@@ -26,7 +26,7 @@ class PlaintextTest {
     fun constructorsRejectFieldsTheWireCannotCarry() {
         val seed = listOf(Tlv(CONVERSATION_SEED, ByteArray(ID)))
         assertFailsWith<IllegalArgumentException> { message(id = ByteArray(ID - 1)) }
-        assertFailsWith<IllegalArgumentException> { message(k = ByteArray(K + 1)) }
+        assertFailsWith<IllegalArgumentException> { message(k = ByteArray(K_LENGTH + 1)) }
         assertFailsWith<IllegalArgumentException> { message(extensions = seed) }
         assertFailsWith<IllegalArgumentException> { message(payload = ByteArray(MessageContent.PAYLOAD_MAX + 1)) }
         assertFailsWith<IllegalArgumentException> { ReceiptContent(ByteArray(ID + 1), 0u, emptyList()) }
@@ -39,7 +39,7 @@ class PlaintextTest {
 
     private fun message(
         id: ByteArray = ByteArray(ID),
-        k: ByteArray = ByteArray(K),
+        k: ByteArray = ByteArray(K_LENGTH),
         extensions: List<Tlv> = emptyList(),
         payload: ByteArray = ByteArray(0),
     ): MessageContent = MessageContent(id, 0u, k, extensions, payload)
@@ -47,7 +47,7 @@ class PlaintextTest {
     private companion object {
         const val LENGTH = 4
         const val ID = 12
-        const val K = 16
+        const val K_LENGTH = 16
         const val CONVERSATION_SEED = 0x82
         const val MESSAGE_IDS = 0x83
         const val HALF_U16 = 32_768

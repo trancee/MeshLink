@@ -89,7 +89,7 @@ class AppleRadioPeripheralTest {
             radio.serveCapability(record)
 
             // Act
-            bluetooth.events.serviceAdded(CbError(code = 10))
+            bluetooth.events.serviceAdded(CoreBluetoothError(code = 10))
             radio.serveCapability(record)
 
             // Assert
@@ -346,7 +346,7 @@ class AppleRadioPeripheralTest {
             bluetooth.events.serviceAdded(error = null)
 
             // Act
-            bluetooth.events.peripheralState(CbState.POWERED_OFF)
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_OFF)
             read(offset = 0)
             radio.serveCapability(record)
 
@@ -363,7 +363,7 @@ class AppleRadioPeripheralTest {
             val (_, seen) = linked()
 
             // Act
-            bluetooth.events.peripheralState(CbState.POWERED_ON)
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_ON)
 
             // Assert
             assertEquals(1, seen.size)

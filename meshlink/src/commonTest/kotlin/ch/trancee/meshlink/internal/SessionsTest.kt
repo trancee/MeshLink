@@ -311,7 +311,9 @@ class SessionsTest {
                 NodeId(Derivations(SodiumCryptoProvider).nodeId(identity.publicKey)) to certificate
             }
         private val ORDERED =
-            CERTIFICATES.keys.sortedWith { a, b -> LinkPolicy.compareNodeIds(a.toByteArray(), b.toByteArray()) }
+            CERTIFICATES.keys.sortedWith { first, second ->
+                LinkPolicy.compareNodeIds(first.toByteArray(), second.toByteArray())
+            }
         val ALICE = ORDERED[0]
         val BOB = ORDERED[1]
         val CAROL = ORDERED[2]

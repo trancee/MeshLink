@@ -4,7 +4,7 @@ package ch.trancee.meshlink
  * A node's redacted state at one moment, from [MeshDiagnostics.snapshot] (ADR 0020 decision 5).
  * It holds no time series: [counters] add up since the last [MeshLink.start], and everything else is
  * the state now. Like a [DiagnosticEvent], it never holds keys, payloads, tags, certificates or
- * Bluetooth addresses, and names peers by [PeerRef].
+ * Bluetooth addresses, and names peers by [PeerReference].
  */
 public class DiagnosticsSnapshot internal constructor(
     /**
@@ -27,7 +27,7 @@ public class DiagnosticsSnapshot internal constructor(
 /** One open link in a [DiagnosticsSnapshot]. */
 public class LinkSnapshot internal constructor(
     /** The peer of the link. */
-    public val peer: PeerRef,
+    public val peer: PeerReference,
     /** What carries the link's records now. */
     public val bearer: Bearer,
     /** The PHY the link transmits on, or `null` where the platform doesn't tell, as on iOS. */

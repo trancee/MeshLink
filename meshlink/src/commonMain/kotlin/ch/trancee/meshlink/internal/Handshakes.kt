@@ -2,7 +2,7 @@ package ch.trancee.meshlink.internal
 
 import ch.trancee.meshlink.DiagnosticEvent
 import ch.trancee.meshlink.DiagnosticEvent.HandshakeLimitDropped
-import ch.trancee.meshlink.LinkRef
+import ch.trancee.meshlink.LinkReference
 import ch.trancee.meshlink.NodeId
 
 /**
@@ -130,8 +130,8 @@ internal class Handshakes(
         diagnostics.tally(DiagnosticsHub.Tally.HandshakesSucceeded)
     }
 
-    /** A new handshake's [LinkRef]. */
-    fun link(): LinkRef = diagnostics.link()
+    /** A new handshake's [LinkReference]. */
+    fun link(): LinkReference = diagnostics.link()
 
     private companion object {
         /** Spec `handshake-half-open-global`. */

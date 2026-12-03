@@ -1,9 +1,9 @@
 package ch.trancee.meshlink.internal
 
 import ch.trancee.meshlink.DiagnosticEvent
-import ch.trancee.meshlink.LinkRef
+import ch.trancee.meshlink.LinkReference
 import ch.trancee.meshlink.NodeId
-import ch.trancee.meshlink.PeerRef
+import ch.trancee.meshlink.PeerReference
 import ch.trancee.meshlink.Preset
 import ch.trancee.meshlink.SecurityProfile
 import kotlinx.coroutines.CoroutineScope
@@ -94,15 +94,15 @@ internal class DiagnosticsHub(
         if (profile == SecurityProfile.Unsecured) report(DiagnosticEvent.UnsecuredProfile())
     }
 
-    /** The [PeerRef] of [id] in this start. */
-    fun peer(id: NodeId): PeerRef {
+    /** The [PeerReference] of [id] in this start. */
+    fun peer(id: NodeId): PeerReference {
         val hash = crypto.blake2b(PEER_HASH_BYTES, id.toByteArray(), peerKey.value)
         val prefix = hash.copyOf(Int.SIZE_BYTES)
-        return PeerRef(prefix.fold(0) { value, byte -> (value shl Byte.SIZE_BITS) or byte.toUByte().toInt() })
+        return PeerReference(prefix.fold(0) { value, byte -> (value shl Byte.SIZE_BITS) or byte.toUByte().toInt() })
     }
 
-    /** The next [LinkRef] of this start. */
-    fun link(): LinkRef = LinkRef(links.updateAndGet { it + 1 })
+    /** The next [LinkReference] of this start. */
+    fun link(): LinkReference = LinkReference(links.updateAndGet { it + 1 })
 
     /**
      * How many events of each code were reported since the latest [begin], `Debug` events and coalesced

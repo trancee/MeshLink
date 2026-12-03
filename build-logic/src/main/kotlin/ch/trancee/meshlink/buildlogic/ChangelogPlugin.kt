@@ -25,7 +25,7 @@ class ChangelogPlugin : Plugin<Project> {
             project.tasks.register("checkChangelog", CheckChangelog::class.java) {
                 group = LifecycleBasePlugin.VERIFICATION_GROUP
                 description = "Fails if an ABI dump changed without a CHANGELOG.md change."
-                baseRef.set(project.providers.gradleProperty("meshlink.changelog.base").orElse("origin/main"))
+                baseRevision.set(project.providers.gradleProperty("meshlink.changelog.base").orElse("origin/main"))
                 repository.set(project.layout.projectDirectory)
             }
         project.tasks.named(LifecycleBasePlugin.CHECK_TASK_NAME) { dependsOn(check) }
@@ -37,13 +37,13 @@ abstract class CheckChangelog
     constructor(
         private val exec: ExecOperations,
     ) : DefaultTask() {
-        @get:Input abstract val baseRef: Property<String>
+        @get:Input abstract val baseRevision: Property<String>
 
         @get:Internal abstract val repository: DirectoryProperty
 
         @TaskAction
         fun check() {
-            val base = baseRef.get()
+            val base = baseRevision.get()
             if (git("rev-parse", "--verify", "--quiet", "$base^{commit}") == null) {
                 throw GradleException("checkChangelog cannot find the base ref $base; fetch it or set -Pmeshlink.changelog.base")
             }

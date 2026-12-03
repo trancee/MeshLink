@@ -141,7 +141,7 @@ internal object LibsodiumBindings {
                 group = LifecycleBasePlugin.VERIFICATION_GROUP
                 description = "Fails if an Android JNI shim exports libsodium or touches AES, AEGIS or IPCrypt symbols."
                 binaries.from(androidShims)
-                nm.set(llvmNm(project, ndkVersion).map { listOf(it, "-D") })
+                symbolLister.set(llvmNm(project, ndkVersion).map { listOf(it, "-D") })
                 report.set(project.layout.buildDirectory.file("reports/native/jni-symbols.txt"))
             }
         val size =
@@ -207,11 +207,11 @@ internal object LibsodiumBindings {
 
     /** The test-only libsodium target of the machine Gradle runs on, or `null` if there is none. */
     private fun hostTarget(): LibsodiumTarget? {
-        val os = System.getProperty("os.name")
-        val arch = System.getProperty("os.arch")
+        val operatingSystem = System.getProperty("os.name")
+        val architecture = System.getProperty("os.arch")
         return when {
-            os.startsWith("Mac") && arch == "aarch64" -> LibsodiumTarget.MACOS_ARM64
-            os.startsWith("Linux") && arch == "amd64" -> LibsodiumTarget.LINUX_X86_64
+            operatingSystem.startsWith("Mac") && architecture == "aarch64" -> LibsodiumTarget.MACOS_ARM64
+            operatingSystem.startsWith("Linux") && architecture == "amd64" -> LibsodiumTarget.LINUX_X86_64
             else -> null
         }
     }

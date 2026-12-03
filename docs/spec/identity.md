@@ -13,7 +13,7 @@ NodeId = H("node-id", ed25519_public_key)          32 B, unkeyed
 ```
 
 - NodeIds rarely go on air: routing uses rotating tags. They appear in clear only in `unsecured` (sender field, `PLAIN_HELLO`), and inside encrypted handshakes and end-to-end plaintexts.
-- The short display form and the local `PeerRef` (ADR 0020) are local and never go on the wire.
+- The short display form and the local `PeerReference` (ADR 0020) are local and never go on the wire.
 - In `unsecured` the NodeId is claimed, not proven (ADR 0012 decision 12).
 
 Vectors: `derivations.json`, derivation `node-id`.

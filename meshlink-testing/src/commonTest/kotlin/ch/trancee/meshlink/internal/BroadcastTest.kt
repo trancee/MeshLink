@@ -142,9 +142,9 @@ class BroadcastTest {
         runTest(timeout = 5.minutes) {
             // Arrange
             val air = air()
-            val (a, b) = line(air, 2)
-            air.move(b.radio, AWAY, 0.0)
-            val (alice, bob) = listOf(a, b).map(::shortLivedNode).onEach { it.start() }
+            val (first, second) = line(air, 2)
+            air.move(second.radio, AWAY, 0.0)
+            val (alice, bob) = listOf(first, second).map(::shortLivedNode).onEach { it.start() }
             advanceTimeBy(SETTLE_MILLIS)
             val inbox = inbox(bob)
             val status = statuses(alice.broadcast(PAYLOAD))
@@ -152,7 +152,7 @@ class BroadcastTest {
             val alone = status.toList()
 
             // Act
-            air.move(b.radio, SPACING, 0.0)
+            air.move(second.radio, SPACING, 0.0)
             advanceTimeBy(EXPIRED_MILLIS)
 
             // Assert
@@ -215,12 +215,12 @@ class BroadcastTest {
             val relay = air.platform(StandardTestDispatcher(testScheduler))
             val relayNode = securedNode(relay, SecurityProfile.Classical).also { it.start() }
             val inbox = inbox(relayNode)
-            val (x, y) = List(2) { FakePeer(WireProfile.CLASSICAL, TestClock(testScheduler)) }
+            val (fakeX, fakeY) = List(2) { FakePeer(WireProfile.CLASSICAL, TestClock(testScheduler)) }
             val xLink = connectFake(air, relay)
-            val xTransport = initiate(x, xLink, relay.radio.ends.last())
+            val xTransport = initiate(fakeX, xLink, relay.radio.ends.last())
             val yLink = connectFake(air, relay)
             val yEnd = relay.radio.ends.last()
-            val yTransport = initiate(y, yLink, yEnd)
+            val yTransport = initiate(fakeY, yLink, yEnd)
             val genuine = signedBroadcast()
             val other = SodiumCryptoProvider.ed25519KeyPair(ByteArray(32) { 2 }).publicKey
             val forgeries =
@@ -255,9 +255,9 @@ class BroadcastTest {
             val relay = air.platform(StandardTestDispatcher(testScheduler))
             val relayNode = securedNode(relay, SecurityProfile.Classical, debug = true).also { it.start() }
             val seen = diagnostics(relayNode, "ML4004")
-            val x = FakePeer(WireProfile.CLASSICAL, TestClock(testScheduler))
+            val fakeX = FakePeer(WireProfile.CLASSICAL, TestClock(testScheduler))
             val xLink = connectFake(air, relay)
-            val xTransport = initiate(x, xLink, relay.radio.ends.last())
+            val xTransport = initiate(fakeX, xLink, relay.radio.ends.last())
             val genuine = signedBroadcast()
 
             // Act

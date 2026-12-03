@@ -17,10 +17,10 @@ import kotlinx.coroutines.sync.withLock
  */
 internal class AppleChannel(
     override val peer: PeerHandle,
-    private val channel: CbChannel,
+    private val channel: CoreBluetoothChannel,
     private val onClosed: (AppleChannel) -> Unit,
 ) : RadioStream,
-    CbChannelEvents {
+    CoreBluetoothChannelEvents {
     private val inbox = Channel<ByteArray>(Channel.UNLIMITED)
     private val writing = Mutex()
     private var closed = false

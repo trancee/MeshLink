@@ -11,10 +11,10 @@ import kotlin.test.assertEquals
 
 // Router's use of the relay rate limits (spec "Relay rate limits"), on lanes to three linked peers.
 class RouterLimitsTest {
-    private val a = nodeId(1)
-    private val b = nodeId(2)
-    private val c = nodeId(3)
-    private val lanes = Lanes().apply { listOf(a, b, c).forEach { open(it) } }
+    private val alice = nodeId(1)
+    private val bob = nodeId(2)
+    private val carol = nodeId(3)
+    private val lanes = Lanes().apply { listOf(alice, bob, carol).forEach { open(it) } }
     private val endpoint = FakeEndpoint(OWN).apply { kinds = setOf(Container.UNSECURED) }
     private val floods = Floods(lanes, broadcastCodec(), lowTree(lanes), keptTombstones()) {}
     private val limits = Limits()
@@ -72,7 +72,7 @@ class RouterLimitsTest {
         0,
     )
 
-    private suspend fun waiting() = listOf(a, b, c).map { lanes.drain(it).size }
+    private suspend fun waiting() = listOf(alice, bob, carol).map { lanes.drain(it).size }
 
     @Test
     fun aFloodedUnicastOverBudgetIsDroppedAndARoutedOneGoesOnWithoutAsking() =
@@ -81,12 +81,12 @@ class RouterLimitsTest {
             val router = router()
 
             // Act
-            router.received(b, message(id = 1, source = tag(9), destination = tag(7)))
-            router.received(a, message(id = 2, destination = tag(9)))
+            router.received(bob, message(id = 1, source = tag(9), destination = tag(7)))
+            router.received(alice, message(id = 2, destination = tag(9)))
 
             // Assert
             assertEquals(listOf(0, 1, 0), waiting())
-            assertEquals(listOf(b to Frame.Unicast), limits.asked)
+            assertEquals(listOf(bob to Frame.Unicast), limits.asked)
         }
 
     @Test
@@ -95,13 +95,13 @@ class RouterLimitsTest {
             // Arrange
             val router = router()
             val frame = message(id = 1, destination = tag(7))
-            router.received(b, frame)
+            router.received(bob, frame)
 
             // Act
-            router.received(c, frame)
+            router.received(carol, frame)
 
             // Assert
-            assertEquals(listOf(b to Frame.Unicast), limits.asked)
+            assertEquals(listOf(bob to Frame.Unicast), limits.asked)
             assertEquals(listOf(0, 0, 0), waiting())
         }
 
@@ -116,13 +116,13 @@ class RouterLimitsTest {
             val request = LookupRequest(FloodHeader(5, messageId(20), (nowSeconds() + 60).toUInt()), SALT, tag(3), key)
 
             // Act
-            router.received(a, request.encode())
-            router.received(b, broadcast)
-            router.unlinked(c)
+            router.received(alice, request.encode())
+            router.received(bob, broadcast)
+            router.unlinked(carol)
 
             // Assert
-            assertEquals(listOf(a to Frame.LookupRequest, b to Frame.Broadcast), limits.asked)
-            assertEquals(listOf(c), limits.unlinked)
+            assertEquals(listOf(alice to Frame.LookupRequest, bob to Frame.Broadcast), limits.asked)
+            assertEquals(listOf(carol), limits.unlinked)
             assertEquals(listOf(0, 0, 0), waiting())
         }
 

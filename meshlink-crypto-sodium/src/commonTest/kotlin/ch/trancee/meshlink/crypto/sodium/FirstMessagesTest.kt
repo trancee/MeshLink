@@ -154,7 +154,7 @@ class FirstMessagesTest {
     fun aDraftSealedAgainWithAMessagesTombstoneKeepsItsMessageIdAndCommitmentForTheResponder() {
         // Arrange
         val (alice, bob) = sides(WireProfile.CLASSICAL)
-        val tombstone = Tombstone(ByteArray(ID) { 7 }, ByteArray(K) { 9 })
+        val tombstone = Tombstone(ByteArray(ID) { 7 }, ByteArray(K_LENGTH) { 9 })
 
         // Act
         val draft = assertNotNull(alice.codec.draft(bob.certificate, PAYLOAD, EXPIRY, readReceipt = false, tombstone))
@@ -496,7 +496,7 @@ class FirstMessagesTest {
         const val TAG = 8
         const val BLOCK = 32
         const val COMMITMENT = 16
-        const val K = 16
+        const val K_LENGTH = 16
         const val TRANSPORT_MIN = 17
         const val KEM_PUBLIC = 1_184
         const val KEM_SECRET = 2_400

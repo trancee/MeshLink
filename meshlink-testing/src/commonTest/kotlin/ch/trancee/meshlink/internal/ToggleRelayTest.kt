@@ -43,10 +43,10 @@ class ToggleRelayTest {
         runTest(timeout = 5.minutes) {
             // Arrange
             val line = line { broadcastOrigination = false }
-            val inbox = inbox(line.c)
+            val inbox = inbox(line.nodeC)
 
             // Act
-            assertIs<SendResult.Accepted>(line.a.broadcast(PAYLOAD))
+            assertIs<SendResult.Accepted>(line.nodeA.broadcast(PAYLOAD))
             advanceTimeBy(LINE_SETTLE_MILLIS)
 
             // Assert
@@ -58,8 +58,8 @@ class ToggleRelayTest {
         runTest(timeout = 5.minutes) {
             // Arrange
             val line = line { readReceipts.send = false }
-            val inbox = inbox(line.c)
-            val sent = line.a.send(line.cId, PAYLOAD, SendOptions(readReceipt = ReadReceiptRequest.Request))
+            val inbox = inbox(line.nodeC)
+            val sent = line.nodeA.send(line.cId, PAYLOAD, SendOptions(readReceipt = ReadReceiptRequest.Request))
             val status = statuses(sent)
             advanceTimeBy(LINE_SETTLE_MILLIS)
 
@@ -75,10 +75,10 @@ class ToggleRelayTest {
     private suspend fun TestScope.assertRelaysAMessage(middle: MeshLinkConfigBuilder.() -> Unit) {
         // Arrange
         val line = line(middle)
-        val inbox = inbox(line.c)
+        val inbox = inbox(line.nodeC)
 
         // Act
-        val status = statuses(line.a.send(line.cId, PAYLOAD))
+        val status = statuses(line.nodeA.send(line.cId, PAYLOAD))
         advanceTimeBy(LINE_SETTLE_MILLIS)
 
         // Assert
@@ -107,10 +107,10 @@ class ToggleRelayTest {
         return Line(nodes[0], nodes[2], cId)
     }
 
-    /** Nodes [a] and [c] at the ends of a line, and C's NodeId [cId] as A knows it. */
+    /** Nodes [nodeA] and [nodeC] at the ends of a line, and C's NodeId [cId] as A knows it. */
     private class Line(
-        val a: MeshLink,
-        val c: MeshLink,
+        val nodeA: MeshLink,
+        val nodeC: MeshLink,
         val cId: NodeId,
     )
 

@@ -24,7 +24,7 @@ import kotlinx.coroutines.withTimeoutOrNull
  */
 internal class AppleCentralLink(
     private val bluetooth: CoreBluetooth,
-    private val peripheral: CbPeripheral,
+    private val peripheral: CoreBluetoothPeripheral,
     private val emit: (RadioEvent) -> Unit,
     private val closing: (AppleCentralLink) -> Unit,
 ) : StreamLink(ApplePeer(peripheral)),
@@ -49,9 +49,9 @@ internal class AppleCentralLink(
         val failure =
             try {
                 establish()
-            } catch (e: CancellationException) {
+            } catch (exception: CancellationException) {
                 disconnect()
-                throw e
+                throw exception
             }
         if (failure != null) disconnect()
         opened = failure == null

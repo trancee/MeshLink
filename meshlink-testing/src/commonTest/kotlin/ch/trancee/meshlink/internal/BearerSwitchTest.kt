@@ -105,8 +105,8 @@ class BearerSwitchTest {
             // Act
             nodes.forEach { it.start() }
             advanceTimeBy(SETTLE_MILLIS)
-            repeat(COUNT) { i ->
-                nodes.forEachIndexed { n, node -> node.send(node.peer(), "$n-$i".encodeToByteArray()) }
+            repeat(COUNT) { round ->
+                nodes.forEachIndexed { sender, node -> node.send(node.peer(), "$sender-$round".encodeToByteArray()) }
             }
             advanceTimeBy(SETTLE_MILLIS)
 

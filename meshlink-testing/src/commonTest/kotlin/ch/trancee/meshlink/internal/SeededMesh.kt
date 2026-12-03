@@ -42,8 +42,8 @@ internal class SeededMesh(
     val config: MeshLinkConfig = meshLinkConfig(Preset.OfflineChat, SecurityProfile.Unsecured) { meshId = MESH }.build()
 
     val platforms: List<VirtualPlatform> =
-        positions.map { (x, y) ->
-            air.platform(StandardTestDispatcher(scope.testScheduler)).also { air.move(it.radio, x, y) }
+        positions.map { (positionX, positionY) ->
+            air.platform(StandardTestDispatcher(scope.testScheduler)).also { air.move(it.radio, positionX, positionY) }
         }
 
     val nodes: List<MeshLink> = platforms.map { MeshLink.create(config, MeshPlatform.of(it, crypto)) }
@@ -76,9 +76,11 @@ internal class SeededMesh(
         val component = IntArray(platforms.size) { it }
 
         fun root(index: Int): Int = if (component[index] == index) index else root(component[index])
-        for (a in platforms.indices) {
-            for (b in a + 1 until platforms.size) {
-                if (air.reach.test(platforms[a].radio, platforms[b].radio)) component[root(a)] = root(b)
+        for (first in platforms.indices) {
+            for (second in first + 1 until platforms.size) {
+                if (air.reach.test(platforms[first].radio, platforms[second].radio)) {
+                    component[root(first)] = root(second)
+                }
             }
         }
         return IntArray(platforms.size) { root(it) }

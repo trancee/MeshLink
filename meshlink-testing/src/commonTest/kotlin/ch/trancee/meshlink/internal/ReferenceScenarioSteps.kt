@@ -159,7 +159,7 @@ private fun StepsBuilder.fieldTeamsSteps(mesh: ReferenceMesh) {
     }
 
     whenever("the scout returns") {
-        mesh.moveBack(1, x = SPACING)
+        mesh.moveBack(1, positionX = SPACING)
         mesh.settle(REFERENCE_SETTLE_MILLIS)
     }
 
@@ -206,9 +206,9 @@ private class ReferenceMesh {
         scopeInitialized = true
         air = VirtualAir(scope.backgroundScope, TestClock(scope.testScheduler), SeededRandom(SEED))
         val config = meshLinkConfig(preset, profile) { meshId = MESH }.build()
-        positions.forEachIndexed { index, (x, y) ->
+        positions.forEachIndexed { index, (positionX, positionY) ->
             val platform = air.platform(StandardTestDispatcher(scope.testScheduler))
-            air.move(platform.radio, x, y)
+            air.move(platform.radio, positionX, positionY)
             platforms += platform
             val node = MeshLink.create(config, MeshPlatform.of(platform, SeededCrypto(SEED + index)))
             nodes += node
@@ -237,8 +237,8 @@ private class ReferenceMesh {
 
     fun moveBack(
         index: Int,
-        x: Double,
-    ) = air.move(platforms[index].radio, x, 0.0)
+        positionX: Double,
+    ) = air.move(platforms[index].radio, positionX, 0.0)
 
     /** The NodeId of node [index], as the nodes that see it know it. */
     fun id(index: Int): NodeId =

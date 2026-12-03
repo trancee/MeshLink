@@ -35,21 +35,21 @@ class RouteDiscoveryLineTest {
             val air = air()
             val line = line(air, LINE)
             val side = air.platform(StandardTestDispatcher(testScheduler))
-            air.move(side.radio, D * SPACING, SPACING)
+            air.move(side.radio, NODE_D * SPACING, SPACING)
             val nodes = (line + side).map(::node).onEach { it.start() }
             medium(air, line[0])
-            val inbox = inbox(nodes[G])
-            val g = nodes[G - 1].idOf(line[G])
-            val a = nodes[1].idOf(line[0])
+            val inbox = inbox(nodes[NODE_G])
+            val nodeGId = nodes[NODE_G - 1].idOf(line[NODE_G])
+            val nodeAId = nodes[1].idOf(line[0])
 
             // Act
-            nodes[0].send(g, PAYLOAD)
+            nodes[0].send(nodeGId, PAYLOAD)
             advanceTimeBy(BEFORE_RETRY_MILLIS)
             val early = inbox.toList()
             val origin =
-                nodes[G]
+                nodes[NODE_G]
                     .peers.value
-                    .single { it.nodeId == a }
+                    .single { it.nodeId == nodeAId }
                     .reachability
             advanceTimeBy(DELIVERED_MILLIS)
 
@@ -58,19 +58,19 @@ class RouteDiscoveryLineTest {
             assertEquals(listOf(PAYLOAD.decodeToString()), early)
             assertEquals(early, inbox)
             // G answered with hop count 0, and each relay counted its hop as it learned the route.
-            (1..G).forEach { from ->
+            (1..NODE_G).forEach { from ->
                 val counts = written(line[from], line[from - 1]).mapNotNull { reply(it)?.hopCount }
-                assertEquals(setOf(G - from), counts.toSet(), "replies from ${'A' + from}")
+                assertEquals(setOf(NODE_G - from), counts.toSet(), "replies from ${'A' + from}")
             }
-            (0 until G).forEach { from ->
+            (0 until NODE_G).forEach { from ->
                 val limits = written(line[from], line[from + 1]).mapNotNull { message(it)?.header?.hopLimit }
                 assertTrue(HOP_LIMIT_MAX - from in limits, "routed message from ${'A' + from}")
             }
-            assertEquals(emptyList(), written(line[D], side).mapNotNull(::message))
-            val peer = nodes[0].peers.value.single { it.nodeId == g }
-            assertEquals(Reachability.Routed(G), peer.reachability)
+            assertEquals(emptyList(), written(line[NODE_D], side).mapNotNull(::message))
+            val peer = nodes[0].peers.value.single { it.nodeId == nodeGId }
+            assertEquals(Reachability.Routed(NODE_G), peer.reachability)
             assertNull(peer.proximity)
-            assertEquals(Reachability.Routed(G), origin)
+            assertEquals(Reachability.Routed(NODE_G), origin)
         }
 
     @Test
@@ -133,29 +133,29 @@ class RouteDiscoveryLineTest {
             // Arrange: Z beside A alone; A found its route to E first.
             val air = air()
             val line = line(air, SHORT_LINE)
-            val z = air.platform(StandardTestDispatcher(testScheduler)).also { air.move(it.radio, -SPACING, 0.0) }
-            val nodes = (line + z).map(::node).onEach { it.start() }
+            val nodeZ = air.platform(StandardTestDispatcher(testScheduler)).also { air.move(it.radio, -SPACING, 0.0) }
+            val nodes = (line + nodeZ).map(::node).onEach { it.start() }
             medium(air, line[0])
-            val e = nodes[SHORT_LINE - 2].idOf(line.last())
+            val nodeEId = nodes[SHORT_LINE - 2].idOf(line.last())
             val inbox = inbox(nodes[SHORT_LINE - 1])
-            nodes[0].send(e, PAYLOAD)
+            nodes[0].send(nodeEId, PAYLOAD)
             advanceTimeBy(DELIVERED_MILLIS)
             val requests = written(line[0], line[1]).count { it[0].toInt() and 0xFF == RouteRequest.TYPE }
 
             // Act
-            nodes.last().send(e, PAYLOAD)
+            nodes.last().send(nodeEId, PAYLOAD)
             advanceTimeBy(DELIVERED_MILLIS)
 
             // Assert: A replied with its own hop count to E, and passed no request of Z's on.
             assertEquals(2, inbox.size)
             assertEquals(requests, written(line[0], line[1]).count { it[0].toInt() and 0xFF == RouteRequest.TYPE })
-            assertEquals(setOf(SHORT_LINE - 1), written(line[0], z).mapNotNull { reply(it)?.hopCount }.toSet())
+            assertEquals(setOf(SHORT_LINE - 1), written(line[0], nodeZ).mapNotNull { reply(it)?.hopCount }.toSet())
             assertEquals(
                 Reachability.Routed(SHORT_LINE),
                 nodes
                     .last()
                     .peers.value
-                    .single { it.nodeId == e }
+                    .single { it.nodeId == nodeEId }
                     .reachability,
             )
         }
@@ -166,28 +166,28 @@ class RouteDiscoveryLineTest {
             // Arrange: A reaches T through B or D; the route A found goes through relay R.
             val air = air()
             val platforms = List(4) { air.platform(StandardTestDispatcher(testScheduler)) }
-            val (a, b, d) = platforms
-            val t = platforms.last()
-            air.move(b.radio, SPACING, OFFSET)
-            air.move(d.radio, SPACING, -OFFSET)
-            air.move(t.radio, 2 * SPACING, 0.0)
-            val nodes = listOf(a, b, d, t).map(::node).onEach { it.start() }
-            medium(air, a)
+            val (nodeA, nodeB, nodeD) = platforms
+            val nodeT = platforms.last()
+            air.move(nodeB.radio, SPACING, OFFSET)
+            air.move(nodeD.radio, SPACING, -OFFSET)
+            air.move(nodeT.radio, 2 * SPACING, 0.0)
+            val nodes = listOf(nodeA, nodeB, nodeD, nodeT).map(::node).onEach { it.start() }
+            medium(air, nodeA)
             val inbox = inbox(nodes[3])
-            val tId = nodes[1].idOf(t)
-            nodes[0].send(tId, PAYLOAD)
+            val nodeTId = nodes[1].idOf(nodeT)
+            nodes[0].send(nodeTId, PAYLOAD)
             advanceTimeBy(DELIVERED_MILLIS)
-            val routed = written(a, b).any { message(it)?.header?.hopLimit == HOP_LIMIT_MAX }
-            val (relay, other) = if (routed) b to d else d to b
+            val routed = written(nodeA, nodeB).any { message(it)?.header?.hopLimit == HOP_LIMIT_MAX }
+            val (relay, other) = if (routed) nodeB to nodeD else nodeD to nodeB
 
             // Act: R moves out of T's range but stays A's neighbor, and drops what it can't forward.
-            air.move(relay.radio, SPACING - AWAY_X, if (relay == b) AWAY_Y else -AWAY_Y)
-            nodes[0].send(tId, SECOND)
+            air.move(relay.radio, SPACING - AWAY_X, if (relay == nodeB) AWAY_Y else -AWAY_Y)
+            nodes[0].send(nodeTId, SECOND)
             advanceTimeBy(DELIVERED_MILLIS)
 
             // Assert
             assertEquals(listOf(PAYLOAD, SECOND).map { it.decodeToString() }, inbox)
-            assertTrue(written(other, t).mapNotNull(::message).isNotEmpty())
+            assertTrue(written(other, nodeT).mapNotNull(::message).isNotEmpty())
         }
 
     @Test
@@ -198,11 +198,11 @@ class RouteDiscoveryLineTest {
             val line = line(air, SHORT_LINE)
             val nodes = line.map(::node).onEach { it.start() }
             medium(air, line[0])
-            val e = nodes[SHORT_LINE - 2].idOf(line.last())
+            val nodeEId = nodes[SHORT_LINE - 2].idOf(line.last())
             val requests = { written(line[0], line[1]).count { it[0].toInt() and 0xFF == RouteRequest.TYPE } }
 
             // Act
-            nodes[0].send(e, PAYLOAD)
+            nodes[0].send(nodeEId, PAYLOAD)
             advanceTimeBy(RESEND_MILLIS - MARGIN_MILLIS)
             val before = requests()
             advanceTimeBy(2 * MARGIN_MILLIS)
@@ -220,14 +220,14 @@ class RouteDiscoveryLineTest {
             val line = line(air, 3)
             val nodes = line.map(::node).onEach { it.start() }
             medium(air, line.last(), FAKE_DISTANCE)
-            val c = nodes[1].idOf(line.last())
-            val a = nodes[1].idOf(line[0])
-            nodes[0].send(c, PAYLOAD)
+            val nodeCId = nodes[1].idOf(line.last())
+            val nodeAId = nodes[1].idOf(line[0])
+            nodes[0].send(nodeCId, PAYLOAD)
             advanceTimeBy(WRITTEN_MILLIS)
             val sent = written(line[0], line[1]).mapNotNull(::message).size
 
             // Act
-            nodes.last().send(a, SECOND)
+            nodes.last().send(nodeAId, SECOND)
             advanceTimeBy(BEFORE_RETRY_MILLIS - WRITTEN_MILLIS)
 
             // Assert: C's request reached A, which sent its message no second time before its first retry.
@@ -243,17 +243,17 @@ class RouteDiscoveryLineTest {
             val line = line(air, SHORT_LINE)
             val nodes = line.map(::node).onEach { it.start() }
             medium(air, line[0])
-            val b = nodes[0].idOf(line[1])
-            val e = nodes[SHORT_LINE - 2].idOf(line.last())
+            val nodeBId = nodes[0].idOf(line[1])
+            val nodeEId = nodes[SHORT_LINE - 2].idOf(line.last())
             val inbox = inbox(nodes.last())
-            nodes[0].send(b, PAYLOAD)
+            nodes[0].send(nodeBId, PAYLOAD)
             advanceTimeBy(WRITTEN_MILLIS)
             val toB = message(written(line[0], line[1]).first(::isMessage))!!.header.destinationTag
             advanceTimeBy(SETTLED_MILLIS)
             val before = messagesTo(line[0], line[1], toB)
 
             // Act
-            nodes[0].send(e, SECOND)
+            nodes[0].send(nodeEId, SECOND)
             advanceTimeBy(BEFORE_SECOND_RETRY_MILLIS)
 
             // Assert
@@ -269,7 +269,7 @@ class RouteDiscoveryLineTest {
     ) {
         advanceTimeBy(SETTLE_MILLIS)
         repeat(MEDIUM_UP_HEARD) {
-            air.move(advertiseFake(air, capability = null), platform.radio.x + offset, platform.radio.y)
+            air.move(advertiseFake(air, capability = null), platform.radio.positionX + offset, platform.radio.positionY)
         }
         advanceTimeBy(SWITCH_MILLIS)
     }
@@ -336,8 +336,8 @@ class RouteDiscoveryLineTest {
         val SECOND = "again".encodeToByteArray()
         const val LINE = 7
         const val SHORT_LINE = 5
-        const val G = 6
-        const val D = 3
+        const val NODE_G = 6
+        const val NODE_D = 3
         const val SPACING = 25.0
         const val OFFSET = 10.0
         const val AWAY_X = 15.0

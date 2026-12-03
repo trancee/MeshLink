@@ -115,7 +115,7 @@ public class Conversation(
         readReceipt: Boolean = false,
         tombstone: Tombstone? = null,
     ): Draft? {
-        val kept = tombstone ?: Tombstone(crypto.randomBytes(MESSAGE_ID), crypto.randomBytes(K))
+        val kept = tombstone ?: Tombstone(crypto.randomBytes(MESSAGE_ID), crypto.randomBytes(K_LENGTH))
         val messageId = kept.messageId
         val k = kept.k
         val requested = listOfNotNull(Tlv(READ_RECEIPT_REQUESTED, ByteArray(0)).takeIf { readReceipt })
@@ -239,7 +239,7 @@ public class Conversation(
 
     private companion object {
         const val MESSAGE_ID = 12
-        const val K = 16
+        const val K_LENGTH = 16
         const val INITIATOR_TO_RESPONDER = 0x01
         const val RESPONDER_TO_INITIATOR = 0x02
     }

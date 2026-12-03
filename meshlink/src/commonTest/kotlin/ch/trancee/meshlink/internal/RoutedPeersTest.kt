@@ -390,6 +390,12 @@ class RoutedPeersTest {
         roster.direct(listOf(3, 2).map { Peer(nodeId(it), Reachability.Direct, false, at, null) })
 
         val expected = listOf(1 to Reachability.Routed(2), 2 to Reachability.Direct, 3 to Reachability.Direct)
-        assertEquals(expected.map { (n, r) -> nodeId(n) to r }, roster.peers.value.map { it.nodeId to it.reachability })
+        assertEquals(
+            expected.map { (number, reachability) -> nodeId(number) to reachability },
+            roster.peers.value.map {
+                it.nodeId to
+                    it.reachability
+            },
+        )
     }
 }

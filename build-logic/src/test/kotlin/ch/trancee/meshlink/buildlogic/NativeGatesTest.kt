@@ -61,7 +61,7 @@ class NativeGatesTest {
     @Test
     fun symbolRulesCoverEveryNamedFamily() {
         // Arrange
-        val nm =
+        val symbols =
             """
             _sodium_init T 0 0
             randombytes_buf T 0 0
@@ -73,7 +73,7 @@ class NativeGatesTest {
             """.trimIndent()
 
         // Act
-        val violations = NativeGates.symbolViolations(nm)
+        val violations = NativeGates.symbolViolations(symbols)
 
         // Assert
         assertEquals(
@@ -139,13 +139,13 @@ class NativeGatesTest {
         name: String,
         source: String,
     ): File {
-        val c = temporaryFolder.newFile("$name.c").apply { writeText("$source\n") }
+        val sourceFile = temporaryFolder.newFile("$name.c").apply { writeText("$source\n") }
         val library = File(temporaryFolder.root, "lib$name.so")
         val darwin = System.getProperty("os.name").startsWith("Mac")
         val command =
             listOf("cc", "-shared", "-fPIC") +
                 (if (darwin) listOf("-undefined", "dynamic_lookup") else emptyList()) +
-                listOf("-o", library.absolutePath, c.absolutePath)
+                listOf("-o", library.absolutePath, sourceFile.absolutePath)
         val process = ProcessBuilder(command).redirectErrorStream(true).start()
         val output = process.inputStream.bufferedReader().readText()
         assertEquals(0, process.waitFor(), output)
@@ -157,7 +157,7 @@ class NativeGatesTest {
         return project.tasks
             .register("gate", CheckNativeSymbols::class.java) {
                 binaries.from(library)
-                nm.set(listOf("nm"))
+                symbolLister.set(listOf("nm"))
                 report.set(project.layout.buildDirectory.file("report.txt"))
             }.get()
     }

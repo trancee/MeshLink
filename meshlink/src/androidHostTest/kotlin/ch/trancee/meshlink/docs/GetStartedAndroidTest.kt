@@ -14,7 +14,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertSame
 
-// The Android-only code of docs/tutorials/get-started.md; ./gradlew checkDocRegions keeps the two equal.
+// The Android-only code of docs/tutorials/get-started.md; ./gradlew checkDocumentationRegions keeps the two equal.
 // It never creates a node: MeshLink.create loads libsodium's JNI library, which a JVM loads into one
 // classloader only, so a Robolectric sandbox can't load it after a plain JVM test did.
 @RunWith(RobolectricTestRunner::class)

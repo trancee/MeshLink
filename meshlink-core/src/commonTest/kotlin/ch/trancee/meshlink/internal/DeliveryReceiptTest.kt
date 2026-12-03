@@ -71,8 +71,8 @@ class DeliveryReceiptTest {
         assertFailsWith<IllegalArgumentException> {
             DeliveryReceipt(valid.header, List(DeliveryReceipt.TOMBSTONES_MAX + 1) { tombstone(it) }, valid.container)
         }
-        assertFailsWith<IllegalArgumentException> { Tombstone(ByteArray(MESSAGE_ID - 1), ByteArray(K)) }
-        assertFailsWith<IllegalArgumentException> { Tombstone(ByteArray(MESSAGE_ID), ByteArray(K + 1)) }
+        assertFailsWith<IllegalArgumentException> { Tombstone(ByteArray(MESSAGE_ID - 1), ByteArray(K_LENGTH)) }
+        assertFailsWith<IllegalArgumentException> { Tombstone(ByteArray(MESSAGE_ID), ByteArray(K_LENGTH + 1)) }
         assertFailsWith<IllegalArgumentException> { Container.IkResponder(ByteArray(0)) }
     }
 
@@ -84,12 +84,12 @@ class DeliveryReceiptTest {
     }
 
     private fun tombstone(index: Int): Tombstone =
-        Tombstone(ByteArray(MESSAGE_ID) { index.toByte() }, ByteArray(K) { (index + 1).toByte() })
+        Tombstone(ByteArray(MESSAGE_ID) { index.toByte() }, ByteArray(K_LENGTH) { (index + 1).toByte() })
 
     private companion object {
         const val HOP_LIMIT = 7
         const val MESSAGE_ID = 12
-        const val K = 16
+        const val K_LENGTH = 16
         const val TAG = 8
         const val NODE_ID = 32
         const val KEY = 32

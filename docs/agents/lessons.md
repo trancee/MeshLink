@@ -275,7 +275,7 @@ Read this before any radio, device-lab, crypto-choice, gate or proof work (see [
 ## Docs tooling
 
 - `markdownlint-cli2 --fix` mangles URLs that contain `(` and rewrites table separators. Review its diff, never trust it blindly.
-- A code block after `<!-- region: <path>#<name> -->` is generated: edit the test region, then run `./gradlew updateDocRegions`. `checkDocRegions` (in `check`) fails on any hand edit (ADR 0006, 2026-11-28 amendment).
+- A code block after `<!-- region: <path>#<name> -->` is generated: edit the test region, then run `./gradlew updateDocumentationRegions`. `checkDocumentationRegions` (in `check`) fails on any hand edit (ADR 0006, 2026-11-28 amendment).
 - lychee's `include_fragments` must be a string (`"full"`).
 - silabs.com blocks all automated clients, and eprint.iacr.org answers only browser user agents. Both are excluded in `lychee.toml`.
 

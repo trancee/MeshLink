@@ -42,8 +42,8 @@ public class LinkPolicy(
 
         /** Orders NodeIds bytewise as unsigned bytes; the link whose central is lower is kept. */
         public fun compareNodeIds(
-            a: ByteArray,
-            b: ByteArray,
-        ): Int = a.indices.firstOrNull { a[it] != b[it] }?.let { a.u8(it) - b.u8(it) } ?: 0
+            first: ByteArray,
+            second: ByteArray,
+        ): Int = first.indices.firstOrNull { first[it] != second[it] }?.let { first.u8(it) - second.u8(it) } ?: 0
     }
 }

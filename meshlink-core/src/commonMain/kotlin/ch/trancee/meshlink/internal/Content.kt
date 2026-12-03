@@ -110,7 +110,7 @@ public class MessageContent(
 ) : Content {
     init {
         Content.requireFields(this, Placement.MESSAGES)
-        require(k.size == K) { "k must be $K bytes" }
+        require(k.size == K_LENGTH) { "k must be $K_LENGTH bytes" }
         require(payload.size <= PAYLOAD_MAX) { "payload must be at most $PAYLOAD_MAX bytes, not ${payload.size}" }
     }
 
@@ -126,10 +126,10 @@ public class MessageContent(
         /** The largest payload of a small message, in bytes: `unicast-payload-small-max` (spec "Size classes"). */
         public const val PAYLOAD_SMALL_MAX: Int = 4_096
 
-        private const val K = 16
+        private const val K_LENGTH = 16
         private const val EXPIRY_AT = Content.MESSAGE_ID
         private const val K_AT = EXPIRY_AT + 4
-        private const val EXTENSIONS_LENGTH_AT = K_AT + K
+        private const val EXTENSIONS_LENGTH_AT = K_AT + K_LENGTH
         private const val EXTENSIONS_AT = EXTENSIONS_LENGTH_AT + 2
 
         /** Decodes a framed message plaintext that travels in [placement]; never throws. */

@@ -53,7 +53,7 @@ internal class AppleChannelListener(
         }
     }
 
-    override fun channelOpened(channel: CbChannel?) {
+    override fun channelOpened(channel: CoreBluetoothChannel?) {
         if (channel != null) {
             val stream = AppleChannel(AppleCentralPeer(channel.peerId), channel) { accepted -= it }
             accepted += stream
@@ -63,7 +63,7 @@ internal class AppleChannelListener(
 
     /** Publishes the channel and waits for its PSM; null if it failed. */
     private suspend fun publish(): Int? {
-        if (managerState.value != CbState.POWERED_ON) return null
+        if (managerState.value != CoreBluetoothState.POWERED_ON) return null
         val answer = CompletableDeferred<Int?>()
         pending = answer
         bluetooth.publishChannel()

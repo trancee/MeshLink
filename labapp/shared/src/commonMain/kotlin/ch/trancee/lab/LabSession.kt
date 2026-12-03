@@ -59,10 +59,10 @@ public class LabSession internal constructor(
                     "duration_s" to args.duration.inWholeSeconds,
                 )
                 node(args.mesh).use { DirectMessage(it, args, recorder).run() }
-            } catch (e: LabArgsException) {
-                listOf(e.message.orEmpty())
-            } catch (e: MeshLinkException) {
-                listOf(e.message.orEmpty())
+            } catch (exception: LabArgsException) {
+                listOf(exception.message.orEmpty())
+            } catch (exception: MeshLinkException) {
+                listOf(exception.message.orEmpty())
             }
         failures.forEach { recorder.record("error", "message" to it) }
         recorder.record("done", "result" to if (failures.isEmpty()) "pass" else "fail", "failures" to failures)

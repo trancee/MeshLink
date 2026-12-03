@@ -17,7 +17,7 @@ import ch.trancee.meshlink.meshLinkConfig
 import kotlinx.coroutines.flow.first
 
 // The API reference's samples (`@sample`, read by Dokka) and the Kotlin code of the docs/how-to pages:
-// each `// region` is copied into a page, and ./gradlew checkDocRegions fails when the two differ
+// each `// region` is copied into a page, and ./gradlew checkDocumentationRegions fails when the two differ
 // (ADR 0006 decision 5). HowToTest runs every sample on VirtualAir.
 
 /** Picks a built-in preset and a security profile. */

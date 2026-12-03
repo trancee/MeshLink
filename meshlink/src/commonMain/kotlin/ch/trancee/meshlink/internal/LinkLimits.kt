@@ -36,7 +36,7 @@ internal class LinkLimits(
      * [CONNECT_RETRIES] times, [RETRY_BACKOFF_MILLIS] × n before retry n; reports each failure.
      */
     suspend fun connect(handle: PeerHandle): CentralLink? {
-        val ref = diagnostics.link()
+        val linkReference = diagnostics.link()
         var attempt = 1
         while (true) {
             when (val connected = radio.connect(handle)) {
@@ -47,7 +47,8 @@ internal class LinkLimits(
 
                 is RadioResult.Failed -> {
                     val reason = connected.reason.connectReason()
-                    diagnostics.report(DiagnosticEvent.ConnectFailed(ref, reason, attempt, connected.platformCode))
+                    val failed = DiagnosticEvent.ConnectFailed(linkReference, reason, attempt, connected.platformCode)
+                    diagnostics.report(failed)
                     if (connected.reason != RadioFailure.TRANSIENT || attempt > CONNECT_RETRIES) return null
                     delay(RETRY_BACKOFF_MILLIS * attempt)
                     attempt++

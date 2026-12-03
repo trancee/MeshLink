@@ -83,7 +83,7 @@ tasks.register<ch.trancee.meshlink.buildlogic.CheckNativeSymbols>("checkFramewor
         val framework = target.binaries.getFramework(NativeBuildType.RELEASE)
         binaries.from(framework.linkTaskProvider.map { it.outputFile.get().resolve("MeshLinkKit") })
     }
-    nm.set(listOf("xcrun", "nm"))
+    symbolLister.set(listOf("xcrun", "nm"))
     report.set(layout.buildDirectory.file("reports/native/framework-symbols.txt"))
 }
 

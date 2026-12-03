@@ -9,8 +9,8 @@ import kotlin.test.assertTrue
 
 // The per-link token buckets a relay checks before it relays a flood frame (spec "Relay rate limits").
 class NeighborLimitsTest {
-    private val a = nodeId(1)
-    private val b = nodeId(2)
+    private val alice = nodeId(1)
+    private val bob = nodeId(2)
     private var now = 0L
     private var density = DensityClass.Low
     private val dropped = mutableListOf<Pair<NodeId, Frame>>()
@@ -30,7 +30,7 @@ class NeighborLimitsTest {
     private fun NeighborLimits.admitted(
         count: Int,
         frame: Frame,
-        peer: NodeId = a,
+        peer: NodeId = alice,
         origin: NodeId? = null,
     ): Int = (1..count).count { admits(peer, frame, origin) }
 
@@ -47,7 +47,7 @@ class NeighborLimitsTest {
         // Assert
         assertEquals(20, burst)
         assertEquals(1, refilled)
-        assertEquals(List(2) { a to Frame.Broadcast }, dropped)
+        assertEquals(List(2) { alice to Frame.Broadcast }, dropped)
     }
 
     @Test
@@ -57,7 +57,7 @@ class NeighborLimitsTest {
         limits.admitted(20, Frame.Broadcast)
 
         // Act
-        val other = limits.admitted(21, Frame.Broadcast, peer = b)
+        val other = limits.admitted(21, Frame.Broadcast, peer = bob)
         val requests = limits.admitted(21, Frame.RouteRequest)
         val lookups = limits.admitted(21, Frame.LookupRequest)
 
@@ -114,19 +114,19 @@ class NeighborLimitsTest {
     fun aNewOriginPastTheBoundEvictsTheLeastRecentlyUsed() {
         // Arrange
         val limits = limits(secured = true, originsMax = 2)
-        val (o1, o2, o3) = (10..12).map(::nodeId)
-        limits.admitted(5, Frame.Broadcast, origin = o1)
-        limits.admitted(1, Frame.Broadcast, origin = o2)
-        limits.admitted(1, Frame.Broadcast, origin = o1)
+        val (firstOrigin, secondOrigin, thirdOrigin) = (10..12).map(::nodeId)
+        limits.admitted(5, Frame.Broadcast, origin = firstOrigin)
+        limits.admitted(1, Frame.Broadcast, origin = secondOrigin)
+        limits.admitted(1, Frame.Broadcast, origin = firstOrigin)
 
         // Act
-        limits.admitted(1, Frame.Broadcast, origin = o3)
-        val o1Kept = limits.admitted(1, Frame.Broadcast, origin = o1)
-        val o2Evicted = limits.admitted(6, Frame.Broadcast, origin = o2)
+        limits.admitted(1, Frame.Broadcast, origin = thirdOrigin)
+        val firstOriginKept = limits.admitted(1, Frame.Broadcast, origin = firstOrigin)
+        val secondOriginEvicted = limits.admitted(6, Frame.Broadcast, origin = secondOrigin)
 
         // Assert
-        assertEquals(0, o1Kept)
-        assertEquals(5, o2Evicted)
+        assertEquals(0, firstOriginKept)
+        assertEquals(5, secondOriginEvicted)
     }
 
     @Test
@@ -136,10 +136,10 @@ class NeighborLimitsTest {
         limits.admitted(20, Frame.Broadcast)
 
         // Act
-        limits.unlinked(a)
+        limits.unlinked(alice)
 
         // Assert
-        assertTrue(limits.admits(a, Frame.Broadcast, null))
+        assertTrue(limits.admits(alice, Frame.Broadcast, null))
     }
 
     @Test
@@ -148,8 +148,8 @@ class NeighborLimitsTest {
         val all = Admission.ALL
 
         // Act
-        val admitted = (1..100).count { all.admits(a, Frame.Broadcast, null) }
-        all.unlinked(a)
+        val admitted = (1..100).count { all.admits(alice, Frame.Broadcast, null) }
+        all.unlinked(alice)
 
         // Assert
         assertEquals(100, admitted)

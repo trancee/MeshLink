@@ -156,7 +156,7 @@ class AppleRadioCentralTest {
             val connecting = connecting()
 
             // Act
-            bluetooth.events.connectFailed(peripheral, CbError(CONNECTION_FAILED))
+            bluetooth.events.connectFailed(peripheral, CoreBluetoothError(CONNECTION_FAILED))
 
             // Assert
             val failed = assertIs<RadioResult.Failed>(connecting.await())
@@ -417,8 +417,8 @@ class AppleRadioCentralTest {
             val link = linked()
 
             // Act
-            bluetooth.events.disconnected(peripheral, CbError(PERIPHERAL_DISCONNECTED))
-            bluetooth.events.disconnected(peripheral, CbError(CONNECTION_FAILED))
+            bluetooth.events.disconnected(peripheral, CoreBluetoothError(PERIPHERAL_DISCONNECTED))
+            bluetooth.events.disconnected(peripheral, CoreBluetoothError(CONNECTION_FAILED))
 
             // Assert
             assertSame(link, assertIs<RadioEvent.Disconnected>(seen.single()).link)
@@ -434,7 +434,7 @@ class AppleRadioCentralTest {
 
             // Act
             link.disconnect()
-            bluetooth.events.disconnected(peripheral, CbError(PERIPHERAL_DISCONNECTED))
+            bluetooth.events.disconnected(peripheral, CoreBluetoothError(PERIPHERAL_DISCONNECTED))
             val again = connecting()
 
             // Assert
@@ -472,9 +472,9 @@ class AppleRadioCentralTest {
             val connecting = start { radio.connect(ApplePeer(other)) }
 
             // Act
-            bluetooth.events.centralState(CbState.POWERED_ON)
+            bluetooth.events.centralState(CoreBluetoothState.POWERED_ON)
             val kept = seen.isEmpty()
-            bluetooth.events.centralState(CbState.POWERED_OFF)
+            bluetooth.events.centralState(CoreBluetoothState.POWERED_OFF)
 
             // Assert
             assertTrue(kept)

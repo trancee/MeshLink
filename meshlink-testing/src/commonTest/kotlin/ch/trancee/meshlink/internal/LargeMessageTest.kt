@@ -28,11 +28,11 @@ class LargeMessageTest {
         runTest(timeout = 5.minutes) {
             // Arrange: A, B and C side by side and linked.
             val (air, platforms, nodes) = trio()
-            val c = nodes[0].peerOn(platforms[2])
+            val nodeCId = nodes[0].peerOn(platforms[2])
             val inbox = inbox(nodes[2])
 
             // Act
-            val status = statuses(nodes[0].send(c, LARGEST))
+            val status = statuses(nodes[0].send(nodeCId, LARGEST))
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert
@@ -47,13 +47,13 @@ class LargeMessageTest {
         runTest(timeout = 5.minutes) {
             // Arrange: A, B and C linked side by side, then in a line where only neighbors are in range.
             val (air, platforms, nodes) = trio()
-            val c = nodes[0].peerOn(platforms[2])
+            val nodeCId = nodes[0].peerOn(platforms[2])
             platforms.forEachIndexed { index, platform -> air.move(platform.radio, index * SPACING, 0.0) }
             advanceTimeBy(SETTLE_MILLIS)
             val inbox = inbox(nodes[2])
 
             // Act
-            val statuses = listOf(SMALLEST_LARGE, LARGEST).map { statuses(nodes[0].send(c, it)) }
+            val statuses = listOf(SMALLEST_LARGE, LARGEST).map { statuses(nodes[0].send(nodeCId, it)) }
             advanceTimeBy(LINE_MILLIS)
 
             // Assert: the resend and retries of the largest message wait for its assumed transit time
@@ -71,10 +71,10 @@ class LargeMessageTest {
         runTest(timeout = 5.minutes) {
             // Arrange: C, away, answers no route request; A is still linked to B.
             val (air, platforms, nodes) = trio()
-            val c = nodes[0].peerOn(platforms[2])
+            val nodeCId = nodes[0].peerOn(platforms[2])
             air.move(platforms[2].radio, AWAY, 0.0)
             advanceTimeBy(SETTLE_MILLIS)
-            val status = statuses(nodes[0].send(c, SMALLEST_LARGE))
+            val status = statuses(nodes[0].send(nodeCId, SMALLEST_LARGE))
             advanceTimeBy(SEARCH_MILLIS)
             val searching = status.toList()
 
@@ -92,38 +92,38 @@ class LargeMessageTest {
         runTest(timeout = 5.minutes) {
             // Arrange: A reaches C only through relay X; relay Y is linked to A but out of C's range.
             val (air, platforms, nodes) = trio(count = 4)
-            val a = platforms[0]
-            val x = platforms[1]
-            val c = platforms[2]
-            val y = platforms[3]
-            val to = nodes[0].peerOn(c)
-            air.move(a.radio, 0.0, 0.0)
-            air.move(x.radio, RELAY_X, RELAY_OFFSET)
-            air.move(y.radio, RELAY_X, -RELAY_OFFSET)
-            air.move(c.radio, END_X, END_OFFSET)
+            val nodeA = platforms[0]
+            val relayX = platforms[1]
+            val nodeC = platforms[2]
+            val relayY = platforms[3]
+            val to = nodes[0].peerOn(nodeC)
+            air.move(nodeA.radio, 0.0, 0.0)
+            air.move(relayX.radio, RELAY_X, RELAY_OFFSET)
+            air.move(relayY.radio, RELAY_X, -RELAY_OFFSET)
+            air.move(nodeC.radio, END_X, END_OFFSET)
             advanceTimeBy(SETTLE_MILLIS)
             val inbox = inbox(nodes[2])
             val found = statuses(nodes[0].send(to, SMALLEST_LARGE))
             advanceTimeBy(SETTLE_MILLIS)
-            val viaX = messages(x, c).size
+            val viaX = messages(relayX, nodeC).size
 
             // Act: C moves out of X's range into Y's while A's route through X is still fresh.
-            air.move(c.radio, END_X, -END_OFFSET)
+            air.move(nodeC.radio, END_X, -END_OFFSET)
             advanceTimeBy(SETTLE_MILLIS)
             val status = statuses(nodes[0].send(to, LARGEST))
             advanceTimeBy(RECOVERY_MILLIS)
-            val viaY = messages(y, c).size
+            val viaY = messages(relayY, nodeC).size
 
             // Assert: X dropped its copy, and holds none for C once C is back in its range.
-            air.move(c.radio, END_X, END_OFFSET)
+            air.move(nodeC.radio, END_X, END_OFFSET)
             advanceTimeBy(LINE_MILLIS)
             assertEquals(listOf(SMALLEST_LARGE.size, LARGEST.size), inbox.map { it.size })
             val delivered = listOf(DeliveryStatus.Queued, DeliveryStatus.Sent, DeliveryStatus.Delivered)
             assertEquals(listOf(delivered, delivered), listOf(found, status))
             assertEquals(listOf(1, 1), listOf(viaX, viaY))
-            assertTrue(messages(a, x).any { it.size > LARGEST.size }, "A sent the largest message to X")
-            assertEquals(viaX, messages(x, c).size)
-            assertTrue(messages(x, a).isEmpty() && messages(x, y).isEmpty())
+            assertTrue(messages(nodeA, relayX).any { it.size > LARGEST.size }, "A sent the largest message to X")
+            assertEquals(viaX, messages(relayX, nodeC).size)
+            assertTrue(messages(relayX, nodeA).isEmpty() && messages(relayX, relayY).isEmpty())
         }
 
     @Test

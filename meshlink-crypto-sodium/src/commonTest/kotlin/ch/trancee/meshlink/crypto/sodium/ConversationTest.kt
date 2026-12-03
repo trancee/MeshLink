@@ -198,8 +198,8 @@ class ConversationTest {
                 mapOf<String, (Forgery) -> ByteArray>(
                     "undecodable" to { byteArrayOf(DeliveryReceipt.TYPE.toByte()) },
                     "transport container" to { it.answer(container = Container.Transport(0u, ByteArray(17))) },
-                    "other tombstone" to { it.answer(tombstone = Tombstone(ByteArray(ID) { 1 }, ByteArray(K))) },
-                    "extra tombstone" to { it.answer(extra = Tombstone(ByteArray(ID) { 1 }, ByteArray(K))) },
+                    "other tombstone" to { it.answer(tombstone = Tombstone(ByteArray(ID) { 1 }, ByteArray(K_LENGTH))) },
+                    "extra tombstone" to { it.answer(extra = Tombstone(ByteArray(ID) { 1 }, ByteArray(K_LENGTH))) },
                     "other message_ids" to { it.answer(listed = ByteArray(ID) { 1 }) },
                     "other message_id" to { it.answer(headerId = ByteArray(ID) { 2 }) },
                     "other expiry" to { it.answer(headerExpiry = EXPIRY + 1u) },
@@ -271,7 +271,7 @@ class ConversationTest {
     fun aTransportMessageWhosePlaintextIsNoSecuredMessageIsDropped() {
         val forgery = Forgery(Opened(WireProfile.CLASSICAL))
         val alice = assertNotNull(forgery.opened.opening.adopt(forgery.answer(), NOW))
-        val k = ByteArray(K) { 4 }
+        val k = ByteArray(K_LENGTH) { 4 }
         val content = MessageContent(RECEIPT_ID, EXPIRY, k, emptyList(), SECOND)
         val header = UnicastHeader(HOP_LIMIT, RECEIPT_ID, EXPIRY, alice.source(epoch), alice.destination(epoch))
         val frame = { plaintext: ByteArray ->
@@ -286,7 +286,7 @@ class ConversationTest {
     fun aReceiptIsTakenOnceAndAnyFlawedOneIsIgnored() {
         val forgery = Forgery(Opened(WireProfile.CLASSICAL))
         val alice = assertNotNull(forgery.opened.opening.adopt(forgery.answer(), NOW))
-        val tombstone = Tombstone(ByteArray(ID) { 3 }, ByteArray(K))
+        val tombstone = Tombstone(ByteArray(ID) { 3 }, ByteArray(K_LENGTH))
         val ids = listOf(Tlv(MESSAGE_IDS, tombstone.messageId))
         val header = UnicastHeader(HOP_LIMIT, RECEIPT_ID, EXPIRY, alice.source(epoch), alice.destination(epoch))
         val receipt = { content: ReceiptContent, tombstones: List<Tombstone>, header: UnicastHeader ->
@@ -302,7 +302,7 @@ class ConversationTest {
                 "ik container" to
                     DeliveryReceipt(header, listOf(tombstone), Container.IkResponder(ByteArray(IK_MIN))).encode(),
                 "other tombstones" to
-                    receipt(content, listOf(Tombstone(ByteArray(ID), ByteArray(K))), header),
+                    receipt(content, listOf(Tombstone(ByteArray(ID), ByteArray(K_LENGTH))), header),
                 "other message_id" to receipt(ReceiptContent(ANSWER_ID, EXPIRY, ids), listOf(tombstone), header),
                 "not a receipt" to receipt(ReceiptContent(RECEIPT_ID, EXPIRY, emptyList()), listOf(tombstone), header),
                 "unsecured padding" to
@@ -330,7 +330,7 @@ class ConversationTest {
         val opened = Opened(WireProfile.CLASSICAL)
         val alice = opened.adopted()
         val bob = opened.first.conversation
-        val tombstone = Tombstone(ByteArray(ID) { 7 }, ByteArray(K) { 9 })
+        val tombstone = Tombstone(ByteArray(ID) { 7 }, ByteArray(K_LENGTH) { 9 })
 
         // Act
         val draft = assertNotNull(alice.draft(SECOND, EXPIRY, tombstone = tombstone))
@@ -425,7 +425,7 @@ class ConversationTest {
         val conversation = Conversation(crypto, session, key, local, ByteArray(NODE_ID) { 1 }, true)
 
         assertNull(conversation.draft(SECOND, EXPIRY))
-        assertNull(conversation.receipt(listOf(Tombstone(ByteArray(ID), ByteArray(K))), EXPIRY))
+        assertNull(conversation.receipt(listOf(Tombstone(ByteArray(ID), ByteArray(K_LENGTH))), EXPIRY))
         assertNull(conversation.readReceipt(listOf(ByteArray(ID)), EXPIRY))
         assertEquals(0, conversation.sent)
     }
@@ -493,7 +493,7 @@ class ConversationTest {
         const val KEY = 32
         const val NODE_ID = 12
         const val ID = 12
-        const val K = 16
+        const val K_LENGTH = 16
         const val TAG = 8
         const val IK_MIN = 48
         const val HOP_LIMIT = 255

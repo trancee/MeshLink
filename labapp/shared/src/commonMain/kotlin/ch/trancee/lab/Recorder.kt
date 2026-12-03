@@ -29,11 +29,11 @@ internal class Recorder(
     private fun quote(text: String): String =
         buildString {
             append('"')
-            text.forEach { char ->
+            text.forEach { character ->
                 when {
-                    char == '"' || char == '\\' -> append('\\').append(char)
-                    char < ' ' -> append("\\u").append(char.code.toString(HEX).padStart(UNICODE_DIGITS, '0'))
-                    else -> append(char)
+                    character == '"' || character == '\\' -> append('\\').append(character)
+                    character < ' ' -> append("\\u").append(character.code.toString(HEX).padStart(UNICODE_DIGITS, '0'))
+                    else -> append(character)
                 }
             }
             append('"')

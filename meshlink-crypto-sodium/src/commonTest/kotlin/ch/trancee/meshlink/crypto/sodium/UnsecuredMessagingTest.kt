@@ -70,7 +70,7 @@ class UnsecuredMessagingTest {
     @Test
     fun aReceiptFrameCarriesFreshHeaderFieldsTheTombstonesAndMatchingMessageIds() {
         // Arrange
-        val tombstones = listOf(Tombstone(MESSAGE_ID, K), Tombstone(ByteArray(ID_12) { 2 }, K))
+        val tombstones = listOf(Tombstone(MESSAGE_ID, TOMBSTONE_K), Tombstone(ByteArray(ID_12) { 2 }, TOMBSTONE_K))
         val receipt = receiver.receipt(alice, tombstones, EXPIRY)
 
         // Act
@@ -120,7 +120,7 @@ class UnsecuredMessagingTest {
     fun aReceiptIsTakenOnlyWithinItsLifetimeAllowingClockSkew() {
         val skew = UnsecuredMessaging.CLOCK_SKEW_SECONDS.toLong()
         val lifetime = UnsecuredMessaging.LIFETIME_MAX_SECONDS.toLong()
-        val receipt = receiver.receipt(alice, listOf(Tombstone(MESSAGE_ID, K)), EXPIRY)
+        val receipt = receiver.receipt(alice, listOf(Tombstone(MESSAGE_ID, TOMBSTONE_K)), EXPIRY)
         val at = { now: Long ->
             sender.acknowledged(receiver.frame(receipt, Derivations.epoch(now), hopLimit = 1), now)
         }
@@ -370,7 +370,7 @@ class UnsecuredMessagingTest {
                 derivations.unsecuredTag(destination, epoch),
                 derivations.unsecuredTag(bob, epoch),
             )
-        val entries = List(tombstones) { Tombstone(MESSAGE_ID, K) }
+        val entries = List(tombstones) { Tombstone(MESSAGE_ID, TOMBSTONE_K) }
         return DeliveryReceipt(header, entries, Container.Unsecured(bob, content)).encode()
     }
 
@@ -378,7 +378,7 @@ class UnsecuredMessagingTest {
         val (destination, source) = derivations.unsecuredTag(alice, epoch) to derivations.unsecuredTag(bob, epoch)
         val header = UnicastHeader(1, MESSAGE_ID, EXPIRY, destination, source)
         val container = Container.Transport(0u, ByteArray(TRANSPORT_MINIMUM))
-        return DeliveryReceipt(header, listOf(Tombstone(MESSAGE_ID, K)), container).encode()
+        return DeliveryReceipt(header, listOf(Tombstone(MESSAGE_ID, TOMBSTONE_K)), container).encode()
     }
 
     private fun content(
@@ -386,20 +386,20 @@ class UnsecuredMessagingTest {
         expiry: UInt = EXPIRY,
         extensions: List<Tlv> = emptyList(),
     ): Container.Unsecured {
-        val plaintext = MessageContent(messageId, expiry, K, extensions, PAYLOAD).encode(secured = false)
+        val plaintext = MessageContent(messageId, expiry, TOMBSTONE_K, extensions, PAYLOAD).encode(secured = false)
         return Container.Unsecured(alice, plaintext)
     }
 
     // A message plaintext with [tlv], which no message placement allows, so no MessageContent holds it:
     // built with an unknown non-critical type in its place, then retyped.
     private fun misplaced(tlv: Tlv): ByteArray {
-        val plaintext = MessageContent(MESSAGE_ID, EXPIRY, K, listOf(Tlv(STAND_IN, tlv.value)), PAYLOAD)
+        val plaintext = MessageContent(MESSAGE_ID, EXPIRY, TOMBSTONE_K, listOf(Tlv(STAND_IN, tlv.value)), PAYLOAD)
         return plaintext.encode(secured = false).also { it[FIRST_TLV] = tlv.type.toByte() }
     }
 
     private fun frame(
         container: Container,
-        commitment: ByteArray = derivations.tombstoneCommitment(K),
+        commitment: ByteArray = derivations.tombstoneCommitment(TOMBSTONE_K),
     ): ByteArray {
         val destination = derivations.unsecuredTag(bob, epoch)
         val header = UnicastHeader(1, MESSAGE_ID, EXPIRY, destination, derivations.unsecuredTag(alice, epoch))
@@ -423,6 +423,6 @@ class UnsecuredMessagingTest {
         val EXPIRY = (NOW + 300).toUInt()
         val PAYLOAD = "hello".encodeToByteArray()
         val MESSAGE_ID = ByteArray(ID_12) { 7 }
-        val K = ByteArray(COMMITMENT) { 9 }
+        val TOMBSTONE_K = ByteArray(COMMITMENT) { 9 }
     }
 }

@@ -71,9 +71,9 @@ internal class KeystoreSlot(
         try {
             out.write(blob)
             file.finishWrite(out)
-        } catch (e: IOException) {
+        } catch (exception: IOException) {
             file.failWrite(out)
-            throw e
+            throw exception
         }
     }
 

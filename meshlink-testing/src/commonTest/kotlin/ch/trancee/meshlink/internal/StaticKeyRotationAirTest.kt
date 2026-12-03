@@ -52,25 +52,25 @@ class StaticKeyRotationAirTest {
         runTest(timeout = DAY_TIMEOUT) {
             // Arrange: D leaves until S's copy of its first certificate expired, then returns next to R only.
             val mesh = ChatMesh(this, SecurityProfile.Classical, count = 3).start()
-            val d = mesh.id(D_HELD)
-            val earlier = assertNotNull(mesh.nodes[S].certificateLookups?.certificateOf(d))
-            mesh.leave(D_HELD)
+            val destinationId = mesh.id(HELD_DESTINATION)
+            val earlier = assertNotNull(mesh.nodes[SENDER].certificateLookups?.certificateOf(destinationId))
+            mesh.leave(HELD_DESTINATION)
             advanceTimeBy(EXPIRED)
-            mesh.place(D_HELD, 2 * ChatMesh.SPACING)
+            mesh.place(HELD_DESTINATION, 2 * ChatMesh.SPACING)
             advanceTimeBy(ChatMesh.SETTLE_MILLIS)
-            val held = mesh.nodes[S].certificateLookups?.certificateOf(d)
+            val held = mesh.nodes[SENDER].certificateLookups?.certificateOf(destinationId)
 
             // Act
-            val message = mesh.send(S, d, "hello", settleMillis = 0)
+            val message = mesh.send(SENDER, destinationId, "hello", settleMillis = 0)
             val queued = message.status.value
             advanceTimeBy(ChatMesh.SETTLE_MILLIS)
 
             // Assert
             assertNull(held)
             assertEquals(DeliveryStatus.Queued, queued)
-            val fresh = assertNotNull(mesh.nodes[S].certificateLookups?.certificateOf(d))
+            val fresh = assertNotNull(mesh.nodes[SENDER].certificateLookups?.certificateOf(destinationId))
             assertTrue(fresh.notBefore > earlier.notAfter - RENEWAL)
-            assertEquals(listOf("hello"), mesh.texts(D_HELD))
+            assertEquals(listOf("hello"), mesh.texts(HELD_DESTINATION))
             assertEquals(DeliveryStatus.Delivered, message.status.value)
         }
 
@@ -79,36 +79,36 @@ class StaticKeyRotationAirTest {
         runTest(timeout = DAY_TIMEOUT) {
             // Arrange: D leaves for good; S's copy of its certificate expires.
             val mesh = ChatMesh(this, SecurityProfile.Classical, count = 3).start()
-            val d = mesh.id(D_HELD)
-            mesh.leave(D_HELD)
+            val destinationId = mesh.id(HELD_DESTINATION)
+            mesh.leave(HELD_DESTINATION)
             advanceTimeBy(EXPIRED)
             val seen = mutableListOf<DeliveryStatus>()
 
             // Act
-            val message = mesh.send(S, d, "hello", settleMillis = 0)
+            val message = mesh.send(SENDER, destinationId, "hello", settleMillis = 0)
             backgroundScope.launch { message.status.toList(seen) }
             advanceTimeBy(LIFETIME)
 
             // Assert
             assertEquals(listOf(DeliveryStatus.Queued, DeliveryStatus.Expired), seen)
-            assertNull(mesh.nodes[S].certificateLookups?.certificateOf(d))
+            assertNull(mesh.nodes[SENDER].certificateLookups?.certificateOf(destinationId))
         }
 
     // S and D link at the start, so S holds D's first certificate; D rotates 12 h later on the same link.
     private suspend fun TestScope.opensDirect(profile: SecurityProfile) {
         // Arrange
         val mesh = ChatMesh(this, profile, count = 2).start()
-        val d = mesh.id(D)
-        val earlier = assertNotNull(mesh.nodes[S].certificateLookups?.certificateOf(d))
+        val destinationId = mesh.id(DESTINATION)
+        val earlier = assertNotNull(mesh.nodes[SENDER].certificateLookups?.certificateOf(destinationId))
         advanceTimeBy(ROTATED)
-        val sealedTo = mesh.nodes[S].certificateLookups?.certificateOf(d)
+        val sealedTo = mesh.nodes[SENDER].certificateLookups?.certificateOf(destinationId)
 
         // Act
-        val message = mesh.send(S, d, "hello")
+        val message = mesh.send(SENDER, destinationId, "hello")
 
         // Assert
         assertEquals(earlier.notBefore, sealedTo?.notBefore)
-        assertEquals(listOf("hello"), mesh.texts(D))
+        assertEquals(listOf("hello"), mesh.texts(DESTINATION))
         assertEquals(DeliveryStatus.Delivered, message.status.value)
     }
 
@@ -117,30 +117,30 @@ class StaticKeyRotationAirTest {
     private suspend fun TestScope.opensHeld(profile: SecurityProfile) {
         // Arrange
         val mesh = ChatMesh(this, profile, count = 3).start()
-        val d = mesh.id(D_HELD)
-        val earlier = assertNotNull(mesh.nodes[S].certificateLookups?.certificateOf(d))
-        mesh.leave(D_HELD)
+        val destinationId = mesh.id(HELD_DESTINATION)
+        val earlier = assertNotNull(mesh.nodes[SENDER].certificateLookups?.certificateOf(destinationId))
+        mesh.leave(HELD_DESTINATION)
         advanceTimeBy(ROTATED)
-        val sealedTo = mesh.nodes[S].certificateLookups?.certificateOf(d)
-        val message = mesh.send(S, d, "hello", settleMillis = RETRIES_MILLIS)
+        val sealedTo = mesh.nodes[SENDER].certificateLookups?.certificateOf(destinationId)
+        val message = mesh.send(SENDER, destinationId, "hello", settleMillis = RETRIES_MILLIS)
 
         // Act
-        mesh.place(D_HELD, 2 * ChatMesh.SPACING)
+        mesh.place(HELD_DESTINATION, 2 * ChatMesh.SPACING)
         advanceTimeBy(ChatMesh.SETTLE_MILLIS)
 
         // Assert
         assertEquals(earlier.notBefore, sealedTo?.notBefore)
-        val current = assertNotNull(mesh.nodes[R].certificateLookups?.certificateOf(d))
+        val current = assertNotNull(mesh.nodes[RELAY].certificateLookups?.certificateOf(destinationId))
         assertEquals(earlier.notBefore + RENEWAL, current.notBefore)
-        assertEquals(listOf("hello"), mesh.texts(D_HELD))
+        assertEquals(listOf("hello"), mesh.texts(HELD_DESTINATION))
         assertEquals(DeliveryStatus.Delivered, message.status.value)
     }
 
     private companion object {
-        const val S = 0
-        const val D = 1
-        const val R = 1
-        const val D_HELD = 2
+        const val SENDER = 0
+        const val DESTINATION = 1
+        const val RELAY = 1
+        const val HELD_DESTINATION = 2
         const val RENEWAL = 43_200u
         const val RETRIES_MILLIS = 31_000L
         val ROTATED = 13.hours

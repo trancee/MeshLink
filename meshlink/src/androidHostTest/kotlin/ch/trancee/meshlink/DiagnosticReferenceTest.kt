@@ -41,8 +41,8 @@ class DiagnosticReferenceTest {
             "`MeshLink.diagnostics.events` emits each event below as a `DiagnosticEvent`. A code never changes " +
                 "meaning and is never reused, and its anchor here is the code in lower case. " +
                 "Each event's `toString()` shows its code, its name, its fields and its count; no field holds a " +
-                "key, a payload, a NodeId or a Bluetooth address. A peer appears as a `PeerRef` and a link whose " +
-                "peer is not yet known as a `LinkRef`; both change on every `start()`.",
+                "key, a payload, a NodeId or a Bluetooth address. A peer appears as a `PeerReference` and a link " +
+                "whose peer is not yet known as a `LinkReference`; both change on every `start()`.",
             "",
             "Repeats of a code for the same peer or link within 10 s arrive as one event whose `count` says how " +
                 "many it stands for. A collector that falls 256 events behind loses the oldest, then gets `ML7001`. " +
@@ -75,13 +75,18 @@ class DiagnosticReferenceTest {
                     linkedMapOf(
                         "fields" to
                             event.fields.map { field ->
-                                linkedMapOf("name" to field.name, "type" to field.type, "meaning" to field.doc)
+                                linkedMapOf(
+                                    "name" to field.name,
+                                    "type" to field.type,
+                                    "meaning" to field.documentation,
+                                )
                             },
                         "values" to
                             event.values.map { (type, values) ->
                                 linkedMapOf(
                                     "type" to "${event.name}.$type",
-                                    "values" to values.map { linkedMapOf("name" to it.name, "meaning" to it.doc) },
+                                    "values" to
+                                        values.map { linkedMapOf("name" to it.name, "meaning" to it.documentation) },
                                 )
                             },
                     )
@@ -90,7 +95,8 @@ class DiagnosticReferenceTest {
             linkedMapOf(
                 "generatedBy" to "DiagnosticReferenceTest; edit the KDoc in $SOURCE, then run $UPDATE",
                 "reference" to PAGE,
-                "severities" to catalog.severities.map { linkedMapOf("name" to it.name, "meaning" to it.doc) },
+                "severities" to
+                    catalog.severities.map { linkedMapOf("name" to it.name, "meaning" to it.documentation) },
                 "events" to events,
             )
         return encode(document, "") + "\n"
@@ -99,7 +105,7 @@ class DiagnosticReferenceTest {
     private fun entries(entries: List<DiagnosticCatalog.Entry>): String =
         entries.joinToString("\n") { entry ->
             val type = entry.type?.let { " (`$it`)" }.orEmpty()
-            "- `${entry.name}`$type: ${entry.doc}"
+            "- `${entry.name}`$type: ${entry.documentation}"
         }
 
     private companion object {
@@ -120,7 +126,7 @@ class DiagnosticReferenceTest {
                         ",\n",
                         "{\n",
                         "\n$indent}",
-                    ) { (k, v) -> "$inner${quote(k.toString())}: ${encode(v, inner)}" }
+                    ) { (key, entryValue) -> "$inner${quote(key.toString())}: ${encode(entryValue, inner)}" }
                 }
 
                 is List<*> -> {
@@ -139,12 +145,12 @@ class DiagnosticReferenceTest {
 
         fun quote(text: String): String =
             text
-                .fold(StringBuilder("\"")) { out, c ->
+                .fold(StringBuilder("\"")) { out, character ->
                     when {
-                        c == '"' || c == '\\' -> out.append('\\').append(c)
-                        c == '\n' -> out.append("\\n")
-                        c < ' ' -> out.append("\\u%04x".format(c.code))
-                        else -> out.append(c)
+                        character == '"' || character == '\\' -> out.append('\\').append(character)
+                        character == '\n' -> out.append("\\n")
+                        character < ' ' -> out.append("\\u%04x".format(character.code))
+                        else -> out.append(character)
                     }
                 }.append('"')
                 .toString()

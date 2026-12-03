@@ -84,8 +84,8 @@ public class MeshLinkConfigBuilder internal constructor(
         val bytes =
             try {
                 meshId.encodeToByteArray(throwOnInvalidSequence = true)
-            } catch (e: CharacterCodingException) {
-                throw MeshLinkException.InvalidConfig("meshId", "meshId is not valid UTF-8", e)
+            } catch (exception: CharacterCodingException) {
+                throw MeshLinkException.InvalidConfig("meshId", "meshId is not valid UTF-8", exception)
             }
         if (bytes.size !in Derivations.MESH_ID_MIN_BYTES..Derivations.MESH_ID_MAX_BYTES) {
             throw MeshLinkException.InvalidConfig(

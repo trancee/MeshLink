@@ -3,7 +3,7 @@ import MeshLinkTesting
 import XCTest
 
 // The Swift code of docs/tutorials/get-started.md, run on the FakeMesh fake and on the real framework.
-// Each `// region` is copied into the tutorial, and ./gradlew checkDocRegions fails when the two differ
+// Each `// region` is copied into the tutorial, and ./gradlew checkDocumentationRegions fails when the two differ
 // (ADR 0006 decision 5).
 @MainActor
 final class GetStartedTests: XCTestCase {

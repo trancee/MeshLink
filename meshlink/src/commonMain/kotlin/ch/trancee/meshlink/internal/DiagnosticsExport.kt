@@ -8,7 +8,7 @@ internal class ExportHeader(
     val meshlink: String,
     val protocol: Int,
     val platform: String,
-    val os: String,
+    val operatingSystem: String,
 )
 
 /**
@@ -31,7 +31,7 @@ internal object DiagnosticsExport {
                 "meshlink" to header.meshlink,
                 "protocol" to header.protocol,
                 "platform" to header.platform,
-                "os" to header.os,
+                "os" to header.operatingSystem,
                 "snapshot" to snapshot(snapshot),
                 "events" to history.map(::event),
             )
@@ -125,15 +125,15 @@ internal object DiagnosticsExport {
 
     private fun StringBuilder.string(text: String) {
         append('"')
-        text.forEach { char ->
+        text.forEach { character ->
             when {
-                char == '"' -> append("\\\"")
-                char == '\\' -> append("\\\\")
-                char == '\n' -> append("\\n")
-                char == '\r' -> append("\\r")
-                char == '\t' -> append("\\t")
-                char < ' ' -> append("\\u").append(char.code.toString(HEX).padStart(UNICODE_DIGITS, '0'))
-                else -> append(char)
+                character == '"' -> append("\\\"")
+                character == '\\' -> append("\\\\")
+                character == '\n' -> append("\\n")
+                character == '\r' -> append("\\r")
+                character == '\t' -> append("\\t")
+                character < ' ' -> append("\\u").append(character.code.toString(HEX).padStart(UNICODE_DIGITS, '0'))
+                else -> append(character)
             }
         }
         append('"')

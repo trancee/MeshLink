@@ -45,17 +45,17 @@ class LargeMessageLineTest {
             try {
                 // Arrange: A's first message to E opens their session; then the links slow down.
                 line.start(SecurityProfile.Classical)
-                val e = line.id(E)
-                line.send(e, text(SMALL), from = A)
+                val recipientId = line.id(NODE_E)
+                line.send(recipientId, text(SMALL), from = NODE_A)
                 line.airtime(SLOW_BYTES_PER_SECOND)
 
                 // Act: two large messages, each taking seconds per hop over A's 4 hops to E.
                 val large = List(2) { 'a' + it }.map { it.toString().repeat(LARGEST) }
-                large.forEach { line.send(e, it, from = A, settleMillis = SLOW_SEND_MILLIS) }
+                large.forEach { line.send(recipientId, it, from = NODE_A, settleMillis = SLOW_SEND_MILLIS) }
 
                 // Assert: both arrive, and neither is sealed again as a first message (D-65).
                 assertEquals(large.associateWith { DeliveryStatus.Delivered }, line.latest - text(SMALL))
-                val firsts = line.messages(E).filter { it.container is Container.IkInitiator }
+                val firsts = line.messages(NODE_E).filter { it.container is Container.IkInitiator }
                 assertTrue(firsts.all { it.encode().size < LARGEST }, "a large message was sealed anew")
             } finally {
                 line.close()
@@ -71,18 +71,18 @@ class LargeMessageLineTest {
         try {
             // Arrange
             line.start(profile)
-            if (medium) line.medium(C)
-            val e = line.id(E)
+            if (medium) line.medium(NODE_C)
+            val recipientId = line.id(NODE_E)
 
             // Act
             val behind =
                 PAYLOADS.map { size ->
-                    line.send(e, text(size), from = C, settleMillis = SEND_MILLIS)
-                    line.written(C, B, line.sentAtMillis)
+                    line.send(recipientId, text(size), from = NODE_C, settleMillis = SEND_MILLIS)
+                    line.written(NODE_C, NODE_B, line.sentAtMillis)
                 }
 
             // Assert: each arrives once, intact; only the small one floods behind C.
-            val arrived = line.inboxes[E].map { it.payload.decodeToString() }
+            val arrived = line.inboxes[NODE_E].map { it.payload.decodeToString() }
             assertEquals(PAYLOADS.map(::text), arrived)
             assertEquals(PAYLOADS.associate { text(it) to DeliveryStatus.Delivered }, line.latest)
             assertTrue(behind[0] > SMALL, "the small message floods behind C: $behind")
@@ -97,10 +97,10 @@ class LargeMessageLineTest {
 
     private companion object {
         const val SEED = 50L
-        const val A = 0
-        const val B = 1
-        const val C = 2
-        const val E = 4
+        const val NODE_A = 0
+        const val NODE_B = 1
+        const val NODE_C = 2
+        const val NODE_E = 4
         const val SMALL = 4_096
         const val SMALL_LARGE = 4_097
         const val LARGEST = 131_072

@@ -19,16 +19,16 @@ internal actual fun sodiumBlake2b(
     input: ByteArray,
     key: ByteArray?,
 ): ByteArray =
-    output(outLength) { o ->
-        input.pinned { i ->
+    output(outLength) { outputPointer ->
+        input.pinned { inputPointer ->
             // An absent key must be NULL, as libsodium requires for an unkeyed hash.
-            (key ?: byteArrayOf(0)).pinned { k ->
+            (key ?: byteArrayOf(0)).pinned { keyPointer ->
                 crypto_generichash_blake2b(
-                    o,
+                    outputPointer,
                     outLength.convert(),
-                    i,
+                    inputPointer,
                     input.size.convert(),
-                    if (key == null) null else k,
+                    if (key == null) null else keyPointer,
                     (key?.size ?: 0).convert(),
                 )
             }
@@ -37,8 +37,8 @@ internal actual fun sodiumBlake2b(
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun sodiumSha256(input: ByteArray): ByteArray =
-    output(SHA256_LENGTH) { o ->
-        input.pinned { crypto_hash_sha256(o, it, input.size.convert()) }
+    output(SHA256_LENGTH) { outputPointer ->
+        input.pinned { crypto_hash_sha256(outputPointer, it, input.size.convert()) }
     }.checked("crypto_hash_sha256")
 
 @OptIn(ExperimentalForeignApi::class)
@@ -46,9 +46,17 @@ internal actual fun sodiumHkdfSha256Extract(
     salt: ByteArray,
     ikm: ByteArray,
 ): ByteArray =
-    output(SHA256_LENGTH) { o ->
-        salt.pinned { s ->
-            ikm.pinned { i -> crypto_kdf_hkdf_sha256_extract(o, s, salt.size.convert(), i, ikm.size.convert()) }
+    output(SHA256_LENGTH) { outputPointer ->
+        salt.pinned { saltPointer ->
+            ikm.pinned { ikmPointer ->
+                crypto_kdf_hkdf_sha256_extract(
+                    outputPointer,
+                    saltPointer,
+                    salt.size.convert(),
+                    ikmPointer,
+                    ikm.size.convert(),
+                )
+            }
         }
     }.checked("crypto_kdf_hkdf_sha256_extract")
 
@@ -58,10 +66,16 @@ internal actual fun sodiumHkdfSha256Expand(
     info: ByteArray,
     length: Int,
 ): ByteArray =
-    output(length) { o ->
-        prk.pinned { p ->
-            info.pinned { i ->
-                crypto_kdf_hkdf_sha256_expand(o, length.convert(), i.reinterpret(), info.size.convert(), p)
+    output(length) { outputPointer ->
+        prk.pinned { prkPointer ->
+            info.pinned { infoPointer ->
+                crypto_kdf_hkdf_sha256_expand(
+                    outputPointer,
+                    length.convert(),
+                    infoPointer.reinterpret(),
+                    info.size.convert(),
+                    prkPointer,
+                )
             }
         }
     }.checked("crypto_kdf_hkdf_sha256_expand")

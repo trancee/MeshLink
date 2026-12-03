@@ -50,12 +50,13 @@ class DensityTest {
                 }
 
             // Assert
-            STAGES.zip(seen).forEach { (stage, it) ->
-                assertEquals(List(stage.nodes) { stage.offMillis }, it.offMillis, "${stage.nodes} nodes: scan off time")
-                assertTrue(it.settledPeers.max() <= stage.links, "${stage.nodes} nodes: over the budget")
+            STAGES.zip(seen).forEach { (stage, observed) ->
+                val expectedOffMillis = List(stage.nodes) { stage.offMillis }
+                assertEquals(expectedOffMillis, observed.offMillis, "${stage.nodes} nodes: scan off time")
+                assertTrue(observed.settledPeers.max() <= stage.links, "${stage.nodes} nodes: over the budget")
             }
             val low = STAGES.zip(seen).filter { (stage, _) -> stage.links == LOW_LINKS }
-            assertTrue(low.any { (_, it) -> LOW_LINKS in it.settledPeers }, "the low budget is never used")
+            assertTrue(low.any { (_, observed) -> LOW_LINKS in observed.settledPeers }, "the low budget is never used")
             val refusals = caps.flatten().filterIsInstance<DiagnosticEvent.LinkCapReached>()
             val budgets = STAGES.map { it.links }.toSet()
             assertEquals(budgets, refusals.map { it.cap }.toSet(), "the budgets refusals report")

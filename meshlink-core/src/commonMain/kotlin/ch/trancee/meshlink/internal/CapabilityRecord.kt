@@ -85,7 +85,7 @@ public class CapabilityRecord(
         private fun versionViolation(versions: List<Int>): DecodeError? =
             when {
                 versions.size !in 1..VERSIONS_MAX || versions.any { it !in 1..BYTE_MASK } -> DecodeError.OUT_OF_RANGE
-                versions.zipWithNext().any { (a, b) -> a <= b } -> DecodeError.VERSION_ORDER
+                versions.zipWithNext().any { (earlier, later) -> earlier <= later } -> DecodeError.VERSION_ORDER
                 else -> null
             }
     }

@@ -4,7 +4,7 @@ import ch.trancee.meshlink.DiagnosticEvent
 import ch.trancee.meshlink.DiagnosticEvent.ConnectFailed
 import ch.trancee.meshlink.DiagnosticEvent.DiagnosticsDropped
 import ch.trancee.meshlink.DiagnosticEvent.LinkCapReached
-import ch.trancee.meshlink.LinkRef
+import ch.trancee.meshlink.LinkReference
 import ch.trancee.meshlink.NodeId
 import ch.trancee.meshlink.Preset
 import ch.trancee.meshlink.SecurityProfile
@@ -33,7 +33,7 @@ class DiagnosticsHubTest {
             val second = collect(hub)
 
             // Act
-            hub.report(ConnectFailed(LinkRef(1), ConnectFailed.Reason.Transient, 1))
+            hub.report(ConnectFailed(LinkReference(1), ConnectFailed.Reason.Transient, 1))
 
             // Assert
             assertEquals(listOf("ML3003 link-1"), first.map(::label))
@@ -67,8 +67,8 @@ class DiagnosticsHubTest {
             val hub = DiagnosticsHub(backgroundScope, debug = true, crypto = SodiumCryptoProvider, log = log)
 
             // Act
-            hub.report(ConnectFailed(LinkRef(1), ConnectFailed.Reason.Transient, 1, platformCode = 133))
-            hub.report(ConnectFailed(LinkRef(2), ConnectFailed.Reason.Transient, 1))
+            hub.report(ConnectFailed(LinkReference(1), ConnectFailed.Reason.Transient, 1, platformCode = 133))
+            hub.report(ConnectFailed(LinkReference(2), ConnectFailed.Reason.Transient, 1))
             hub.report(DiagnosticEvent.GattOperationRetried(platformCode = null))
 
             // Assert
@@ -89,10 +89,10 @@ class DiagnosticsHubTest {
             val events = collect(hub)
 
             // Act
-            hub.report(ConnectFailed(LinkRef(1), ConnectFailed.Reason.Transient, 1))
-            hub.report(ConnectFailed(LinkRef(1), ConnectFailed.Reason.Transient, 2))
-            hub.report(ConnectFailed(LinkRef(2), ConnectFailed.Reason.Transient, 1))
-            hub.report(ConnectFailed(LinkRef(1), ConnectFailed.Reason.RadioError, 3))
+            hub.report(ConnectFailed(LinkReference(1), ConnectFailed.Reason.Transient, 1))
+            hub.report(ConnectFailed(LinkReference(1), ConnectFailed.Reason.Transient, 2))
+            hub.report(ConnectFailed(LinkReference(2), ConnectFailed.Reason.Transient, 1))
+            hub.report(ConnectFailed(LinkReference(1), ConnectFailed.Reason.RadioError, 3))
             advanceTimeBy(WINDOW_MS - 1)
             val withinWindow = events.map(::label)
             advanceTimeBy(2)
@@ -111,12 +111,12 @@ class DiagnosticsHubTest {
             // Arrange
             val hub = DiagnosticsHub(backgroundScope, debug = false, crypto = SodiumCryptoProvider)
             val events = collect(hub)
-            hub.report(ConnectFailed(LinkRef(1), ConnectFailed.Reason.Transient, 1))
+            hub.report(ConnectFailed(LinkReference(1), ConnectFailed.Reason.Transient, 1))
             advanceTimeBy(WINDOW_MS + 1)
 
             // Act
-            hub.report(ConnectFailed(LinkRef(1), ConnectFailed.Reason.Transient, 2))
-            hub.report(ConnectFailed(LinkRef(1), ConnectFailed.Reason.Transient, 3))
+            hub.report(ConnectFailed(LinkReference(1), ConnectFailed.Reason.Transient, 2))
+            hub.report(ConnectFailed(LinkReference(1), ConnectFailed.Reason.Transient, 3))
             advanceTimeBy(WINDOW_MS + 1)
 
             // Assert
@@ -134,7 +134,7 @@ class DiagnosticsHubTest {
             runCurrent()
 
             // Act
-            repeat(SENT) { hub.report(ConnectFailed(LinkRef(it + 1), ConnectFailed.Reason.Transient, 1)) }
+            repeat(SENT) { hub.report(ConnectFailed(LinkReference(it + 1), ConnectFailed.Reason.Transient, 1)) }
             runCurrent()
 
             // Assert: the waiting collector holds event 1, its buffer the newest 256, and the rest are lost.
@@ -200,8 +200,8 @@ class DiagnosticsHubTest {
 
             // Assert
             assertEquals(listOf("link-1", "link-2"), firstRun.map { it.toString() })
-            assertEquals(LinkRef(1), secondRun)
-            assertNotEquals<Any>(LinkRef(1), "link-1")
+            assertEquals(LinkReference(1), secondRun)
+            assertNotEquals<Any>(LinkReference(1), "link-1")
         }
 
     @Test
@@ -215,7 +215,7 @@ class DiagnosticsHubTest {
             hub.begin(SecurityProfile.Classical, Preset.OfflineChat)
 
             // Act
-            repeat(3) { hub.report(ConnectFailed(LinkRef(1), ConnectFailed.Reason.Transient, it + 1)) }
+            repeat(3) { hub.report(ConnectFailed(LinkReference(1), ConnectFailed.Reason.Transient, it + 1)) }
             hub.report(LinkCapReached(4))
             hub.tally(DiagnosticsHub.Tally.FramesRelayed)
             hub.tally(DiagnosticsHub.Tally.FramesRelayed)
@@ -236,7 +236,7 @@ class DiagnosticsHubTest {
             // Act
             repeat(HISTORY) {
                 now += 1
-                hub.report(ConnectFailed(LinkRef(it), ConnectFailed.Reason.Transient, 1))
+                hub.report(ConnectFailed(LinkReference(it), ConnectFailed.Reason.Transient, 1))
             }
             hub.report(LinkCapReached(4))
             advanceTimeBy(WINDOW_MS + 1)

@@ -21,14 +21,14 @@ import java.io.File
  * the block to the lines between `// region <name>` and `// endregion` in that test file (a Kotlin test
  * source set `src/<name>Test` or a Swift `Tests` directory), with their common indentation removed.
  */
-internal object DocRegions {
+internal object DocumentationRegions {
     private val MARKER = Regex("""^<!-- region: (\S+)#([\w-]+) -->$""")
     private val FENCE = Regex("""^```\w*$""")
     private val TEST_SOURCE = Regex("""(^|/)src/\w+Test/.+\.kt$|(^|/)Tests/.+\.swift$""")
     private val EXCLUDED = listOf("**/build/**", "**/.build/**", "**/node_modules/**", ".scratch/**", "third_party/**")
 
     fun configure(
-        task: DocRegionsTask,
+        task: DocumentationRegionsTask,
         project: Project,
     ) {
         val root = project.layout.projectDirectory
@@ -112,7 +112,7 @@ internal object DocRegions {
 
 /** Rewrites every tied block from its region when [update] is set; otherwise fails naming each block that differs. */
 @DisableCachingByDefault(because = "Reads a few text files; nothing to cache.")
-abstract class DocRegionsTask : DefaultTask() {
+abstract class DocumentationRegionsTask : DefaultTask() {
     @get:Input abstract val update: Property<Boolean>
 
     @get:Internal abstract val root: DirectoryProperty
@@ -131,13 +131,13 @@ abstract class DocRegionsTask : DefaultTask() {
         val problems =
             documents.files.sorted().flatMap { file ->
                 val text = file.readText()
-                val (resolved, problems) = DocRegions.resolve(base, file.relativeTo(base).invariantSeparatorsPath, text)
+                val (resolved, problems) = DocumentationRegions.resolve(base, file.relativeTo(base).invariantSeparatorsPath, text)
                 if (update.get() && resolved != text) file.writeText(resolved)
                 problems.filter { !update.get() || "differs" !in it }
             }
         if (problems.isNotEmpty()) {
             throw GradleException(
-                "Doc code blocks disagree with their test regions (ADR 0006 decision 5): run ./gradlew updateDocRegions\n" +
+                "Doc code blocks disagree with their test regions (ADR 0006 decision 5): run ./gradlew updateDocumentationRegions\n" +
                     problems.joinToString("\n"),
             )
         }

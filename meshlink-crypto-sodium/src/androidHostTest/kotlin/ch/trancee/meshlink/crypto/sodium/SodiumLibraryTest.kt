@@ -18,7 +18,7 @@ class SodiumLibraryTest {
     @Test
     fun aLibraryOnTheLibraryPathLoadsNothingElse() {
         // Act
-        load(os = "Mac OS X", arch = "aarch64", onLibraryPath = true)
+        load(operatingSystem = "Mac OS X", architecture = "aarch64", onLibraryPath = true)
 
         // Assert
         assertEquals(emptyList(), loaded)
@@ -28,7 +28,7 @@ class SodiumLibraryTest {
     @Test
     fun onAMacTheShimFromTheClasspathIsExtractedAndLoaded() {
         // Act
-        load(os = "Mac OS X", arch = "aarch64", shim = SHIM)
+        load(operatingSystem = "Mac OS X", architecture = "aarch64", shim = SHIM)
 
         // Assert
         assertEquals(listOf("/ch/trancee/meshlink/crypto/sodium/host/macos-arm64/libmeshlink_sodium.dylib"), requested)
@@ -40,7 +40,7 @@ class SodiumLibraryTest {
     @Test
     fun onLinuxTheLinuxShimIsLoaded() {
         // Act
-        load(os = "Linux", arch = "amd64", shim = SHIM)
+        load(operatingSystem = "Linux", architecture = "amd64", shim = SHIM)
 
         // Assert
         assertEquals(listOf("/ch/trancee/meshlink/crypto/sodium/host/linux-x86_64/libmeshlink_sodium.so"), requested)
@@ -50,7 +50,10 @@ class SodiumLibraryTest {
     @Test
     fun anotherHostFailsNamingTheSupportedHosts() {
         // Act
-        val failure = assertFailsWith<UnsatisfiedLinkError> { load(os = "Windows 11", arch = "amd64", shim = SHIM) }
+        val failure =
+            assertFailsWith<UnsatisfiedLinkError> {
+                load(operatingSystem = "Windows 11", architecture = "amd64", shim = SHIM)
+            }
 
         // Assert
         assertContains(
@@ -64,8 +67,14 @@ class SodiumLibraryTest {
     @Test
     fun anotherArchitectureOfASupportedSystemFails() {
         // Act
-        val intelMac = assertFailsWith<UnsatisfiedLinkError> { load(os = "Mac OS X", arch = "x86_64", shim = SHIM) }
-        val armLinux = assertFailsWith<UnsatisfiedLinkError> { load(os = "Linux", arch = "aarch64", shim = SHIM) }
+        val intelMac =
+            assertFailsWith<UnsatisfiedLinkError> {
+                load(operatingSystem = "Mac OS X", architecture = "x86_64", shim = SHIM)
+            }
+        val armLinux =
+            assertFailsWith<UnsatisfiedLinkError> {
+                load(operatingSystem = "Linux", architecture = "aarch64", shim = SHIM)
+            }
 
         // Assert
         assertContains(intelMac.message.orEmpty(), "not Mac OS X x86_64")
@@ -76,7 +85,10 @@ class SodiumLibraryTest {
     @Test
     fun aSupportedHostWithoutTheTestingLibraryFailsNamingIt() {
         // Act
-        val failure = assertFailsWith<UnsatisfiedLinkError> { load(os = "Linux", arch = "amd64", shim = null) }
+        val failure =
+            assertFailsWith<UnsatisfiedLinkError> {
+                load(operatingSystem = "Linux", architecture = "amd64", shim = null)
+            }
 
         // Assert
         assertContains(failure.message.orEmpty(), "add ch.trancee.meshlink:meshlink-testing to the test dependencies")
@@ -84,8 +96,8 @@ class SodiumLibraryTest {
     }
 
     private fun load(
-        os: String,
-        arch: String,
+        operatingSystem: String,
+        architecture: String,
         onLibraryPath: Boolean = false,
         shim: ByteArray? = null,
     ) = loadSodiumLibrary(
@@ -95,8 +107,8 @@ class SodiumLibraryTest {
             requested += path
             shim?.inputStream() as InputStream?
         },
-        os = os,
-        arch = arch,
+        operatingSystem = operatingSystem,
+        architecture = architecture,
     )
 
     private companion object {

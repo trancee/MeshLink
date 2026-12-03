@@ -10,13 +10,13 @@ import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 
-class DocRegionsTest {
+class DocumentationRegionsTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
 
     @Test
     fun blockMatchingItsDedentedRegionPasses() {
         // Arrange
-        val root = repository(doc = page(KOTLIN_MARKER, "```kotlin", "val node = create()", "node.start()", "```"))
+        val root = repository(pageText = page(KOTLIN_MARKER, "```kotlin", "val node = create()", "node.start()", "```"))
 
         // Act
         task(root, update = false).run()
@@ -27,7 +27,7 @@ class DocRegionsTest {
     @Test
     fun changedLineFailsTheCheck() {
         // Arrange
-        val root = repository(doc = page(KOTLIN_MARKER, "```kotlin", "val node = create()", "node.stop()", "```"))
+        val root = repository(pageText = page(KOTLIN_MARKER, "```kotlin", "val node = create()", "node.stop()", "```"))
 
         // Act
         val failure = assertFailsWith<GradleException> { task(root, update = false).run() }
@@ -39,7 +39,7 @@ class DocRegionsTest {
     @Test
     fun missingRegionFailsTheCheck() {
         // Arrange
-        val root = repository(doc = page("<!-- region: $KOTLIN_SOURCE#gone -->", "```kotlin", "x", "```"))
+        val root = repository(pageText = page("<!-- region: $KOTLIN_SOURCE#gone -->", "```kotlin", "x", "```"))
 
         // Act
         val failure = assertFailsWith<GradleException> { task(root, update = false).run() }
@@ -51,7 +51,7 @@ class DocRegionsTest {
     @Test
     fun missingSourceFileFailsTheCheck() {
         // Arrange
-        val root = repository(doc = page("<!-- region: m/src/commonTest/kotlin/Gone.kt#start -->", "```kotlin", "x", "```"))
+        val root = repository(pageText = page("<!-- region: m/src/commonTest/kotlin/Gone.kt#start -->", "```kotlin", "x", "```"))
 
         // Act
         val failure = assertFailsWith<GradleException> { task(root, update = false).run() }
@@ -63,7 +63,7 @@ class DocRegionsTest {
     @Test
     fun markerWithoutAFenceBelowItFailsTheCheck() {
         // Arrange
-        val root = repository(doc = page(KOTLIN_MARKER, "", "```kotlin", "val node = create()", "node.start()", "```"))
+        val root = repository(pageText = page(KOTLIN_MARKER, "", "```kotlin", "val node = create()", "node.start()", "```"))
 
         // Act
         val failure = assertFailsWith<GradleException> { task(root, update = false).run() }
@@ -75,7 +75,7 @@ class DocRegionsTest {
     @Test
     fun regionOutsideATestSourceFailsTheCheck() {
         // Arrange
-        val root = repository(doc = page("<!-- region: m/src/commonMain/kotlin/Main.kt#start -->", "```kotlin", "x", "```"))
+        val root = repository(pageText = page("<!-- region: m/src/commonMain/kotlin/Main.kt#start -->", "```kotlin", "x", "```"))
         root.resolve("m/src/commonMain/kotlin/Main.kt").apply { parentFile.mkdirs() }.writeText("// region start\nx\n// endregion\n")
 
         // Act
@@ -88,7 +88,7 @@ class DocRegionsTest {
     @Test
     fun unterminatedRegionFailsTheCheck() {
         // Arrange
-        val root = repository(doc = page(SWIFT_MARKER, "```swift", "try await node.start()", "```"))
+        val root = repository(pageText = page(SWIFT_MARKER, "```swift", "try await node.start()", "```"))
         root.resolve(SWIFT_SOURCE).writeText("func testStart() async throws {\n    // region start\n    try await node.start()\n}\n")
 
         // Act
@@ -101,7 +101,7 @@ class DocRegionsTest {
     @Test
     fun swiftRegionInAnXCTestFileMatches() {
         // Arrange
-        val root = repository(doc = page(SWIFT_MARKER, "```swift", "try await node.start()", "```"))
+        val root = repository(pageText = page(SWIFT_MARKER, "```swift", "try await node.start()", "```"))
 
         // Act
         task(root, update = false).run()
@@ -112,7 +112,7 @@ class DocRegionsTest {
     @Test
     fun updateRewritesEveryTiedBlockFromItsRegion() {
         // Arrange
-        val root = repository(doc = page(KOTLIN_MARKER, "```kotlin", "old", "```", "", SWIFT_MARKER, "```swift", "old", "```"))
+        val root = repository(pageText = page(KOTLIN_MARKER, "```kotlin", "old", "```", "", SWIFT_MARKER, "```swift", "old", "```"))
 
         // Act
         task(root, update = true).run()
@@ -131,12 +131,12 @@ class DocRegionsTest {
                 "try await node.start()",
                 "```",
             )
-        assertEquals(expected, root.resolve(DOC).readText())
+        assertEquals(expected, root.resolve(PAGE_PATH).readText())
     }
 
-    private fun repository(doc: String): File {
+    private fun repository(pageText: String): File {
         val root = temporaryFolder.newFolder()
-        root.resolve(DOC).apply { parentFile.mkdirs() }.writeText(doc)
+        root.resolve(PAGE_PATH).apply { parentFile.mkdirs() }.writeText(pageText)
         root.resolve(KOTLIN_SOURCE).apply { parentFile.mkdirs() }.writeText(
             """
             |class StartTest {
@@ -161,17 +161,17 @@ class DocRegionsTest {
     private fun task(
         root: File,
         update: Boolean,
-    ): DocRegionsTask {
+    ): DocumentationRegionsTask {
         val project = ProjectBuilder.builder().withProjectDir(root).build()
         return project.tasks
-            .register("regions", DocRegionsTask::class.java) {
+            .register("regions", DocumentationRegionsTask::class.java) {
                 this.update.set(update)
-                DocRegions.configure(this, project)
+                DocumentationRegions.configure(this, project)
             }.get()
     }
 
     private companion object {
-        const val DOC = "docs/page.md"
+        const val PAGE_PATH = "docs/page.md"
         const val KOTLIN_SOURCE = "m/src/commonTest/kotlin/StartTest.kt"
         const val SWIFT_SOURCE = "tools/consumer/Tests/AppTests/StartTests.swift"
         const val KOTLIN_MARKER = "<!-- region: $KOTLIN_SOURCE#start -->"

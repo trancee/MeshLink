@@ -123,11 +123,11 @@ One line per public declaration of each published module, from its committed kli
 | class | `final class ch.trancee.meshlink/LimitsBuilder` |
 | var | `final var ch.trancee.meshlink/LimitsBuilder.maxBroadcastPayload: kotlin/Int` |
 | var | `final var ch.trancee.meshlink/LimitsBuilder.maxUnicastPayload: kotlin/Int` |
-| class | `final class ch.trancee.meshlink/LinkRef` |
+| class | `final class ch.trancee.meshlink/LinkReference` |
 | class | `final class ch.trancee.meshlink/LinkSnapshot` |
 | val | `final val ch.trancee.meshlink/LinkSnapshot.bearer: ch.trancee.meshlink/LinkSnapshot.Bearer` |
 | val | `final val ch.trancee.meshlink/LinkSnapshot.mtu: kotlin/Int` |
-| val | `final val ch.trancee.meshlink/LinkSnapshot.peer: ch.trancee.meshlink/PeerRef` |
+| val | `final val ch.trancee.meshlink/LinkSnapshot.peer: ch.trancee.meshlink/PeerReference` |
 | val | `final val ch.trancee.meshlink/LinkSnapshot.phy: ch.trancee.meshlink/LinkSnapshot.Phy?` |
 | val | `final val ch.trancee.meshlink/LinkSnapshot.role: ch.trancee.meshlink/DiagnosticEvent.LinkOpened.Role` |
 | enum class | `final enum class Bearer : kotlin/Enum<ch.trancee.meshlink/LinkSnapshot.Bearer>` |
@@ -199,7 +199,7 @@ One line per public declaration of each published module, from its committed kli
 | val | `final val ch.trancee.meshlink/Peer.proximity: ch.trancee.meshlink/Proximity?` |
 | val | `final val ch.trancee.meshlink/Peer.reachability: ch.trancee.meshlink/Reachability` |
 | val | `final val ch.trancee.meshlink/Peer.secured: kotlin/Boolean` |
-| class | `final class ch.trancee.meshlink/PeerRef` |
+| class | `final class ch.trancee.meshlink/PeerReference` |
 | class | `final class ch.trancee.meshlink/Proximity` |
 | val | `final val ch.trancee.meshlink/Proximity.bucket: ch.trancee.meshlink/ProximityBucket` |
 | val | `final val ch.trancee.meshlink/Proximity.measuredAt: kotlin.time/Instant?` |
@@ -250,7 +250,7 @@ One line per public declaration of each published module, from its committed kli
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.AppSuspendedByOs.suspendedMillis: kotlin/Long` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.BackgroundDiscoveryDegraded : ch.trancee.meshlink/DiagnosticEvent` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.BearerFallback : ch.trancee.meshlink/DiagnosticEvent` |
-| val | `final val ch.trancee.meshlink/DiagnosticEvent.BearerFallback.peer: ch.trancee.meshlink/PeerRef` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.BearerFallback.peer: ch.trancee.meshlink/PeerReference` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.BearerFallback.reason: ch.trancee.meshlink/DiagnosticEvent.BearerFallback.Reason` |
 | enum class | `final enum class Reason : kotlin/Enum<ch.trancee.meshlink/DiagnosticEvent.BearerFallback.Reason>` |
 | enum entry | `enum entry ch.trancee.meshlink/DiagnosticEvent.BearerFallback.Reason.InvalidArgument` |
@@ -259,7 +259,7 @@ One line per public declaration of each published module, from its committed kli
 | enum entry | `enum entry ch.trancee.meshlink/DiagnosticEvent.BearerFallback.Reason.RadioError` |
 | enum entry | `enum entry ch.trancee.meshlink/DiagnosticEvent.BearerFallback.Reason.Transient` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.BearerSwitched : ch.trancee.meshlink/DiagnosticEvent` |
-| val | `final val ch.trancee.meshlink/DiagnosticEvent.BearerSwitched.peer: ch.trancee.meshlink/PeerRef` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.BearerSwitched.peer: ch.trancee.meshlink/PeerReference` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.BroadcastSignatureInvalid : ch.trancee.meshlink/DiagnosticEvent` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.BusyReply : ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.BusyReply.direction: ch.trancee.meshlink/DiagnosticEvent.BusyReply.Direction` |
@@ -272,13 +272,13 @@ One line per public declaration of each published module, from its committed kli
 | enum entry | `enum entry ch.trancee.meshlink/DiagnosticEvent.BusyReply.Reason.Slots` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.CertificateLookup : ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.CertificateLookup.attempts: kotlin/Int` |
-| val | `final val ch.trancee.meshlink/DiagnosticEvent.CertificateLookup.peer: ch.trancee.meshlink/PeerRef` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.CertificateLookup.peer: ch.trancee.meshlink/PeerReference` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.CertificateLookupUnanswered : ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.CertificateLookupUnanswered.attempts: kotlin/Int` |
-| val | `final val ch.trancee.meshlink/DiagnosticEvent.CertificateLookupUnanswered.peer: ch.trancee.meshlink/PeerRef` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.CertificateLookupUnanswered.peer: ch.trancee.meshlink/PeerReference` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.ConnectFailed : ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.attempt: kotlin/Int` |
-| val | `final val ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.link: ch.trancee.meshlink/LinkRef` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.link: ch.trancee.meshlink/LinkReference` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.platformCode: kotlin/Int?` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.reason: ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.Reason` |
 | enum class | `final enum class Reason : kotlin/Enum<ch.trancee.meshlink/DiagnosticEvent.ConnectFailed.Reason>` |
@@ -302,7 +302,7 @@ One line per public declaration of each published module, from its committed kli
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.GattServiceFailed : ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.GattServiceFailed.platformCode: kotlin/Int?` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed : ch.trancee.meshlink/DiagnosticEvent` |
-| val | `final val ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed.link: ch.trancee.meshlink/LinkRef` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed.link: ch.trancee.meshlink/LinkReference` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed.reason: ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed.Reason` |
 | enum class | `final enum class Reason : kotlin/Enum<ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed.Reason>` |
 | enum entry | `enum entry ch.trancee.meshlink/DiagnosticEvent.HandshakeFailed.Reason.Certificate` |
@@ -331,7 +331,7 @@ One line per public declaration of each published module, from its committed kli
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.LinkCapReached.cap: kotlin/Int` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.LinkClosed : ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.LinkClosed.byPeer: kotlin/Boolean` |
-| val | `final val ch.trancee.meshlink/DiagnosticEvent.LinkClosed.peer: ch.trancee.meshlink/PeerRef` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.LinkClosed.peer: ch.trancee.meshlink/PeerReference` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.LinkClosed.platformCode: kotlin/Int?` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.LinkClosed.reason: ch.trancee.meshlink/DiagnosticEvent.LinkClosed.Reason` |
 | enum class | `final enum class Reason : kotlin/Enum<ch.trancee.meshlink/DiagnosticEvent.LinkClosed.Reason>` |
@@ -346,7 +346,7 @@ One line per public declaration of each published module, from its committed kli
 | enum entry | `enum entry ch.trancee.meshlink/DiagnosticEvent.LinkClosed.Reason.WrongMesh` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.LinkOpened : ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.LinkOpened.mtu: kotlin/Int` |
-| val | `final val ch.trancee.meshlink/DiagnosticEvent.LinkOpened.peer: ch.trancee.meshlink/PeerRef` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.LinkOpened.peer: ch.trancee.meshlink/PeerReference` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.LinkOpened.role: ch.trancee.meshlink/DiagnosticEvent.LinkOpened.Role` |
 | enum class | `final enum class Role : kotlin/Enum<ch.trancee.meshlink/DiagnosticEvent.LinkOpened.Role>` |
 | enum entry | `enum entry ch.trancee.meshlink/DiagnosticEvent.LinkOpened.Role.Central` |
@@ -359,7 +359,7 @@ One line per public declaration of each published module, from its committed kli
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.ReassemblyBudgetExhausted : ch.trancee.meshlink/DiagnosticEvent` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited : ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.frame: ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.Frame` |
-| val | `final val ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.peer: ch.trancee.meshlink/PeerRef` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.peer: ch.trancee.meshlink/PeerReference` |
 | enum class | `final enum class Frame : kotlin/Enum<ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.Frame>` |
 | enum entry | `enum entry ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.Frame.Broadcast` |
 | enum entry | `enum entry ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.Frame.LookupRequest` |
@@ -367,9 +367,9 @@ One line per public declaration of each published module, from its committed kli
 | enum entry | `enum entry ch.trancee.meshlink/DiagnosticEvent.RelayRateLimited.Frame.Unicast` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.RouteFound : ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.RouteFound.hops: kotlin/Int` |
-| val | `final val ch.trancee.meshlink/DiagnosticEvent.RouteFound.peer: ch.trancee.meshlink/PeerRef` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.RouteFound.peer: ch.trancee.meshlink/PeerReference` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.RouteLost : ch.trancee.meshlink/DiagnosticEvent` |
-| val | `final val ch.trancee.meshlink/DiagnosticEvent.RouteLost.peer: ch.trancee.meshlink/PeerRef` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.RouteLost.peer: ch.trancee.meshlink/PeerReference` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.ScanFailed : ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.ScanFailed.platformCode: kotlin/Int?` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.ScanWindow : ch.trancee.meshlink/DiagnosticEvent` |

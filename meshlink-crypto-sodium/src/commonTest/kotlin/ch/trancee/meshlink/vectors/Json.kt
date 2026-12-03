@@ -121,19 +121,19 @@ private class Parser(
         expect('"')
         return buildString {
             while (true) {
-                when (val char = next()) {
+                when (val character = next()) {
                     '"' -> return@buildString
                     '\\' -> append(escape())
-                    else -> if (char < ' ') fail("control character in string") else append(char)
+                    else -> if (character < ' ') fail("control character in string") else append(character)
                 }
             }
         }
     }
 
     private fun escape(): Char =
-        when (val char = next()) {
+        when (val character = next()) {
             '"', '\\', '/' -> {
-                char
+                character
             }
 
             'b' -> {
@@ -166,7 +166,7 @@ private class Parser(
             }
 
             else -> {
-                fail("bad escape \\$char")
+                fail("bad escape \\$character")
             }
         }
 
@@ -191,8 +191,8 @@ private class Parser(
         while (at < text.length && text[at] in " \t\r\n") at++
     }
 
-    private fun expect(char: Char) {
-        if (next() != char) fail("expected '$char'")
+    private fun expect(expected: Char) {
+        if (next() != expected) fail("expected '$expected'")
     }
 
     private fun peek(): Char = if (at < text.length) text[at] else fail("unexpected end")

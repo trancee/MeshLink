@@ -156,24 +156,24 @@ abstract class GenerateSpecVectors : DefaultTask() {
         buildString {
             var inString = false
             var escaped = false
-            json.forEach { char ->
+            json.forEach { character ->
                 when {
                     escaped -> escaped = false
-                    inString && char == '\\' -> escaped = true
-                    char == '"' -> inString = !inString
+                    inString && character == '\\' -> escaped = true
+                    character == '"' -> inString = !inString
                 }
-                if (inString || char == '"' || !char.isWhitespace()) append(char)
+                if (inString || character == '"' || !character.isWhitespace()) append(character)
             }
         }
 
     private fun literal(value: String): String =
         buildString {
             append('"')
-            value.forEach { char ->
+            value.forEach { character ->
                 when {
-                    char == '\\' || char == '"' || char == '$' -> append('\\').append(char)
-                    char in ' '..'~' -> append(char)
-                    else -> append("\\u%04x".format(char.code))
+                    character == '\\' || character == '"' || character == '$' -> append('\\').append(character)
+                    character in ' '..'~' -> append(character)
+                    else -> append("\\u%04x".format(character.code))
                 }
             }
             append('"')

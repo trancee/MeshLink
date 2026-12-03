@@ -54,11 +54,11 @@ internal class AppleRadio(
     /** What a manager in [state] misses, or null while it cannot tell yet. */
     private fun missing(state: Long): Set<Requirement>? =
         when (state) {
-            CbState.POWERED_ON -> emptySet()
-            CbState.UNSUPPORTED -> setOf(Requirement.Unsupported)
-            CbState.UNAUTHORIZED -> setOf(DENIED)
-            CbState.POWERED_OFF, CbState.RESETTING -> setOf(Requirement.BluetoothOff)
-            else -> if (bluetooth.authorization == CbAuthorization.NOT_DETERMINED) setOf(DENIED) else null
+            CoreBluetoothState.POWERED_ON -> emptySet()
+            CoreBluetoothState.UNSUPPORTED -> setOf(Requirement.Unsupported)
+            CoreBluetoothState.UNAUTHORIZED -> setOf(DENIED)
+            CoreBluetoothState.POWERED_OFF, CoreBluetoothState.RESETTING -> setOf(Requirement.BluetoothOff)
+            else -> if (bluetooth.authorization == CoreBluetoothAuthorization.NOT_DETERMINED) setOf(DENIED) else null
         }
 
     /** An iPhone holds at most 3 incoming links on every iOS version (ADR 0009 decision 6; library rule R16). */
@@ -133,7 +133,7 @@ internal object AppleGatt {
 
 /** A peer as iOS knows it: a remote [peripheral], equal by its identifier. */
 internal class ApplePeer(
-    val peripheral: CbPeripheral,
+    val peripheral: CoreBluetoothPeripheral,
 ) : PeerHandle {
     override fun equals(other: Any?): Boolean = other is ApplePeer && other.peripheral.id == peripheral.id
 

@@ -60,8 +60,8 @@ internal class AndroidRequirements(
         }
 
     private fun current(): Set<Requirement> {
-        val le = context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
-        return if (adapter == null || !le) setOf(Requirement.Unsupported) else present(adapter)
+        val lowEnergy = context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
+        return if (adapter == null || !lowEnergy) setOf(Requirement.Unsupported) else present(adapter)
     }
 
     private fun present(adapter: BluetoothAdapter): Set<Requirement> =

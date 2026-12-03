@@ -4,8 +4,8 @@ package ch.trancee.meshlink
  * An event on [MeshDiagnostics.events] (ADR 0020): a stable [code], a [severity] and typed fields.
  *
  * Fields never hold keys, payloads, routing or conversation tags, advertisement identifiers, lookup
- * salts, certificates or Bluetooth addresses. A peer appears as a [PeerRef] and a link whose peer is
- * not yet known as a [LinkRef]; both change on every [MeshLink.start]. `Debug` events appear only
+ * salts, certificates or Bluetooth addresses. A peer appears as a [PeerReference] and a link whose peer is
+ * not yet known as a [LinkReference]; both change on every [MeshLink.start]. `Debug` events appear only
  * with [DiagnosticsBuilder.debug] on.
  *
  * Repeats of one code and reference within 10 s are coalesced: the first is emitted at once, and
@@ -264,7 +264,7 @@ public sealed class DiagnosticEvent(
      */
     public class LinkOpened internal constructor(
         /** The peer of the link. */
-        public val peer: PeerRef,
+        public val peer: PeerReference,
         /** This node's role on the link. */
         public val role: Role,
         /** The negotiated ATT MTU in bytes; each GATT write carries at most `mtu - 3` bytes. */
@@ -300,7 +300,7 @@ public sealed class DiagnosticEvent(
      */
     public class LinkClosed internal constructor(
         /** The peer of the link. */
-        public val peer: PeerRef,
+        public val peer: PeerReference,
         /** Why the link closed. */
         public val reason: Reason,
         /** Whether the peer closed the link; `false` if this node did or the connection was lost. */
@@ -366,7 +366,7 @@ public sealed class DiagnosticEvent(
      */
     public class ConnectFailed internal constructor(
         /** The link the connect was for. */
-        public val link: LinkRef,
+        public val link: LinkReference,
         /** Why the connect failed. */
         public val reason: Reason,
         /** The attempt that failed, from 1. */
@@ -440,7 +440,7 @@ public sealed class DiagnosticEvent(
      */
     public class BearerFallback internal constructor(
         /** The peer of the link. */
-        public val peer: PeerRef,
+        public val peer: PeerReference,
         /** Why the channel failed to open. */
         public val reason: Reason,
     ) : DiagnosticEvent("ML3005", Severity.Info) {
@@ -563,7 +563,7 @@ public sealed class DiagnosticEvent(
      */
     public class BearerSwitched internal constructor(
         /** The peer of the link. */
-        public val peer: PeerRef,
+        public val peer: PeerReference,
     ) : DiagnosticEvent("ML3010", Severity.Debug) {
         override val reference: Any get() = peer
         override val fields: List<Pair<String, Any>> get() = listOf("peer" to peer)
@@ -583,7 +583,7 @@ public sealed class DiagnosticEvent(
      */
     public class HandshakeFailed internal constructor(
         /** The link whose handshake failed. */
-        public val link: LinkRef,
+        public val link: LinkReference,
         /** What failed. */
         public val reason: Reason,
     ) : DiagnosticEvent("ML4001", Severity.Warning) {
@@ -661,7 +661,7 @@ public sealed class DiagnosticEvent(
      */
     public class RouteFound internal constructor(
         /** The peer the route leads to. */
-        public val peer: PeerRef,
+        public val peer: PeerReference,
         /** The route's hop count. */
         public val hops: Int,
     ) : DiagnosticEvent("ML5001", Severity.Debug) {
@@ -680,7 +680,7 @@ public sealed class DiagnosticEvent(
      */
     public class RouteLost internal constructor(
         /** The peer the route led to. */
-        public val peer: PeerRef,
+        public val peer: PeerReference,
     ) : DiagnosticEvent("ML5002", Severity.Debug) {
         override val reference: Any get() = peer
         override val fields: List<Pair<String, Any>> get() = listOf("peer" to peer)
@@ -732,7 +732,7 @@ public sealed class DiagnosticEvent(
      */
     public class RelayRateLimited internal constructor(
         /** The linked peer the frame came from. */
-        public val peer: PeerRef,
+        public val peer: PeerReference,
         /** The kind of flood frame dropped. */
         public val frame: Frame,
     ) : DiagnosticEvent("ML5005", Severity.Debug) {
@@ -793,7 +793,7 @@ public sealed class DiagnosticEvent(
      */
     public class CertificateLookup internal constructor(
         /** The peer whose certificate arrived. */
-        public val peer: PeerRef,
+        public val peer: PeerReference,
         /** The requests the lookup sent. */
         public val attempts: Int,
     ) : DiagnosticEvent("ML6002", Severity.Debug) {
@@ -812,7 +812,7 @@ public sealed class DiagnosticEvent(
      */
     public class CertificateLookupUnanswered internal constructor(
         /** The peer looked up. */
-        public val peer: PeerRef,
+        public val peer: PeerReference,
         /** The requests the lookup sent. */
         public val attempts: Int,
     ) : DiagnosticEvent("ML6003", Severity.Warning) {
@@ -966,11 +966,11 @@ public sealed class DiagnosticEvent(
  * [MeshLink.start] (ADR 0020 decision 3). Events of one run name a peer alike; two runs never do,
  * so an exported report doesn't link a phone's sessions.
  */
-public class PeerRef internal constructor(
+public class PeerReference internal constructor(
     private val value: Int,
 ) {
     /** `true` if [other] names the same peer in the same run. */
-    override fun equals(other: Any?): Boolean = other is PeerRef && other.value == value
+    override fun equals(other: Any?): Boolean = other is PeerReference && other.value == value
 
     /** A hash consistent with [equals]. */
     override fun hashCode(): Int = value
@@ -983,11 +983,11 @@ public class PeerRef internal constructor(
  * A link whose peer is not yet known in a [DiagnosticEvent]: a counter from 1 on each
  * [MeshLink.start] (ADR 0020 decision 3).
  */
-public class LinkRef internal constructor(
+public class LinkReference internal constructor(
     private val number: Int,
 ) {
     /** `true` if [other] names the same link in the same run. */
-    override fun equals(other: Any?): Boolean = other is LinkRef && other.number == number
+    override fun equals(other: Any?): Boolean = other is LinkReference && other.number == number
 
     /** A hash consistent with [equals]. */
     override fun hashCode(): Int = number

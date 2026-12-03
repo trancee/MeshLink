@@ -68,18 +68,18 @@ def scan(name, path, data, inventory, problems):
     text = data.decode("utf-8", errors="replace")
     checks = CHECKS + ([("inventory serial", inventory)] if inventory else [])
 
-    def report(pos, what):
-        problems.append(f"{name}:{text.count(chr(10), 0, pos) + 1}: {what}")
+    def report(position, what):
+        problems.append(f"{name}:{text.count(chr(10), 0, position) + 1}: {what}")
 
-    for label, rx in checks:
-        for m in rx.finditer(text):
-            if label == "serial-like token" and m.group(0) in ALLOWED_TOKENS:
+    for label, pattern in checks:
+        for match in pattern.finditer(text):
+            if label == "serial-like token" and match.group(0) in ALLOWED_TOKENS:
                 continue
-            report(m.start(), f"{label}: {m.group(0)}")
-    for m in DEVICE_FIELD.finditer(text):
-        field, value = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), m.group(4))
+            report(match.start(), f"{label}: {match.group(0)}")
+    for match in DEVICE_FIELD.finditer(text):
+        field, value = (match.group(1), match.group(2)) if match.group(1) else (match.group(3), match.group(4))
         if value not in ALLOWED and not ALIAS.fullmatch(value):
-            report(m.start(), f"device {field} is not an alias: {value}")
+            report(match.start(), f"device {field} is not an alias: {value}")
 
 
 def tracked():
@@ -90,9 +90,9 @@ def tracked():
             continue
 
 
-def history(revs):
+def history(revisions):
     seen = set()
-    args = [a for r in revs for a in (["--branches=" + r[2:]] if r.startswith("b:") else [r])] if revs else ["--all"]
+    args = [argument for revision in revisions for argument in (["--branches=" + revision[2:]] if revision.startswith("b:") else [revision])] if revisions else ["--all"]
     for line in subprocess.check_output(["git", "rev-list", "--objects", *args]).decode().splitlines():
         sha, _, path = line.partition(" ")
         if path and sha not in seen:
@@ -115,18 +115,18 @@ def blobs(entries):
 
 
 def main():
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--history", action="store_true", help="scan every blob reachable from any ref")
-    ap.add_argument("--rev", action="append", metavar="REV", help="with --history: scan these revisions instead of all refs; b:GLOB selects local branches")
-    ap.add_argument("--inventory", metavar="PATH", help="local device inventory with exact serials (never committed)")
-    args = ap.parse_args()
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--history", action="store_true", help="scan every blob reachable from any ref")
+    parser.add_argument("--rev", action="append", metavar="REV", help="with --history: scan these revisions instead of all refs; b:GLOB selects local branches")
+    parser.add_argument("--inventory", metavar="PATH", help="local device inventory with exact serials (never committed)")
+    args = parser.parse_args()
     inventory = load_inventory(args.inventory) if args.inventory else None
     problems, count = [], 0
     for name, path, data in blobs(history(args.rev)) if args.history else tracked():
         count += 1
         scan(name, path, data, inventory, problems)
-    for p in problems:
-        print(p)
+    for problem in problems:
+        print(problem)
     if problems:
         print(f"{len(problems)} private identifier(s) found; use lab aliases (docs/agents/lessons.md).", file=sys.stderr)
         return 1

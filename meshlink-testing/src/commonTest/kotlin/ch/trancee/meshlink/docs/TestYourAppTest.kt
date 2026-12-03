@@ -17,7 +17,7 @@ import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
 // The Kotlin code of docs/how-to/test-your-app.md, run on the public VirtualMesh. Each `// region` is
-// copied into the page, and ./gradlew checkDocRegions fails when the two differ (ADR 0006 decision 5).
+// copied into the page, and ./gradlew checkDocumentationRegions fails when the two differ (ADR 0006 decision 5).
 class TestYourAppTest {
     @Test
     fun bobReceivesWhatAliceSends() =

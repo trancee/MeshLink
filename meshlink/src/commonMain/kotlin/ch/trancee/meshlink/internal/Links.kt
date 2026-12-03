@@ -69,7 +69,8 @@ internal class Links(
     val neighbors = NeighborLists(clock, scope) { list -> table.values.toList().forEach { post(it, list) } }
 
     /** The peer of each kept link, by its handle. */
-    val handles: Map<PeerHandle, NodeId> get() = table.entries.associate { (id, conn) -> conn.link.peer to id }
+    val handles: Map<PeerHandle, NodeId>
+        get() = table.entries.associate { (id, connection) -> connection.link.peer to id }
 
     /** This node's role on each kept link; for the lab apps. */
     val roles: StateFlow<Map<NodeId, LinkRole>> = mutableRoles.asStateFlow()
@@ -91,9 +92,9 @@ internal class Links(
 
     // The kept links, and how the node frees one to make room: a cool-down, then CLOSE NORMAL.
     private val linked: () -> Map<NodeId, Link> = { table.toMap() }
-    private val free: (Link) -> Unit = { conn ->
-        views.backoff.coolDown(conn.link.peer)
-        scope.launch { conn.close(CloseReason.NORMAL) }
+    private val free: (Link) -> Unit = { connection ->
+        views.backoff.coolDown(connection.link.peer)
+        scope.launch { connection.close(CloseReason.NORMAL) }
     }
     private val views = Views(clock, port.random, neighbors, linked, links, free)
     private val passive = PassiveView(port.random, neighbors, links, linked)
@@ -176,10 +177,12 @@ internal class Links(
     /** The kept links, each past its hellos, for a diagnostics snapshot. */
     val snapshots: List<LinkSnapshot>
         get() =
-            table.map { (id, conn) ->
-                val bearer = if (conn.bearer.channel == null) LinkSnapshot.Bearer.Gatt else LinkSnapshot.Bearer.L2capCoc
-                val role = if (conn.central) LinkOpened.Role.Central else LinkOpened.Role.Peripheral
-                LinkSnapshot(diagnostics.peer(id), bearer, conn.link.phy?.let(::phy), conn.link.attMtu, role)
+            table.map { (id, connection) ->
+                val bearer =
+                    if (connection.bearer.channel == null) LinkSnapshot.Bearer.Gatt else LinkSnapshot.Bearer.L2capCoc
+                val role = if (connection.central) LinkOpened.Role.Central else LinkOpened.Role.Peripheral
+                val link = connection.link
+                LinkSnapshot(diagnostics.peer(id), bearer, link.phy?.let(::phy), link.attMtu, role)
             }
 
     /** Sends this node's [next] resolving key on every kept link (spec "Resolving key update"). */
@@ -188,14 +191,14 @@ internal class Links(
     }
 
     /**
-     * Sends [frame] on [conn] apart from the caller: a peripheral's frame waits for credits, which
+     * Sends [frame] on [connection] apart from the caller: a peripheral's frame waits for credits, which
      * its link's reader must stay free to read (spec "Flow control").
      */
     private fun post(
-        conn: Link,
+        connection: Link,
         frame: LinkFrame,
     ) {
-        scope.launch { conn.send(frame) }
+        scope.launch { connection.send(frame) }
     }
 
     /**
@@ -245,15 +248,17 @@ internal class Links(
         } finally {
             if (selection == null) link.disconnect()
         }
-        val conn =
+        val connection =
             selection?.let { (version, record) ->
                 val offer = record.l2capPsm?.takeIf { coc }?.let { ChannelOffer(link, it) }
                 serve(link, version, record.versions, offer)
             }
-        if (conn != null && conn.peer == null && conn.received == CloseReason.RESOURCE_LIMIT) limits.refusedBy(handle)
+        if (connection != null && connection.peer == null && connection.received == CloseReason.RESOURCE_LIMIT) {
+            limits.refusedBy(handle)
+        }
         // A kept link whose channel was lost links again, like a transient loss (spec "Bearer switch").
-        if (conn?.lost == true) track(handle) { central(handle) }
-        return conn?.peer != null
+        if (connection?.lost == true) track(handle) { central(handle) }
+        return connection?.peer != null
     }
 
     /**
@@ -268,53 +273,53 @@ internal class Links(
         offer: ChannelOffer?,
     ) = coroutineScope {
         val secure = handshakes?.link(link.peer, versions)
-        val conn = Link(link, selected, secure, Reassembly(budget, clock), clock, offer)
+        val connection = Link(link, selected, secure, Reassembly(budget, clock), clock, offer)
         opening++
         val timer =
             launch {
                 delay(HANDSHAKE_TIMEOUT_MILLIS)
-                conn.pending?.timedOut()
-                conn.close(null)
+                connection.pending?.timedOut()
+                connection.close(null)
             }
         // Writes mail's messages for the peer once this is its kept link. A refused write means the
         // link is closing or broken; serve cancels the pump when it ends.
         val pump =
             launch {
-                val id = conn.chosen.await()
-                while (conn.deliver(mail.next(id))) continue
+                val id = connection.chosen.await()
+                while (connection.deliver(mail.next(id))) continue
                 awaitCancellation()
             }
         // Rekeys the sending direction on time once the link is secured (spec "Rekey").
-        val rekeys = launch { conn.rekeyOnTime() }
+        val rekeys = launch { connection.rekeyOnTime() }
         try {
             when {
                 selected == null -> Unit
-                conn.secure == null -> conn.send(policy.hello(selected))
-                else -> handshake(conn, conn.secure.start(selected))
+                connection.secure == null -> connection.send(policy.hello(selected))
+                else -> handshake(connection, connection.secure.start(selected))
             }
             val reader = RecordReader()
             // Reads GATT until the link closes or the peer's BEARER_SWITCH moves it to CoC.
             link.incoming.firstOrNull { chunk ->
                 // An open link's central counts each notification and grants credits back until it
                 // switches (spec "Flow control").
-                val counted = conn.peer != null && conn.bearer.channel == null
-                inbound.read(conn, reader, chunk, onChannel = false)
-                conn.credits.notified(counted)?.let { conn.send(LinkFrame.Credit(it)) }
-                if (conn.peer != null) timer.cancel()
-                !conn.reading || conn.bearer.moved
+                val counted = connection.peer != null && connection.bearer.channel == null
+                inbound.read(connection, reader, chunk, onChannel = false)
+                connection.credits.notified(counted)?.let { connection.send(LinkFrame.Credit(it)) }
+                if (connection.peer != null) timer.cancel()
+                !connection.reading || connection.bearer.moved
             }
-            val channel = conn.bearer.incoming
-            if (conn.reading && channel != null) channels.read(conn, channel)
-        } catch (e: CancellationException) {
-            withContext(NonCancellable) { conn.close(CloseReason.SHUTTING_DOWN) }
-            throw e
+            val channel = connection.bearer.incoming
+            if (connection.reading && channel != null) channels.read(connection, channel)
+        } catch (exception: CancellationException) {
+            withContext(NonCancellable) { connection.close(CloseReason.SHUTTING_DOWN) }
+            throw exception
         } finally {
             timer.cancel()
             pump.cancel()
             rekeys.cancel()
-            release(conn)
+            release(connection)
         }
-        conn
+        connection
     }
 
     /** Reads a link's records: whole frames, reassembled streams and what each asks of [Links]. */
@@ -325,19 +330,21 @@ internal class Links(
          * close the bearer.
          */
         suspend fun read(
-            conn: Link,
+            connection: Link,
             reader: RecordReader,
             chunk: ByteArray,
             onChannel: Boolean,
         ) {
             when (val records = reader.read(chunk)) {
                 is Decoded.Invalid -> {
-                    conn.close(null, CloseReason.PROTOCOL_ERROR)
+                    connection.close(null, CloseReason.PROTOCOL_ERROR)
                 }
 
                 is Decoded.Valid -> {
-                    val bearer = conn.bearer
-                    records.value.forEach { if (conn.reading && bearer.moved == onChannel) receive(conn, it) }
+                    val bearer = connection.bearer
+                    records.value.forEach { record ->
+                        if (connection.reading && bearer.moved == onChannel) receive(connection, record)
+                    }
                 }
             }
         }
@@ -347,38 +354,38 @@ internal class Links(
          * peer overdue its rekey is closed with `PROTOCOL_ERROR`.
          */
         suspend fun receive(
-            conn: Link,
+            connection: Link,
             body: ByteArray,
         ) {
-            val opened = conn.cipher.let { if (it == null) LinkCipher.Opened.Frame(body) else it.open(body) }
-            conn.peer?.let { conn.lastSeen = clock.now() }
+            val opened = connection.cipher.let { if (it == null) LinkCipher.Opened.Frame(body) else it.open(body) }
+            connection.peer?.let { connection.lastSeen = clock.now() }
             when (opened) {
-                is LinkCipher.Opened.Frame -> dispatch(conn, opened.bytes)
-                LinkCipher.Opened.Failed -> conn.close(null, CloseReason.PROTOCOL_ERROR)
-                LinkCipher.Opened.Overdue -> conn.close(CloseReason.PROTOCOL_ERROR)
+                is LinkCipher.Opened.Frame -> dispatch(connection, opened.bytes)
+                LinkCipher.Opened.Failed -> connection.close(null, CloseReason.PROTOCOL_ERROR)
+                LinkCipher.Opened.Overdue -> connection.close(CloseReason.PROTOCOL_ERROR)
             }
-            if (table[conn.peer] === conn) publish()
+            if (table[connection.peer] === connection) publish()
         }
 
         /** Handles one whole frame: a record's, or a reassembled stream's. */
         private suspend fun dispatch(
-            conn: Link,
+            connection: Link,
             plain: ByteArray,
         ) {
             val decoded = LinkFrame.decode(plain)
-            val pending = conn.pending
+            val pending = connection.pending
             when {
                 decoded is Decoded.Valid -> {
-                    frame(conn, decoded.value)
+                    frame(connection, decoded.value)
                 }
 
                 // Before its handshake completes, a secured link accepts only HANDSHAKE, its fragments and CLOSE.
                 pending != null -> {
-                    handshake(conn, pending.receive(null))
+                    handshake(connection, pending.receive(null))
                 }
 
                 (decoded as Decoded.Invalid).error != DecodeError.UNKNOWN_TYPE -> {
-                    conn.close(CloseReason.PROTOCOL_ERROR)
+                    connection.close(CloseReason.PROTOCOL_ERROR)
                 }
 
                 // An unknown link-local frame is dropped; a routed one is mail's once the link is open.
@@ -387,7 +394,7 @@ internal class Links(
                 }
 
                 else -> {
-                    conn.peer?.let { mail.received(it, plain) }
+                    connection.peer?.let { mail.received(it, plain) }
                 }
             }
         }
@@ -398,16 +405,16 @@ internal class Links(
          * frame's bytes, and otherwise closes the link with `PROTOCOL_ERROR`.
          */
         private suspend fun reassemble(
-            conn: Link,
+            connection: Link,
             fragment: LinkFrame.Fragment,
         ) {
-            val pending = conn.pending
+            val pending = connection.pending
             val limit = if (pending == null) Reassembly.FRAME_MAX else LinkFrame.Handshake.FRAME_MAX
-            when (val result = conn.reassembly.accept(fragment, limit)) {
+            when (val result = connection.reassembly.accept(fragment, limit)) {
                 Reassembled.Waiting -> {}
 
                 is Reassembled.Complete -> {
-                    dispatch(conn, result.frame)
+                    dispatch(connection, result.frame)
                 }
 
                 is Reassembled.Refused -> {
@@ -416,76 +423,76 @@ internal class Links(
                     if (reason == BusyReason.LARGE_BUDGET) {
                         diagnostics.report(DiagnosticEvent.ReassemblyBudgetExhausted())
                     }
-                    post(conn, result.busy)
+                    post(connection, result.busy)
                 }
 
                 Reassembled.Fatal -> {
                     if (pending == null) {
-                        conn.close(CloseReason.PROTOCOL_ERROR)
+                        connection.close(CloseReason.PROTOCOL_ERROR)
                     } else {
-                        handshake(conn, pending.receive(null))
+                        handshake(connection, pending.receive(null))
                     }
                 }
             }
         }
 
         private suspend fun frame(
-            conn: Link,
+            connection: Link,
             frame: LinkFrame,
         ) {
-            val pending = conn.pending
+            val pending = connection.pending
             when {
                 frame is LinkFrame.Close -> {
-                    conn.received = frame.reason
-                    conn.close(null)
+                    connection.received = frame.reason
+                    connection.close(null)
                 }
 
                 frame is LinkFrame.Fragment -> {
-                    reassemble(conn, frame)
+                    reassemble(connection, frame)
                 }
 
                 pending != null -> {
-                    handshake(conn, pending.receive(frame))
+                    handshake(connection, pending.receive(frame))
                 }
 
                 frame is LinkFrame.Busy -> {
                     diagnostics.report(BusyReply(BusyReply.Direction.Received, frame.reason.busyReason()))
-                    conn.refused(frame.streamId)
+                    connection.refused(frame.streamId)
                 }
 
                 // Only a central grants credits, and never above the window (spec "Flow control").
                 frame is LinkFrame.Credit -> {
-                    if (!conn.credits.grant(frame.credits)) conn.close(CloseReason.PROTOCOL_ERROR)
+                    if (!connection.credits.grant(frame.credits)) connection.close(CloseReason.PROTOCOL_ERROR)
                 }
 
                 // Only a gated mesh's secured links learn keys; any other drops the frame
                 // (spec "Resolving key update").
                 frame is LinkFrame.ResolvingKeyUpdate -> {
-                    conn.peer?.let { keys?.learn(it, frame.next, clock.wallClockMillis()) }
+                    connection.peer?.let { keys?.learn(it, frame.next, clock.wallClockMillis()) }
                 }
 
-                frame is LinkFrame.PlainHello && conn.peer == null -> {
-                    hello(conn, frame)
+                frame is LinkFrame.PlainHello && connection.peer == null -> {
+                    hello(connection, frame)
                 }
 
                 else -> {
-                    other(conn, frame)
+                    other(connection, frame)
                 }
             }
         }
 
         // An `unsecured` peer's `HELLO`: a version this node does not support is reported and refused.
         private suspend fun hello(
-            conn: Link,
+            connection: Link,
             frame: LinkFrame.PlainHello,
         ) {
-            val reason = policy.checkHello(frame, conn.selected)
+            val reason = policy.checkHello(frame, connection.selected)
             if (reason == CloseReason.UNSUPPORTED_VERSION) {
                 diagnostics.report(DiagnosticEvent.ProtocolVersionRejected(frame.version))
             }
-            if (reason != null) return conn.close(reason)
-            if (conn.selected == null) conn.send(policy.hello(frame.version))
-            open(conn, NodeId(frame.nodeId))
+            if (reason != null) return connection.close(reason)
+            if (connection.selected == null) connection.send(policy.hello(frame.version))
+            open(connection, NodeId(frame.nodeId))
         }
 
         /**
@@ -498,17 +505,17 @@ internal class Links(
          * link with `PROTOCOL_ERROR`.
          */
         private suspend fun other(
-            conn: Link,
+            connection: Link,
             frame: LinkFrame,
         ) {
-            val peer = conn.peer
-            if (peer != null && peered(conn, peer, frame)) return
+            val peer = connection.peer
+            if (peer != null && peered(connection, peer, frame)) return
             when {
                 frame != LinkFrame.Rekey -> {
-                    conn.close(CloseReason.PROTOCOL_ERROR)
+                    connection.close(CloseReason.PROTOCOL_ERROR)
                 }
 
-                conn.cipher == null -> {
+                connection.cipher == null -> {
                     diagnostics.report(DiagnosticEvent.UnknownLinkFrameDropped(frame.encode()[0].toInt()))
                 }
             }
@@ -516,17 +523,17 @@ internal class Links(
 
         // Handles a frame only an open link to a known peer carries; false when [frame] is none of them.
         private suspend fun peered(
-            conn: Link,
+            connection: Link,
             peer: NodeId,
             frame: LinkFrame,
         ): Boolean {
             when (frame) {
                 is LinkFrame.NeighborList -> {
-                    if (table[peer] === conn) neighbors.received(peer, frame)
+                    if (table[peer] === connection) neighbors.received(peer, frame)
                 }
 
                 is LinkFrame.Shuffle -> {
-                    post(conn, LinkFrame.ShuffleReply(passive.sample()))
+                    post(connection, LinkFrame.ShuffleReply(passive.sample()))
                     passive.merge(frame.entries)
                 }
 
@@ -539,7 +546,7 @@ internal class Links(
                 }
 
                 LinkFrame.BearerSwitch -> {
-                    channels.switched(conn, peer)
+                    channels.switched(connection, peer)
                 }
 
                 else -> {
@@ -569,15 +576,18 @@ internal class Links(
             }
         }
 
-        /** Opens the channel [offer] names for central [conn] and switches to it, or reports why it stayed on GATT. */
+        /**
+         * Opens the channel [offer] names for central [connection] and switches to it, or reports why it
+         * stayed on GATT.
+         */
         suspend fun upgrade(
-            conn: Link,
+            connection: Link,
             id: NodeId,
             offer: ChannelOffer,
         ) {
             when (val result = offer.link.openChannel(offer.psm)) {
                 is RadioResult.Ok -> {
-                    switchTo(conn, result.value)
+                    switchTo(connection, result.value)
                 }
 
                 // A radio without L2CAP CoC was never going to switch: nothing fell back.
@@ -590,127 +600,132 @@ internal class Links(
         }
 
         /**
-         * The peer's `BEARER_SWITCH` arrived on [conn]. A central reads its channel from now on. A
+         * The peer's `BEARER_SWITCH` arrived on [connection]. A central reads its channel from now on. A
          * peripheral claims the channel the central opened, within `coc-accept-timeout`, and answers
          * with its own switch. A second switch, a switch from a peripheral first, or no channel
          * close the link with `PROTOCOL_ERROR`.
          */
         suspend fun switched(
-            conn: Link,
+            connection: Link,
             peer: NodeId,
         ) {
-            val bearer = conn.bearer
+            val bearer = connection.bearer
             val ready =
                 when {
                     bearer.moved -> false
-                    conn.central -> bearer.channel != null
-                    else -> claim(conn)
+                    connection.central -> bearer.channel != null
+                    else -> claim(connection)
                 }
             if (ready) {
                 bearer.moved = true
                 diagnostics.report(DiagnosticEvent.BearerSwitched(diagnostics.peer(peer)))
             } else {
-                conn.close(CloseReason.PROTOCOL_ERROR)
+                connection.close(CloseReason.PROTOCOL_ERROR)
             }
         }
 
         /**
-         * Reads [conn]'s channel until the link closes. A channel that ends first closes the link,
+         * Reads [connection]'s channel until the link closes. A channel that ends first closes the link,
          * which counts as [Link.lost] if it was the peer's kept link.
          */
         suspend fun read(
-            conn: Link,
+            connection: Link,
             channel: RadioStream,
         ) {
             val reader = RecordReader()
             channel
                 .incoming
-                .takeWhile { conn.reading }
-                .collect { inbound.read(conn, reader, it, true) }
-            if (conn.reading) {
-                conn.lost = table[conn.peer] === conn
-                conn.close(null)
+                .takeWhile { connection.reading }
+                .collect { inbound.read(connection, reader, it, true) }
+            if (connection.reading) {
+                connection.lost = table[connection.peer] === connection
+                connection.close(null)
             }
         }
 
-        /** Disconnects any channel peripheral [conn]'s peer opened that it never claimed. */
-        fun release(conn: Link) {
-            val handle = conn.link.peer
-            if (conn.central) return
+        /** Disconnects any channel peripheral [connection]'s peer opened that it never claimed. */
+        fun release(connection: Link) {
+            val handle = connection.link.peer
+            if (connection.central) return
             opened.value[handle]?.disconnect()
             opened.value -= handle
         }
 
         // A peripheral's switch: the central sent its last credit-counted notification, so this
         // end's own notifications until its switch go uncredited (D-49).
-        private suspend fun claim(conn: Link): Boolean {
-            conn.credits.waive()
-            val handle = conn.link.peer
+        private suspend fun claim(connection: Link): Boolean {
+            connection.credits.waive()
+            val handle = connection.link.peer
             val channel = withTimeoutOrNull(COC_ACCEPT_TIMEOUT_MILLIS) { opened.first { handle in it }[handle] }
             opened.value -= handle
-            return channel != null && switchTo(conn, channel)
+            return channel != null && switchTo(connection, channel)
         }
 
-        /** Writes `BEARER_SWITCH` on [conn] and moves its writes to [channel]; disconnects it if the link closed. */
+        /**
+         * Writes `BEARER_SWITCH` on [connection] and moves its writes to [channel]; disconnects it if the
+         * link closed.
+         */
         private suspend fun switchTo(
-            conn: Link,
+            connection: Link,
             channel: RadioStream,
         ): Boolean {
-            conn.bearer.offer(channel)
-            conn.send(LinkFrame.BearerSwitch)
-            val switched = conn.bearer.channel === channel
+            connection.bearer.offer(channel)
+            connection.send(LinkFrame.BearerSwitch)
+            val switched = connection.bearer.channel === channel
             if (!switched) channel.disconnect()
             return switched
         }
     }
 
-    /** Does what a secured handshake [step] on [conn] asks. */
+    /** Does what a secured handshake [step] on [connection] asks. */
     private suspend fun handshake(
-        conn: Link,
+        connection: Link,
         step: HandshakeStep,
     ) {
         when (step) {
             is HandshakeStep.Send -> {
-                conn.send(step.frame)
+                connection.send(step.frame)
             }
 
             is HandshakeStep.Complete -> {
-                step.reply?.let { conn.send(it) }
-                conn.secured(LinkCipher(step.transport, clock))
-                val peer = step.peer ?: return conn.close(CloseReason.HANDSHAKE_FAILED)
+                step.reply?.let { connection.send(it) }
+                connection.secured(LinkCipher(step.transport, clock))
+                val peer = step.peer ?: return connection.close(CloseReason.HANDSHAKE_FAILED)
                 // The first encrypted frame (spec "RESOLVING_KEY_UPDATE"): started here, it takes the
                 // fair write lock before open's frames; it may wait there for credit this loop reads.
                 keys?.next?.let { next ->
-                    scope.launch(start = CoroutineStart.UNDISPATCHED) { conn.send(LinkFrame.ResolvingKeyUpdate(next)) }
+                    scope.launch(start = CoroutineStart.UNDISPATCHED) {
+                        connection.send(LinkFrame.ResolvingKeyUpdate(next))
+                    }
                 }
-                open(conn, peer)
+                open(connection, peer)
             }
 
             HandshakeStep.Failed -> {
-                conn.close(CloseReason.HANDSHAKE_FAILED)
+                connection.close(CloseReason.HANDSHAKE_FAILED)
             }
 
             HandshakeStep.Unsupported -> {
-                conn.close(CloseReason.UNSUPPORTED_VERSION)
+                connection.close(CloseReason.UNSUPPORTED_VERSION)
             }
 
             HandshakeStep.Dropped -> {
-                conn.close(null)
+                connection.close(null)
             }
         }
     }
 
     private suspend fun open(
-        conn: Link,
+        connection: Link,
         id: NodeId,
     ) {
-        conn.peer = id
-        conn.lastSeen = clock.now()
-        val role = if (conn.central) LinkOpened.Role.Central else LinkOpened.Role.Peripheral
-        diagnostics.report(DiagnosticEvent.LinkOpened(diagnostics.peer(id), role, conn.link.attMtu))
-        if (conn.central && dialing === conn.link.peer) {
+        connection.peer = id
+        connection.lastSeen = clock.now()
+        val role = if (connection.central) LinkOpened.Role.Central else LinkOpened.Role.Peripheral
+        diagnostics.report(DiagnosticEvent.LinkOpened(diagnostics.peer(id), role, connection.link.attMtu))
+        if (connection.central && dialing === connection.link.peer) {
             dialing = null
-            views.kept(conn.link.peer, id, busy.values.sum())
+            views.kept(connection.link.peer, id, busy.values.sum())
             scope.launch { connectTo(candidates, vet) }
         }
         opening--
@@ -719,19 +734,19 @@ internal class Links(
         val other = table[id]
         // Both ends keep the link whose central has the lower NodeId; same direction keeps the first.
         val ownCentral = policy.keepsOwnCentral(id.toByteArray())
-        val keepNew = other == null || (other.central != conn.central && conn.central == ownCentral)
+        val keepNew = other == null || (other.central != connection.central && connection.central == ownCentral)
         if (keepNew) {
-            table[id] = conn
-            proximities.linked(id, conn.link.peer, (conn.link as? CentralLink)?.let { it::readRssi })
-            conn.chosen.complete(id)
+            table[id] = connection
+            proximities.linked(id, connection.link.peer, (connection.link as? CentralLink)?.let { it::readRssi })
+            connection.chosen.complete(id)
             neighbors.changed()
             // Each kept link opens with one CATCH_UP; a link closed as duplicate sends none (spec "Catch-up").
-            scope.launch { conn.send(catchUp) }
+            scope.launch { connection.send(catchUp) }
         }
         // The loser's CLOSE may wait for a message write; closing it apart keeps this link reading.
         // The loser drains until the peer's CLOSE, at most DRAIN_TIMEOUT_MILLIS (spec "Duplicate links").
-        val loser = if (keepNew) other else conn
-        conn.offer?.takeIf { keepNew }?.let { scope.launch { channels.upgrade(conn, id, it) } }
+        val loser = if (keepNew) other else connection
+        connection.offer?.takeIf { keepNew }?.let { scope.launch { channels.upgrade(connection, id, it) } }
         loser?.let {
             scope.launch(start = CoroutineStart.UNDISPATCHED) {
                 it.close(CloseReason.DUPLICATE_LINK)
@@ -740,31 +755,32 @@ internal class Links(
             }
         }
         // A closing link sends no grant, so only a kept central link grants the window.
-        if (conn.central) conn.send(LinkFrame.Credit(Credits.WINDOW))
+        if (connection.central) connection.send(LinkFrame.Credit(Credits.WINDOW))
     }
 
-    private fun release(conn: Link) {
-        conn.credits.stop()
-        channels.release(conn)
-        conn.secure?.end()
-        conn.cipher?.destroy()
-        conn.reassembly.clear()
-        val id = conn.peer
+    private fun release(connection: Link) {
+        connection.credits.stop()
+        channels.release(connection)
+        connection.secure?.end()
+        connection.cipher?.destroy()
+        connection.reassembly.clear()
+        val id = connection.peer
         if (id == null) opening--
         id?.let {
-            val lost = conn.ended == null
-            val code = if (lost) conn.link.platformCode else null
-            val closed = DiagnosticEvent.LinkClosed(diagnostics.peer(it), conn.ended.closedReason(), conn.byPeer, code)
+            val lost = connection.ended == null
+            val code = if (lost) connection.link.platformCode else null
+            val reason = connection.ended.closedReason()
+            val closed = DiagnosticEvent.LinkClosed(diagnostics.peer(it), reason, connection.byPeer, code)
             diagnostics.report(closed)
         }
-        if (id != null && table[id] === conn) {
+        if (id != null && table[id] === connection) {
             table.remove(id)
             mail.unlinked(id)
             neighbors.unlinked(id)
             neighbors.changed()
             // A peer that closed its kept link isn't dialed again for a while, whatever the reason.
-            if (conn.received != null) views.backoff.coolDown(conn.link.peer)
-            if (conn.received == CloseReason.DUPLICATE_LINK) kept[id] = conn.toPeer(id, proximities.of(id))
+            if (connection.received != null) views.backoff.coolDown(connection.link.peer)
+            if (connection.received == CloseReason.DUPLICATE_LINK) kept[id] = connection.toPeer(id, proximities.of(id))
             proximities.unlinked(id)
         }
         publish()
@@ -772,9 +788,9 @@ internal class Links(
 
     private fun publish() {
         if (opening == 0) kept.clear()
-        val listed = table.map { (id, conn) -> conn.toPeer(id, proximities.of(id)) } + kept.values
+        val listed = table.map { (id, connection) -> connection.toPeer(id, proximities.of(id)) } + kept.values
         mutableRoles.value =
-            table.mapValues { (_, conn) -> if (conn.central) LinkRole.CENTRAL else LinkRole.PERIPHERAL }
+            table.mapValues { (_, connection) -> if (connection.central) LinkRole.CENTRAL else LinkRole.PERIPHERAL }
         roster.direct(listed)
     }
 

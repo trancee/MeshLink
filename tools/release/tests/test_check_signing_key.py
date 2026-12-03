@@ -21,11 +21,11 @@ class SigningKeyTest(unittest.TestCase):
     def setUpClass(cls):
         cls.home = Path(tempfile.mkdtemp())
         cls.home.chmod(0o700)
-        cls.env = {**os.environ, "GNUPGHOME": str(cls.home)}
+        cls.environment = {**os.environ, "GNUPGHOME": str(cls.home)}
         cls.gpg("--passphrase", "fixture", "--quick-gen-key", "Fixture <fixture@invalid>", "ed25519", "sign", "1d")
         listing = cls.gpg("--with-colons", "--list-secret-keys").stdout
-        cls.fpr = next(line.split(":")[9] for line in listing.splitlines() if line.startswith("fpr:"))
-        cls.key = cls.gpg("--passphrase", "fixture", "--armor", "--export-secret-keys", cls.fpr).stdout
+        cls.fingerprint = next(line.split(":")[9] for line in listing.splitlines() if line.startswith("fpr:"))
+        cls.key = cls.gpg("--passphrase", "fixture", "--armor", "--export-secret-keys", cls.fingerprint).stdout
 
     @classmethod
     def tearDownClass(cls):
@@ -35,7 +35,7 @@ class SigningKeyTest(unittest.TestCase):
     def gpg(cls, *args):
         return subprocess.run(
             ["gpg", "--batch", "--quiet", "--pinentry-mode", "loopback", *args],
-            env=cls.env, capture_output=True, text=True, check=True,
+            env=cls.environment, capture_output=True, text=True, check=True,
         )
 
     def run_main(self, key, passphrase, fingerprint):
@@ -46,10 +46,10 @@ class SigningKeyTest(unittest.TestCase):
         return code, out.getvalue()
 
     def test_theKeyAndPassphraseSignAsTheRecordedFingerprint(self):
-        code, out = self.run_main(self.key, "fixture", self.fpr)
+        code, out = self.run_main(self.key, "fixture", self.fingerprint)
 
         self.assertEqual(0, code, out)
-        self.assertIn(self.fpr, out)
+        self.assertIn(self.fingerprint, out)
 
     def test_aKeyWithAnotherFingerprintFails(self):
         code, out = self.run_main(self.key, "fixture", "0" * 40)
@@ -58,13 +58,13 @@ class SigningKeyTest(unittest.TestCase):
         self.assertIn("::error::", out)
 
     def test_aWrongPassphraseFails(self):
-        code, out = self.run_main(self.key, "wrong", self.fpr)
+        code, out = self.run_main(self.key, "wrong", self.fingerprint)
 
         self.assertEqual(1, code)
         self.assertIn("::error::", out)
 
     def test_aMissingKeyFails(self):
-        code, out = self.run_main("", "fixture", self.fpr)
+        code, out = self.run_main("", "fixture", self.fingerprint)
 
         self.assertEqual(1, code)
         self.assertIn("::error::", out)

@@ -224,7 +224,7 @@ class KeystoreSlotTest {
                 override fun startWrite(): FileOutputStream {
                     val started = super.startWrite()
                     return object : FileOutputStream(started.fd) {
-                        override fun write(b: ByteArray): Unit = throw IOException("disk full")
+                        override fun write(buffer: ByteArray): Unit = throw IOException("disk full")
                     }
                 }
             }

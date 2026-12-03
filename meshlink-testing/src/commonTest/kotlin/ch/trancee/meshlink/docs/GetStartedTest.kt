@@ -24,7 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 // The Kotlin code of docs/tutorials/get-started.md, run on VirtualAir. Each `// region` is copied into
-// the tutorial, and ./gradlew checkDocRegions fails when the two differ (ADR 0006 decision 5).
+// the tutorial, and ./gradlew checkDocumentationRegions fails when the two differ (ADR 0006 decision 5).
 @OptIn(InternalMeshLinkApi::class)
 class GetStartedTest {
     @Test

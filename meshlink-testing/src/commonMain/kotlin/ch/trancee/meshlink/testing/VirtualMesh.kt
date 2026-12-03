@@ -47,9 +47,9 @@ public class VirtualMesh(
         second: MeshLink,
         rssi: Int = DEFAULT_RSSI,
     ) {
-        val (a, b) = radios(first, second)
-        air.setReachable(a, b, reachable = true)
-        air.setRssi(a, b, rssi)
+        val (firstRadio, secondRadio) = radios(first, second)
+        air.setReachable(firstRadio, secondRadio, reachable = true)
+        air.setRssi(firstRadio, secondRadio, rssi)
     }
 
     /** Takes [first] and [second] out of reach of each other; a link between them drops at once. */
@@ -57,8 +57,8 @@ public class VirtualMesh(
         first: MeshLink,
         second: MeshLink,
     ) {
-        val (a, b) = radios(first, second)
-        air.setReachable(a, b, reachable = false)
+        val (firstRadio, secondRadio) = radios(first, second)
+        air.setReachable(firstRadio, secondRadio, reachable = false)
     }
 
     /** Advances virtual time by [duration] and runs the work then due. */

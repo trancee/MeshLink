@@ -57,7 +57,7 @@ internal class AppleCentral(
 
     /** Unless powered on, the central manager's connections are gone, and CoreBluetooth reports no disconnects. */
     override fun centralState(state: Long) {
-        if (state != CbState.POWERED_ON) open.values.toList().forEach { it.close() }
+        if (state != CoreBluetoothState.POWERED_ON) open.values.toList().forEach { it.close() }
         managerState.value = state
     }
 
@@ -68,7 +68,7 @@ internal class AppleCentral(
      * decision 5).
      */
     override fun discovered(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         services: List<ByteArray>,
         rssi: Int,
     ) {
@@ -76,20 +76,20 @@ internal class AppleCentral(
         if (scanning) emit(RadioEvent.Sighted(Sighting(payload, ApplePeer(peripheral), rssi)))
     }
 
-    override fun connected(peripheral: CbPeripheral) {
+    override fun connected(peripheral: CoreBluetoothPeripheral) {
         open[peripheral.id]?.let { it.requests.answer(AppleRequest.CONNECT) }
     }
 
     override fun connectFailed(
-        peripheral: CbPeripheral,
-        error: CbError?,
+        peripheral: CoreBluetoothPeripheral,
+        error: CoreBluetoothError?,
     ) {
         open[peripheral.id]?.close(error?.code)
     }
 
     override fun disconnected(
-        peripheral: CbPeripheral,
-        error: CbError?,
+        peripheral: CoreBluetoothPeripheral,
+        error: CoreBluetoothError?,
     ) {
         open[peripheral.id]?.close(error?.code)
     }
@@ -100,17 +100,17 @@ internal class AppleLinkEvents(
     private val links: Map<String, AppleCentralLink>,
 ) : PeripheralEvents {
     override fun servicesDiscovered(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         services: List<ByteArray>?,
     ) = discovered(peripheral, services)
 
     override fun characteristicsDiscovered(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristics: List<ByteArray>?,
     ) = discovered(peripheral, characteristics)
 
     private fun discovered(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         uuids: List<ByteArray>?,
     ) {
         val requests = links[peripheral.id]?.requests
@@ -123,7 +123,7 @@ internal class AppleLinkEvents(
 
     /** A read answer of the capability, or a notification of the stream. */
     override fun valueUpdated(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
         value: ByteArray?,
     ) {
@@ -141,19 +141,19 @@ internal class AppleLinkEvents(
     }
 
     override fun subscribeAnswered(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         ok: Boolean,
     ) {
         val requests = links[peripheral.id]?.requests
         if (ok) requests?.answer(AppleRequest.SUBSCRIBE) else requests?.fail(AppleRequest.SUBSCRIBE)
     }
 
-    override fun readyToWrite(peripheral: CbPeripheral) {
+    override fun readyToWrite(peripheral: CoreBluetoothPeripheral) {
         links[peripheral.id]?.readyToWrite()
     }
 
     override fun rssiRead(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         rssi: Int?,
     ) {
         val requests = links[peripheral.id]?.requests
@@ -162,7 +162,7 @@ internal class AppleLinkEvents(
 
     /** `didModifyServices`: a link whose MeshLink service went away is over. */
     override fun servicesInvalidated(
-        peripheral: CbPeripheral,
+        peripheral: CoreBluetoothPeripheral,
         services: List<ByteArray>,
     ) {
         if (services.any { it.contentEquals(AppleGatt.SERVICE) }) links[peripheral.id]?.disconnect()
@@ -170,8 +170,8 @@ internal class AppleLinkEvents(
 
     /** `didOpen` an L2CAP channel; one to a peripheral without a link is closed. */
     override fun channelOpened(
-        peripheral: CbPeripheral,
-        channel: CbChannel?,
+        peripheral: CoreBluetoothPeripheral,
+        channel: CoreBluetoothChannel?,
     ) {
         val link = links[peripheral.id]
         if (link != null) link.channels.opened(channel) else channel?.close()

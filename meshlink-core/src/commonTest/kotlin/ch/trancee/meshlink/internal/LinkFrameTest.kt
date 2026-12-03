@@ -124,7 +124,7 @@ class LinkFrameTest {
         val offered = List(LinkFrame.CatchUp.OFFERED_MAX + 2) { id(it, MESSAGE_ID) }
         val held = List(LinkFrame.CatchUp.HELD_MAX + 2) { LinkFrame.CatchUp.Held(id(it, MESSAGE_ID), id(it, ID)) }
         val tombstones =
-            List(LinkFrame.CatchUp.TOMBSTONES_MAX + 2) { Tombstone(id(it, MESSAGE_ID), id(it, K)) }
+            List(LinkFrame.CatchUp.TOMBSTONES_MAX + 2) { Tombstone(id(it, MESSAGE_ID), id(it, K_LENGTH)) }
 
         val frame = LinkFrame.CatchUp.newest(offered, held, tombstones)
 
@@ -156,12 +156,12 @@ class LinkFrameTest {
             )
         }
         assertFailsWith<IllegalArgumentException> {
-            val tombstone = Tombstone(id(0, MESSAGE_ID), id(0, K))
+            val tombstone = Tombstone(id(0, MESSAGE_ID), id(0, K_LENGTH))
             LinkFrame.CatchUp(emptyList(), emptyList(), List(LinkFrame.CatchUp.TOMBSTONES_MAX + 1) { tombstone })
         }
         assertFailsWith<IllegalArgumentException> { LinkFrame.CatchUp.Held(id(0, ID), id(0, ID)) }
         assertFailsWith<IllegalArgumentException> { LinkFrame.CatchUp.Held(id(0, MESSAGE_ID), id(0, MESSAGE_ID)) }
-        assertFailsWith<IllegalArgumentException> { Tombstone(id(0, ID), id(0, K)) }
+        assertFailsWith<IllegalArgumentException> { Tombstone(id(0, ID), id(0, K_LENGTH)) }
         assertFailsWith<IllegalArgumentException> { Tombstone(id(0, MESSAGE_ID), id(0, ID)) }
     }
 
@@ -178,7 +178,7 @@ class LinkFrameTest {
         const val UNKNOWN_REASON = 0x7F
         const val DIGEST = 32
         const val STREAM = 0xFE
-        const val K = 16
+        const val K_LENGTH = 16
         const val CATCH_UP: Byte = 0x0A
         const val CATCH_UP_MAX = 7_127
     }

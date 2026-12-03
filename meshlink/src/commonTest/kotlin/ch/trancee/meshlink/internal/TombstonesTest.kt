@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 class TombstonesTest {
     private val holding = Holding(enabled = true)
     private val tombstones = Tombstones(holding, ::commitment)
-    private val a = nodeId(1)
+    private val alice = nodeId(1)
 
     @Test
     fun aRelayedReceiptsTombstoneThatVerifiesAHeldCopyDeletesItAndIsOfferedUntilTheReceiptsExpiry() {
@@ -37,7 +37,8 @@ class TombstonesTest {
     @Test
     fun aRelayedReceiptsTombstoneForAHeldFrameWithNoCommitmentKeepsTheFrameAndIsStored() {
         // Arrange: a held receipt, not a MESSAGE, with the tombstone's message_id.
-        holding.hold(HeldFrame(a, mid(1), ByteArray(16) { 9 }, NOW + LIFETIME, ByteArray(SIZE)), HOP_LIMIT, NOW_MILLIS)
+        val receipt = HeldFrame(alice, mid(1), ByteArray(16) { 9 }, NOW + LIFETIME, ByteArray(SIZE))
+        holding.hold(receipt, HOP_LIMIT, NOW_MILLIS)
 
         // Act
         tombstones.relayed(listOf(tombstone(1)), expiry = NOW + 100, NOW_MILLIS)
@@ -78,7 +79,7 @@ class TombstonesTest {
     @Test
     fun anUnsolicitedCatchUpTombstoneIsIgnored() {
         // Arrange: a held broadcast with the same message_id commits to nothing.
-        holding.hold(HeldFrame(a, mid(2), null, NOW + LIFETIME, ByteArray(SIZE)), HOP_LIMIT, NOW_MILLIS)
+        holding.hold(HeldFrame(alice, mid(2), null, NOW + LIFETIME, ByteArray(SIZE)), HOP_LIMIT, NOW_MILLIS)
 
         // Act
         tombstones.caughtUp(listOf(tombstone(1), tombstone(2)), NOW_MILLIS)
@@ -142,7 +143,7 @@ class TombstonesTest {
         val genuine = tombstones.buries(message(1), NOW_MILLIS)
         val other = tombstones.buries(message(1, k = 5), NOW_MILLIS)
         val unknown = tombstones.buries(message(2), NOW_MILLIS)
-        val broadcast = tombstones.buries(HeldFrame(a, mid(1), null, NOW + LIFETIME, ByteArray(SIZE)), NOW_MILLIS)
+        val broadcast = tombstones.buries(HeldFrame(alice, mid(1), null, NOW + LIFETIME, ByteArray(SIZE)), NOW_MILLIS)
         val expired = tombstones.buries(message(1), (NOW + 100) * MILLIS)
 
         // Assert
@@ -167,13 +168,13 @@ class TombstonesTest {
 
     private fun message(
         id: Int,
-        k: Int = K,
+        k: Int = K_SEED,
         expiry: Long = NOW + LIFETIME,
-    ) = HeldFrame(a, mid(id), ByteArray(16) { 9 }, expiry, ByteArray(SIZE), commitment(secret(k)))
+    ) = HeldFrame(alice, mid(id), ByteArray(16) { 9 }, expiry, ByteArray(SIZE), commitment(secret(k)))
 
     private fun tombstone(
         id: Int,
-        k: Int = K,
+        k: Int = K_SEED,
     ) = tombstone(mid(id), k)
 
     private fun tombstone(
@@ -198,6 +199,6 @@ class TombstonesTest {
         const val LIFETIME = 300L
         const val HOP_LIMIT = 5
         const val SIZE = 100
-        const val K = 1
+        const val K_SEED = 1
     }
 }

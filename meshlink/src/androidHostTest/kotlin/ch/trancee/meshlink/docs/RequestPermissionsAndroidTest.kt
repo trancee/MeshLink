@@ -15,7 +15,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
-// The Android code of docs/how-to/request-permissions.md; ./gradlew checkDocRegions keeps the two equal.
+// The Android code of docs/how-to/request-permissions.md; ./gradlew checkDocumentationRegions keeps the two equal.
 // No Timeout rule: it runs the test on another thread, and an activity must be driven on the main looper.
 @RunWith(RobolectricTestRunner::class)
 class RequestPermissionsAndroidTest {

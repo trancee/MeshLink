@@ -5,7 +5,7 @@ import ch.trancee.meshlink.DiagnosticCounters
 import ch.trancee.meshlink.DiagnosticEvent
 import ch.trancee.meshlink.DiagnosticsSnapshot
 import ch.trancee.meshlink.LinkSnapshot
-import ch.trancee.meshlink.PeerRef
+import ch.trancee.meshlink.PeerReference
 import ch.trancee.meshlink.Preset
 import ch.trancee.meshlink.QueueCounts
 import ch.trancee.meshlink.SecurityProfile
@@ -16,11 +16,11 @@ class DiagnosticsExportTest {
     @Test
     fun aRunningNodeExportsItsVersionsSnapshotAndEvents() {
         // Arrange
-        val peer = PeerRef(0x0a0b0c0d)
+        val peer = PeerReference(0x0a0b0c0d)
         val links =
             listOf(
                 LinkSnapshot(peer, LinkSnapshot.Bearer.L2capCoc, LinkSnapshot.Phy.Le2M, 247, Role.Central),
-                LinkSnapshot(PeerRef(1), LinkSnapshot.Bearer.Gatt, null, 23, Role.Peripheral),
+                LinkSnapshot(PeerReference(1), LinkSnapshot.Bearer.Gatt, null, 23, Role.Peripheral),
             )
         val counters = DiagnosticCounters(mapOf("ML1001" to 1L, "ML3002" to 2L), 5, 6, 7)
         val snapshot =

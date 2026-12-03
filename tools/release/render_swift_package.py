@@ -22,7 +22,7 @@ CHECKSUM = re.compile(r"[0-9a-f]{64}")
 
 
 def render(source: str, version: str, location: str) -> str:
-    target, count = TARGET.subn(lambda m: m.group(1) + location.replace("{indent}", m.group(2)), source)
+    target, count = TARGET.subn(lambda match: match.group(1) + location.replace("{indent}", match.group(2)), source)
     if count != 1:
         raise ValueError("no local MeshLinkKit binaryTarget(path:) in the source")
     note = f"// MeshLink {version}, rendered from trancee/MeshLink swift/ by its release workflow (ADR 0019).\n"

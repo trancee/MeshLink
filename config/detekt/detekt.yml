@@ -25,6 +25,19 @@ exceptions:
   TooGenericExceptionCaught:
     excludes: ['**/test/**', '**/*Test/**']
 naming:
+  # Constitution Q3: full names. Two-letter words, `id`/`io` and spec symbols (Noise `k`/`n`/`dh`/`ik`/`xx`,
+  # ML-KEM `ek`/`dk`/`ct`) are the only names shorter than three characters; checkNames bans abbreviations.
+  ConstructorParameterNaming:
+    parameterPattern: '(id|io|ok|at|to|of|on|up|by|as|is|k|n|dh|ek|dk|ct|ik|xx|[a-z][A-Za-z0-9]{2,})'
+    privateParameterPattern: '(id|io|ok|at|to|of|on|up|by|as|is|k|n|dh|ek|dk|ct|ik|xx|[a-z][A-Za-z0-9]{2,})'
+  FunctionParameterNaming:
+    parameterPattern: '(id|io|ok|at|to|of|on|up|by|as|is|k|n|dh|ek|dk|ct|ik|xx|[a-z][A-Za-z0-9]{2,})'
+  LambdaParameterNaming:
+    active: true
+    parameterPattern: '(id|io|ok|at|to|of|on|up|by|as|is|k|n|dh|ek|dk|ct|ik|xx|[a-z][A-Za-z0-9]{2,})|_'
+  VariableNaming:
+    variablePattern: '(id|io|ok|at|to|of|on|up|by|as|is|k|n|dh|ek|dk|ct|ik|xx|[a-z][A-Za-z0-9]{2,})'
+    privateVariablePattern: '(id|io|ok|at|to|of|on|up|by|as|is|k|n|dh|ek|dk|ct|ik|xx|[a-z][A-Za-z0-9]{2,})'
   FunctionNaming:
     excludes: ['**/test/**', '**/*Test/**']
 performance:

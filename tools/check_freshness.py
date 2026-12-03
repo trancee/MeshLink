@@ -66,7 +66,7 @@ class Report:
 
 def numbers(version):
     match = re.match(r"\d+(?:\.\d+)*", version)
-    return tuple(int(n) for n in match.group().split(".")) if match else ()
+    return tuple(int(part) for part in match.group().split(".")) if match else ()
 
 
 def stable(version):
@@ -75,12 +75,12 @@ def stable(version):
 
 def newest(current, candidates):
     """The newest stable candidate above `current` in its flavor, or None."""
-    flavor = next((f for f in FLAVORS if current.endswith(f)), None)
+    flavor = next((suffix for suffix in FLAVORS if current.endswith(suffix)), None)
     matching = [
-        c for c in candidates
-        if stable(c) and numbers(c) and (flavor is None or c.endswith(flavor))
+        candidate for candidate in candidates
+        if stable(candidate) and numbers(candidate) and (flavor is None or candidate.endswith(flavor))
     ]
-    best = max(matching, key=lambda c: numbers(c), default=None)
+    best = max(matching, key=lambda candidate: numbers(candidate), default=None)
     current_key = (numbers(current), stable(current))
     return best if best is not None and (numbers(best), True) > current_key else None
 
@@ -108,8 +108,8 @@ def maven(fetch, coordinates):
             found.append((re.findall(r"<version>([^<]+)</version>", text), label))
     if not found:
         raise ValueError(f"{coordinates} is on neither Maven Central nor Google Maven")
-    _, label = max(found, key=lambda f: max((numbers(v) for v in f[0] if stable(v)), default=()))
-    return [v for vs, _ in found for v in vs], f"{label} `{coordinates}`"
+    _, label = max(found, key=lambda entry: max((numbers(version) for version in entry[0] if stable(version)), default=()))
+    return [version for versions, _ in found for version in versions], f"{label} `{coordinates}`"
 
 
 def catalog(root, fetch, report):
@@ -126,7 +126,7 @@ def catalog(root, fetch, report):
             sdk = sdk or fetch(SDK)
             pattern = r'path="ndk;([^"]+)"' if key == "android-ndk" else r'path="platforms;android-(\d+(?:\.\d+)?)"'
             # Platform 37.0 is release 37.
-            candidates = [re.sub(r"\.0$", "", c) for c in re.findall(pattern, sdk)]
+            candidates = [re.sub(r"\.0$", "", candidate) for candidate in re.findall(pattern, sdk)]
             source = "Android SDK repository"
         elif key in MODULES:
             candidates, source = maven(fetch, MODULES[key])
@@ -179,7 +179,7 @@ def check(root, fetch):
             report.add(Finding(name, current, latest, source))
 
     info = json.loads(fetch("https://pypi.org/pypi/zensical/json"))["info"]
-    mature = any(c.startswith(("Development Status :: 5", "Development Status :: 6")) for c in info["classifiers"])
+    mature = any(classifier.startswith(("Development Status :: 5", "Development Status :: 6")) for classifier in info["classifiers"])
     if stable(info["version"]) and (mature or numbers(info["version"])[0] >= 1):
         report.add(Finding("Zensical", "not adopted", info["version"], "PyPI `zensical` (ADR 0006 decision 8)"))
     return report
@@ -191,16 +191,16 @@ def markdown(report):
         lines += [f"{len(report.findings)} dependencies have a newer stable release. Update each through a pull request "
                   "that also updates docs/reference/dependencies.md (ADR 0005).", "",
                   "| Dependency | Current | Newest stable | Source |", "|---|---|---|---|"]
-        lines += [f"| `{f.name}` | {f.current} | {f.latest} | {f.source} |" for f in report.findings]
+        lines += [f"| `{finding.name}` | {finding.current} | {finding.latest} | {finding.source} |" for finding in report.findings]
     else:
         lines.append("No checked dependency needs an update.")
     if report.held:
         lines += ["", "Held below the newest stable release:", "",
                   "| Dependency | Current | Newest stable | Source | Why |", "|---|---|---|---|---|"]
-        lines += [f"| `{f.name}` | {f.current} | {f.latest} | {f.source} | {HELD[f.name]} |" for f in report.held]
+        lines += [f"| `{finding.name}` | {finding.current} | {finding.latest} | {finding.source} | {HELD[finding.name]} |" for finding in report.held]
     if report.skipped:
         lines += ["", "Not checked:", "", "| Dependency | Current | Why |", "|---|---|---|"]
-        lines += [f"| `{name}` | {current} | {next(r for k, r in SKIP.items() if name.startswith(k))} |"
+        lines += [f"| `{name}` | {current} | {next(reason for prefix, reason in SKIP.items() if name.startswith(prefix))} |"
                   for name, current in report.skipped]
     return "\n".join(lines) + "\n"
 

@@ -230,13 +230,13 @@ def android_permissions(api):
 
 def first(rows, event, **fields):
     return next((row for row in rows if row.get("event") == event
-                 and all(row.get(k) == v for k, v in fields.items())), None)
+                 and all(row.get(key) == value for key, value in fields.items())), None)
 
 
 def timings(rows):
     """Connect, send-to-Sent and link-to-received times in ms, each on this phone's own clock."""
-    def between(a, b):
-        return b["t_ms"] - a["t_ms"] if a and b else None
+    def between(start, end):
+        return end["t_ms"] - start["t_ms"] if start and end else None
     link = first(rows, "link")
     return {
         "connect_ms": between(first(rows, "start"), link),
@@ -274,12 +274,12 @@ def require_worktree():
 
 # ---------------------------------------------------------------- device commands
 
-def command(cmd, timeout=300, check=True, env=None, quiet=False, stdin=None):
+def command(arguments, timeout=300, check=True, environment=None, quiet=False, stdin=None):
     if not quiet:
-        log("$ " + " ".join(str(part) for part in cmd))
-    result = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env, input=stdin)
+        log("$ " + " ".join(str(part) for part in arguments))
+    result = subprocess.run(arguments, capture_output=True, text=True, timeout=timeout, env=environment, input=stdin)
     if check and result.returncode != 0:
-        raise LabError(f"command failed ({result.returncode}): {' '.join(map(str, cmd))}\n{result.stdout}{result.stderr}")
+        raise LabError(f"command failed ({result.returncode}): {' '.join(map(str, arguments))}\n{result.stdout}{result.stderr}")
     return result
 
 
@@ -290,10 +290,10 @@ class Lab:
         self.config = config
 
     def adb(self, device, *args, timeout=120, check=True, quiet=False):
-        env = dict(os.environ)
+        environment = dict(os.environ)
         if self.config.get("adb_server"):
-            env["ADB_SERVER_SOCKET"] = self.config["adb_server"]
-        return command(["adb", "-s", device["serial"], *args], timeout=timeout, check=check, env=env, quiet=quiet)
+            environment["ADB_SERVER_SOCKET"] = self.config["adb_server"]
+        return command(["adb", "-s", device["serial"], *args], timeout=timeout, check=check, environment=environment, quiet=quiet)
 
     @staticmethod
     def products(device):
@@ -394,9 +394,9 @@ class Lab:
     def describe(self, device):
         """Model and OS version, read from the phone (T9)."""
         if device["platform"] == "android":
-            prop = lambda name: self.adb(device, "shell", "getprop", name, quiet=True).stdout.strip()  # noqa: E731
-            release, api = prop("ro.build.version.release"), prop("ro.build.version.sdk")
-            return {"model": prop("ro.product.model"), "os": f"Android {release} (API {api})"}
+            read_property = lambda name: self.adb(device, "shell", "getprop", name, quiet=True).stdout.strip()  # noqa: E731
+            release, api = read_property("ro.build.version.release"), read_property("ro.build.version.sdk")
+            return {"model": read_property("ro.product.model"), "os": f"Android {release} (API {api})"}
         if device["tool"] == "devicectl":
             details = self.devicectl_json(device, "info", "details")
             model = details.get("hardwareProperties", {}).get("productType", "unknown")
@@ -530,7 +530,7 @@ Raw results:
 {files}
 """)
     device_rows = "\n".join(f"| `{alias}` | {device['model']} | {device['os']} |" for alias, device in devices.items())
-    id_rows = "\n".join(f"| `{alias}` | {', '.join(f'`{i}`' for i in ids)} | {'same' if len(ids) == 1 else 'changed'} |"
+    id_rows = "\n".join(f"| `{alias}` | {', '.join(f'`{node_id}`' for node_id in ids)} | {'same' if len(ids) == 1 else 'changed'} |"
                          for alias, ids in identities(runs).items())
     run_rows = "\n".join(rows)
     commits = ", ".join(sorted({f"`{meta['commit']}`" for meta in metas}))
@@ -594,16 +594,16 @@ def grant(lab, device):
     xctestrun = sorted(lab.products(device).glob("*.xctestrun"))
     if not xctestrun:
         raise LabError(f"no .xctestrun in {lab.products(device)}; build with `lab.py run` first")
-    env = dict(os.environ)
+    environment = dict(os.environ)
     if device.get("grant_attach"):
         # On some iOS releases XCUIApplication.launch() fails; the host launches the app and the runner attaches.
-        env["TEST_RUNNER_GRANT_ATTACH"] = "1"
+        environment["TEST_RUNNER_GRANT_ATTACH"] = "1"
         lab.stop(device)
         lab.launch(device, ["grant=1"])
         time.sleep(3)
     result = command(["xcodebuild", "test-without-building", "-xctestrun", str(xctestrun[0]),
                       "-destination", f"id={device['udid']}", "-allowProvisioningUpdates"],
-                     timeout=600, check=False, env=env)
+                     timeout=600, check=False, environment=environment)
     output = result.stdout + result.stderr
     for line in grant_report(output):
         print("  " + line)
@@ -612,23 +612,23 @@ def grant(lab, device):
 
 def parser():
     root = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    sub = root.add_subparsers(dest="command", required=True)
-    r = sub.add_parser("run", help="build, install, launch, wait and fetch one scenario")
-    r.add_argument("--scenario", required=True, choices=SCENARIOS)
-    r.add_argument("--devices", required=True, type=split_list, help="two lab aliases, comma-separated")
-    r.add_argument("--profile", default="unsecured", choices=PROFILES)
-    r.add_argument("--roles", type=split_list, help="one role per phone (any, central, peripheral), comma-separated")
-    r.add_argument("--duration", type=int, default=60, help="seconds each phone runs (5-3600)")
-    r.add_argument("--run-id", help="defaults to <scenario>-<date>-<time>")
-    r.add_argument("--no-build", action="store_true", help="install the apps already built in this worktree")
-    e = sub.add_parser("evidence", help="write a T9 record under docs/evidence/ from a run folder")
-    e.add_argument("--run", required=True, type=Path, action="append",
+    subparsers = root.add_subparsers(dest="command", required=True)
+    run = subparsers.add_parser("run", help="build, install, launch, wait and fetch one scenario")
+    run.add_argument("--scenario", required=True, choices=SCENARIOS)
+    run.add_argument("--devices", required=True, type=split_list, help="two lab aliases, comma-separated")
+    run.add_argument("--profile", default="unsecured", choices=PROFILES)
+    run.add_argument("--roles", type=split_list, help="one role per phone (any, central, peripheral), comma-separated")
+    run.add_argument("--duration", type=int, default=60, help="seconds each phone runs (5-3600)")
+    run.add_argument("--run-id", help="defaults to <scenario>-<date>-<time>")
+    run.add_argument("--no-build", action="store_true", help="install the apps already built in this worktree")
+    evidence = subparsers.add_parser("evidence", help="write a T9 record under docs/evidence/ from a run folder")
+    evidence.add_argument("--run", required=True, type=Path, action="append",
                    help="build/lab/<run>; repeat it to cover several runs in one record")
-    e.add_argument("--name", help="evidence folder name after the date; defaults to the run id of a single run")
-    g = sub.add_parser("grant", help="accept the iOS Bluetooth alert through the UI-test runner")
-    g.add_argument("--devices", required=True, type=split_list)
-    s = sub.add_parser("stop", help="stop the lab app")
-    s.add_argument("--devices", required=True, type=split_list)
+    evidence.add_argument("--name", help="evidence folder name after the date; defaults to the run id of a single run")
+    grant = subparsers.add_parser("grant", help="accept the iOS Bluetooth alert through the UI-test runner")
+    grant.add_argument("--devices", required=True, type=split_list)
+    stop = subparsers.add_parser("stop", help="stop the lab app")
+    stop.add_argument("--devices", required=True, type=split_list)
     return root
 
 

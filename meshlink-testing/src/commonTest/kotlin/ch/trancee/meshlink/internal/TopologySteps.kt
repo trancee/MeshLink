@@ -260,9 +260,9 @@ private class Topology {
         scopeInitialized = true
         air = scope.air()
         platforms +=
-            positions.map { (x, y) ->
+            positions.map { (positionX, positionY) ->
                 air.platform(StandardTestDispatcher(scope.testScheduler)).also {
-                    air.move(it.radio, x, y)
+                    air.move(it.radio, positionX, positionY)
                 }
             }
         nodes += platforms.map { node(it) }

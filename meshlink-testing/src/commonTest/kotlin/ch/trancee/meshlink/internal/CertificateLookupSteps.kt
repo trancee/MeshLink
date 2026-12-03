@@ -159,8 +159,10 @@ private class LookupLine {
         scope = TestScope(currentCoroutineContext()[ContinuationInterceptor] as TestDispatcher)
         scopeInitialized = true
         val air = VirtualAir(scope.backgroundScope, TestClock(scope.testScheduler), SeededRandom(SEED))
-        positions.forEachIndexed { index, (x, y) ->
-            platforms += air.platform(StandardTestDispatcher(scope.testScheduler)).also { air.move(it.radio, x, y) }
+        positions.forEachIndexed { index, (positionX, positionY) ->
+            val platform = air.platform(StandardTestDispatcher(scope.testScheduler))
+            air.move(platform.radio, positionX, positionY)
+            platforms += platform
             meshKey = keys[index]
             create(index).start()
         }
