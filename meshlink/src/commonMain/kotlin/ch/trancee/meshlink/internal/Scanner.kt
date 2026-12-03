@@ -47,7 +47,7 @@ internal class ScanSchedule(
  * A sighting without a payload, as a backgrounded iPhone advertises (ADR 0010 decision 5), makes
  * its address an identifier-less candidate, which the links dial to read the advertisement from the
  * capability record and [vet]. An address that fails vetting is stale: sightings of it add no
- * candidate until it goes unseen for [STALE_FORGET_MILLIS].
+ * candidate until it goes unseen for [UNHEARD_FORGET_MILLIS].
  */
 internal class Scanner(
     private val radio: RadioPort,
