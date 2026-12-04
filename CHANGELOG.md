@@ -85,6 +85,8 @@ All notable changes to MeshLink are recorded here, in the [Keep a Changelog](htt
 
 - Ticket-reference check, never published: `./gradlew checkTicketReferences`, part of `check`, fails when a Kotlin, Swift, Python or Markdown file outside `.scratch/` promises work to a ticket that is no longer open, with a forward phrase such as "until ticket N" (Constitution O9, ADR 0006). It rewrote 3 stale promises in this changelog and `PROJECT.md`. SemVer impact: none.
 
+- File-size gate, never published: `./gradlew checkFileSizes`, part of `check`, fails on a Kotlin, Swift, Python, Rust, C or shell source file over 500 lines (Constitution D9) unless `config/file-size-exceptions.txt` lists it with its current line count. A listed file may not grow, and its entry must go once the file is back under the limit. The list starts with the 37 files over the limit today. SemVer impact: none.
+
 ### Changed
 
 - `VirtualMesh` in `meshlink-testing` now gives its nodes the same identities on every run, so a test's link pattern no longer changes between runs. SemVer impact: none (test fixture behavior, no API change).
