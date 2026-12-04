@@ -11,6 +11,7 @@ import ch.trancee.meshlink.Reachability
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
@@ -304,7 +305,7 @@ internal class Links(
                 val counted = connection.peer != null && connection.bearer.channel == null
                 inbound.read(connection, reader, chunk, onChannel = false)
                 connection.credits.notified(counted)?.let { connection.send(LinkFrame.Credit(it)) }
-                if (connection.peer != null) timer.cancel()
+                if (connection.peer != null) timer.cancelIfActive()
                 !connection.reading || connection.bearer.moved
             }
             val channel = connection.bearer.incoming
@@ -484,4 +485,10 @@ internal class Links(
 private fun MutableMap<PeerHandle, Int>.decrement(handle: PeerHandle) {
     val left = getValue(handle) - 1
     if (left == 0) remove(handle) else this[handle] = left
+}
+
+// Cancelling a finished Job still builds a JobCancellationException with a stack trace; a link's serve
+// loop would build one per inbound chunk (ticket 114).
+private fun Job.cancelIfActive() {
+    if (isActive) cancel()
 }

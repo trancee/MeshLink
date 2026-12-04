@@ -1,0 +1,53 @@
+== jdk.ExecutionSample total 3946
+-- by leaf <- first MeshLink frame
+  8.8%  ch.trancee.meshlink.internal.SeededMesh$dropLinksAtRandom$1.invokeSuspend <- ch.trancee.meshlink.internal.SeededMesh$dropLinksAtRandom$1.invokeSuspend:122
+  5.8%  ch.trancee.meshlink.internal.Tombstones.buries               <- ch.trancee.meshlink.internal.Tombstones.buries:114
+  5.0%  kotlin.collections.CollectionsKt__MutableCollectionsKt.filterInPlace$CollectionsKt__MutableCollectionsKt <- ch.trancee.meshlink.internal.Tombstones.keep:81
+  4.9%  java.util.Arrays.copyOf                                      <- ch.trancee.meshlink.internal.LinkFrame$CatchUp$Companion.section:329
+  3.9%  ch.trancee.meshlink.internal.Holding.live                    <- ch.trancee.meshlink.internal.Holding.live:248
+  2.2%  java.lang.Long.valueOf                                       <- ch.trancee.meshlink.internal.CellRun.traffic:241
+  2.2%  kotlinx.coroutines.internal.Concurrent_commonKt.getValue     <- ch.trancee.meshlink.internal.Lanes.put:53
+  2.1%  kotlinx.coroutines.test.TestDispatchEvent.compareTo          <- ch.trancee.meshlink.internal.CellRun.traffic:241
+  2.1%  kotlin.text.HexExtensionsKt.toHexStringShortByteSeparatorNoPrefixAndSuffix <- ch.trancee.meshlink.NodeId.toString:26
+  1.2%  ch.trancee.meshlink.internal.VirtualAir.move                 <- ch.trancee.meshlink.internal.VirtualAir.move:151
+  1.2%  kotlin.text.HexExtensionsKt.formatByteAt                     <- ch.trancee.meshlink.NodeId.toString:26
+  1.1%  ch.trancee.meshlink.internal.Eviction.ownVictims             <- ch.trancee.meshlink.internal.Eviction.ownVictims:223
+  0.9%  ch.trancee.meshlink.internal.Links.publish                   <- ch.trancee.meshlink.internal.Links.publish:521
+  0.8%  java.util.HashMap.getNode                                    <- ch.trancee.meshlink.internal.Proximities.of:63
+  0.8%  ch.trancee.meshlink.internal.RecordReader.read               <- ch.trancee.meshlink.internal.RecordReader.read:53
+  0.8%  kotlinx.coroutines.CancellableContinuationImpl.dispatchResume <- ch.trancee.meshlink.internal.Lanes.put:53
+  0.7%  kotlin.text.HexExtensionsKt.toHexStringShortByteSeparatorNoPrefixAndSuffix <- ch.trancee.meshlink.internal.Holding.copy:64
+  0.6%  kotlinx.coroutines.test.TestCoroutineScheduler.advanceTimeBy-LRDsOJo <- ch.trancee.meshlink.internal.CellRun.traffic:241
+  0.6%  ch.trancee.meshlink.internal.Holding.toward                  <- ch.trancee.meshlink.internal.Holding.toward:245
+  0.6%  ch.trancee.meshlink.internal.PassiveView.merge               <- ch.trancee.meshlink.internal.PassiveView.merge:82
+  0.6%  ch.trancee.meshlink.internal.Advertisement$Companion.decode  <- ch.trancee.meshlink.internal.Advertisement$Companion.decode:77
+  0.6%  java.util.LinkedHashMap$LinkedHashIterator.nextNode          <- ch.trancee.meshlink.internal.Tombstones.offered:107
+  0.5%  ch.trancee.meshlink.internal.Proximities$Entry.proximity     <- ch.trancee.meshlink.internal.Proximities$Entry.proximity:118
+  0.5%  ch.trancee.meshlink.internal.Links.connectTo                 <- ch.trancee.meshlink.internal.Links.connectTo:122
+  0.5%  kotlin.collections.ArrayDeque.ensureCapacity                 <- ch.trancee.meshlink.internal.Lanes.queue:66
+-- by first MeshLink frame
+  8.8%  ch.trancee.meshlink.internal.SeededMesh$dropLinksAtRandom$1.invokeSuspend:122
+  7.7%  ch.trancee.meshlink.internal.CellRun.traffic:241
+  6.1%  ch.trancee.meshlink.internal.Lanes.put:53
+  5.8%  ch.trancee.meshlink.internal.Tombstones.buries:114
+  5.0%  ch.trancee.meshlink.internal.Tombstones.keep:81
+  4.9%  ch.trancee.meshlink.internal.LinkFrame$CatchUp$Companion.section:329
+  4.5%  ch.trancee.meshlink.internal.Holding.live:248
+  3.6%  ch.trancee.meshlink.NodeId.toString:26
+  1.9%  (no meshlink frame)
+  1.3%  ch.trancee.meshlink.internal.Holding.copy:64
+  1.3%  ch.trancee.meshlink.internal.Tombstones.offered:107
+  1.2%  ch.trancee.meshlink.internal.VirtualAir.move:151
+  1.2%  ch.trancee.meshlink.internal.VirtualAir$Pipe.send:238
+  1.1%  ch.trancee.meshlink.internal.CellRun.run:147
+  1.1%  ch.trancee.meshlink.internal.Eviction.ownVictims:223
+  1.1%  ch.trancee.meshlink.internal.DensityCellKt.runCell:115
+  1.1%  ch.trancee.meshlink.internal.VirtualLinkEnd.write$lambda$0:583
+  1.1%  ch.trancee.meshlink.internal.MessageIds.has:14
+  1.0%  ch.trancee.meshlink.internal.Links$serve$2$1.invokeSuspend:307
+  0.9%  ch.trancee.meshlink.internal.Links.publish:521
+  0.8%  ch.trancee.meshlink.internal.Proximities.of:63
+  0.8%  ch.trancee.meshlink.internal.Routes.active:84
+  0.8%  ch.trancee.meshlink.internal.RecordReader.read:53
+  0.8%  ch.trancee.meshlink.internal.AirReach.test:282
+  0.7%  ch.trancee.meshlink.internal.Routes.unlinked:93

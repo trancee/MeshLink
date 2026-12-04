@@ -1,0 +1,24 @@
+== jdk.ObjectAllocationSample total 73295110992
+  2.6%  hex keys (any toHexString leaf under internal)
+  0.0%  Tlv concatenation
+  0.3%  DeliveryReceipt concatenation
+  0.3%  CatchUp.section fold
+  3.1%  Roster.publish sort by NodeId.toString
+  1.7%  Links.serve timer.cancel per chunk
+  0.0%  Tombstones.buries scan
+  0.2%  Tombstones.keep purge
+  0.9%  Holding.live filter
+  1.8%  Lanes.put
+ 53.7%  harness: VirtualAir/SeededMesh/CellRun/AirReach (own frames)
+== jdk.ExecutionSample total 5527
+  3.0%  hex keys (any toHexString leaf under internal)
+  0.0%  Tlv concatenation
+  0.0%  DeliveryReceipt concatenation
+  0.1%  CatchUp.section fold
+  2.5%  Roster.publish sort by NodeId.toString
+  1.4%  Links.serve timer.cancel per chunk
+  4.3%  Tombstones.buries scan
+  3.9%  Tombstones.keep purge
+  6.5%  Holding.live filter
+  6.7%  Lanes.put
+ 31.0%  harness: VirtualAir/SeededMesh/CellRun/AirReach (own frames)

@@ -31,6 +31,9 @@ internal class Roster {
 
     private fun publish() {
         val linked = direct.map { it.nodeId }.toSet()
-        listed.value = (direct + routed.filter { it.nodeId !in linked }).sortedBy { it.nodeId.toString() }
+        listed.value =
+            (direct + routed.filter { it.nodeId !in linked }).sortedWith { first, second ->
+                first.nodeId.order(second.nodeId)
+            }
     }
 }
