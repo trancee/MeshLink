@@ -5,6 +5,8 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -297,7 +299,9 @@ internal class VirtualRadio(
 
     private val eventChannel = Channel<RadioEvent>(Channel.UNLIMITED)
 
-    override val events: Flow<RadioEvent> = eventChannel.receiveAsFlow()
+    private var depth = 0
+    override val events: Flow<RadioEvent> = eventChannel.receiveAsFlow().onStart { collected = true }.onEach { depth-- }
+    private var collected = false
 
     /** What the radio reports missing, or `null` while it doesn't know yet; see [report] and [reportUnknown]. */
     private val missing = MutableStateFlow<Set<Requirement>?>(emptySet())
@@ -404,7 +408,7 @@ internal class VirtualRadio(
     }
 
     internal fun emit(event: RadioEvent) {
-        eventChannel.trySend(event)
+        if (eventChannel.trySend(event).isSuccess) { ++depth; if (collected) QueueDepths.record("events", depth) }
     }
 
     companion object {
@@ -477,7 +481,8 @@ internal class VirtualChannelEnd(
     /** Every byte this end wrote, in order, while the air is [VirtualAir.recording]. */
     val written: ByteArray get() = transcript.toByteArray()
 
-    override val incoming: Flow<ByteArray> = inbox.receiveAsFlow()
+    var depth = 0
+    override val incoming: Flow<ByteArray> = inbox.receiveAsFlow().onEach { depth-- }
 
     override suspend fun write(bytes: ByteArray): RadioResult<Unit> {
         if (closed) return RadioResult.Failed(RadioFailure.LINK_CLOSED)
@@ -485,7 +490,7 @@ internal class VirtualChannelEnd(
         if (air.recording) transcript.append(bytes)
         val target = channel.oppositeOf(this)
         val copy = bytes.copyOf()
-        pipe.send { target.inbox.trySend(copy) }
+        pipe.send { if (target.inbox.trySend(copy).isSuccess) QueueDepths.record("channel", ++target.depth) }
         return RadioResult.Ok(Unit)
     }
 
@@ -562,7 +567,8 @@ internal open class VirtualLinkEnd(
 
     override val attMtu: Int get() = connection.attMtu
 
-    override val incoming: Flow<ByteArray> = inbox.receiveAsFlow()
+    var depth = 0
+    override val incoming: Flow<ByteArray> = inbox.receiveAsFlow().onEach { depth-- }
 
     override suspend fun write(bytes: ByteArray): RadioResult<Unit> {
         if (closed) return RadioResult.Failed(RadioFailure.LINK_CLOSED)
@@ -580,7 +586,7 @@ internal open class VirtualLinkEnd(
             val last = start + chunkMax >= bytes.size
             chunks++
             pipe.send(chunk.size) {
-                target.inbox.trySend(chunk)
+                if (target.inbox.trySend(chunk).isSuccess) QueueDepths.record("gatt", ++target.depth)
                 if (last) received.complete(Unit)
             }
             start += chunkMax
@@ -692,5 +698,18 @@ private class Transcript {
 
     private companion object {
         const val INITIAL_CAPACITY = 256
+    }
+}
+
+// PROTOTYPE (ticket 100): peak queue depths, printed at each new power-of-two peak.
+internal object QueueDepths {
+    private val peaks = mutableMapOf<String, Int>()
+
+    fun record(name: String, depth: Int) {
+        val peak = peaks[name] ?: 0
+        if (depth > peak) {
+            peaks[name] = depth
+            if (depth and (depth - 1) == 0 || depth % 100 == 0) println("[QUEUE-100] $name peak $depth")
+        }
     }
 }
