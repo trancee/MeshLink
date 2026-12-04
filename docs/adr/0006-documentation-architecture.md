@@ -1,6 +1,6 @@
 # 0006: Documentation architecture for humans and agents
 
-Status: accepted (2026-11-01; ticket "What documentation architecture serves humans and AI agents?"). Version: 5 (amended 2026-11-09, ADR headers and pre-push privacy gate; 2026-11-13, docs site for 0.1.0; 2026-11-28, region markers; 2026-12-03, audit lessons).
+Status: accepted (2026-11-01; ticket "What documentation architecture serves humans and AI agents?"). Version: 6 (amended 2026-11-09, ADR headers and pre-push privacy gate; 2026-11-13, docs site for 0.1.0; 2026-11-28, region markers; 2026-12-03, audit lessons; 2026-12-04, ticket-reference check).
 
 ## Context
 
@@ -128,3 +128,7 @@ Facts verified 2026-11-01 from primary sources (release pages, project docs):
 - **Decisions are implemented or ticketed (decision 2):** a spec or ADR decision lands with its implementation, or with a ticket that names it. ADR 0002 sized the session cache per preset while no preset set one, and `Sessions.CAPACITY` said "until ticket 53" after ticket 53 was done (ticket 91). Code and docs refer to tickets as provenance, never as a promise ("until ticket N").
 - **Ambiguity is a defect (decision 2):** a rule that leaves an outcome open, such as whether an invalid first lookup reply ends the wait (ticket 90), is fixed like a conflict.
 - **Gates:** tickets 102 (restated rules and values in the spec) and 103 (forward ticket references) automate these checks; until they land, the PR template's Constitution Check lists O9.
+
+2026-12-04, ticket-reference check (ticket 103):
+
+- **The check (decision 2):** `./gradlew checkTicketReferences`, part of `check`, fails on a forward phrase ("until ticket N", "once ticket N", "ticket N will", "after ticket N lands", "deferred to ticket N", also plural lists such as "tickets 32a and 32b") in a Kotlin, Swift, Python or Markdown file outside `.scratch/`, when no issue file of ticket N has an open status (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` or `blocked`). A done, resolved, split, wontfix or missing ticket all fail, since none will deliver the promise. A phrase in double quotes is a quotation, and lines under an ADR's `## Amendments` heading are dated history; both are skipped. `build-logic`'s `TicketReferencesTest` covers each case. Its first run found 3 stale promises (2 in `CHANGELOG.md`, 1 in `PROJECT.md`), which were rewritten.

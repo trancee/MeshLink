@@ -16,7 +16,7 @@
 ## Constitution Check (G5)
 
 <!-- One line per group: "ok", "n/a" or the approved amendment. -->
-<!-- Audit rules without a gate yet (5.1.0), check each the change touches: S10 authenticate before disclosure, S11 cap peer-supplied values, S12 wipe secrets, Q13 match async completions, Q14 abortable blocking I/O, Q15 bounded queues, C11 type placements, C12 platform adapter guards, O9 one definition per rule. -->
+<!-- Audit rules without a gate yet (5.1.0), check each the change touches: S10 authenticate before disclosure, S11 cap peer-supplied values, S12 wipe secrets, Q13 match async completions, Q14 abortable blocking I/O, Q15 bounded queues, C11 type placements, C12 platform adapter guards, O9 one definition per rule (its ticket-reference half is gated by `checkTicketReferences`). -->
 
 - S security and trust:
 - Q quality:
