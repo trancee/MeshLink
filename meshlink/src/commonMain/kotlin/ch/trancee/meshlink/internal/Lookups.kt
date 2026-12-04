@@ -28,7 +28,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class Lookups(
     private val crypto: CryptoProvider,
     pace: Pace,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val profile: WireProfile,
     private val lanes: Lanes,
     private val diagnostics: DiagnosticsHub,
@@ -41,7 +41,7 @@ internal class Lookups(
     private val floods = MessageIds()
     private val attempts = mutableMapOf<String, Attempt>()
     private val outstanding = mutableMapOf<NodeId, Job>()
-    private var run = CoroutineScope(Job().apply { cancel() })
+    private val run = RunScope(scope)
     private var arrived: (NodeId) -> Unit = {}
 
     /** Answers the lookup requests of other nodes. */
@@ -53,12 +53,12 @@ internal class Lookups(
      */
     fun begin(arrived: (NodeId) -> Unit) {
         this.arrived = arrived
-        run = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext.job))
+        run.begin()
     }
 
     /** Ends the run: its lookups stop, and it answers no more for its own NodeId. */
     suspend fun end() {
-        run.coroutineContext.job.cancelAndJoin()
+        run.end()
         answers.certify(null)
     }
 
@@ -72,7 +72,7 @@ internal class Lookups(
         peer: NodeId,
         certificate: IdentityCertificate,
     ) {
-        certificates.put(peer.toByteArray(), certificate, clock.nowSeconds())
+        certificates.put(peer.toByteArray(), certificate, clock.wallClockSeconds())
         arrived(peer)
     }
 
@@ -89,7 +89,7 @@ internal class Lookups(
     }
 
     /** The certificate this node holds for [peer], or `null`. */
-    fun certificate(peer: NodeId): IdentityCertificate? = certificates.get(peer.toByteArray(), clock.nowSeconds())
+    fun certificate(peer: NodeId): IdentityCertificate? = certificates.get(peer.toByteArray(), clock.wallClockSeconds())
 
     /**
      * Looks [target]'s certificate up unless it is held or a lookup for it is outstanding: a request
@@ -130,7 +130,7 @@ internal class Lookups(
         } else {
             val peer = diagnostics.peer(attempt.target)
             diagnostics.report(DiagnosticEvent.CertificateLookup(peer, attempts.requests(attempt.target)))
-            certificates.put(target, check.certificate, clock.nowSeconds())
+            certificates.put(target, check.certificate, clock.wallClockSeconds())
             outstanding.getValue(attempt.target).cancel()
             forget(attempt.target)
             arrived(attempt.target)
@@ -152,8 +152,8 @@ internal class Lookups(
         val salt = crypto.randomBytes(SALT)
         val key = crypto.x25519KeyPair()
         val tag = derivations.lookupTag(salt, target.toByteArray())
-        val expiry = clock.nowSeconds() + RouteDiscovery.LIFETIME_MIN_SECONDS
-        val header = FloodHeader(RouteDiscovery.RADIUS, crypto.randomBytes(MESSAGE_ID), expiry.toUInt())
+        val expiry = clock.wallClockSeconds() + RouteDiscovery.LIFETIME_MIN_SECONDS
+        val header = FloodHeader(RouteDiscovery.RADIUS, crypto.randomBytes(Protocol.MESSAGE_ID_LENGTH), expiry.toUInt())
         attempts[salt.toHexString()] = Attempt(target, key, tag)
         floods.put(header.messageId, remembered(expiry))
         val bytes = LookupRequest(header, salt, tag, key.publicKey).encode()
@@ -205,7 +205,7 @@ internal class LookupAnswers(
     private var nodeId = ByteArray(0)
 
     /** How many certificates of other nodes are held now. */
-    fun held(): Int = certificates.count(clock.nowSeconds())
+    fun held(): Int = certificates.count(clock.wallClockSeconds())
 
     /** This node's own [certificate] for the current session; `null` after a run. */
     fun certify(certificate: IdentityCertificate?) {
@@ -259,7 +259,7 @@ internal class LookupAnswers(
         val asked = { candidate: ByteArray ->
             derivations.lookupTag(request.salt, candidate).contentEquals(request.lookupTag)
         }
-        return own?.takeIf { asked(nodeId) } ?: certificates.find(clock.nowSeconds(), asked)
+        return own?.takeIf { asked(nodeId) } ?: certificates.find(clock.wallClockSeconds(), asked)
     }
 
     // A reply sealing [certificate] to the request, to its salt from a random source, on the asking link;
@@ -273,16 +273,12 @@ internal class LookupAnswers(
         val sealed = seal.seal(key, request.ephemeralKey, request.salt, request.lookupTag, certificate.encode())
         key.secretKey.fill(0)
         if (sealed == null) return
-        val expiry = (clock.nowSeconds() + RouteDiscovery.LIFETIME_MIN_SECONDS).toUInt()
-        val messageId = crypto.randomBytes(MESSAGE_ID)
+        val expiry = (clock.wallClockSeconds() + RouteDiscovery.LIFETIME_MIN_SECONDS).toUInt()
+        val messageId = crypto.randomBytes(Protocol.MESSAGE_ID_LENGTH)
         val header = UnicastHeader(Router.HOP_LIMIT_MAX, messageId, expiry, request.salt, crypto.randomBytes(SALT))
         val bytes = LookupReply(header, key.publicKey, sealed).encode()
         lanes.put(peer, Parcel(header.messageId, relayed = true, { bytes }) {})
     }
 }
 
-private fun Clock.nowSeconds(): Long = wallClockMillis() / MILLIS_PER_SECOND
-
 private const val SALT = 8
-private const val MESSAGE_ID = 12
-private const val MILLIS_PER_SECOND = 1_000L

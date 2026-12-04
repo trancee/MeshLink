@@ -74,4 +74,4 @@ internal class Certificates {
 
 /** The Unix second this certificate stops being usable: its `not_after` plus the 30 s clock skew (D-46). */
 internal val IdentityCertificate.lapseSeconds: Long
-    get() = notAfter.toLong() + IdentityCertificate.CLOCK_SKEW_SECONDS
+    get() = notAfter.toLong() + Protocol.CLOCK_SKEW_SECONDS

@@ -22,7 +22,7 @@ internal class KeyRing(
      * [HELD_MAX] in all: past it, the oldest are deleted first.
      */
     fun certify(keys: SecuredKeys) {
-        prune(clock.seconds())
+        prune(clock.wallClockSeconds())
         this.keys.add(0, Held(keys, keys.certificate.notAfter.toLong() + GRACE_SECONDS))
         while (this.keys.size > HELD_MAX) this.keys.removeAt(this.keys.lastIndex).wipe()
     }
@@ -70,11 +70,11 @@ internal class KeyRing(
      */
     suspend fun rotate(issue: () -> Unit): Nothing {
         while (true) {
-            val now = clock.seconds()
+            val now = clock.wallClockSeconds()
             if (now >= renewal()) issue()
             prune(now)
             val wake = (keys.map { it.until } + renewal()).min()
-            delay(wake * MILLIS_PER_SECOND - clock.wallClockMillis())
+            delay(wake * Clock.MILLIS_PER_SECOND - clock.wallClockMillis())
         }
     }
 
@@ -119,10 +119,5 @@ internal class KeyRing(
     }
 }
 
-private const val MILLIS_PER_SECOND = 1_000L
-
-/** The wall clock in whole Unix seconds. */
-internal fun Clock.seconds(): Long = wallClockMillis() / MILLIS_PER_SECOND
-
 /** The routing-tag epoch of the wall clock's second. */
-internal fun Clock.epoch(): UInt = Derivations.epoch(seconds())
+internal fun Clock.epoch(): UInt = Derivations.epoch(wallClockSeconds())

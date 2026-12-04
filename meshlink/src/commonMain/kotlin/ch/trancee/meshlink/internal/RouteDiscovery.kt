@@ -1,6 +1,7 @@
 package ch.trancee.meshlink.internal
 
 import ch.trancee.meshlink.NodeId
+import ch.trancee.meshlink.internal.Protocol.MESSAGE_ID_LENGTH
 
 /**
  * Route discovery (spec "Route discovery" and "Flood forwarding"): sends this node's route requests,
@@ -26,7 +27,7 @@ internal class RouteDiscovery(
         nowSeconds: Long,
     ) {
         sequence = Sequence.next(sequence)
-        val header = FloodHeader(RADIUS, random(MESSAGE_ID), (nowSeconds + LIFETIME_MIN_SECONDS).toUInt())
+        val header = FloodHeader(RADIUS, random(MESSAGE_ID_LENGTH), (nowSeconds + LIFETIME_MIN_SECONDS).toUInt())
         val request = RouteRequest(header, targetTag, origin, sequence, routes.sequence(targetTag), 0).encode()
         floods.put(header.messageId, remembered(header.expiry.toLong()))
         lanes.peers.forEach { lanes.put(it, Parcel(header.messageId, relayed = false, { request }) {}) }
@@ -125,8 +126,8 @@ internal class RouteDiscovery(
         sequence: UInt,
         hops: Int,
     ) {
-        val expiry = (clock.wallClockMillis() / MILLIS_PER_SECOND + LIFETIME_MIN_SECONDS).toUInt()
-        val header = UnicastHeader(Router.HOP_LIMIT_MAX, random(MESSAGE_ID), expiry, request.originTag, source)
+        val expiry = (clock.wallClockSeconds() + LIFETIME_MIN_SECONDS).toUInt()
+        val header = UnicastHeader(Router.HOP_LIMIT_MAX, random(MESSAGE_ID_LENGTH), expiry, request.originTag, source)
         val bytes = RouteReply(header, request.targetTag, sequence, hops).encode()
         lanes.put(peer, Parcel(header.messageId, relayed = true, { bytes }) {})
     }
@@ -138,8 +139,6 @@ internal class RouteDiscovery(
         /** `message-lifetime-min`: how long this node's route requests and replies live. */
         const val LIFETIME_MIN_SECONDS: Long = 120
 
-        private const val MESSAGE_ID = 12
         private const val HOPS_MAX = 255
-        private const val MILLIS_PER_SECOND = 1_000L
     }
 }

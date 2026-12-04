@@ -102,7 +102,7 @@ internal class VirtualAir(
     }
 
     /**
-     * Adds a radio whose links negotiate an ATT MTU of at most [maxAttMtu], that reports
+     * Adds a radio whose links negotiate an ATT MTU of at most [maxAttMtu] (over [RadioPort.ATT_HEADER]), that reports
      * [peripheralLinkCap], supports L2CAP CoC if [coc] and reports LE 2M PHY support if [le2MPhy].
      */
     fun radio(
@@ -111,6 +111,7 @@ internal class VirtualAir(
         coc: Boolean = false,
         le2MPhy: Boolean = false,
     ): VirtualRadio {
+        require(maxAttMtu > RadioPort.ATT_HEADER) { "maxAttMtu $maxAttMtu leaves no room after the ATT header" }
         val radio = VirtualRadio(this, maxAttMtu, peripheralLinkCap, coc, le2MPhy)
         radios += radio
         return radio
@@ -232,7 +233,7 @@ internal class VirtualAir(
             bytes: Int = 0,
             action: () -> Unit,
         ) {
-            val airtimeMillis = airtimeBytesPerSecond?.let { bytes.toLong() * MILLIS_PER_SECOND / it } ?: 0
+            val airtimeMillis = airtimeBytesPerSecond?.let { bytes.toLong() * Clock.MILLIS_PER_SECOND / it } ?: 0
             lastAtMillis = max(lastAtMillis + airtimeMillis, clock.monotonicMillis() + latency())
             queue.trySend(lastAtMillis to action)
         }
@@ -672,8 +673,6 @@ internal class VirtualCentralEnd(
         }
     }
 }
-
-private const val MILLIS_PER_SECOND = 1_000L
 
 /**
  * The bytes one end wrote, appended in amortized constant time: growing a `ByteArray` by `+=` copied the

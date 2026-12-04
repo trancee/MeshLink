@@ -104,7 +104,7 @@ public class LinkCipher(
         public const val REKEY_INTERVAL_MILLIS: Long = 3_600_000
 
         /** The bytes sealing adds to a record body: the AEAD tag. */
-        public const val TAG_LENGTH: Int = 16
+        public const val TAG_LENGTH: Int = CryptoProvider.AEAD_TAG_LENGTH
 
         private val REKEY = LinkFrame.Rekey.encode()
     }

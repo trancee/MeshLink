@@ -53,7 +53,6 @@ public class Advertisement(
 
         private const val FLAG_BITS = 5
         private const val FLAGS_MASK = (1 shl FLAG_BITS) - 1
-        private const val BYTE_MASK = 0xFF
         private const val MESH_TAG_START = 1
         private const val RESOLVABLE_TAG_START = MESH_TAG_START + MESH_TAG_LENGTH
         private const val RANDOM_START = RESOLVABLE_TAG_START + RESOLVABLE_TAG_LENGTH

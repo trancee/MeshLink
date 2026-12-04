@@ -27,21 +27,25 @@ internal class Receipts<K : Any>(
     val reads: Reads,
     private val prompt: (key: K) -> Boolean = { false },
 ) {
-    private val batches = mutableMapOf<K, MutableList<Pair<Tombstone, UInt>>>()
+    private val run = RunScope(scope)
+    private val batches =
+        Batches<K, Pair<Tombstone, UInt>>(run, BATCH_DELAY_MILLIS, DeliveryReceipt.TOMBSTONES_MAX) { sender, batch ->
+            val latest = batch.fold(0u) { expiry, (_, next) -> maxOf(expiry, next) }
+            send(sender, batch.map { it.first }, latest)
+        }
     private var takenIds = MessageIds()
-    private lateinit var run: CoroutineScope
 
     /** Starts a run of the node: nothing is taken yet. */
     fun begin() {
         batches.clear()
         takenIds = MessageIds()
-        run = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext.job))
+        run.begin()
         reads.begin()
     }
 
     /** Ends the run: batches not yet sent are dropped. */
     suspend fun end() {
-        run.coroutineContext.job.cancelAndJoin()
+        run.end()
         reads.end()
     }
 
@@ -93,28 +97,7 @@ internal class Receipts<K : Any>(
         expiry: UInt,
     ) {
         if (prompt(sender)) return send(sender, listOf(tombstone), expiry)
-        val batch =
-            batches.getOrPut(sender) {
-                mutableListOf<Pair<Tombstone, UInt>>().also {
-                    run.launch {
-                        delay(BATCH_DELAY_MILLIS)
-                        flush(sender, it)
-                    }
-                }
-            }
-        batch += tombstone to expiry
-        if (batch.size == DeliveryReceipt.TOMBSTONES_MAX) flush(sender, batch)
-    }
-
-    // A batch sent when full is gone by the time its timer fires.
-    private fun flush(
-        sender: K,
-        batch: List<Pair<Tombstone, UInt>>,
-    ) {
-        if (batches[sender] !== batch) return
-        batches -= sender
-        val latest = batch.fold(0u) { expiry, (_, next) -> maxOf(expiry, next) }
-        send(sender, batch.map { it.first }, latest)
+        batches.add(sender, tombstone to expiry)
     }
 
     private companion object {

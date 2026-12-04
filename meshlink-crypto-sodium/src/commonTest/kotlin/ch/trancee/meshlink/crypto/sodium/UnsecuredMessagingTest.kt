@@ -8,6 +8,7 @@ import ch.trancee.meshlink.internal.LinkRecord
 import ch.trancee.meshlink.internal.MessageContent
 import ch.trancee.meshlink.internal.MessageFrame
 import ch.trancee.meshlink.internal.Placement
+import ch.trancee.meshlink.internal.Protocol
 import ch.trancee.meshlink.internal.ReadReceipt
 import ch.trancee.meshlink.internal.Reassembly
 import ch.trancee.meshlink.internal.ReceiptContent
@@ -118,7 +119,7 @@ class UnsecuredMessagingTest {
 
     @Test
     fun aReceiptIsTakenOnlyWithinItsLifetimeAllowingClockSkew() {
-        val skew = UnsecuredMessaging.CLOCK_SKEW_SECONDS.toLong()
+        val skew = Protocol.CLOCK_SKEW_SECONDS
         val lifetime = UnsecuredMessaging.LIFETIME_MAX_SECONDS.toLong()
         val receipt = receiver.receipt(alice, listOf(Tombstone(MESSAGE_ID, TOMBSTONE_K)), EXPIRY)
         val at = { now: Long ->
@@ -260,7 +261,7 @@ class UnsecuredMessagingTest {
 
     @Test
     fun anExpiredOrFarFutureFrameIsDroppedAllowingClockSkew() {
-        val skew = UnsecuredMessaging.CLOCK_SKEW_SECONDS
+        val skew = Protocol.CLOCK_SKEW_SECONDS
         val latest = UnsecuredMessaging.LIFETIME_MAX_SECONDS + skew
         val draft = sender.draft(bob, PAYLOAD, EXPIRY)
         val acceptAt = { now: Long -> receiver.accept(sender.frame(draft, Derivations.epoch(now), hopLimit = 1), now) }
@@ -335,7 +336,7 @@ class UnsecuredMessagingTest {
 
         assertNotNull(sender.read(readFrame(listOf(Tlv(MESSAGE_IDS, most))), NOW))
         flaws.forEach { (flaw, frame) -> assertNull(sender.read(frame, NOW), flaw) }
-        val skew = UnsecuredMessaging.CLOCK_SKEW_SECONDS
+        val skew = Protocol.CLOCK_SKEW_SECONDS
         assertNull(sender.read(readFrame(listOf(Tlv(MESSAGE_IDS, MESSAGE_ID))), EXPIRY.toLong() + skew + 1), "expired")
     }
 

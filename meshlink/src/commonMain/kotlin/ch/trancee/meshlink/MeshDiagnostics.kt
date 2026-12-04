@@ -4,8 +4,8 @@ import ch.trancee.meshlink.internal.BuildInfo
 import ch.trancee.meshlink.internal.DiagnosticsExport
 import ch.trancee.meshlink.internal.DiagnosticsHub
 import ch.trancee.meshlink.internal.ExportHeader
-import ch.trancee.meshlink.internal.LinkPolicy
 import ch.trancee.meshlink.internal.PlatformPort
+import ch.trancee.meshlink.internal.Protocol
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 
@@ -44,7 +44,7 @@ public class MeshDiagnostics internal constructor(
      */
     public suspend fun export(): String =
         withContext(port.dispatcher) {
-            val header = ExportHeader(BuildInfo.VERSION, LinkPolicy.PROTOCOL_VERSION, port.platformName, port.osVersion)
+            val header = ExportHeader(BuildInfo.VERSION, Protocol.VERSION, port.platformName, port.osVersion)
             DiagnosticsExport.encode(header, current(), hub.history)
         }
 

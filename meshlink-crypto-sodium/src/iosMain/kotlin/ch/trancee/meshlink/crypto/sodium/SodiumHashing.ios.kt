@@ -4,14 +4,13 @@ import ch.trancee.meshlink.crypto.sodium.cinterop.crypto_generichash_blake2b
 import ch.trancee.meshlink.crypto.sodium.cinterop.crypto_hash_sha256
 import ch.trancee.meshlink.crypto.sodium.cinterop.crypto_kdf_hkdf_sha256_expand
 import ch.trancee.meshlink.crypto.sodium.cinterop.crypto_kdf_hkdf_sha256_extract
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.SHA256_LENGTH
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.convert
 import kotlinx.cinterop.reinterpret
 
 // cinterop bindings to the static libsodium linked into the framework. A thin adapter (ADR 0005
 // "Coverage"): it only pins arrays and calls libsodium; the common tests prove it on the simulator.
-
-private const val SHA256_LENGTH = 32
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun sodiumBlake2b(

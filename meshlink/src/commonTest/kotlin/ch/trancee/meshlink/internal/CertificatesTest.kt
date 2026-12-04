@@ -130,6 +130,6 @@ class CertificatesTest {
     }
 
     private companion object {
-        const val SKEW_MILLIS = IdentityCertificate.CLOCK_SKEW_SECONDS * 1_000
+        const val SKEW_MILLIS = Protocol.CLOCK_SKEW_SECONDS * 1_000
     }
 }

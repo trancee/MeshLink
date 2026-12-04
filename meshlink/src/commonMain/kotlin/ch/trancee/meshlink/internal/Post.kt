@@ -215,11 +215,11 @@ internal class Post(
                 else -> null
             }
         if (reason != null) return SendResult.Rejected(reason)
-        val expiry = clock.wallClockMillis() / MILLIS_PER_SECOND + lifetimeSeconds
+        val expiry = clock.wallClockSeconds() + lifetimeSeconds
         val status = MutableStateFlow<DeliveryStatus>(DeliveryStatus.Queued)
         val bytes = payload.copyOf()
         // A node that closes before the message reaches the outbox cancels this before it runs.
-        val deadline = (expiry + UnsecuredMessaging.CLOCK_SKEW_SECONDS) * MILLIS_PER_SECOND
+        val deadline = (expiry + Protocol.CLOCK_SKEW_SECONDS) * Clock.MILLIS_PER_SECOND
         val readReceipt =
             when (options.readReceipt) {
                 ReadReceiptRequest.Default -> {
@@ -424,7 +424,7 @@ private class ReceiptPost(
             outbox.delivered(from, ids, read = true)
         }
 
-    private fun expiry(): UInt = (clock.wallClockMillis() / MILLIS_PER_SECOND + config.messageLifetimeSeconds).toUInt()
+    private fun expiry(): UInt = (clock.wallClockSeconds() + config.messageLifetimeSeconds).toUInt()
 }
 
 /**
@@ -462,8 +462,6 @@ private class Releases(
 
 // resend-per-hop.
 private const val RESEND_PER_HOP_MILLIS = 200L
-
-private const val MILLIS_PER_SECOND = 1_000L
 
 // A node blocked on its identity has no run: start couldn't begin one.
 // This entry's draft for this attempt: its current one, or a new one from [end] before its first send

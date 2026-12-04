@@ -154,12 +154,10 @@ private const val APPLE = 0x004C
 private const val MANUFACTURER_DATA = 0xFF
 private const val OVERFLOW_TYPE = 0x01
 private const val OVERFLOW_BITMAP_SIZE = 16
-private const val BYTE_MASK = 0xFF
-private const val BITS_PER_BYTE = 8
 
 /** An Apple manufacturer-data AD structure's type and little-endian company identifier. */
 private val APPLE_MANUFACTURER_DATA =
-    byteArrayOf(MANUFACTURER_DATA.toByte(), APPLE.toByte(), (APPLE ushr BITS_PER_BYTE).toByte())
+    byteArrayOf(MANUFACTURER_DATA.toByte(), APPLE.toByte(), (APPLE ushr Byte.SIZE_BITS).toByte())
 
 /** CRC-8 with polynomial `0x09` (x⁸ + x³ + 1), initial value 0, of which the overflow keeps 7 bits. */
 private const val CRC_POLYNOMIAL = 0x09
@@ -177,11 +175,11 @@ private val MESH_OVERFLOW_BIT = overflowBit32((MeshGatt.MESH.mostSignificantBits
  */
 private fun overflowBit32(uuid: Int): Int {
     val padded = ByteArray(OVERFLOW_BITMAP_SIZE)
-    for (index in 0 until UUID32_SIZE) padded[index] = (uuid ushr (BITS_PER_BYTE * (UUID32_SIZE - 1 - index))).toByte()
+    for (index in 0 until UUID32_SIZE) padded[index] = (uuid ushr (Byte.SIZE_BITS * (UUID32_SIZE - 1 - index))).toByte()
     var crc = 0
     for (byte in padded) {
         crc = crc xor (byte.toInt() and BYTE_MASK)
-        repeat(BITS_PER_BYTE) {
+        repeat(Byte.SIZE_BITS) {
             crc = ((crc shl 1) xor (if (crc and CRC_TOP_BIT != 0) CRC_POLYNOMIAL else 0)) and BYTE_MASK
         }
     }
@@ -223,11 +221,11 @@ private fun appleDataHasMeshBit(
     var at = start
     while (at + 1 < end && bytes[at].toInt() != OVERFLOW_TYPE) at += 2 + (bytes[at + 1].toInt() and BYTE_MASK)
     val bitmap = at + 1
-    val mask = 1 shl (MESH_OVERFLOW_BIT % BITS_PER_BYTE)
+    val mask = 1 shl (MESH_OVERFLOW_BIT % Byte.SIZE_BITS)
     return at < end &&
         bytes[at].toInt() == OVERFLOW_TYPE &&
         bitmap + OVERFLOW_BITMAP_SIZE <= end &&
-        bytes[bitmap + MESH_OVERFLOW_BIT / BITS_PER_BYTE].toInt() and mask != 0
+        bytes[bitmap + MESH_OVERFLOW_BIT / Byte.SIZE_BITS].toInt() and mask != 0
 }
 
 /**

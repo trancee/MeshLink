@@ -125,8 +125,8 @@ internal class ResolvingKeys(
         /** Spec `resolving-key-lead`. */
         private const val LEAD_SECONDS = 3_600L
 
-        // Two lifetimes plus `IdentityCertificate.CLOCK_SKEW_SECONDS`.
-        private const val LATEST_SECONDS = 2 * 86_400L + IdentityCertificate.CLOCK_SKEW_SECONDS
+        // Two lifetimes plus `Protocol.CLOCK_SKEW_SECONDS`.
+        private const val LATEST_SECONDS = 2 * 86_400L + Protocol.CLOCK_SKEW_SECONDS
         private const val BYTE = 0xFFL
     }
 }

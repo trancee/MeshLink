@@ -1,5 +1,8 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.internal.Protocol.K_LENGTH
+import ch.trancee.meshlink.internal.Protocol.MESSAGE_ID_LENGTH
+
 /**
  * A delivered unicast's tombstone (spec "Tombstones"): its [messageId] and the commitment's preimage
  * [k]. `DELIVERY_RECEIPT` and `CATCH_UP` carry it in clear.
@@ -9,7 +12,7 @@ public class Tombstone(
     public val k: ByteArray,
 ) {
     init {
-        require(messageId.size == MESSAGE_ID) { "message_id must be $MESSAGE_ID bytes" }
+        require(messageId.size == MESSAGE_ID_LENGTH) { "message_id must be $MESSAGE_ID_LENGTH bytes" }
         require(k.size == K_LENGTH) { "k must be $K_LENGTH bytes" }
     }
 
@@ -19,9 +22,6 @@ public class Tombstone(
     public companion object {
         /** A tombstone's size in bytes. */
         public const val LENGTH: Int = 28
-
-        private const val MESSAGE_ID = 12
-        private const val K_LENGTH = 16
     }
 }
 
@@ -51,7 +51,6 @@ public class DeliveryReceipt(
         /** `receipt-batch-max`: the most messages one receipt acknowledges. */
         public const val TOMBSTONES_MAX: Int = 32
 
-        private const val MESSAGE_ID = 12
         private val KINDS = setOf(Container.IK_RESPONDER, Container.TRANSPORT, Container.UNSECURED)
 
         /** Decodes one `DELIVERY_RECEIPT`; never throws. Any other type is [DecodeError.UNKNOWN_TYPE]. */
@@ -76,8 +75,8 @@ public class DeliveryReceipt(
                 List(count) {
                     val at = UnicastHeader.LENGTH + 1 + it * Tombstone.LENGTH
                     Tombstone(
-                        bytes.copyOfRange(at, at + MESSAGE_ID),
-                        bytes.copyOfRange(at + MESSAGE_ID, at + Tombstone.LENGTH),
+                        bytes.copyOfRange(at, at + MESSAGE_ID_LENGTH),
+                        bytes.copyOfRange(at + MESSAGE_ID_LENGTH, at + Tombstone.LENGTH),
                     )
                 }
             return DeliveryReceipt(UnicastHeader.of(bytes), tombstones, container)

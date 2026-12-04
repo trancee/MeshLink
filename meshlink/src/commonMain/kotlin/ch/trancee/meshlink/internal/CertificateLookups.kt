@@ -25,7 +25,7 @@ public class CertificateLookups internal constructor(
 ) {
     /** Looks [nodeId]'s certificate up across the mesh unless this node holds it; a running node only. */
     public fun lookUp(nodeId: NodeId) {
-        scope.launch { lookups.find(nodeId, clock.wallClockMillis() + lifetimeSeconds * MILLIS_PER_SECOND) }
+        scope.launch { lookups.find(nodeId, clock.wallClockMillis() + lifetimeSeconds * Clock.MILLIS_PER_SECOND) }
     }
 
     /** The certificate this node holds for [nodeId], from a link or a lookup, or `null`. */
@@ -33,8 +33,4 @@ public class CertificateLookups internal constructor(
         withContext(dispatcher) {
             lookups.certificate(nodeId)
         }
-
-    private companion object {
-        const val MILLIS_PER_SECOND = 1_000L
-    }
 }

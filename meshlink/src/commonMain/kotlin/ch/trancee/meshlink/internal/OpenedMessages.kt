@@ -39,7 +39,7 @@ internal class OpenedMessages(
     fun forget(nowSeconds: Long) {
         val expired =
             entries.values.filter { (_, delivery) ->
-                delivery.expiry.toLong() + UnsecuredMessaging.CLOCK_SKEW_SECONDS < nowSeconds
+                delivery.expiry.toLong() + Protocol.CLOCK_SKEW_SECONDS < nowSeconds
             }
         entries.values.removeAll(expired)
         release(expired.map { (reply, _) -> reply })

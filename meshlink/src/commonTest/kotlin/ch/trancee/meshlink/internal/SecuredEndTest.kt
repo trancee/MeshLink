@@ -39,7 +39,7 @@ class SecuredEndTest {
 
     private fun TestScope.expiry() = (nowSeconds() + LIFETIME).toUInt()
 
-    private fun TestScope.afterExpiry() = nowSeconds() + LIFETIME + UnsecuredMessaging.CLOCK_SKEW_SECONDS + 1
+    private fun TestScope.afterExpiry() = nowSeconds() + LIFETIME + Protocol.CLOCK_SKEW_SECONDS + 1
 
     private fun TestScope.nowSeconds() = SchedulerClock(testScheduler).wallClockMillis() / 1_000
 
@@ -175,7 +175,7 @@ class SecuredEndTest {
             knows(alice, bob)
             val draft = assertNotNull(alice.end.draft(entry(bob.nodeId)))
             val origin = alice.end.origin(draft)
-            val lastSecond = draft.expiry.toLong() + UnsecuredMessaging.CLOCK_SKEW_SECONDS
+            val lastSecond = draft.expiry.toLong() + Protocol.CLOCK_SKEW_SECONDS
 
             // Act
             val atLast = alice.end.owns(origin, lastSecond)
@@ -503,7 +503,7 @@ class SecuredEndTest {
             // Act
             bob.end.acknowledger.repeated(frame, nowSeconds())
             bob.end.acknowledger.repeated(byteArrayOf(MessageFrame.TYPE.toByte()), nowSeconds())
-            bob.end.acknowledger.repeated(frame, nowSeconds() + LIFETIME + UnsecuredMessaging.CLOCK_SKEW_SECONDS + 1)
+            bob.end.acknowledger.repeated(frame, nowSeconds() + LIFETIME + Protocol.CLOCK_SKEW_SECONDS + 1)
             runCurrent()
 
             // Assert

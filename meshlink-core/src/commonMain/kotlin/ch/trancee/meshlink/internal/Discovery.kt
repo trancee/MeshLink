@@ -21,8 +21,7 @@ public class Discovery(
             if (meshKey == null) digest else derivations.meshTagKey(meshKey, digest)
         }
     private var own = ByteArray(0)
-    private var windowEpoch: UInt? = null
-    private var window: List<ByteArray> = emptyList()
+    private val window = EpochWindowTags({ listOf(it - 1u, it, it + 1u) }) { derivations.meshTag(tagKey, it) }
 
     /**
      * The advertisement identifier, the resolvable tag, for [epoch]: [resolvingKey]'s tag for
@@ -72,17 +71,8 @@ public class Discovery(
         epoch: UInt,
     ): Advertisement? {
         val advertisement = (Advertisement.decode(payload) as? Decoded.Valid)?.value
-        val tags = window(epoch)
         return advertisement?.takeIf { candidate ->
-            !payload.contentEquals(own) && tags.any { it.contentEquals(candidate.meshTag) }
+            !payload.contentEquals(own) && window.contains(candidate.meshTag, epoch)
         }
-    }
-
-    private fun window(epoch: UInt): List<ByteArray> {
-        if (epoch != windowEpoch) {
-            window = listOf(epoch - 1u, epoch, epoch + 1u).map { derivations.meshTag(tagKey, it) }
-            windowEpoch = epoch
-        }
-        return window
     }
 }

@@ -14,7 +14,15 @@ public interface Clock {
 
     /** Milliseconds since the Unix epoch. It may jump when the user or network changes the time. */
     public fun wallClockMillis(): Long
+
+    public companion object {
+        /** Milliseconds per second, the one conversion between [wallClockMillis] and protocol seconds. */
+        public const val MILLIS_PER_SECOND: Long = 1_000
+    }
 }
+
+/** The wall clock in whole Unix seconds. */
+public fun Clock.wallClockSeconds(): Long = wallClockMillis() / Clock.MILLIS_PER_SECOND
 
 /**
  * The operating system's clocks: wall time from `kotlin.time.Clock.System`, monotonic time from

@@ -1,5 +1,8 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.internal.Protocol.K_LENGTH
+import ch.trancee.meshlink.internal.Protocol.MESSAGE_ID_LENGTH
+
 /** What sealed a secured [Draft]: the [Opening] of a first message, or the [Conversation] of a session frame. */
 public sealed interface Sealer {
     /** The source tag of the frames it seals for [epoch]: the destination tag of the peer's answers. */
@@ -97,8 +100,7 @@ public class Conversation(
     private val tags = EndToEndTags(derivations)
     private val outgoing = if (initiator) INITIATOR_TO_RESPONDER else RESPONDER_TO_INITIATOR
     private val incoming = if (initiator) RESPONDER_TO_INITIATOR else INITIATOR_TO_RESPONDER
-    private var windowEpoch: UInt? = null
-    private var window: List<ByteArray> = emptyList()
+    private val window = EpochWindowTags.recognized { source(it) }
 
     /** The frames this end sealed. */
     public var sent: Int = 0
@@ -128,10 +130,10 @@ public class Conversation(
         readReceipt: Boolean = false,
         tombstone: Tombstone? = null,
     ): Draft? {
-        val kept = tombstone ?: Tombstone(crypto.randomBytes(MESSAGE_ID), crypto.randomBytes(K_LENGTH))
+        val kept = tombstone ?: Tombstone(crypto.randomBytes(MESSAGE_ID_LENGTH), crypto.randomBytes(K_LENGTH))
         val messageId = kept.messageId
         val k = kept.k
-        val requested = listOfNotNull(Tlv(READ_RECEIPT_REQUESTED, ByteArray(0)).takeIf { readReceipt })
+        val requested = listOfNotNull(Tlv(Content.READ_RECEIPT_REQUESTED, ByteArray(0)).takeIf { readReceipt })
         val content = MessageContent(messageId, expiry, k, requested, payload).encode(secured = true)
         val sealed = session.seal(content)?.also { sent++ }
         val commitment = derivations.tombstoneCommitment(k)
@@ -148,7 +150,7 @@ public class Conversation(
         expiry: UInt,
         refresh: IdentityCertificate? = null,
     ): ReceiptDraft? {
-        val messageId = crypto.randomBytes(MESSAGE_ID)
+        val messageId = crypto.randomBytes(MESSAGE_ID_LENGTH)
         val plaintext = receiptPlaintext(messageId, expiry, tombstones, secured = true, refresh)
         val sealed = session.seal(plaintext)?.also { sent++ }
         return sealed?.let { ReceiptDraft(peer, messageId, expiry, tombstones, it) }
@@ -164,7 +166,7 @@ public class Conversation(
         messageIds: List<ByteArray>,
         expiry: UInt,
     ): ReadDraft? {
-        val messageId = crypto.randomBytes(MESSAGE_ID)
+        val messageId = crypto.randomBytes(MESSAGE_ID_LENGTH)
         val plaintext = readPlaintext(messageId, expiry, messageIds, emptyList(), secured = true)
         val sealed = session.seal(plaintext)?.also { sent++ }
         return sealed?.let { ReadDraft(messageId, expiry, it, ::destination, ::source) }
@@ -183,14 +185,7 @@ public class Conversation(
     public fun owns(
         tag: ByteArray,
         nowSeconds: Long,
-    ): Boolean {
-        val epoch = Derivations.epoch(nowSeconds)
-        if (epoch != windowEpoch) {
-            window = Derivations.recognized(nowSeconds).map { source(it) }
-            windowEpoch = epoch
-        }
-        return window.any { it.contentEquals(tag) }
-    }
+    ): Boolean = window.contains(tag, nowSeconds)
 
     /**
      * The peer's message in [bytes], or `null` to drop it. It must decode, carry one of the tags
@@ -249,15 +244,13 @@ public class Conversation(
         received++
         return opened.plaintext
     }
-
-    private companion object {
-        const val MESSAGE_ID = 12
-        const val K_LENGTH = 16
-    }
 }
 
-private const val INITIATOR_TO_RESPONDER = 0x01
-private const val RESPONDER_TO_INITIATOR = 0x02
+/** The conversation-tag direction byte for frames the initiator sends. */
+internal const val INITIATOR_TO_RESPONDER = 0x01
+
+/** The conversation-tag direction byte for frames the responder sends, its reply to a first message included. */
+internal const val RESPONDER_TO_INITIATOR = 0x02
 
 /** The `MESSAGE` bytes of [draft], tagged for [epoch] with [hopLimit]. */
 public fun Conversation.frame(

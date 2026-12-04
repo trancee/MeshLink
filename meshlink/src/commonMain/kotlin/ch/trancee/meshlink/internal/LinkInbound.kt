@@ -292,4 +292,3 @@ internal interface LinkHost {
  * `0xC0` and above are reserved and close the link before this check.
  */
 private const val ROUTED_FIRST = 0x40
-private const val BYTE_MASK = 0xFF

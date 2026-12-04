@@ -34,14 +34,14 @@ internal class UnsecuredEnd(
         return codec.draft(entry.to.toByteArray(), entry.payload, expiry, entry.readReceipt)
     }
 
-    override fun destination(draft: Draft): ByteArray = derivations.unsecuredTag(draft.destination, epoch())
+    override fun destination(draft: Draft): ByteArray = derivations.unsecuredTag(draft.destination, clock.epoch())
 
     override fun origin(draft: Draft): ByteArray = tag()
 
     override fun frame(
         draft: Draft,
         hopLimit: Int,
-    ): ByteArray = codec.frame(draft, epoch(), hopLimit)
+    ): ByteArray = codec.frame(draft, clock.epoch(), hopLimit)
 
     override fun owns(
         tag: ByteArray,
@@ -65,13 +65,11 @@ internal class UnsecuredEnd(
     override fun carries(kind: Int): Boolean = kind == Container.UNSECURED
 
     /** This node's routing tag for the current epoch. */
-    override fun tag(): ByteArray = derivations.unsecuredTag(nodeId, epoch())
+    override fun tag(): ByteArray = derivations.unsecuredTag(nodeId, clock.epoch())
 
     override fun found(tag: ByteArray) {
         found.invoke(tag)
     }
-
-    private fun epoch(): UInt = Derivations.epoch(clock.wallClockMillis() / MILLIS_PER_SECOND)
 
     /** The delivery and read receipts of this node, sealed and opened with its messages' codec. */
     inner class Receipting : Acknowledger {
@@ -101,7 +99,7 @@ internal class UnsecuredEnd(
             to: NodeId,
             messageIds: List<ByteArray>,
             expiry: UInt,
-        ): Outgoing = Outgoing(codec.readReceipt(to.toByteArray(), messageIds, expiry), ::epoch)
+        ): Outgoing = Outgoing(codec.readReceipt(to.toByteArray(), messageIds, expiry), clock::epoch)
 
         /** A delivery receipt from this node to [to] for [tombstones], expiring at Unix second [expiry]. */
         fun receipt(
@@ -111,7 +109,7 @@ internal class UnsecuredEnd(
         ): ReceiptDraft = codec.receipt(to.toByteArray(), tombstones, expiry)
 
         /** [receipt]'s routing destination tag for the current epoch. */
-        fun destination(receipt: ReceiptDraft): ByteArray = derivations.unsecuredTag(receipt.destination, epoch())
+        fun destination(receipt: ReceiptDraft): ByteArray = derivations.unsecuredTag(receipt.destination, clock.epoch())
 
         /** [receipt] as a parcel framed for the current epoch with [hopLimit]. */
         fun parcel(
@@ -122,11 +120,7 @@ internal class UnsecuredEnd(
         private fun frame(
             receipt: ReceiptDraft,
             hopLimit: Int,
-        ): ByteArray = codec.frame(receipt, epoch(), hopLimit)
-    }
-
-    private companion object {
-        const val MILLIS_PER_SECOND = 1_000L
+        ): ByteArray = codec.frame(receipt, clock.epoch(), hopLimit)
     }
 }
 

@@ -195,6 +195,11 @@ public interface RadioStream {
 
     /** Closes the stream at both ends. Does nothing if closed. */
     public fun disconnect()
+
+    public companion object {
+        /** The most bytes one platform read takes; [incoming] carries chunks of any size. */
+        public const val READ_BUFFER_BYTES: Int = 4_096
+    }
 }
 
 /**

@@ -113,7 +113,7 @@ internal class Router(
         peer: NodeId,
         bytes: ByteArray,
     ) {
-        val nowSeconds = clock.wallClockMillis() / MILLIS_PER_SECOND
+        val nowSeconds = clock.wallClockSeconds()
         val flood = bytes.isNotEmpty() && bytes[0].toInt() and FLOOD_MASK == FLOOD_TYPES
         if (flood) return flooded(peer, bytes, nowSeconds)
         val frame = admitted(bytes, nowSeconds) ?: return
@@ -152,7 +152,7 @@ internal class Router(
         val route = if (flood || search) null else routes.use(tag, now, discovered = reach == Reach.ROUTE)
         val broadcast = flood || reach == Reach.ROUTE_OR_WIDE
         if (!broadcast && route == null && origin != null) {
-            discovery.search(tag, origin, clock.wallClockMillis() / MILLIS_PER_SECOND)
+            discovery.search(tag, origin, clock.wallClockSeconds())
         }
         if (reach == Reach.ROUTE && route == null) return null
         val made = parcel(hopLimits.of(tag, reach, route?.hops))
@@ -208,7 +208,7 @@ internal class Router(
         ) {
             return
         }
-        val type = bytes[0].toInt() and BYTE
+        val type = bytes[0].toInt() and BYTE_MASK
         when {
             type == RouteRequest.TYPE -> {
                 (RouteRequest.decode(bytes) as? Decoded.Valid)?.let { request ->
@@ -247,49 +247,64 @@ internal class Router(
             floods.tombstones.relayed(receipt.tombstones, receipt.header.expiry.toLong(), clock.wallClockMillis())
         }
         val relayed = if (frame.header.hopLimit > 1) relayed(peer, frame, bytes) else null
-        val targets = relayed?.let { targets(peer, frame, bytes.size, now) }
-        if (relayed == null || targets == null) return
+        val relay = if (relayed == null) Relay.Dropped else relay(peer, frame, bytes.size, relayed, now)
+        if (relay == Relay.Dropped) return
         seen.put(sighting, now + SEEN_WINDOW_MILLIS)
-        // Over the link's budget: remembered, but not forwarded or held (spec "Relay rate limits").
-        if (targets !== LIMITED) {
+        if (relay is Relay.To) {
             val kind = if (frame.type == MessageFrame.TYPE) Parcel.Kind.MESSAGE else Parcel.Kind.OTHER
-            targets.forEach { target ->
-                lanes.put(target, Parcel(frame.header.messageId, relayed = true, { relayed }, kind = kind) {})
+            relay.peers.forEach { target ->
+                lanes.put(target, Parcel(frame.header.messageId, relayed = true, { relay.bytes }, kind = kind) {})
             }
             if (frame.type !in UNICAST_TYPES) diagnose(DiagnosticEvent.UnknownRoutedFrameRelayed(frame.type))
-            handOver.relayed(peer, frame, relayed)
+            handOver.relayed(peer, frame, relay.bytes)
         }
     }
 
-    // The links a relayed frame from [peer] goes on: its active route, else every other link for a
-    // small frame, or LIMITED over the link's budget; null drops it. A secured node's lookup reply
+    // Where the [relayed] bytes of a frame of [size] bytes from [peer] go: its active route, else every
+    // other link for a small frame, unless that is over the link's budget. A secured node's lookup reply
     // goes on a route only, and only the first per salt.
-    private fun targets(
+    private fun relay(
         peer: NodeId,
         frame: UnicastFrame,
         size: Int,
+        relayed: ByteArray,
         now: Long,
-    ): List<NodeId>? {
+    ): Relay {
         val route = routes.use(frame.header.destinationTag, now)?.peer
         return when {
             frame.type == LookupReply.TYPE && lookups != null -> {
                 route
                     ?.takeIf { lookups.answers.passes(frame.header.destinationTag, frame.header.expiry.toLong()) }
-                    ?.let(::listOf)
+                    ?.let { Relay.To(listOf(it), relayed) } ?: Relay.Dropped
             }
 
             route != null -> {
-                listOf(route)
+                Relay.To(listOf(route), relayed)
             }
 
             size <= Reassembly.FRAME_SMALL_MAX -> {
-                if (limits.admits(peer, Frame.Unicast, null)) lanes.peers - peer else LIMITED
+                if (limits.admits(peer, Frame.Unicast, null)) Relay.To(lanes.peers - peer, relayed) else Relay.Limited
             }
 
             else -> {
-                null
+                Relay.Dropped
             }
         }
+    }
+
+    // Where a relayed unicast frame goes.
+    private sealed interface Relay {
+        // Neither remembered nor forwarded.
+        data object Dropped : Relay
+
+        // Over the link's budget: remembered, but neither forwarded nor held (spec "Relay rate limits").
+        data object Limited : Relay
+
+        // Forwarded as [bytes] on the links to [peers].
+        class To(
+            val peers: List<NodeId>,
+            val bytes: ByteArray,
+        ) : Relay
     }
 
     // A MESSAGE, DELIVERY_RECEIPT or READ_RECEIPT must decode and carry a container kind the profile allows, a
@@ -362,7 +377,7 @@ internal class Router(
     ) {
         val id = frame.header.messageId
         when {
-            delivered.has(id, nowSeconds * MILLIS_PER_SECOND) -> endpoint.acknowledger.repeated(bytes, nowSeconds)
+            delivered.has(id, nowSeconds * Clock.MILLIS_PER_SECOND) -> endpoint.acknowledger.repeated(bytes, nowSeconds)
             endpoint.deliver(bytes, nowSeconds) -> delivered.put(id, remembered(frame.header.expiry.toLong()))
         }
     }
@@ -397,13 +412,9 @@ internal class Router(
         /** `unicast-seen-window`: how long a `(message_id, attempt)` pair is remembered (D-61). */
         const val SEEN_WINDOW_MILLIS: Long = 30_000
 
-        // The targets of a flooded unicast over its link's budget: compared by identity.
-        private val LIMITED = emptyList<NodeId>().toMutableList()
-
         // Flood frames have types 0x80 to 0xBF (spec "Routing").
         private const val FLOOD_MASK = 0xc0
         private const val FLOOD_TYPES = 0x80
-        private const val BYTE = 0xff
 
         // The unicast types this version knows.
         private val UNICAST_TYPES =
@@ -425,8 +436,8 @@ internal fun timely(
     expiry: Long,
     nowSeconds: Long,
 ): Boolean =
-    nowSeconds <= expiry + UnsecuredMessaging.CLOCK_SKEW_SECONDS &&
-        expiry <= nowSeconds + UnsecuredMessaging.LIFETIME_MAX_SECONDS + UnsecuredMessaging.CLOCK_SKEW_SECONDS
+    nowSeconds <= expiry + Protocol.CLOCK_SKEW_SECONDS &&
+        expiry <= nowSeconds + UnsecuredMessaging.LIFETIME_MAX_SECONDS + Protocol.CLOCK_SKEW_SECONDS
 
 // Whether a frame of [expiry] is [timely] at Unix second [nowSeconds]; if not, [diagnose]s the least the
 // sender's clock and this node's differ by: how far the expiry lies past the longest lifetime, else from now.
@@ -444,9 +455,7 @@ private fun fresh(
 }
 
 /** The wall-clock millisecond until which a frame of [expiry] is [timely]: the end of its last timely second. */
-internal fun remembered(expiry: Long): Long = (expiry + UnsecuredMessaging.CLOCK_SKEW_SECONDS + 1) * MILLIS_PER_SECOND
-
-private const val MILLIS_PER_SECOND = 1_000L
+internal fun remembered(expiry: Long): Long = (expiry + Protocol.CLOCK_SKEW_SECONDS + 1) * Clock.MILLIS_PER_SECOND
 
 /** How [Router.originate] places one of this node's frames (spec "Origin behavior" and "Size classes"). */
 internal enum class Reach {

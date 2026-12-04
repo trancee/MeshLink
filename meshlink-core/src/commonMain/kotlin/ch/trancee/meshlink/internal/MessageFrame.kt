@@ -1,5 +1,8 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.internal.Derivations.Companion.ROUTING_TAG_LENGTH
+import ch.trancee.meshlink.internal.Protocol.MESSAGE_ID_LENGTH
+
 /**
  * The unicast routing header that starts every frame of types `0x40`–`0x7F` (spec "Routing
  * headers"), without its type byte. [attempt] counts the origin's sends of [messageId], from 0,
@@ -16,8 +19,10 @@ public class UnicastHeader(
     init {
         require(hopLimit in 1..BYTE_MASK) { "hop_limit must be in 1..255, not $hopLimit" }
         require(attempt in 0..BYTE_MASK) { "attempt must be in 0..255, not $attempt" }
-        require(messageId.size == MESSAGE_ID) { "message_id must be $MESSAGE_ID bytes" }
-        require(destinationTag.size == TAG && sourceTag.size == TAG) { "tags must be $TAG bytes" }
+        require(messageId.size == MESSAGE_ID_LENGTH) { "message_id must be $MESSAGE_ID_LENGTH bytes" }
+        require(destinationTag.size == ROUTING_TAG_LENGTH && sourceTag.size == ROUTING_TAG_LENGTH) {
+            "tags must be $ROUTING_TAG_LENGTH bytes"
+        }
     }
 
     /** The header's bytes, starting with [type]. */
@@ -29,14 +34,12 @@ public class UnicastHeader(
         /** The header's size, including the type byte. */
         public const val LENGTH: Int = 35
 
-        private const val MESSAGE_ID = 12
-        private const val TAG = 8
         private const val HOP_LIMIT = 1
         private const val ATTEMPT_AT = 2
         private const val MESSAGE_ID_AT = 3
-        private const val EXPIRY_AT = MESSAGE_ID_AT + MESSAGE_ID
+        private const val EXPIRY_AT = MESSAGE_ID_AT + MESSAGE_ID_LENGTH
         private const val DESTINATION_AT = EXPIRY_AT + 4
-        private const val SOURCE_AT = DESTINATION_AT + TAG
+        private const val SOURCE_AT = DESTINATION_AT + ROUTING_TAG_LENGTH
 
         /** Whether the header in [bytes], at least [LENGTH] long, has the malformed `hop_limit` 0. */
         internal fun spent(bytes: ByteArray): Boolean = bytes.u8(HOP_LIMIT) == 0

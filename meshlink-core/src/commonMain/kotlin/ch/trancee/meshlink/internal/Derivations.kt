@@ -67,7 +67,7 @@ public class Derivations(
     public fun meshTag(
         tagKey: ByteArray,
         epoch: UInt,
-    ): ByteArray = hash(Domain.MESH_TAG, u32(epoch), tagKey).copyOf(MESH_TAG_LENGTH)
+    ): ByteArray = hash(Domain.MESH_TAG, u32(epoch), tagKey).copyOf(Advertisement.MESH_TAG_LENGTH)
 
     /** A gated mesh's resolvable tag: `trunc_8(H("resolvable-tag", u32(epoch); key = resolving_key))` (D-07). */
     public fun resolvableTag(
@@ -92,7 +92,6 @@ public class Derivations(
 
     public companion object {
         private const val HASH_LENGTH = 32
-        private const val MESH_TAG_LENGTH = 4
         internal const val ROUTING_TAG_LENGTH = 8
         private const val COMMITMENT_LENGTH = 16
 
@@ -150,14 +149,11 @@ public class Derivations(
         }
 
         /**
-         * The epochs whose tags a node recognizes at [unixSeconds]: every epoch within the last
+         * The epochs whose tags a node recognizes in [epoch] e: every epoch within the last
          * `message-lifetime-max`, e − 12 through e, so it can claim a held frame sent that long ago,
          * and e + 1 for a sender's clock ahead (spec "Routing tags").
          */
-        public fun recognized(unixSeconds: Long): List<UInt> {
-            val epoch = epoch(unixSeconds)
-            return (epoch - RECOGNIZED_PAST_EPOCHS.toUInt()..epoch + 1u).toList()
-        }
+        public fun recognized(epoch: UInt): List<UInt> = (epoch - RECOGNIZED_PAST_EPOCHS.toUInt()..epoch + 1u).toList()
 
         private const val RECOGNIZED_PAST_EPOCHS = UnsecuredMessaging.LIFETIME_MAX_SECONDS / EPOCH_SECONDS
     }

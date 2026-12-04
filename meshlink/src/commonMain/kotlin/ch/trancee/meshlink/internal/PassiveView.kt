@@ -37,8 +37,8 @@ internal class PassiveView<T>(
         }
     }
 
-    /** Up to [ENTRIES_MAX] random, distinct identifiers from the passive view. */
-    fun sample(): List<ByteArray> = entries.shuffled().take(ENTRIES_MAX)
+    /** Up to [LinkFrame.Shuffle.ENTRIES_MAX] random, distinct identifiers from the passive view. */
+    fun sample(): List<ByteArray> = entries.shuffled().take(LinkFrame.Shuffle.ENTRIES_MAX)
 
     /**
      * Every [SHUFFLE_INTERVAL_MILLIS], [send]s a `SHUFFLE` with a [sample] on one random link of
@@ -68,9 +68,6 @@ internal class PassiveView<T>(
     companion object {
         /** The passive view's entries per unit of the link budget d. */
         const val PASSIVE_PER_LINK: Int = 4
-
-        /** The most entries in a `SHUFFLE` or `SHUFFLE_REPLY` (spec `shuffle-entries-max`). */
-        const val ENTRIES_MAX: Int = 5
 
         /** How often a node shuffles (spec `shuffle-interval`). */
         const val SHUFFLE_INTERVAL_MILLIS: Long = 10_000

@@ -174,7 +174,7 @@ class UnsecuredEndTest {
                 bob.end.acknowledger
                     .readReceipt(alice.nodeId, listOf(id), expiry)
                     .frame(3)
-            val skew = UnsecuredMessaging.CLOCK_SKEW_SECONDS
+            val skew = Protocol.CLOCK_SKEW_SECONDS
             val late = (nowSeconds() + UnsecuredMessaging.LIFETIME_MAX_SECONDS + skew + 1).toUInt()
             val frame = { at: UInt, extensions: List<Tlv> ->
                 val header = UnicastHeader(3, id, at, alice.end.tag(), bob.end.tag())

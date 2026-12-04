@@ -1,5 +1,8 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.internal.Protocol.K_LENGTH
+import ch.trancee.meshlink.internal.Protocol.MESSAGE_ID_LENGTH
+
 /**
  * A secured node's first messages (spec "First messages", "Plaintext extensions"): seals a message
  * to a responder's certificate as `IK` message 1 (`Classical`) or `IKhfs` message 1 with an HPKE seal
@@ -16,8 +19,7 @@ public class FirstMessages(
     private val derivations = Derivations(crypto)
     private val tags = EndToEndTags(derivations)
     private val one = MessageOne(crypto, clock, keys)
-    private var windowEpoch: UInt? = null
-    private var window: List<ByteArray> = emptyList()
+    private val window = EpochWindowTags.recognized { tags.publicTag(keys.static.publicKey, it) }
 
     /**
      * A new first message of [payload] to the holder of [responder], with [tombstone]'s `message_id` and
@@ -38,15 +40,15 @@ public class FirstMessages(
         readReceipt: Boolean,
         tombstone: Tombstone? = null,
     ): Draft? {
-        val kept = tombstone ?: Tombstone(crypto.randomBytes(MESSAGE_ID), crypto.randomBytes(K_LENGTH))
+        val kept = tombstone ?: Tombstone(crypto.randomBytes(MESSAGE_ID_LENGTH), crypto.randomBytes(K_LENGTH))
         val messageId = kept.messageId
         val k = kept.k
         val seed = crypto.randomBytes(SEED)
         val extensions =
             listOfNotNull(
-                Tlv(SENDER_CERTIFICATE, keys.certificate.encode()),
-                Tlv(READ_RECEIPT_REQUESTED, ByteArray(0)).takeIf { readReceipt },
-                Tlv(CONVERSATION_SEED, seed),
+                Tlv(Content.SENDER_CERTIFICATE, keys.certificate.encode()),
+                Tlv(Content.READ_RECEIPT_REQUESTED, ByteArray(0)).takeIf { readReceipt },
+                Tlv(Content.CONVERSATION_SEED, seed),
             )
         val plaintext = MessageContent(messageId, expiry, k, extensions, payload).encode(secured = true)
         val (message, replay) = one.write(responder, plaintext) ?: return null
@@ -79,14 +81,7 @@ public class FirstMessages(
     public fun owns(
         tag: ByteArray,
         nowSeconds: Long,
-    ): Boolean {
-        val epoch = Derivations.epoch(nowSeconds)
-        if (epoch != windowEpoch) {
-            window = Derivations.recognized(nowSeconds).map { tags.publicTag(keys.static.publicKey, it) }
-            windowEpoch = epoch
-        }
-        return window.any { it.contentEquals(tag) }
-    }
+    ): Boolean = window.contains(tag, nowSeconds)
 
     /**
      * The first message in [bytes] if it is for this node, or `null` to drop it. It must decode,
@@ -131,9 +126,10 @@ public class FirstMessages(
         messageIds: List<ByteArray>,
         expiry: UInt,
     ): ReadDraft? {
-        val messageId = crypto.randomBytes(MESSAGE_ID)
+        val messageId = crypto.randomBytes(MESSAGE_ID_LENGTH)
         val seed = crypto.randomBytes(SEED)
-        val extensions = listOf(Tlv(SENDER_CERTIFICATE, keys.certificate.encode()), Tlv(CONVERSATION_SEED, seed))
+        val extensions =
+            listOf(Tlv(Content.SENDER_CERTIFICATE, keys.certificate.encode()), Tlv(Content.CONVERSATION_SEED, seed))
         val plaintext = readPlaintext(messageId, expiry, messageIds, extensions, secured = true)
         val (message, replay) = one.write(responder, plaintext) ?: return null
         replay.destroy()
@@ -143,7 +139,7 @@ public class FirstMessages(
             expiry,
             Container.IkInitiator(message),
             { tags.publicTag(responder.x25519Key, it) },
-            { tags.conversationTag(secret, REPLY_DIRECTION, it) },
+            { tags.conversationTag(secret, RESPONDER_TO_INITIATOR, it) },
         )
     }
 
@@ -183,7 +179,7 @@ public class FirstMessages(
     ): FirstDelivery? {
         val types = content.extensions.associateBy { it.type }
         return sender(opened, types)?.let {
-            val seed = types.getValue(CONVERSATION_SEED).value
+            val seed = types.getValue(Content.CONVERSATION_SEED).value
             answered(opened.handshake, content, it, seed, refresh)
         }
     }
@@ -193,7 +189,7 @@ public class FirstMessages(
         opened: MessageOne.Opened,
         types: Map<Int, Tlv>,
     ): IdentityCertificate? =
-        types[SENDER_CERTIFICATE]?.takeIf { CONVERSATION_SEED in types }?.let {
+        types[Content.SENDER_CERTIFICATE]?.takeIf { Content.CONVERSATION_SEED in types }?.let {
             one.certified(it.value, opened.remoteStatic)
         }
 
@@ -209,7 +205,7 @@ public class FirstMessages(
     ): FirstDelivery? {
         val senderNodeId = derivations.nodeId(sender.ed25519Key)
         val tombstone = Tombstone(content.messageId, content.k)
-        val receiptId = crypto.randomBytes(MESSAGE_ID)
+        val receiptId = crypto.randomBytes(MESSAGE_ID_LENGTH)
         val plaintext = receiptPlaintext(receiptId, content.expiry, listOf(tombstone), secured = true, refresh)
         // A post-quantum answer encapsulates to the initiator's KEM key, which can fail.
         val written =
@@ -227,12 +223,7 @@ public class FirstMessages(
     }
 
     public companion object {
-        private const val MESSAGE_ID = 12
-        private const val K_LENGTH = 16
         private const val SEED = 32
-        private const val REPLY_DIRECTION = 0x02
-        private const val SENDER_CERTIFICATE = 0x01
-        private const val CONVERSATION_SEED = 0x82
     }
 }
 
@@ -248,7 +239,7 @@ internal class MessageOne(
     private val derivations = Derivations(crypto)
     private val profile = keys.certificate.profile
     private val pattern = if (profile == WireProfile.POST_QUANTUM) NoisePattern.IK_HFS else NoisePattern.IK
-    private val prologue = Derivations.e2ePrologue(PROTOCOL_VERSION, profile)
+    private val prologue = Derivations.e2ePrologue(Protocol.VERSION, profile)
 
     /**
      * Message 1 to the holder of [responder] carrying [plaintext], and the [MessageOneReplay] that owns
@@ -321,10 +312,6 @@ internal class MessageOne(
         val remoteStatic: ByteArray,
         val plaintext: ByteArray,
     )
-
-    private companion object {
-        const val PROTOCOL_VERSION = 1
-    }
 }
 
 /**

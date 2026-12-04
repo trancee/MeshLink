@@ -1,5 +1,8 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ED25519_PUBLIC_KEY_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ED25519_SIGNATURE_LENGTH
+
 /**
  * The end-to-end container that ends a routed frame (spec "Containers"; ADR 0012 decision 5). Its
  * first byte is the [kind]; each frame allows only some kinds, and any other is
@@ -82,9 +85,13 @@ public sealed interface Container {
         public val signature: ByteArray,
     ) : Container {
         init {
-            require(originKey.size == ORIGIN_KEY) { "origin_key must be $ORIGIN_KEY bytes" }
+            require(
+                originKey.size == ED25519_PUBLIC_KEY_LENGTH,
+            ) { "origin_key must be $ED25519_PUBLIC_KEY_LENGTH bytes" }
             require(payload.size <= BroadcastFrame.PAYLOAD_MAX) { "payload must be at most 1,024 bytes" }
-            require(signature.size == SIGNATURE) { "signature must be $SIGNATURE bytes" }
+            require(
+                signature.size == ED25519_SIGNATURE_LENGTH,
+            ) { "signature must be $ED25519_SIGNATURE_LENGTH bytes" }
         }
 
         override val kind: Int get() = SIGNED_BROADCAST
@@ -117,8 +124,6 @@ public sealed interface Container {
         private const val NONCE = 8
         private const val NODE_ID = 32
         private const val TRANSPORT_MINIMUM = 17
-        private const val ORIGIN_KEY = 32
-        private const val SIGNATURE = 64
 
         private val LAYOUTS: Map<Int, Layout> =
             mapOf(
@@ -128,11 +133,11 @@ public sealed interface Container {
                 UNSECURED to Layout(KIND + NODE_ID + LENGTH, 0, ::unsecured),
                 SIGNED_BROADCAST to
                     Layout(
-                        KIND + ORIGIN_KEY + SHORT_LENGTH,
+                        KIND + ED25519_PUBLIC_KEY_LENGTH + SHORT_LENGTH,
                         0,
                         ::signedBroadcast,
                         SHORT_LENGTH,
-                        SIGNATURE,
+                        ED25519_SIGNATURE_LENGTH,
                         BroadcastFrame.PAYLOAD_MAX.toLong(),
                     ),
             )
@@ -198,8 +203,8 @@ public sealed interface Container {
             bytes: ByteArray,
             body: Int,
         ): Container {
-            val key = bytes.copyOfRange(body - ORIGIN_KEY - SHORT_LENGTH, body - SHORT_LENGTH)
-            val signature = bytes.size - SIGNATURE
+            val key = bytes.copyOfRange(body - ED25519_PUBLIC_KEY_LENGTH - SHORT_LENGTH, body - SHORT_LENGTH)
+            val signature = bytes.size - ED25519_SIGNATURE_LENGTH
             return SignedBroadcast(key, bytes.copyOfRange(body, signature), bytes.copyOfRange(signature, bytes.size))
         }
     }

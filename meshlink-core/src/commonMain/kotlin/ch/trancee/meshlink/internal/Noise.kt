@@ -88,8 +88,8 @@ public class NoiseKeys(
     init {
         psk?.let { require(it.size == Noise.KEY_LENGTH) { "A Noise psk is ${Noise.KEY_LENGTH} bytes" } }
         encapsulationSeed?.let {
-            require(it.size == ENCAPSULATION_SEED_LENGTH) {
-                "An ML-KEM encapsulation seed is $ENCAPSULATION_SEED_LENGTH bytes"
+            require(it.size == CryptoProvider.ML_KEM_768_ENCAPSULATION_SEED_LENGTH) {
+                "An ML-KEM encapsulation seed is ${CryptoProvider.ML_KEM_768_ENCAPSULATION_SEED_LENGTH} bytes"
             }
         }
     }
@@ -143,7 +143,7 @@ public enum class NoiseFailure {
 /** The values the Noise state machine's files share. */
 internal object Noise {
     /** A Noise key, X25519 public key and psk: 32 bytes. */
-    const val KEY_LENGTH = 32
+    const val KEY_LENGTH = CryptoProvider.X25519_KEY_LENGTH
 
     /** The failure of a ciphertext whose tag didn't verify. */
     val AUTHENTICATION_FAILED = NoiseResult.Failed(NoiseFailure.AUTHENTICATION_FAILED)
@@ -151,5 +151,3 @@ internal object Noise {
     /** No bytes: an empty key, associated data or payload. */
     val EMPTY = ByteArray(0)
 }
-
-private const val ENCAPSULATION_SEED_LENGTH = 32

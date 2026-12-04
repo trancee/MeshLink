@@ -33,7 +33,7 @@ internal class CocChannel(
     override val incoming: Flow<ByteArray> =
         flow {
             val input = socket.inputStream
-            val buffer = ByteArray(READ_BUFFER_BYTES)
+            val buffer = ByteArray(RadioStream.READ_BUFFER_BYTES)
             var count = blocking { read(input, buffer) }
             while (count >= 0) {
                 emit(buffer.copyOf(count))
@@ -78,8 +78,6 @@ internal class CocChannel(
     ): Int = runCatching { input.read(buffer) }.getOrDefault(EOF)
 
     private companion object {
-        /** The most bytes one read takes; the stream carries chunks of any size. */
-        const val READ_BUFFER_BYTES = 4_096
         const val EOF = -1
     }
 }

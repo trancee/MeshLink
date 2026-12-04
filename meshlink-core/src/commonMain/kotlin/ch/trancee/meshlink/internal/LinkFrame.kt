@@ -1,5 +1,9 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.internal.Protocol.K_LENGTH
+import ch.trancee.meshlink.internal.Derivations.Companion.ROUTING_TAG_LENGTH as TAG
+import ch.trancee.meshlink.internal.Protocol.MESSAGE_ID_LENGTH as MESSAGE_ID
+
 /**
  * The link-local frames this node handles (spec "Link-local frame summary"). [decode] reports
  * every other link-local type as [DecodeError.UNKNOWN_TYPE], which the receiver drops without
@@ -266,8 +270,6 @@ public sealed interface LinkFrame {
             public const val TOMBSTONES_MAX: Int = 128
 
             internal const val TYPE = 0x0A
-            private const val TAG = 8
-            private const val K_LENGTH = 16
             private const val COUNT = 2
 
             // Each list's maximum and entry width, in frame order.
@@ -543,7 +545,6 @@ public sealed interface LinkFrame {
         internal companion object {
             const val TYPE = 0x10
             const val LENGTH = 3
-            private const val U16_MAX = 0xFFFF
 
             fun decode(bytes: ByteArray): Decoded<LinkFrame> =
                 when {
@@ -602,9 +603,6 @@ public sealed interface LinkFrame {
             val count = byteArrayOf(ids.size.toByte())
             return ids.fold(count) { bytes, id -> bytes + id }
         }
-
-        // A routing header's `message_id`.
-        private const val MESSAGE_ID = 12
 
         // The [width]-byte identifiers after the count byte at [count], if their number is in [counts] and fills
         // the frame.

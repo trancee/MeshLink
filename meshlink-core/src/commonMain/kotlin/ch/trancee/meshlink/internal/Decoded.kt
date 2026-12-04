@@ -69,34 +69,36 @@ public enum class DecodeError(
 
 /** The big-endian `u16` at [offset]. */
 internal fun ByteArray.u16(offset: Int): Int =
-    (this[offset].toInt() and BYTE_MASK shl BYTE_BITS) or (this[offset + 1].toInt() and BYTE_MASK)
+    (this[offset].toInt() and BYTE_MASK shl Byte.SIZE_BITS) or (this[offset + 1].toInt() and BYTE_MASK)
 
 /** [value] as a big-endian `u16`. */
-internal fun u16(value: Int): ByteArray = byteArrayOf((value shr BYTE_BITS).toByte(), value.toByte())
+internal fun u16(value: Int): ByteArray = byteArrayOf((value shr Byte.SIZE_BITS).toByte(), value.toByte())
 
 /** The big-endian `u32` at [offset]. */
 internal fun ByteArray.u32(offset: Int): UInt =
-    (0 until UInt.SIZE_BYTES).fold(0u) { value, index -> value shl BYTE_BITS or u8(offset + index).toUInt() }
+    (0 until UInt.SIZE_BYTES).fold(0u) { value, index -> value shl Byte.SIZE_BITS or u8(offset + index).toUInt() }
 
 /** [value] as a big-endian `u32`. */
 internal fun u32(value: UInt): ByteArray {
     val size = UInt.SIZE_BYTES
-    return ByteArray(size) { (value shr (BYTE_BITS * (size - 1 - it))).toByte() }
+    return ByteArray(size) { (value shr (Byte.SIZE_BITS * (size - 1 - it))).toByte() }
 }
 
 /** The big-endian `u64` at [offset]. */
 internal fun ByteArray.u64(offset: Int): ULong =
-    (0 until ULong.SIZE_BYTES).fold(0uL) { value, index -> value shl BYTE_BITS or u8(offset + index).toULong() }
+    (0 until ULong.SIZE_BYTES).fold(0uL) { value, index -> value shl Byte.SIZE_BITS or u8(offset + index).toULong() }
 
 /** [value] as a big-endian `u64`. */
 internal fun u64(value: ULong): ByteArray {
     val size = ULong.SIZE_BYTES
-    return ByteArray(size) { (value shr (BYTE_BITS * (size - 1 - it))).toByte() }
+    return ByteArray(size) { (value shr (Byte.SIZE_BITS * (size - 1 - it))).toByte() }
 }
 
 /** The unsigned byte at [offset]. */
 internal fun ByteArray.u8(offset: Int): Int = this[offset].toInt() and BYTE_MASK
 
-internal const val BYTE_MASK: Int = 0xFF
-internal const val U16_MAX: Int = 0xFFFF
-private const val BYTE_BITS = 8
+/** The bits of one unsigned byte. */
+public const val BYTE_MASK: Int = 0xFF
+
+/** The largest unsigned 16-bit value. */
+public const val U16_MAX: Int = 0xFFFF

@@ -92,7 +92,7 @@ internal class SecuredEnd(
      * `null` while that can't be: see [Firsts.draft].
      */
     override fun draft(entry: Outbox.Entry): Draft? {
-        val session = sessions.current(entry.to, clock.seconds())
+        val session = sessions.current(entry.to, clock.wallClockSeconds())
         val sealed =
             session?.draft(entry.payload, entry.expiry.toUInt(), entry.readReceipt, entry.tombstone)?.also {
                 sessions.sealed(session, it)
@@ -285,7 +285,7 @@ internal class SecuredEnd(
             messageIds: List<ByteArray>,
             expiry: UInt,
         ) {
-            val confirmed = sessions.current(to, clock.seconds())?.takeIf { it.initiator || it.received > 0 }
+            val confirmed = sessions.current(to, clock.wallClockSeconds())?.takeIf { it.initiator || it.received > 0 }
             val session = confirmed?.readReceipt(messageIds, expiry)
             val draft =
                 session ?: keys.current()?.let { codec ->
@@ -311,14 +311,14 @@ internal class SecuredEnd(
                     is Reply.First -> {
                         if (!reply.answered) {
                             reply.answered = true
-                            sessions.open(conversation, clock.seconds())
+                            sessions.open(conversation, clock.wallClockSeconds())
                             hooks.opened(NodeId(conversation.peer))
                         }
                         reply.answer
                     }
 
                     is Reply.Session -> {
-                        val refresh = conversation.local.refresh(keys.certificate, clock.seconds())
+                        val refresh = conversation.local.refresh(keys.certificate, clock.wallClockSeconds())
                         conversation.receipt(tombstones, expiry, refresh)
                     }
                 }
@@ -388,8 +388,6 @@ internal class SecuredEnd(
     }
 }
 
-private const val MILLIS_PER_SECOND = 1_000L
-
 /**
  * The conversations this node opened with its first messages, each until its message expires: it owns
  * their reply-to tags, made by [tag], for the epoch of now and either next to it.
@@ -413,7 +411,7 @@ internal class Conversations(
         nowSeconds: Long,
     ): Boolean {
         val epoch = Derivations.epoch(nowSeconds)
-        val lapsed = open.removeAll { it.expiry.toLong() + UnsecuredMessaging.CLOCK_SKEW_SECONDS < nowSeconds }
+        val lapsed = open.removeAll { it.expiry.toLong() + Protocol.CLOCK_SKEW_SECONDS < nowSeconds }
         if (lapsed) windowEpoch = null
         if (epoch != windowEpoch) {
             window = open.flatMap { draft -> listOf(epoch - 1u, epoch, epoch + 1u).map { tag(draft, it) } }
@@ -437,7 +435,7 @@ internal class SecuredPeerTags(
 
     override fun key(id: NodeId): PeerKey? {
         val certificate = lookups.certificate(id) ?: return null
-        return PeerKey(certificate.x25519Key, certificate.lapseSeconds * MILLIS_PER_SECOND)
+        return PeerKey(certificate.x25519Key, certificate.lapseSeconds * Clock.MILLIS_PER_SECOND)
     }
 
     override fun tag(

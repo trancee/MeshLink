@@ -88,7 +88,7 @@ class BackgroundDiscoveryTest {
                 staleDials(connects = true) { air, _ ->
                     air.radio().also {
                         it.background = true
-                        it.serveCapability(CapabilityRecord(listOf(LinkPolicy.PROTOCOL_VERSION), emptyList()).encode())
+                        it.serveCapability(CapabilityRecord(listOf(Protocol.VERSION), emptyList()).encode())
                     }
                 }
 

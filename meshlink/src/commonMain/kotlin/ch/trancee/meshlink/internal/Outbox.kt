@@ -33,7 +33,7 @@ import kotlinx.coroutines.launch
  */
 internal class Outbox(
     private val clock: Clock,
-    private val scope: CoroutineScope,
+    scope: CoroutineScope,
     private val capacity: Capacity,
     private val density: () -> DensityClass,
     private val reads: ReadTracking = ReadTracking {},
@@ -41,19 +41,19 @@ internal class Outbox(
 ) {
     private val entries = mutableListOf<Entry>()
     private val linkRetries = mutableMapOf<NodeId, Long>()
-    private lateinit var run: CoroutineScope
+    private val run = RunScope(scope)
 
     /** How many messages are unfinished. */
     val size: Int get() = entries.size
 
     /** Starts a run of the node: messages added from now on live until it [end]s. */
     fun begin() {
-        run = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext.job))
+        run.begin()
     }
 
     /** Ends the run: every unfinished message becomes `Failed(Stopped)`. */
     suspend fun end() {
-        run.coroutineContext.job.cancelAndJoin()
+        run.end()
     }
 
     /** Sends [entry], whose bytes are reserved, or fails it if the run has ended. */
@@ -144,7 +144,7 @@ internal class Outbox(
         try {
             coroutineScope {
                 val retries = launch(start = CoroutineStart.UNDISPATCHED) { retry(entry) }
-                delay(entry.expiry * MILLIS_PER_SECOND - clock.wallClockMillis())
+                delay(entry.expiry * Clock.MILLIS_PER_SECOND - clock.wallClockMillis())
                 retries.cancel()
             }
             // Past its expiry nothing sends it again, but a late receipt still delivers it.
@@ -252,7 +252,7 @@ internal class Outbox(
         val transitMillis: Long
             get() =
                 if (large) {
-                    size.toLong() * hops * LARGE_TRANSIT_MARGIN_PERCENT * MILLIS_PER_SECOND /
+                    size.toLong() * hops * LARGE_TRANSIT_MARGIN_PERCENT * Clock.MILLIS_PER_SECOND /
                         (PERCENT * LARGE_TRANSIT_RATE)
                 } else {
                     0
@@ -277,8 +277,6 @@ internal class Outbox(
     companion object {
         /** `link-retry-gap`: the least time between two new-link retries to one destination. */
         const val LINK_RETRY_GAP_MILLIS: Long = 5_000
-
-        private const val MILLIS_PER_SECOND = 1_000L
 
         // large-transit-rate, in B/s, and large-transit-margin, in percent (D-65).
         private const val LARGE_TRANSIT_RATE = 20_000L
