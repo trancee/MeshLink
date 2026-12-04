@@ -1,6 +1,6 @@
 # Code and docs make no promises about finished tickets
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 
 ## Behavior
@@ -13,9 +13,9 @@ Constitution O9 and ADR 0006 (amendment 2026-12-03): tickets are named as proven
 
 ## Acceptance criteria
 
-- [ ] Unit tests: a forward phrase naming a done ticket fails, naming an open ticket passes, naming a missing ticket fails, a provenance reference passes, an ADR amendment line passes.
-- [ ] `./gradlew check` runs the new check; it passes on `main` after fixing what it finds.
-- [ ] `PROJECT.md` lists the gate.
+- [x] Unit tests: a forward phrase naming a done ticket fails, naming an open ticket passes, naming a missing ticket fails, a provenance reference passes, an ADR amendment line passes.
+- [x] `./gradlew check` runs the new check; it passes on `main` after fixing what it finds.
+- [x] `PROJECT.md` lists the gate.
 
 ## Proof commands
 
@@ -28,3 +28,7 @@ Constitution O9 and ADR 0006 (amendment 2026-12-03): tickets are named as proven
 ## Devices needed
 
 None.
+
+## Outcome
+
+Done: `checkTicketReferences` (`build-logic` `TicketReferences.kt`), part of `check`. It generalizes "done or missing" to "not open": a ticket counts as open only when one of its issue files has status `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` or `blocked`, so `resolved`, `split` and `wontfix` tickets fail too, as none of them will deliver the promise. Phrases in double quotes are quotations and pass (`docs/agents/lessons.md` quotes the old `Sessions.CAPACITY` comment). First run fixed `CHANGELOG.md` (tickets 32a, 32b, 53) and `PROJECT.md` (ticket 60, the `swift-api-digester` dump that now runs in `meshlink-swift` CI). ADR 0006 amendment 2026-12-04.

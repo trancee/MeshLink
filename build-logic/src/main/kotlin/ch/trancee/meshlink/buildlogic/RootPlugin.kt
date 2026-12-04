@@ -12,7 +12,7 @@ import org.jetbrains.dokka.gradle.DokkaExtension
 /**
  * Configures the root build: the merged Kover report over every module with 100% line and branch
  * rules, the Dokka aggregate over the published modules, Spotless with ktlint, `checkChangelog`,
- * `checkThinAdapters`, `checkSuppressions`, `checkNames`, `checkDependencyRegister`, `checkAgentDocs` with its
+ * `checkThinAdapters`, `checkSuppressions`, `checkNames`, `checkTicketReferences`, `checkDependencyRegister`, `checkAgentDocs` with its
  * `updateReference` writer, and `checkDocumentationRegions` with its `updateDocumentationRegions` writer.
  */
 class RootPlugin : Plugin<Project> {
@@ -78,6 +78,12 @@ class RootPlugin : Plugin<Project> {
                 description = "Fails on abbreviated or single-letter names in Kotlin, Swift and Python sources."
                 Names.configure(this, project)
             }
+        val ticketReferences =
+            project.tasks.register("checkTicketReferences", CheckTicketReferences::class.java) {
+                group = LifecycleBasePlugin.VERIFICATION_GROUP
+                description = "Fails on a forward reference (\"until ticket N\") to a ticket that is not open."
+                TicketReferences.configure(this, project)
+            }
         val register =
             project.tasks.register("checkDependencyRegister", CheckDependencyRegister::class.java) {
                 group = LifecycleBasePlugin.VERIFICATION_GROUP
@@ -112,7 +118,7 @@ class RootPlugin : Plugin<Project> {
             DocumentationRegions.configure(this, project)
         }
         project.tasks.named(LifecycleBasePlugin.CHECK_TASK_NAME) {
-            dependsOn("spotlessCheck", thinAdapters, suppressions, names, register, agentDocs, documentationRegions)
+            dependsOn("spotlessCheck", thinAdapters, suppressions, names, ticketReferences, register, agentDocs, documentationRegions)
         }
     }
 
