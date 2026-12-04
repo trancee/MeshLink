@@ -98,7 +98,7 @@ internal class Links(
     private val views = Views(clock, port.random, neighbors, linked, links, free)
     private val passive = PassiveView(port.random, neighbors, links, linked)
     private val inbound = LinkInbound(clock, admission, mail, neighbors, passive, host)
-    private val channels = BearerChannels(diagnostics, inbound, { it in busy }, ::isKept)
+    private val channels = BearerChannels(diagnostics, inbound, { it in busy }, host::isKept)
 
     init {
         scope.launch { passive.shuffle(::post) }
@@ -438,11 +438,9 @@ internal class Links(
         roster.direct(listed)
     }
 
-    private fun isKept(connection: LinkConnection): Boolean = table[connection.peer] === connection
-
     // What each link's reader asks of the node; private so only [inbound] calls in.
     private inner class Host : LinkHost {
-        override fun isKept(connection: LinkConnection) = this@Links.isKept(connection)
+        override fun isKept(connection: LinkConnection) = table[connection.peer] === connection
 
         override fun publish() = this@Links.publish()
 

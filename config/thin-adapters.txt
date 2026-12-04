@@ -12,6 +12,7 @@ meshlink/src/iosMain/kotlin/ch/trancee/meshlink/internal/IosPort.kt
 meshlink/src/iosArm64Main/kotlin/ch/trancee/meshlink/internal/IosPort.iosArm64.kt
 meshlink/src/iosArm64Main/kotlin/ch/trancee/meshlink/internal/IosChannel.kt
 meshlink/src/iosArm64Main/kotlin/ch/trancee/meshlink/internal/IosCoreBluetooth.kt
+meshlink/src/iosArm64Main/kotlin/ch/trancee/meshlink/internal/IosCoreBluetoothDelegates.kt
 meshlink/src/iosArm64Main/kotlin/ch/trancee/meshlink/internal/QueueDispatcher.kt
 meshlink/src/iosSimulatorArm64Main/kotlin/ch/trancee/meshlink/internal/IosPort.iosSimulatorArm64.kt
 meshlink/src/iosAdaptersMain/kotlin/ch/trancee/meshlink/internal/IosAppLifecycle.kt
