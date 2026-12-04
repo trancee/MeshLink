@@ -1,6 +1,6 @@
 # Remove unexplained detekt test baselines
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 
 ## Behavior
@@ -9,7 +9,7 @@ Q2 requires a reason for every suppression. `meshlink-core/detekt-baseline-commo
 
 ## Acceptance criteria
 
-- [ ] Both baseline files gone or every entry justified.
+- [x] Both baseline files gone or every entry justified.
 
 ## Proof commands
 
@@ -18,3 +18,7 @@ Q2 requires a reason for every suppression. `meshlink-core/detekt-baseline-commo
 ## Devices needed
 
 None.
+
+## Outcome
+
+Both baselines were stale. Every entry named a test file that no longer exists (`RoutedFramesVectors.kt`, `LinkFramesVectors.kt`, `DerivationVectors.kt`, `InnerPlaintextVectors.kt`, `CapabilityVectors.kt`, `AdvertisementVectors.kt`, `RecordsVectors.kt` and others), replaced by the unified vector runner, so the 172 entries suppressed nothing. Deleted both files; `./gradlew :meshlink-core:detektCommonTestSourceSet :meshlink-crypto-sodium:detektCommonTestSourceSet --rerun-tasks` passes without them. No code change was needed.
