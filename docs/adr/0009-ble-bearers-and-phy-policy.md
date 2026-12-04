@@ -1,6 +1,6 @@
 # 0009: BLE bearers, PHY policy and link rules
 
-Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 11 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules).
+Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 12 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues).
 
 ## Context
 
@@ -175,4 +175,13 @@ Measured, medians unless noted:
 - **Blocking I/O (Q14):** every blocking socket call, write included, runs in `blocking {}`, so cancelling the caller closes the channel and aborts the call (ticket 94).
 - **Throwing platform calls (C12):** a platform call that throws, checked in AOSP or Apple source and not assumed, fails as `RadioFailure.RADIO_ERROR` instead of throwing. `startScan`, `stopScan` and `startAdvertisingSet` throw once Bluetooth is off; `stopAdvertisingSet` and `openGattServer` don't, and stay unguarded (ticket 95).
 - **Platform values (C12):** values the platform returns are validated before use. An ATT MTU of 3 or less fails the write as a closed link instead of throwing (ticket 96).
-- **Queues (Q15):** the radio and stream channels still use `Channel.UNLIMITED`; ticket 100 bounds them, and ticket 99 bounds the diagnostics history. The iOS CoC streams stay on the main run loop until ticket 97's device runs.
+- **Queues (Q15):** ticket 100 bounds the radio and stream channels (amendment of 2026-12-04), and ticket 99 bounds the diagnostics history. The iOS CoC streams stay on the main run loop until ticket 97's device runs.
+
+2026-12-04, bounded queues (ticket 100; user decisions on the ticket's seven questions):
+
+- **Evidence:** VirtualAir counted the deepest queues (prototype `prototype/queue-depths`). With honest peers, across every `meshlink-testing` host test and the n50-medium and n100-high density cells, they peaked at 16 GATT chunks, 32 CoC chunks and 8 radio events. A fake peer sending 131,072 uncredited records grew one GATT inbox to 10,200 chunks. Devices deliver callbacks on other threads and may queue deeper, so the bounds keep wide headroom.
+- **Radio events:** each radio queues at most 256 events for the node. Past that an event is dropped: a dropped incoming link or CoC channel is disconnected again, since the node never learns of it, and the drops are reported as `ML2009 RadioEventsDropped(dropped)` (ADR 0020 amendment of 2026-12-04).
+- **Streams:** a GATT link or iOS CoC channel holds at most `unread-chunk-bound` (256) unread chunks (spec "Flow control"). One more closes the link with `PROTOCOL_ERROR`, because the ordered stream lost bytes. Central writes and CoC frames aren't credited (D-47), so this bound is what stops a peer that floods them. Android's CoC channel reads only when the node does, so L2CAP credits throttle the peer and it has no queue.
+- **Received messages:** the app's inbox channel holds at most 1,024 messages, its existing count bound (ADR 0007 decision 9).
+- **Gate (Q15):** `checkUnboundedQueues`, part of `check`, fails on `UNLIMITED` in a main source set. VirtualAir in `meshlink-testing` stays unbounded: it models the air, not a queue the library ships.
+- **Not changed:** the set of refused reassembly streams holds at most 256 stream ids (`stream_id` is a `u8`), so it needs no expiry. Hot-path allocations move to ticket 114, which measures them first.

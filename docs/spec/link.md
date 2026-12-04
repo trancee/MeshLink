@@ -448,6 +448,7 @@ On a GATT link the central grants the peripheral notification credits; one credi
 - `CLOSE` needs no credit: a peripheral with none left still sends it as one notification, then disconnects.
 - A grant that raises the outstanding credits above `gatt-credit-window`, and a `CREDIT` from a peripheral, are protocol errors: the receiver closes with `PROTOCOL_ERROR`.
 - The central's writes, the handshake before the link opens, and every frame on an L2CAP CoC bearer are not credited.
+- A receiver holds at most `unread-chunk-bound` chunks it has not read yet: GATT writes or notifications, or platform reads of a CoC channel. One more means the peer outran it and the stream lost bytes, so it closes the link with `PROTOCOL_ERROR` after the held chunks, without sending `CLOSE`. A MeshLink peer stays far below the bound: VirtualAir's deepest queue was 32 chunks (ADR 0009 amendment of 2026-12-04).
 - `BEARER_SWITCH` needs no credit. Once the central has written its `BEARER_SWITCH` it grants no more; the peripheral, from receiving it until its own `BEARER_SWITCH`, sends its notifications uncredited, finishing any record in progress first ([D-49](decisions.md#d-49-bearer-switch-timing-and-credits)).
 
 <!-- data: limits.json -->
@@ -455,6 +456,7 @@ On a GATT link the central grants the peripheral notification credits; one credi
 | Name | Value | Unit | Decision |
 |---|---|---|---|
 | gatt-credit-window | 8 | - | D-47 |
+| unread-chunk-bound | 256 | - | - |
 
 ## Link-local frame summary
 

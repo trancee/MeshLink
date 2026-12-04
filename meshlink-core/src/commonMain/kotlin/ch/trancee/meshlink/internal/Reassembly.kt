@@ -14,7 +14,8 @@ public class Reassembly(
 ) {
     private val streams = mutableMapOf<Int, Stream>()
 
-    // Streams refused with BUSY whose remaining fragments are dropped silently.
+    // Streams refused with BUSY whose remaining fragments are dropped silently. Bounded at 256
+    // entries because a stream id is a u8.
     private val refused = mutableSetOf<Int>()
 
     init {

@@ -7,9 +7,7 @@ import android.os.Build
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.receiveAsFlow
 import kotlin.time.TimeSource
 
 /**
@@ -29,11 +27,11 @@ internal class AndroidRadio(
     time: TimeSource.WithComparableMarks = TimeSource.Monotonic,
 ) : RadioPort {
     private val app = context.applicationContext
-    private val inbox = Channel<RadioEvent>(Channel.UNLIMITED)
-    private val advertiser = BleAdvertiser(adapter, ::emit)
-    private val scanner = BleScanner(adapter, scope, time, ::emit)
-    private val server = GattServerHost(app, manager, scope, { supportsLe2MPhy }, ::emit)
-    private val listener = CocListener(adapter, scope, io, ::emit)
+    private val inbox = RadioEvents()
+    private val advertiser = BleAdvertiser(adapter, inbox::emit)
+    private val scanner = BleScanner(adapter, scope, time, inbox::emit)
+    private val server = GattServerHost(app, manager, scope, { supportsLe2MPhy }, inbox::emit)
+    private val listener = CocListener(adapter, scope, io, inbox::emit)
 
     // Ticket 31 maps the platform's cap, if any; none until then.
     override val peripheralLinkCap: Int? = null
@@ -45,7 +43,7 @@ internal class AndroidRadio(
     override val supportsLe2MPhy: Boolean
         get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && adapter.isLe2MPhySupported
 
-    override val events: Flow<RadioEvent> = inbox.receiveAsFlow()
+    override val events: Flow<RadioEvent> = inbox.events
 
     override fun startAdvertising(payload: ByteArray): RadioResult<Unit> = advertiser.start(payload)
 
@@ -63,7 +61,7 @@ internal class AndroidRadio(
 
     override suspend fun connect(peer: PeerHandle): RadioResult<CentralLink> =
         when (peer) {
-            is AndroidPeer -> GattCentralLink(app, peer.device, supportsLe2MPhy, io, ::emit).open()
+            is AndroidPeer -> GattCentralLink(app, peer.device, supportsLe2MPhy, io, inbox::emit).open()
             else -> RadioResult.Failed(RadioFailure.INVALID_ARGUMENT)
         }
 
@@ -74,9 +72,5 @@ internal class AndroidRadio(
     fun bluetoothOff() {
         server.close()
         listener.close()
-    }
-
-    private fun emit(event: RadioEvent) {
-        inbox.trySend(event)
     }
 }

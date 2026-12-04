@@ -56,6 +56,7 @@ In a dense mesh, [`ML3004`](../reference/diagnostics.md#ml3004) (link cap reache
 | [ML2006](../reference/diagnostics.md#ml2006) | `StaleAddressMarked` | `Debug` | A phone of another mesh or app nearby, or a MeshLink peer that moved out of range during the dial. |
 | [ML2005](../reference/diagnostics.md#ml2005) | `AdvertisingFailed` | `Warning` | The platform ran out of advertisers, or another app holds them; Android error 1 means the advertisement is too large, a MeshLink defect. |
 | [ML2008](../reference/diagnostics.md#ml2008) | `GattServiceFailed` | `Warning` | Bluetooth turned off, or the platform's GATT server failed. |
+| [ML2009](../reference/diagnostics.md#ml2009) | `RadioEventsDropped` | `Debug` | The node fell behind a burst of platform callbacks, as in a crowd of advertisers. |
 | [ML3003](../reference/diagnostics.md#ml3003) | `ConnectFailed` | `Warning` | The peer moved out of range or stopped advertising, or the platform failed the connect; Android reports GATT status 133 or 147 as `Reason.Transient`, often on a first connect. |
 | [ML3004](../reference/diagnostics.md#ml3004) | `LinkCapReached` | `Debug` | Many peers in range; expected in a dense mesh. |
 | [ML3008](../reference/diagnostics.md#ml3008) | `ProtocolVersionRejected` | `Warning` | The peer runs a MeshLink version with an incompatible protocol. |

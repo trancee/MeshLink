@@ -110,6 +110,7 @@ class DiagnosticRedactionTest {
             DiagnosticEvent.BackgroundDiscoveryDegraded(),
             DiagnosticEvent.AdvertisingFailed(platformCode = null),
             DiagnosticEvent.GattServiceFailed(platformCode = 133),
+            DiagnosticEvent.RadioEventsDropped(dropped = 3),
             DiagnosticEvent.ScannerRegistrationFailed(),
             DiagnosticEvent.AppSuspendedByOs(suspendedMillis = 45_000),
             DiagnosticEvent.DozeActive(),

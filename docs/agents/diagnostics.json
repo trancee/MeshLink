@@ -244,6 +244,25 @@
       "values": []
     },
     {
+      "code": "ML2009",
+      "name": "RadioEventsDropped",
+      "severity": "Debug",
+      "reference": "docs/reference/diagnostics.md#ml2009",
+      "meaning": "The radio dropped `dropped` events, as more than 256 waited for the node: mostly sightings; a dropped incoming link or channel is closed again.",
+      "cause": "the node fell behind a burst of platform callbacks, as in a crowd of advertisers.",
+      "fix": "none needed unless it repeats; then report it with an exported snapshot.",
+      "related": "`ScanWindow`.",
+      "symptom": "peers not found.",
+      "fields": [
+        {
+          "name": "dropped",
+          "type": "Int",
+          "meaning": "How many events the radio dropped."
+        }
+      ],
+      "values": []
+    },
+    {
       "code": "ML3001",
       "name": "LinkOpened",
       "severity": "Info",

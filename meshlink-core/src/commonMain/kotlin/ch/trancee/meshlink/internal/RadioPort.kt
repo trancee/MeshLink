@@ -180,6 +180,14 @@ public sealed interface RadioEvent {
     public class GattRetried(
         public val platformCode: Int? = null,
     ) : RadioEvent
+
+    /**
+     * The radio dropped [count] events, as more than its bound waited unread (Constitution Q15); it
+     * closed the link or channel of any dropped [Connected] or [ChannelOpened].
+     */
+    public class Dropped(
+        public val count: Int,
+    ) : RadioEvent
 }
 
 /** An ordered byte stream in each direction between this radio and one peer. */
@@ -187,7 +195,11 @@ public interface RadioStream {
     /** The other end of the stream. */
     public val peer: PeerHandle
 
-    /** The peer's stream, in order, in chunks of any size. Completes when the stream closes. */
+    /**
+     * The peer's stream, in order, in chunks of any size. Completes when the stream closes. A radio
+     * holds at most [INCOMING_CAPACITY] unread chunks; past that the stream is broken, so [incoming]
+     * fails with [StreamOverflowException] after the held chunks (Constitution Q15).
+     */
     public val incoming: Flow<ByteArray>
 
     /** Sends [bytes] as the next bytes of this side's stream. */
@@ -199,8 +211,14 @@ public interface RadioStream {
     public companion object {
         /** The most bytes one platform read takes; [incoming] carries chunks of any size. */
         public const val READ_BUFFER_BYTES: Int = 4_096
+
+        /** The most unread chunks a radio holds for [incoming] (ticket 100: 16 times the deepest seen). */
+        public const val INCOMING_CAPACITY: Int = 256
     }
 }
+
+/** The peer sent more than [RadioStream.INCOMING_CAPACITY] chunks the node had not read. */
+public class StreamOverflowException : IllegalStateException("The peer outran the stream's unread-chunk bound.")
 
 /**
  * One GATT link and its ordered byte stream in each direction (spec: the central writes without

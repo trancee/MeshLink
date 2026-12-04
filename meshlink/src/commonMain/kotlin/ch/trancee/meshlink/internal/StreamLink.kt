@@ -1,9 +1,7 @@
 package ch.trancee.meshlink.internal
 
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
  * A GATT link's ordered byte stream, either end: [write] cuts the bytes into chunks of at most
@@ -13,13 +11,13 @@ import kotlinx.coroutines.flow.receiveAsFlow
 internal abstract class StreamLink(
     override val peer: PeerHandle,
 ) : RadioLink {
-    private val inbox = Channel<ByteArray>(Channel.UNLIMITED)
+    private val inbox = StreamInbox()
     private val closing = MutableStateFlow(false)
 
     /** Whether the link has closed. */
     val isClosed: Boolean get() = closing.value
 
-    override val incoming: Flow<ByteArray> = inbox.receiveAsFlow()
+    override val incoming: Flow<ByteArray> = inbox.incoming
 
     final override var platformCode: Int? = null
         private set
@@ -41,9 +39,12 @@ internal abstract class StreamLink(
         close()
     }
 
-    /** Queues the peer's next [chunk] on [incoming]; dropped once the link has closed. */
+    /**
+     * Queues the peer's next [chunk] on [incoming]; dropped once the link has closed. A chunk past
+     * [RadioStream.INCOMING_CAPACITY] unread ones fails [incoming] with [StreamOverflowException].
+     */
     fun receive(chunk: ByteArray) {
-        inbox.trySend(chunk)
+        inbox.offer(chunk)
     }
 
     /**

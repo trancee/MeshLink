@@ -518,7 +518,7 @@ internal open class VirtualLinkEnd(
     /** The handle of [remote] this end knows. */
     override val peer: PeerHandle,
 ) : RadioLink {
-    private val inbox = Channel<ByteArray>(Channel.UNLIMITED)
+    internal val inbox = Channel<ByteArray>(Channel.UNLIMITED)
     private val pipe = air.Pipe()
 
     protected var closed: Boolean = false

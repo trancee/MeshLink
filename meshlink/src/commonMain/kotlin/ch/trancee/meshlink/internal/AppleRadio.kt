@@ -2,14 +2,12 @@ package ch.trancee.meshlink.internal
 
 import ch.trancee.meshlink.PermissionKind
 import ch.trancee.meshlink.Requirement
-import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.receiveAsFlow
 
 /**
  * The iOS radio (ADR 0017): [AppleCentral] scans and connects as central, and
@@ -19,14 +17,14 @@ import kotlinx.coroutines.flow.receiveAsFlow
 internal class AppleRadio(
     private val bluetooth: CoreBluetooth,
 ) : RadioPort {
-    private val inbox = Channel<RadioEvent>(Channel.UNLIMITED)
+    private val inbox = RadioEvents()
 
-    private val central = AppleCentral(bluetooth) { inbox.trySend(it) }
+    private val central = AppleCentral(bluetooth) { inbox.emit(it) }
 
     private val host: ApplePeripheralHost =
-        ApplePeripheralHost(bluetooth, onPowerLoss = { channels.powerLost() }) { inbox.trySend(it) }
+        ApplePeripheralHost(bluetooth, onPowerLoss = { channels.powerLost() }) { inbox.emit(it) }
 
-    private val channels = AppleChannelListener(bluetooth, host.managerState) { inbox.trySend(it) }
+    private val channels = AppleChannelListener(bluetooth, host.managerState) { inbox.emit(it) }
 
     /** Where the thin layer passes CoreBluetooth's callbacks on. */
     val delegates = CoreBluetoothDelegates(central, central.links, host, channels)
@@ -67,7 +65,7 @@ internal class AppleRadio(
     /** Core Bluetooth neither reports nor selects the PHY, so an iPhone never claims 2M (ADR 0009 decision 3). */
     override val supportsLe2MPhy: Boolean = false
 
-    override val events: Flow<RadioEvent> = inbox.receiveAsFlow()
+    override val events: Flow<RadioEvent> = inbox.events
 
     /**
      * Advertises the MESH service in its 32-bit form and [payload] as a 128-bit service UUID, after

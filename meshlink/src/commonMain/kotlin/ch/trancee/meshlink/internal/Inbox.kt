@@ -20,7 +20,8 @@ import kotlinx.coroutines.flow.update
 internal class Inbox(
     private val diagnose: (DiagnosticEvent) -> Unit = {},
 ) {
-    private val channel = Channel<Waiting>(Channel.UNLIMITED)
+    // Usage counts a message until the collector takes it, so the channel never holds more than MAX_COUNT.
+    private val channel = Channel<Waiting>(MAX_COUNT)
     private val usage = MutableStateFlow(Usage())
     private val collecting = MutableStateFlow(false)
 

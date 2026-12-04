@@ -773,6 +773,13 @@
       "source": "ADR 0009 decision 7"
     },
     {
+      "name": "unread-chunk-bound",
+      "value": 256,
+      "unit": "-",
+      "decision": "-",
+      "source": "ADR 0009 amendment 2026-12-04"
+    },
+    {
       "name": "connect-retries",
       "value": 3,
       "unit": "-",

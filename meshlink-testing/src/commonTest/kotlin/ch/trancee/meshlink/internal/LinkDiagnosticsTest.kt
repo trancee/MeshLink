@@ -39,10 +39,15 @@ class LinkDiagnosticsTest {
             val stop: suspend (MeshLink, RadioLink) -> Unit = { node, _ -> node.stop() }
             val corrupt: suspend (MeshLink, RadioLink) -> Unit = { _, fake -> fake.write(byteArrayOf(0x00, 0x00)) }
             val lose: suspend (MeshLink, RadioLink) -> Unit = { _, fake -> fake.disconnect() }
+            // As a platform queue the fake outran breaks the node's stream (Constitution Q15).
+            val overflow: suspend (MeshLink, RadioLink) -> Unit = { _, fake ->
+                (fake as VirtualLinkEnd).opposite.inbox.close(StreamOverflowException())
+            }
             val cases =
                 listOf(
                     stop to DiagnosticEvent.LinkClosed.Reason.ShuttingDown,
                     corrupt to DiagnosticEvent.LinkClosed.Reason.ProtocolError,
+                    overflow to DiagnosticEvent.LinkClosed.Reason.ProtocolError,
                     lose to DiagnosticEvent.LinkClosed.Reason.ConnectionLost,
                 )
 

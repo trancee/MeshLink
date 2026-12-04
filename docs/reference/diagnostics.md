@@ -28,6 +28,7 @@ Repeats of a code for the same peer or link within 10 s arrive as one event whos
 | [ML2007](#ml2007) | `DensityClassChanged` | `Info` | high battery use. |
 | [ML2005](#ml2005) | `AdvertisingFailed` | `Warning` | peers not found. |
 | [ML2008](#ml2008) | `GattServiceFailed` | `Warning` | peers not found. |
+| [ML2009](#ml2009) | `RadioEventsDropped` | `Debug` | peers not found. |
 | [ML3001](#ml3001) | `LinkOpened` | `Info` | none. |
 | [ML3002](#ml3002) | `LinkClosed` | `Info` | messages not delivered. |
 | [ML3003](#ml3003) | `ConnectFailed` | `Warning` | peers not found. |
@@ -196,6 +197,19 @@ Fields:
 Fields:
 
 - `platformCode` (`Int`): The platform's error code, or `null` if it gave none.
+
+## ML2009
+
+`DiagnosticEvent.RadioEventsDropped`, severity `Debug`: The radio dropped `dropped` events, as more than 256 waited for the node: mostly sightings; a dropped incoming link or channel is closed again.
+
+- Cause: the node fell behind a burst of platform callbacks, as in a crowd of advertisers.
+- Fix: none needed unless it repeats; then report it with an exported snapshot.
+- Related: `ScanWindow`.
+- Symptom: peers not found.
+
+Fields:
+
+- `dropped` (`Int`): How many events the radio dropped.
 
 ## ML3001
 

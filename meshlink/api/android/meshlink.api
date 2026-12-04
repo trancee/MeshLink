@@ -320,6 +320,10 @@ public final class ch/trancee/meshlink/DiagnosticEvent$ProtocolVersionRejected :
 	public final fun getTheirVersion ()I
 }
 
+public final class ch/trancee/meshlink/DiagnosticEvent$RadioEventsDropped : ch/trancee/meshlink/DiagnosticEvent {
+	public final fun getDropped ()I
+}
+
 public final class ch/trancee/meshlink/DiagnosticEvent$ReadTrackingEvicted : ch/trancee/meshlink/DiagnosticEvent {
 	public final fun getMessageId ()[B
 }

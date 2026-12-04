@@ -354,6 +354,8 @@ One line per public declaration of each published module, from its committed kli
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.OwnCertificateRenewed : ch.trancee.meshlink/DiagnosticEvent` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.ProtocolVersionRejected : ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.ProtocolVersionRejected.theirVersion: kotlin/Int` |
+| class | `final class ch.trancee.meshlink/DiagnosticEvent.RadioEventsDropped : ch.trancee.meshlink/DiagnosticEvent` |
+| val | `final val ch.trancee.meshlink/DiagnosticEvent.RadioEventsDropped.dropped: kotlin/Int` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.ReadTrackingEvicted : ch.trancee.meshlink/DiagnosticEvent` |
 | val | `final val ch.trancee.meshlink/DiagnosticEvent.ReadTrackingEvicted.messageId: kotlin/ByteArray` |
 | class | `final class ch.trancee.meshlink/DiagnosticEvent.ReassemblyBudgetExhausted : ch.trancee.meshlink/DiagnosticEvent` |

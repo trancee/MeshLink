@@ -1021,6 +1021,11 @@ sealed class ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/Diagno
             final fun <get-theirVersion>(): kotlin/Int // ch.trancee.meshlink/DiagnosticEvent.ProtocolVersionRejected.theirVersion.<get-theirVersion>|<get-theirVersion>(){}[0]
     }
 
+    final class RadioEventsDropped : ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/DiagnosticEvent.RadioEventsDropped|null[0]
+        final val dropped // ch.trancee.meshlink/DiagnosticEvent.RadioEventsDropped.dropped|{}dropped[0]
+            final fun <get-dropped>(): kotlin/Int // ch.trancee.meshlink/DiagnosticEvent.RadioEventsDropped.dropped.<get-dropped>|<get-dropped>(){}[0]
+    }
+
     final class ReadTrackingEvicted : ch.trancee.meshlink/DiagnosticEvent { // ch.trancee.meshlink/DiagnosticEvent.ReadTrackingEvicted|null[0]
         final val messageId // ch.trancee.meshlink/DiagnosticEvent.ReadTrackingEvicted.messageId|{}messageId[0]
             final fun <get-messageId>(): kotlin/ByteArray // ch.trancee.meshlink/DiagnosticEvent.ReadTrackingEvicted.messageId.<get-messageId>|<get-messageId>(){}[0]
