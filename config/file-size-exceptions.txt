@@ -38,6 +38,6 @@ meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/SecuredEndTest.kt 71
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/ViewsTest.kt 504
 tools/lab/lab.py 659
 tools/reference/src/vectors.rs 2060
-tools/spec/check_spec.py 765
+tools/spec/check_spec.py 775
 tools/spec/gen_vectors.py 695
 tools/spec/mlspec.py 605

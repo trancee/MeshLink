@@ -1,11 +1,11 @@
 # Hot-path allocations have a benchmark baseline
 
-Status: needs-triage
+Status: ready-for-agent
 Type: AFK
 
 ## Behavior
 
-CODEBASE_AUDIT P1: hot paths key maps by hex strings and concatenate byte arrays. Measure them with kotlinx-benchmark before changing anything, then change only what the baseline shows is slow. Split from ticket 100 (owner, 2026-12-04).
+CODEBASE_AUDIT P1: hot paths key maps by hex strings and concatenate byte arrays. Measure them before changing anything, then change only what the baseline shows is slow. Split from ticket 100 (owner, 2026-12-04).
 
 ## Spec and ADR references
 
@@ -13,8 +13,12 @@ CODEBASE_AUDIT P1: hot paths key maps by hex strings and concatenate byte arrays
 
 ## Acceptance criteria
 
-- [ ] A committed kotlinx-benchmark baseline for the hot paths named in P1.
-- [ ] Owner decision on each change, with before/after numbers.
+- [ ] A JFR allocation and CPU profile of a VirtualAir density run (n200-low seed 1, host test) committed as evidence under `docs/evidence/`, ranking the hot sites: `ByteArray.toHexString()` map keys (Routes, Plumtree, Holding, MessageIds, HopLimits, Lookups, Certificates, Tombstones, Attempts) and `+` concatenation in codecs (Tlv, DeliveryReceipt).
+- [ ] Owner decision on each change, with before/after numbers from the same profile.
+
+## Owner decision (2026-12-04)
+
+A of four: JFR (in the JDK, no new dependency) on the real mixed workload, evidence only. kotlinx-benchmark has no Android target and would need a `jvm()` target; it may follow (option B) only if the profile shows a hot site worth a repeatable microbenchmark. Rejected: Jetpack Microbenchmark on a device (C), won't fix (D).
 
 ## Proof commands
 

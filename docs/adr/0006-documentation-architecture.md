@@ -1,6 +1,6 @@
 # 0006: Documentation architecture for humans and agents
 
-Status: accepted (2026-11-01; ticket "What documentation architecture serves humans and AI agents?"). Version: 6 (amended 2026-11-09, ADR headers and pre-push privacy gate; 2026-11-13, docs site for 0.1.0; 2026-11-28, region markers; 2026-12-03, audit lessons; 2026-12-04, ticket-reference check).
+Status: accepted (2026-11-01; ticket "What documentation architecture serves humans and AI agents?"). Version: 7 (amended 2026-11-09, ADR headers and pre-push privacy gate; 2026-11-13, docs site for 0.1.0; 2026-11-28, region markers; 2026-12-03, audit lessons; 2026-12-04, ticket-reference check; 2026-12-04, limit restatement check).
 
 ## Context
 
@@ -132,3 +132,8 @@ Facts verified 2026-11-01 from primary sources (release pages, project docs):
 2026-12-04, ticket-reference check (ticket 103):
 
 - **The check (decision 2):** `./gradlew checkTicketReferences`, part of `check`, fails on a forward phrase ("until ticket N", "once ticket N", "ticket N will", "after ticket N lands", "deferred to ticket N", also plural lists such as "tickets 32a and 32b") in a Kotlin, Swift, Python or Markdown file outside `.scratch/`, when no issue file of ticket N has an open status (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human` or `blocked`). A done, resolved, split, wontfix or missing ticket all fail, since none will deliver the promise. A phrase in double quotes is a quotation, and lines under an ADR's `## Amendments` heading are dated history; both are skipped. `build-logic`'s `TicketReferencesTest` covers each case. Its first run found 3 stale promises (2 in `CHANGELOG.md`, 1 in `PROJECT.md`), which were rewritten.
+
+2026-12-04, limit restatement check (ticket 102; user decision A of three):
+
+- **The check (decision 3):** `tools/spec/check_spec.py` fails when a spec prose line names a registered limit together with its value, in any rendering (`30 s`, `30,000 ms`, `512 KiB`), outside the section whose table lists the limit. Table rows and fenced code aren't prose, and the decision log is exempt, since it records each value with its rationale. `tools/spec/tests/test_one_definition.py` covers each case. Its first run found one restatement, `not_after + 30 s` beside `clock-skew` in `identity.md` "Validation", which now names `clock-skew`.
+- **Not gated:** a rule restated in words without its value, as tickets 87 and 89 found, can't be told apart from a legitimate reference: `not_after` appears 14 times outside `identity.md`, nearly all as references. Rule wording stays an audit rule in the PR template's Constitution Check. A list of forbidden phrasings per rule was rejected for its upkeep and false positives.

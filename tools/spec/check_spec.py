@@ -9,6 +9,7 @@ Python 3 standard library only. Exits non-zero on any failure. Checks:
    with the data file, and every data entry appears in at least one table.
 4. Every `[D-nn]` used in the spec exists in decisions.md and vice versa.
 5. Every tier-1 vector is recomputed with the reference codec and derivations.
+6. No prose outside a limit's defining section restates its value (one_definition.py).
 """
 
 import glob
@@ -20,6 +21,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import mlspec  # noqa: E402
+import one_definition  # noqa: E402
 
 ERRORS = []
 
@@ -746,11 +748,19 @@ def check_vectors():
     return total
 
 
+def check_one_definition():
+    paths = sorted(glob.glob(os.path.join(mlspec.SPEC, "**", "*.md"), recursive=True))
+    documents = [(relative(path), open(path, encoding="utf-8").read()) for path in paths]
+    for finding in one_definition.restatements(entries("limits.json"), documents):
+        fail(finding)
+
+
 def main():
     check_schemas()
     check_registries()
     check_tables()
     check_decisions()
+    check_one_definition()
     total = check_vectors()
     for problem in ERRORS:
         print("FAIL " + problem)
