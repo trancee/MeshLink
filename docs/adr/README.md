@@ -14,7 +14,7 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 | [0006](0006-documentation-architecture.md) | Documentation architecture for humans and agents | accepted | 6 |
 | [0007](0007-public-api-shape.md) | Public API shape and error model | accepted | 22 |
 | [0008](0008-routing-topology-and-density-adaptation.md) | Routing, topology and density adaptation | accepted | 22 |
-| [0009](0009-ble-bearers-and-phy-policy.md) | BLE bearers, PHY policy and link rules | accepted | 11 |
+| [0009](0009-ble-bearers-and-phy-policy.md) | BLE bearers, PHY policy and link rules | accepted | 12 |
 | [0010](0010-discovery-and-advertising.md) | Discovery, advertising and identifier rotation | accepted | 14 |
 | [0011](0011-modules-toggles-and-presets.md) | Modules, feature toggles and presets | accepted | 15 |
 | [0012](0012-wire-format-and-codec.md) | Wire format principles and codec | accepted | 8 |
@@ -25,7 +25,7 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 | [0017](0017-testing-architecture.md) | Testing architecture | accepted | 21 |
 | [0018](0018-certificate-acquisition.md) | Certificate acquisition | accepted | 4 |
 | [0019](0019-release-versioning-and-api-compatibility.md) | Release, versioning and API compatibility | accepted | 6 |
-| [0020](0020-diagnostics-catalog.md) | Diagnostics catalog | accepted | 9 |
+| [0020](0020-diagnostics-catalog.md) | Diagnostics catalog | accepted | 10 |
 | [0021](0021-change-workflow-and-merge-gates.md) | Change workflow and merge gates | accepted | 4 |
 | [0022](0022-no-mutation-testing-tool.md) | No mutation-testing tool | accepted | 1 |
 | [0023](0023-best-effort-key-wiping.md) | Best-effort key wiping | accepted | 2 |

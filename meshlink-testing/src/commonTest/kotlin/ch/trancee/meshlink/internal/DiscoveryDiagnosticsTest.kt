@@ -159,6 +159,24 @@ class DiscoveryDiagnosticsTest {
         }
 
     @Test
+    fun radioEventsDroppedPastTheQueueBoundAreReportedWithTheirCount() =
+        runTest {
+            // Arrange
+            val platform = air().platform(StandardTestDispatcher(testScheduler))
+            val node = node(platform)
+            val seen = diagnostics(node, "ML2009")
+            node.start()
+            runCurrent()
+
+            // Act
+            platform.radio.emit(RadioEvent.Dropped(count = 3))
+            runCurrent()
+
+            // Assert
+            assertEquals(listOf("ML2009 RadioEventsDropped(dropped=3) x1"), seen.map { it.toString() })
+        }
+
+    @Test
     fun eachLateRadioFailureIsReportedAndALeakedScannerRegistrationIsNamed() =
         runTest {
             // Arrange

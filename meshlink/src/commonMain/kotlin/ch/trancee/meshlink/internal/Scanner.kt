@@ -267,6 +267,10 @@ internal class Scanner(
             is RadioEvent.GattRetried -> {
                 diagnose(DiagnosticEvent.GattOperationRetried(event.platformCode)).let { null }
             }
+
+            is RadioEvent.Dropped -> {
+                diagnose(DiagnosticEvent.RadioEventsDropped(event.count)).let { null }
+            }
         }
 
     private fun sighted(

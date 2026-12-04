@@ -81,7 +81,8 @@ internal class BearerChannels(
 
     /**
      * Reads [connection]'s channel until the link closes. A channel that ends first closes the link,
-     * which counts as [LinkConnection.lost] if it was the peer's kept link.
+     * which counts as [LinkConnection.lost] if it was the peer's kept link; a channel whose peer
+     * outran its unread-chunk bound fails with [StreamOverflowException], which the caller handles.
      */
     suspend fun read(
         connection: LinkConnection,

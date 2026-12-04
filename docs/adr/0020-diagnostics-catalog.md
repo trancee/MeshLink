@@ -1,6 +1,6 @@
 # 0020: Diagnostics catalog
 
-Status: accepted (2026-11-08; ticket "What is the diagnostics code catalog?"). Version: 9 (amended 2026-11-26, ticket 54a; 2026-11-26, ticket 54b; 2026-11-26, ticket 54c; 2026-11-27, ticket 54d; 2026-11-27, ticket 54e; 2026-11-26, ticket 54f; 2026-11-27, ticket 78; 2026-12-03, ticket 99).
+Status: accepted (2026-11-08; ticket "What is the diagnostics code catalog?"). Version: 10 (amended 2026-11-26, ticket 54a; 2026-11-26, ticket 54b; 2026-11-26, ticket 54c; 2026-11-27, ticket 54d; 2026-11-27, ticket 54e; 2026-11-26, ticket 54f; 2026-11-27, ticket 78; 2026-12-03, ticket 99; 2026-12-04, ticket 100).
 
 ## Context
 
@@ -90,6 +90,7 @@ Status: accepted (2026-11-08; ticket "What is the diagnostics code catalog?"). V
    | ML2006 ★ | `StaleAddressMarked` | D |
    | ML2007 ★ | `DensityClassChanged(from, to)` | I |
    | ML2008 | `GattServiceFailed(platformCode)` (amended 2026-11-26) | W |
+   | ML2009 | `RadioEventsDropped(dropped)` (amended 2026-12-04) | D |
    | ML3001 | `LinkOpened(peer, role, mtu)`; no `phy` (amended 2026-11-26) | I |
    | ML3002 | `LinkClosed(peer, reason, byPeer, platformCode)` (amended 2026-11-26) | I |
    | ML3003 | `ConnectFailed(link, reason, attempt, platformCode)` (amended 2026-11-26) | W |
@@ -219,6 +220,11 @@ Status: accepted (2026-11-08; ticket "What is the diagnostics code catalog?"). V
 - **`count` is read-only:** `DiagnosticEvent.count` is a `val`. The hub sets the event's internal count once, before it delivers the event, so an event a subscriber received never changes afterwards.
 - **At most 256 coalescing windows are open at once:** an event for a new code and reference beyond them is delivered at once and not coalesced, so a burst of distinct references can't grow memory without bound. Repeats of a code and reference whose window is open still coalesce.
 - **History stays a copy of the last 500 events:** common code has no lock, and the hub updates its state by compare-and-set, so a copy bounded at 500 entries is kept rather than a mutable ring.
+
+2026-12-04, bounded radio queues (ticket 100):
+
+- **Decision:** a new Debug code, `ML2009` `RadioEventsDropped(dropped)`, reports the events a radio dropped because 256 waited for the node, before the next event the node takes (ADR 0009 amendment of 2026-12-04). Its symptom is "peers not found": most dropped events are sightings.
+- **Status:** the catalog table is updated to match.
 
 ## Alternatives
 

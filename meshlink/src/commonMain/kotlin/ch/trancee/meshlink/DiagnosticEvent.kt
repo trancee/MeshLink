@@ -258,6 +258,22 @@ public sealed class DiagnosticEvent(
     }
 
     /**
+     * `ML2009`: the radio dropped [dropped] events, as more than 256 waited for the node: mostly
+     * sightings; a dropped incoming link or channel is closed again.
+     *
+     * - Cause: the node fell behind a burst of platform callbacks, as in a crowd of advertisers.
+     * - Fix: none needed unless it repeats; then report it with an exported snapshot.
+     * - Related: [ScanWindow].
+     * - Symptom: peers not found.
+     */
+    public class RadioEventsDropped internal constructor(
+        /** How many events the radio dropped. */
+        public val dropped: Int,
+    ) : DiagnosticEvent("ML2009", Severity.Debug) {
+        override val fields: List<Pair<String, Any>> get() = listOf("dropped" to dropped)
+    }
+
+    /**
      * `ML3001`: a link to [peer] opened as [role], with an ATT MTU of [mtu] bytes: the hellos or the
      * handshake completed, and the peer is listed in [MeshLink.peers].
      *
