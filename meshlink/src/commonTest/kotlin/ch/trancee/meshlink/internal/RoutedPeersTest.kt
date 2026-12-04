@@ -386,10 +386,17 @@ class RoutedPeersTest {
         val roster = Roster()
         val at = Instant.fromEpochMilliseconds(0)
 
-        roster.routed(listOf(3, 1).map { Peer(nodeId(it), Reachability.Routed(2), false, at, null) })
+        // 0x80 sorts last: NodeIds order as unsigned bytes, the order of their hex digits.
+        roster.routed(listOf(0x80, 3, 1).map { Peer(nodeId(it), Reachability.Routed(2), false, at, null) })
         roster.direct(listOf(3, 2).map { Peer(nodeId(it), Reachability.Direct, false, at, null) })
 
-        val expected = listOf(1 to Reachability.Routed(2), 2 to Reachability.Direct, 3 to Reachability.Direct)
+        val expected =
+            listOf(
+                1 to Reachability.Routed(2),
+                2 to Reachability.Direct,
+                3 to Reachability.Direct,
+                0x80 to Reachability.Routed(2),
+            )
         assertEquals(
             expected.map { (number, reachability) -> nodeId(number) to reachability },
             roster.peers.value.map {

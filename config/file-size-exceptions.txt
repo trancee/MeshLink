@@ -6,7 +6,7 @@
 # vendored code (`third_party/`) are exempt.
 # Permanent (owner 2026-12-04): one sealed hierarchy of wire frames, nested so each reads as
 # `LinkFrame.X`; Kotlin keeps a sealed class's nested subclasses in its file.
-meshlink-core/src/commonMain/kotlin/ch/trancee/meshlink/internal/LinkFrame.kt 685
+meshlink-core/src/commonMain/kotlin/ch/trancee/meshlink/internal/LinkFrame.kt 689
 meshlink-crypto-sodium/native/meshlink_sodium_jni.c 548
 meshlink-crypto-sodium/src/commonTest/kotlin/ch/trancee/meshlink/crypto/sodium/ConversationTest.kt 513
 meshlink-crypto-sodium/src/commonTest/kotlin/ch/trancee/meshlink/crypto/sodium/FirstMessagesTest.kt 515

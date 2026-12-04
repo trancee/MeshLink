@@ -324,10 +324,16 @@ public sealed interface LinkFrame {
                 )
             }
 
-            private fun section(entries: List<ByteArray>): ByteArray =
-                entries.fold(u16(entries.size)) { bytes, entry ->
-                    bytes + entry
+            private fun section(entries: List<ByteArray>): ByteArray {
+                val bytes = ByteArray(COUNT + entries.sumOf { it.size })
+                u16(entries.size).copyInto(bytes)
+                var offset = COUNT
+                entries.forEach { entry ->
+                    entry.copyInto(bytes, offset)
+                    offset += entry.size
                 }
+                return bytes
+            }
         }
     }
 

@@ -82,6 +82,7 @@ Every document with its type, its authority and its status. When two documents d
 | [`docs/evidence/2026-11-routing-simulation/v1-parameters.md`](../evidence/2026-11-routing-simulation/v1-parameters.md) | v1 routing parameters | evidence | 6 | current |
 | [`docs/evidence/2026-11-se2016-bench/README.md`](../evidence/2026-11-se2016-bench/README.md) | Swift interop and libsodium on the iPhone SE (2016): evidence | evidence | 6 | current |
 | [`docs/evidence/2026-11-sybil/README.md`](../evidence/2026-11-sybil/README.md) | Fake identities (Sybil) in open meshes: evidence | evidence | 6 | current |
+| [`docs/evidence/2026-12-hot-path-profile/README.md`](../evidence/2026-12-hot-path-profile/README.md) | Hot-path allocation and CPU profile of a density run: evidence | evidence | 6 | current |
 | [`docs/explanation/background-iphone-discovery.md`](../explanation/background-iphone-discovery.md) | Finding iPhones in the background | explanation | 6 | current |
 | [`docs/explanation/threat-model.md`](../explanation/threat-model.md) | Threat model | explanation | 6 | current |
 | [`docs/how-to/broadcast-to-the-mesh.md`](../how-to/broadcast-to-the-mesh.md) | Broadcast to the mesh | how-to | 6 | current |

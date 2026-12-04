@@ -57,6 +57,12 @@ tasks.register<Test>("densityTest") {
     systemProperty("density.out", out.get().asFile.path)
     providers.gradleProperty("density.cells").orNull?.let { systemProperty("density.cells", it) }
     providers.gradleProperty("density.seeds").orNull?.let { systemProperty("density.seeds", it) }
+    // A Java Flight Recorder profile of the run (ticket 114): -Pdensity.jfr=build/profile (one file per test JVM).
+    providers.gradleProperty("density.jfr").orNull?.let {
+        val recordings = layout.settingsDirectory.dir(it).asFile
+        doFirst { recordings.mkdirs() }
+        jvmArgs("-XX:StartFlightRecording=filename=${recordings.path}/%p.jfr,settings=profile")
+    }
     providers.gradleProperty("density.pool").orNull?.let {
         systemProperty(
             "density.pool",

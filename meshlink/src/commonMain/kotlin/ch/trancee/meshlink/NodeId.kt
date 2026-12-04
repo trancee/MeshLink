@@ -1,5 +1,7 @@
 package ch.trancee.meshlink
 
+import ch.trancee.meshlink.internal.LinkPolicy
+
 /**
  * A node's identifier in the mesh: 32 bytes derived from its installation key (spec "NodeId").
  * Two NodeIds are equal when their bytes are; [toString] prints them as 64 lowercase hex digits.
@@ -21,6 +23,9 @@ public class NodeId internal constructor(
 
     /** A hash of the 32 bytes, consistent with [equals]. */
     override fun hashCode(): Int = bytes.contentHashCode()
+
+    /** Unsigned byte order, the same order as [toString]'s hex digits. */
+    internal fun order(other: NodeId): Int = LinkPolicy.compareNodeIds(bytes, other.bytes)
 
     /** The 32 bytes as 64 lowercase hex digits. */
     override fun toString(): String = bytes.toHexString()
