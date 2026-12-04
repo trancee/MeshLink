@@ -11,13 +11,9 @@ internal class Attempts {
     /** The `attempt` of this send of [id]: 0 for the first, then one more modulo 256. */
     fun next(id: ByteArray): Int {
         val key = id.toHexString()
-        val attempt = counts.remove(key)?.let { (it + 1) and BYTE } ?: 0
+        val attempt = counts.remove(key)?.let { (it + 1) and BYTE_MASK } ?: 0
         counts[key] = attempt
         if (counts.size > MessageIds.CAPACITY) counts -= counts.keys.first()
         return attempt
-    }
-
-    private companion object {
-        const val BYTE = 0xff
     }
 }

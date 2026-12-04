@@ -86,8 +86,8 @@ internal class Holding(
     ): Boolean =
         hopLimit >= HOP_LIMIT_MIN &&
             frame.bytes.size <= Reassembly.FRAME_SMALL_MAX &&
-            frame.expiry * MILLIS_PER_SECOND - nowMillis >= REMAINING_MIN_MILLIS &&
-            frame.expiry <= nowMillis / MILLIS_PER_SECOND + EXPIRY_AHEAD_MAX_SECONDS
+            frame.expiry * Clock.MILLIS_PER_SECOND - nowMillis >= REMAINING_MIN_MILLIS &&
+            frame.expiry <= nowMillis / Clock.MILLIS_PER_SECOND + EXPIRY_AHEAD_MAX_SECONDS
 
     companion object {
         /** `held-messages-max`: the most frames held. */
@@ -106,7 +106,7 @@ internal class Holding(
         private const val REMAINING_MIN_MILLIS = 10_000L
 
         private const val EXPIRY_AHEAD_MAX_SECONDS =
-            UnsecuredMessaging.LIFETIME_MAX_SECONDS + UnsecuredMessaging.CLOCK_SKEW_SECONDS
+            UnsecuredMessaging.LIFETIME_MAX_SECONDS + Protocol.CLOCK_SKEW_SECONDS
     }
 }
 
@@ -195,7 +195,7 @@ internal class HeldFrame(
     val sentTo: MutableSet<NodeId> = mutableSetOf()
 
     /** Whether the frame is live at wall-clock [nowMillis]. */
-    fun liveAt(nowMillis: Long): Boolean = nowMillis < expiry * MILLIS_PER_SECOND
+    fun liveAt(nowMillis: Long): Boolean = nowMillis < expiry * Clock.MILLIS_PER_SECOND
 
     /** The frame to write again, unchanged. */
     fun parcel(): Parcel = Parcel(messageId, relayed = true, { bytes }, kind = kind) {}
@@ -215,6 +215,5 @@ internal class HeldFrame(
     fun takenBy(peer: NodeId): Parcel? = parcel().takeIf { peer != from && sentTo.add(peer) }
 }
 
-private const val MILLIS_PER_SECOND = 1_000L
 private const val LINK_MESSAGES_MAX = Holding.MESSAGES_MAX / Holding.LINK_SHARE_DIVISOR
 private const val LINK_BYTES_MAX = Holding.BYTES_MAX / Holding.LINK_SHARE_DIVISOR

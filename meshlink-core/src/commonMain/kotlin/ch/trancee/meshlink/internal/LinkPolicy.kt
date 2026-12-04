@@ -8,7 +8,7 @@ public class LinkPolicy(
     private val meshIdDigest: ByteArray,
     private val nodeId: ByteArray,
     /** The protocol versions this node speaks, strictly descending. */
-    public val versions: List<Int> = listOf(PROTOCOL_VERSION),
+    public val versions: List<Int> = listOf(Protocol.VERSION),
 ) {
     /** The highest version both this node and [record] list, or `null`: the central then closes the bearer. */
     public fun selectVersion(record: CapabilityRecord): Int? = versions.firstOrNull { it in record.versions }
@@ -37,9 +37,6 @@ public class LinkPolicy(
     public fun keepsOwnCentral(peer: ByteArray): Boolean = compareNodeIds(nodeId, peer) < 0
 
     public companion object {
-        /** The protocol version of this implementation (spec `protocol-version`). */
-        public const val PROTOCOL_VERSION: Int = 1
-
         /** Orders NodeIds bytewise as unsigned bytes; the link whose central is lower is kept. */
         public fun compareNodeIds(
             first: ByteArray,

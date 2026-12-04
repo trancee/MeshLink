@@ -38,16 +38,16 @@ internal class Broadcasts(
     private val codec: BroadcastCodec,
     private val config: MeshLinkConfig,
 ) {
-    private lateinit var run: CoroutineScope
+    private val run = RunScope(scope)
 
     /** Starts a run: broadcasts accepted from now on live until it [end]s. */
     fun begin() {
-        run = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext.job))
+        run.begin()
     }
 
     /** Ends the run: every unfinished broadcast becomes `Failed(Stopped)`. */
     suspend fun end() {
-        run.coroutineContext.job.cancelAndJoin()
+        run.end()
     }
 
     /** Accepts or rejects a broadcast of [payload] with [hopLimit] from a node in [state]. */
@@ -66,7 +66,7 @@ internal class Broadcasts(
                 else -> null
             }
         if (reason != null) return SendResult.Rejected(reason)
-        val expiry = clock.wallClockMillis() / MILLIS_PER_SECOND + config.messageLifetimeSeconds
+        val expiry = clock.wallClockSeconds() + config.messageLifetimeSeconds
         val status = MutableStateFlow<DeliveryStatus>(DeliveryStatus.Queued)
         val bytes = payload.copyOf()
         // A node that closes before the broadcast reaches its run cancels this before it runs.
@@ -93,16 +93,12 @@ internal class Broadcasts(
             // A run that ended before this started places nothing.
             currentCoroutineContext().ensureActive()
             floods.originate(parcel, expiry)
-            delay((expiry + UnsecuredMessaging.CLOCK_SKEW_SECONDS) * MILLIS_PER_SECOND - clock.wallClockMillis())
+            delay((expiry + Protocol.CLOCK_SKEW_SECONDS) * Clock.MILLIS_PER_SECOND - clock.wallClockMillis())
             ended = DeliveryStatus.Expired
         } finally {
             floods.withdraw(parcel)
             status.value = ended
             capacity.release(payload.size)
         }
-    }
-
-    private companion object {
-        const val MILLIS_PER_SECOND = 1_000L
     }
 }

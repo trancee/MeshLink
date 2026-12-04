@@ -7,6 +7,13 @@ import ch.trancee.meshlink.crypto.sodium.cinterop.crypto_kem_xwing_dec
 import ch.trancee.meshlink.crypto.sodium.cinterop.crypto_kem_xwing_enc_deterministic
 import ch.trancee.meshlink.crypto.sodium.cinterop.crypto_kem_xwing_seed_keypair
 import ch.trancee.meshlink.crypto.sodium.cinterop.sodium_memzero
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.KEM_SHARED_SECRET_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ML_KEM_768_CIPHERTEXT_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ML_KEM_768_PUBLIC_KEY_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ML_KEM_768_SECRET_KEY_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.X_WING_CIPHERTEXT_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.X_WING_PUBLIC_KEY_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.X_WING_SEED_LENGTH
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.allocArray
@@ -17,13 +24,7 @@ import kotlinx.cinterop.plus
 // cinterop bindings to the static libsodium linked into the framework. A thin adapter (ADR 0005
 // "Coverage"): it only pins arrays and calls libsodium; the common tests prove it on the simulator.
 
-private const val ML_KEM_768_PUBLIC_KEY_LENGTH = 1184
-private const val ML_KEM_768_KEY_PAIR_LENGTH = ML_KEM_768_PUBLIC_KEY_LENGTH + 2400
-private const val ML_KEM_768_CIPHERTEXT_LENGTH = 1088
-private const val X_WING_PUBLIC_KEY_LENGTH = 1216
-private const val X_WING_SECRET_KEY_LENGTH = 32
-private const val X_WING_CIPHERTEXT_LENGTH = 1120
-private const val SHARED_SECRET_LENGTH = 32
+private const val ML_KEM_768_KEY_PAIR_LENGTH = ML_KEM_768_PUBLIC_KEY_LENGTH + ML_KEM_768_SECRET_KEY_LENGTH
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun sodiumMlKem768KeyPair(seed: ByteArray): ByteArray =
@@ -42,7 +43,7 @@ internal actual fun sodiumMlKem768Encapsulate(
     publicKey: ByteArray,
     seed: ByteArray,
 ): ByteArray? =
-    output(ML_KEM_768_CIPHERTEXT_LENGTH + SHARED_SECRET_LENGTH) { outputPointer ->
+    output(ML_KEM_768_CIPHERTEXT_LENGTH + KEM_SHARED_SECRET_LENGTH) { outputPointer ->
         publicKey.pinned { publicKeyPointer ->
             seed.pinned { seedPointer ->
                 crypto_kem_mlkem768_enc_deterministic(
@@ -60,7 +61,7 @@ internal actual fun sodiumMlKem768Decapsulate(
     secretKey: ByteArray,
     ciphertext: ByteArray,
 ): ByteArray =
-    output(SHARED_SECRET_LENGTH) { outputPointer ->
+    output(KEM_SHARED_SECRET_LENGTH) { outputPointer ->
         secretKey.pinned { secretKeyPointer ->
             ciphertext.pinned { ciphertextPointer ->
                 crypto_kem_mlkem768_dec(outputPointer, ciphertextPointer, secretKeyPointer)
@@ -71,12 +72,12 @@ internal actual fun sodiumMlKem768Decapsulate(
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun sodiumXWingPublicKey(seed: ByteArray): ByteArray =
     memScoped {
-        val secretKey = allocArray<UByteVar>(X_WING_SECRET_KEY_LENGTH)
+        val secretKey = allocArray<UByteVar>(X_WING_SEED_LENGTH)
         val publicKey =
             output(X_WING_PUBLIC_KEY_LENGTH) { outputPointer ->
                 seed.pinned { seedPointer -> crypto_kem_xwing_seed_keypair(outputPointer, secretKey, seedPointer) }
             }
-        sodium_memzero(secretKey, X_WING_SECRET_KEY_LENGTH.convert())
+        sodium_memzero(secretKey, X_WING_SEED_LENGTH.convert())
         publicKey.checked("crypto_kem_xwing_seed_keypair")
     }
 
@@ -85,7 +86,7 @@ internal actual fun sodiumXWingEncapsulate(
     publicKey: ByteArray,
     seed: ByteArray,
 ): ByteArray? =
-    output(X_WING_CIPHERTEXT_LENGTH + SHARED_SECRET_LENGTH) { outputPointer ->
+    output(X_WING_CIPHERTEXT_LENGTH + KEM_SHARED_SECRET_LENGTH) { outputPointer ->
         publicKey.pinned { publicKeyPointer ->
             seed.pinned { seedPointer ->
                 crypto_kem_xwing_enc_deterministic(
@@ -103,7 +104,7 @@ internal actual fun sodiumXWingDecapsulate(
     secretKey: ByteArray,
     ciphertext: ByteArray,
 ): ByteArray? =
-    output(SHARED_SECRET_LENGTH) { outputPointer ->
+    output(KEM_SHARED_SECRET_LENGTH) { outputPointer ->
         secretKey.pinned { secretKeyPointer ->
             ciphertext.pinned { ciphertextPointer ->
                 crypto_kem_xwing_dec(outputPointer, ciphertextPointer, secretKeyPointer)

@@ -45,7 +45,7 @@ internal class Plumtree(
     ) {
         val key = parcel.messageId.toHexString()
         held -= key
-        held[key] = Held(parcel, minOf(clock.wallClockMillis() + HOLD_MILLIS, expiry * MILLIS_PER_SECOND))
+        held[key] = Held(parcel, minOf(clock.wallClockMillis() + HOLD_MILLIS, expiry * Clock.MILLIS_PER_SECOND))
         if (held.size > HELD_MAX) held -= held.keys.first()
         val flooding = density() == DensityClass.Low
         val ihave = LinkFrame.Ihave(listOf(parcel.messageId)).encode()
@@ -177,7 +177,6 @@ internal class Plumtree(
         /** `graft-timeout-per-announcer`. */
         const val GRAFT_PER_ANNOUNCER_MILLIS: Long = 250
 
-        private const val MILLIS_PER_SECOND = 1_000L
         private val PRUNE = LinkFrame.Prune.encode()
     }
 }

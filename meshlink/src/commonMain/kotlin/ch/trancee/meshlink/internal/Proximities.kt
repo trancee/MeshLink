@@ -138,7 +138,7 @@ internal class Proximities(
         /** How old a sample may be before the peer's proximity is [ProximityBucket.Unknown]. */
         const val STALE_MILLIS = 30_000L
 
-        /** How often a central link's RSSI is read (ticket 32, Q5). */
+        /** How often a central link's RSSI is read (ADR 0007, samples). */
         const val POLL_MILLIS = 10_000L
     }
 }

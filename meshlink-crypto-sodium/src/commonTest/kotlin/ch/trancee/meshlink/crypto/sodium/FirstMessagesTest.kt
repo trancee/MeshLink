@@ -16,6 +16,7 @@ import ch.trancee.meshlink.internal.NoisePattern
 import ch.trancee.meshlink.internal.NoiseResult
 import ch.trancee.meshlink.internal.NoiseRole
 import ch.trancee.meshlink.internal.Placement
+import ch.trancee.meshlink.internal.Protocol.CLOCK_SKEW_SECONDS
 import ch.trancee.meshlink.internal.ReadReceipt
 import ch.trancee.meshlink.internal.Reassembly
 import ch.trancee.meshlink.internal.ReceiptContent
@@ -297,15 +298,14 @@ class FirstMessagesTest {
     fun anExpiredSenderCertificateOrMessageIsDroppedAllowingClockSkew() {
         val (alice, bob) = sides(WireProfile.CLASSICAL)
         val draft = assertNotNull(alice.codec.draft(bob.certificate, PAYLOAD, EXPIRY, readReceipt = false))
-        val skew = UnsecuredMessaging.CLOCK_SKEW_SECONDS
         val acceptAt = { now: Long ->
             val later = FirstMessages(crypto, FixedClock.atSeconds(now), bobKeys(bob))
             later.accept(alice.codec.frame(draft, Derivations.epoch(now), HOP_LIMIT), now)
         }
 
-        assertNotNull(acceptAt(EXPIRY.toLong() + skew))
-        assertNull(acceptAt(EXPIRY.toLong() + skew + 1))
-        val certificateEnd = alice.certificate.notAfter.toLong() + IdentityCertificate.CLOCK_SKEW_SECONDS
+        assertNotNull(acceptAt(EXPIRY.toLong() + CLOCK_SKEW_SECONDS))
+        assertNull(acceptAt(EXPIRY.toLong() + CLOCK_SKEW_SECONDS + 1))
+        val certificateEnd = alice.certificate.notAfter.toLong() + CLOCK_SKEW_SECONDS
         val late = FirstMessages(crypto, FixedClock.atSeconds(certificateEnd), bobKeys(bob))
         assertNull(late.accept(alice.codec.frame(draft, epoch, HOP_LIMIT), NOW))
     }

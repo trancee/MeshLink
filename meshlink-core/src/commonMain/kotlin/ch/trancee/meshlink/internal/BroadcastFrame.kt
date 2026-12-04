@@ -1,5 +1,7 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ED25519_SIGNATURE_LENGTH
+
 /**
  * `BROADCAST` (spec "BROADCAST"): the flood [header] and the [container], kind `0x04` in
  * `unsecured` or the signed kind `0x05` in the secured profiles, with at most [PAYLOAD_MAX] payload
@@ -35,7 +37,7 @@ public class BroadcastFrame(
     }
 
     /** Every byte of a signed broadcast before its signature. */
-    private fun unsigned(): ByteArray = encode().let { it.copyOf(it.size - SIGNATURE_LENGTH) }
+    private fun unsigned(): ByteArray = encode().let { it.copyOf(it.size - ED25519_SIGNATURE_LENGTH) }
 
     public companion object {
         /** The frame type, `0x80`. */
@@ -44,7 +46,6 @@ public class BroadcastFrame(
         /** The most payload bytes a broadcast carries (ADR 0015 decision 2). */
         public const val PAYLOAD_MAX: Int = 1_024
 
-        private const val SIGNATURE_LENGTH = 64
         private const val HOP_LIMIT = 1
 
         /**
@@ -63,7 +64,8 @@ public class BroadcastFrame(
             payload: ByteArray,
         ): BroadcastFrame {
             val key = identity.publicKey
-            val blank = BroadcastFrame(header, Container.SignedBroadcast(key, payload, ByteArray(SIGNATURE_LENGTH)))
+            val unsignedContainer = Container.SignedBroadcast(key, payload, ByteArray(ED25519_SIGNATURE_LENGTH))
+            val blank = BroadcastFrame(header, unsignedContainer)
             val signature = crypto.ed25519Sign(identity.seed, signingInput(blank.unsigned()))
             return BroadcastFrame(header, Container.SignedBroadcast(key, payload, signature))
         }

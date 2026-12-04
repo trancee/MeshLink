@@ -87,7 +87,7 @@ public class CipherState(
 
     /** ChaChaPoly's 96-bit nonce: 32 zero bits, then [n] little-endian. */
     private fun nonceBytes(n: ULong): ByteArray =
-        ByteArray(NONCE_LENGTH) {
+        ByteArray(CryptoProvider.AEAD_NONCE_LENGTH) {
             if (it < NONCE_PREFIX) 0 else (n shr (Byte.SIZE_BITS * (it - NONCE_PREFIX))).toByte()
         }
 }
@@ -134,6 +134,5 @@ public class NoiseTransport(
         }
 }
 
-private const val NONCE_LENGTH = 12
 private const val NONCE_PREFIX = 4
 private const val MAX_NONCE = ULong.MAX_VALUE

@@ -1,5 +1,8 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.internal.Protocol.K_LENGTH
+import ch.trancee.meshlink.internal.Protocol.MESSAGE_ID_LENGTH
+
 /**
  * Direct messages in the `unsecured` profile (spec "MESSAGE", "Containers", "Plaintext"): drafts a
  * node's messages, frames them with the routing tags of the epoch they are written in, and accepts
@@ -12,8 +15,7 @@ public class UnsecuredMessaging(
     private val nodeId: ByteArray,
 ) {
     private val derivations = Derivations(crypto)
-    private var windowEpoch: UInt? = null
-    private var window: List<ByteArray> = emptyList()
+    private val window = EpochWindowTags.recognized { derivations.unsecuredTag(nodeId, it) }
 
     /**
      * A new message from this node to [destination] with a fresh random `message_id` and tombstone
@@ -30,9 +32,9 @@ public class UnsecuredMessaging(
         expiry: UInt,
         readReceipt: Boolean = false,
     ): Draft {
-        val messageId = crypto.randomBytes(MESSAGE_ID)
+        val messageId = crypto.randomBytes(MESSAGE_ID_LENGTH)
         val k = crypto.randomBytes(K_LENGTH)
-        val requested = listOfNotNull(Tlv(READ_RECEIPT_REQUESTED, ByteArray(0)).takeIf { readReceipt })
+        val requested = listOfNotNull(Tlv(Content.READ_RECEIPT_REQUESTED, ByteArray(0)).takeIf { readReceipt })
         val plaintext = MessageContent(messageId, expiry, k, requested, payload).encode(secured = false)
         val container = Container.Unsecured(nodeId, plaintext)
         return Draft(destination, Tombstone(messageId, k), expiry, derivations.tombstoneCommitment(k), container)
@@ -67,7 +69,7 @@ public class UnsecuredMessaging(
         tombstones: List<Tombstone>,
         expiry: UInt,
     ): ReceiptDraft {
-        val messageId = crypto.randomBytes(MESSAGE_ID)
+        val messageId = crypto.randomBytes(MESSAGE_ID_LENGTH)
         val plaintext = receiptPlaintext(messageId, expiry, tombstones, secured = false)
         return ReceiptDraft(destination, messageId, expiry, tombstones, Container.Unsecured(nodeId, plaintext))
     }
@@ -95,7 +97,7 @@ public class UnsecuredMessaging(
         messageIds: List<ByteArray>,
         expiry: UInt,
     ): ReadDraft {
-        val messageId = crypto.randomBytes(MESSAGE_ID)
+        val messageId = crypto.randomBytes(MESSAGE_ID_LENGTH)
         val plaintext = readPlaintext(messageId, expiry, messageIds, emptyList(), secured = false)
         return ReadDraft(
             messageId,
@@ -110,7 +112,7 @@ public class UnsecuredMessaging(
      * What the `READ_RECEIPT` in [bytes] reports read, or `null` to ignore it. It must decode, carry
      * this node's tag like [accept], use an `unsecured` container whose plaintext repeats the header's
      * `message_id` and `expiry` and lists 1 to [ReadReceipt.IDS_MAX] IDs in `MESSAGE_IDS`, and its
-     * expiry must lie within [LIFETIME_MAX_SECONDS] of [nowSeconds], allowing [CLOCK_SKEW_SECONDS]
+     * expiry must lie within [LIFETIME_MAX_SECONDS] of [nowSeconds], allowing [Protocol.CLOCK_SKEW_SECONDS]
      * either way.
      */
     public fun read(
@@ -131,7 +133,7 @@ public class UnsecuredMessaging(
      * carry this node's tag like [accept], use an `unsecured` container whose plaintext repeats the
      * header's `message_id` and `expiry`, and list in `MESSAGE_IDS` the IDs of its tombstones in the
      * same order. Its expiry must lie within [LIFETIME_MAX_SECONDS] of [nowSeconds], allowing
-     * [CLOCK_SKEW_SECONDS] either way.
+     * [Protocol.CLOCK_SKEW_SECONDS] either way.
      */
     public fun acknowledged(
         bytes: ByteArray,
@@ -145,7 +147,7 @@ public class UnsecuredMessaging(
      * The message in [bytes] if it is for this node, or `null` to drop it. It must decode, carry
      * this node's tag for an epoch [Derivations.recognized] at [nowSeconds], use an
      * `unsecured` container whose plaintext repeats the header's `message_id` and `expiry`, commit
-     * to its `k`, and not have expired, allowing [CLOCK_SKEW_SECONDS] either way.
+     * to its `k`, and not have expired, allowing [Protocol.CLOCK_SKEW_SECONDS] either way.
      */
     public fun accept(
         bytes: ByteArray,
@@ -162,14 +164,7 @@ public class UnsecuredMessaging(
     public fun owns(
         tag: ByteArray,
         nowSeconds: Long,
-    ): Boolean {
-        val epoch = Derivations.epoch(nowSeconds)
-        if (epoch != windowEpoch) {
-            window = Derivations.recognized(nowSeconds).map { derivations.unsecuredTag(nodeId, it) }
-            windowEpoch = epoch
-        }
-        return window.any { it.contentEquals(tag) }
-    }
+    ): Boolean = window.contains(tag, nowSeconds)
 
     private fun delivery(
         frame: MessageFrame,
@@ -193,31 +188,18 @@ public class UnsecuredMessaging(
     }
 
     public companion object {
-        /** `clock-skew`: how far, in seconds, a receiver trusts another node's clock (spec "Routing headers"). */
-        public const val CLOCK_SKEW_SECONDS: Int = 30
-
         /** `message-lifetime-max`, in seconds. */
         public const val LIFETIME_MAX_SECONDS: Int = 3_600
-
-        private const val MESSAGE_ID = 12
-        private const val K_LENGTH = 16
     }
 }
 
-private const val MESSAGE_IDS = 0x83
-private const val SENDER_CERTIFICATE = 0x01
-private const val ID = 12
-
-/** The zero-length plaintext TLV asking the recipient for a read receipt (spec "Plaintext"). */
-internal const val READ_RECEIPT_REQUESTED = 0x04
-
 /** Whether this content asks for a read receipt (`READ_RECEIPT_REQUESTED`). */
 internal val MessageContent.readReceiptRequested: Boolean
-    get() = extensions.any { it.type == READ_RECEIPT_REQUESTED }
+    get() = extensions.any { it.type == Content.READ_RECEIPT_REQUESTED }
 
 /** The expiries a frame received at Unix second [nowSeconds] may carry, allowing `clock-skew` either way. */
 private fun live(nowSeconds: Long): LongRange {
-    val skew = UnsecuredMessaging.CLOCK_SKEW_SECONDS
+    val skew = Protocol.CLOCK_SKEW_SECONDS
     return nowSeconds - skew..nowSeconds + UnsecuredMessaging.LIFETIME_MAX_SECONDS + skew
 }
 
@@ -247,8 +229,9 @@ internal fun receiptPlaintext(
     secured: Boolean,
     certificate: IdentityCertificate? = null,
 ): ByteArray {
-    val ids = Tlv(MESSAGE_IDS, tombstones.fold(ByteArray(0)) { bytes, tombstone -> bytes + tombstone.messageId })
-    val sender = certificate?.let { Tlv(SENDER_CERTIFICATE, it.encode()) }
+    val ids =
+        Tlv(Content.MESSAGE_IDS, tombstones.fold(ByteArray(0)) { bytes, tombstone -> bytes + tombstone.messageId })
+    val sender = certificate?.let { Tlv(Content.SENDER_CERTIFICATE, it.encode()) }
     return ReceiptContent(messageId, expiry, listOfNotNull(sender, ids)).encode(secured)
 }
 
@@ -279,7 +262,7 @@ internal fun receiptChecked(
     val placement = Placement.delivery(frame.container.kind)
     val content = (ReceiptContent.decode(plaintext, placement) as? Decoded.Valid)?.value
     val ids = frame.tombstones.map { it.messageId }
-    val listed = content?.let { receipt -> receipt.extensions.firstOrNull { it.type == MESSAGE_IDS }?.value }
+    val listed = content?.let { receipt -> receipt.extensions.firstOrNull { it.type == Content.MESSAGE_IDS }?.value }
     val matches =
         content != null && listed != null &&
             content.messageId.contentEquals(frame.header.messageId) &&
@@ -291,7 +274,7 @@ internal fun receiptChecked(
 
 /** The `SENDER_CERTIFICATE` bytes in a receipt's [content], unvalidated, or `null`. */
 internal fun senderCertificate(content: ReceiptContent): ByteArray? =
-    content.extensions.firstOrNull { it.type == SENDER_CERTIFICATE }?.value
+    content.extensions.firstOrNull { it.type == Content.SENDER_CERTIFICATE }?.value
 
 /**
  * A read receipt plaintext (spec "Plaintext") of [messageId] and [expiry]: [extensions], then the
@@ -307,7 +290,7 @@ internal fun readPlaintext(
     require(ids.size in 1..ReadReceipt.IDS_MAX) {
         "a read receipt lists 1 to ${ReadReceipt.IDS_MAX} ids, not ${ids.size}"
     }
-    val listed = Tlv(MESSAGE_IDS, ids.fold(ByteArray(0)) { bytes, id -> bytes + id })
+    val listed = Tlv(Content.MESSAGE_IDS, ids.fold(ByteArray(0)) { bytes, id -> bytes + id })
     return ReceiptContent(messageId, expiry, extensions + listed).encode(secured)
 }
 
@@ -322,13 +305,23 @@ internal fun readIds(
     content: ReceiptContent,
     nowSeconds: Long,
 ): List<ByteArray>? {
-    val listed = (content.extensions.firstOrNull { it.type == MESSAGE_IDS } ?: return null).value
+    val listed = (content.extensions.firstOrNull { it.type == Content.MESSAGE_IDS } ?: return null).value
     val matches =
-        listed.size in ID..ID * ReadReceipt.IDS_MAX && listed.size % ID == 0 &&
+        listed.size in MESSAGE_ID_LENGTH..Protocol.MESSAGE_ID_LENGTH * ReadReceipt.IDS_MAX &&
+            listed.size % MESSAGE_ID_LENGTH == 0 &&
             content.messageId.contentEquals(header.messageId) &&
             content.expiry == header.expiry &&
             header.expiry.toLong() in live(nowSeconds)
-    return if (matches) List(listed.size / ID) { listed.copyOfRange(it * ID, it * ID + ID) } else null
+    return if (matches) {
+        List(listed.size / MESSAGE_ID_LENGTH) {
+            listed.copyOfRange(
+                it * MESSAGE_ID_LENGTH,
+                it * MESSAGE_ID_LENGTH + MESSAGE_ID_LENGTH,
+            )
+        }
+    } else {
+        null
+    }
 }
 
 /**

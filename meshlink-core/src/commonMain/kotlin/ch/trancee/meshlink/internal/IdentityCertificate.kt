@@ -1,7 +1,9 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ED25519_PUBLIC_KEY_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ED25519_SIGNATURE_LENGTH
 import kotlin.time.Duration
-import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * An identity certificate (spec "Identity certificate"; ADR 0014): a node's [ed25519Key] binds its
@@ -33,11 +35,18 @@ public class IdentityCertificate private constructor(
     public val ed25519Key: ByteArray get() = bytes.copyOfRange(HEADER_LENGTH, X25519_OFFSET)
 
     /** The 32-byte static X25519 key. */
-    public val x25519Key: ByteArray get() = bytes.copyOfRange(X25519_OFFSET, X25519_OFFSET + KEY_LENGTH)
+    public val x25519Key: ByteArray get() = bytes.copyOfRange(X25519_OFFSET, X25519_OFFSET + ED25519_PUBLIC_KEY_LENGTH)
 
     /** The 1,216-byte X-Wing key in `PostQuantum`, else `null`. */
     public val xWingKey: ByteArray?
-        get() = if (profile == WireProfile.POST_QUANTUM) bytes.copyOfRange(X25519_OFFSET + KEY_LENGTH, times) else null
+        get() =
+            if (profile ==
+                WireProfile.POST_QUANTUM
+            ) {
+                bytes.copyOfRange(X25519_OFFSET + ED25519_PUBLIC_KEY_LENGTH, times)
+            } else {
+                null
+            }
 
     /** The first second of validity, in Unix seconds. */
     public val notBefore: UInt get() = bytes.u32(times)
@@ -46,7 +55,7 @@ public class IdentityCertificate private constructor(
     public val notAfter: UInt get() = bytes.u32(times + UInt.SIZE_BYTES)
 
     /** The 64-byte Ed25519 signature over [signingInput] of the body. */
-    public val signature: ByteArray get() = bytes.copyOfRange(bytes.size - SIGNATURE_LENGTH, bytes.size)
+    public val signature: ByteArray get() = bytes.copyOfRange(bytes.size - ED25519_SIGNATURE_LENGTH, bytes.size)
 
     private val times: Int get() = timesOffset(bytes)
 
@@ -66,25 +75,19 @@ public class IdentityCertificate private constructor(
         /** The longest validity window in seconds (spec `certificate-validity-max`). */
         public const val VALIDITY_MAX_SECONDS: Long = 86_400
 
-        /** The clock skew tolerated on both edges of the window, in seconds (spec `clock-skew`, D-46). */
-        public const val CLOCK_SKEW_SECONDS: Long = 30
-
         /** The longest validity [issue] accepts. */
-        public val VALIDITY_MAX: Duration = 24.hours
+        public val VALIDITY_MAX: Duration = VALIDITY_MAX_SECONDS.seconds
 
-        private const val KEY_LENGTH = 32
-        private const val SIGNATURE_LENGTH = 64
         private const val HEADER_LENGTH = 2
-        private const val MILLIS_PER_SECOND = 1_000L
         private const val U32_MAX = 0xFFFF_FFFFL
-        private const val X25519_OFFSET = HEADER_LENGTH + KEY_LENGTH
+        private const val X25519_OFFSET = HEADER_LENGTH + ED25519_PUBLIC_KEY_LENGTH
         private val LENGTHS =
             mapOf(WireProfile.CLASSICAL to CLASSICAL_LENGTH, WireProfile.POST_QUANTUM to POST_QUANTUM_LENGTH)
 
         /** The [clock]'s wall time in whole Unix seconds, rounded down, also before 1970. */
-        private fun unixSeconds(clock: Clock): Long = clock.wallClockMillis().floorDiv(MILLIS_PER_SECOND)
+        private fun unixSeconds(clock: Clock): Long = clock.wallClockMillis().floorDiv(Clock.MILLIS_PER_SECOND)
 
-        private fun timesOffset(bytes: ByteArray): Int = bytes.size - SIGNATURE_LENGTH - 2 * UInt.SIZE_BYTES
+        private fun timesOffset(bytes: ByteArray): Int = bytes.size - ED25519_SIGNATURE_LENGTH - 2 * UInt.SIZE_BYTES
 
         /** `DS("certificate") ‖ body`, the bytes the signature covers; [body] is every byte before the signature. */
         public fun signingInput(body: ByteArray): ByteArray = Domain.CERTIFICATE.encoded + body
@@ -169,7 +172,7 @@ public class IdentityCertificate private constructor(
                     is Decoded.Valid -> decoded.value
                 }
             val now = unixSeconds(clock)
-            val body = bytes.copyOf(bytes.size - SIGNATURE_LENGTH)
+            val body = bytes.copyOf(bytes.size - ED25519_SIGNATURE_LENGTH)
             val ed25519Key = certificate.ed25519Key
             val rejection =
                 when {
@@ -181,11 +184,11 @@ public class IdentityCertificate private constructor(
                         CertificateRejection.NODE_ID_MISMATCH
                     }
 
-                    now >= certificate.notAfter.toLong() + CLOCK_SKEW_SECONDS -> {
+                    now >= certificate.notAfter.toLong() + Protocol.CLOCK_SKEW_SECONDS -> {
                         CertificateRejection.EXPIRED
                     }
 
-                    now < certificate.notBefore.toLong() - CLOCK_SKEW_SECONDS -> {
+                    now < certificate.notBefore.toLong() - Protocol.CLOCK_SKEW_SECONDS -> {
                         CertificateRejection.NOT_YET_VALID
                     }
 
@@ -207,14 +210,15 @@ public class StaticKeys(
     public val xWingKey: ByteArray?,
 ) {
     init {
-        require(x25519Key.size == X25519_LENGTH) { "X25519 key must be $X25519_LENGTH bytes, not ${x25519Key.size}" }
+        require(x25519Key.size == CryptoProvider.X25519_KEY_LENGTH) {
+            "X25519 key must be ${CryptoProvider.X25519_KEY_LENGTH} bytes, not ${x25519Key.size}"
+        }
         xWingKey?.let { key ->
             require(key.size == X_WING_LENGTH) { "X-Wing key must be $X_WING_LENGTH bytes, not ${key.size}" }
         }
     }
 
     private companion object {
-        const val X25519_LENGTH = 32
         const val X_WING_LENGTH = 1_216
     }
 }

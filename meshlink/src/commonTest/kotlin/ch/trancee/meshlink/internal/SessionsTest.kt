@@ -105,7 +105,7 @@ class SessionsTest {
         sessions.open(loser, NOW)
         sessions.sealed(loser, loser.sealed())
         sessions.open(ends(ALICE, BOB).initiator, NOW)
-        val lastSecond = EXPIRY.toLong() + UnsecuredMessaging.CLOCK_SKEW_SECONDS
+        val lastSecond = EXPIRY.toLong() + Protocol.CLOCK_SKEW_SECONDS
 
         // Act
         val atLast = sessions.owner(loser.source(epoch), lastSecond)

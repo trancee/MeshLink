@@ -33,7 +33,7 @@ internal class BroadcastCodec(
         expiry: Long,
         payload: ByteArray,
     ): BroadcastFrame {
-        val header = FloodHeader(hopLimit, random(MESSAGE_ID_LENGTH), expiry.toUInt())
+        val header = FloodHeader(hopLimit, random(Protocol.MESSAGE_ID_LENGTH), expiry.toUInt())
         val origin = identity
         return if (secured) {
             BroadcastFrame.sign(crypto, header, origin.keyPair, payload)
@@ -65,9 +65,5 @@ internal class BroadcastCodec(
         val origin = frame.verifiedOrigin(crypto)
         if (origin == null) diagnose(DiagnosticEvent.BroadcastSignatureInvalid())
         return origin?.let { ReceivedMessage(NodeId(it), container.payload, broadcast = true) }
-    }
-
-    private companion object {
-        const val MESSAGE_ID_LENGTH = 12
     }
 }

@@ -34,6 +34,24 @@ public interface CryptoProvider :
         /** An Ed25519 seed. */
         public const val ED25519_SEED_LENGTH: Int = 32
 
+        /** An Ed25519 public key. */
+        public const val ED25519_PUBLIC_KEY_LENGTH: Int = 32
+
+        /** An Ed25519 signature. */
+        public const val ED25519_SIGNATURE_LENGTH: Int = 64
+
+        /** A SHA-256 digest. */
+        public const val SHA256_LENGTH: Int = 32
+
+        /** A ChaCha20-Poly1305 key. */
+        public const val AEAD_KEY_LENGTH: Int = 32
+
+        /** A ChaCha20-Poly1305 nonce. */
+        public const val AEAD_NONCE_LENGTH: Int = 12
+
+        /** A ChaCha20-Poly1305 tag: the bytes sealing adds. */
+        public const val AEAD_TAG_LENGTH: Int = 16
+
         /** An X25519 secret or public key, and its shared secret. */
         public const val X25519_KEY_LENGTH: Int = 32
 
@@ -43,11 +61,29 @@ public interface CryptoProvider :
         /** An ML-KEM-768 encapsulation seed `m`. */
         public const val ML_KEM_768_ENCAPSULATION_SEED_LENGTH: Int = 32
 
+        /** An ML-KEM-768 encapsulation key. */
+        public const val ML_KEM_768_PUBLIC_KEY_LENGTH: Int = 1_184
+
+        /** An ML-KEM-768 decapsulation key, in its expanded form. */
+        public const val ML_KEM_768_SECRET_KEY_LENGTH: Int = 2_400
+
+        /** An ML-KEM-768 ciphertext. */
+        public const val ML_KEM_768_CIPHERTEXT_LENGTH: Int = 1_088
+
         /** An X-Wing seed, which is also its secret key. */
         public const val X_WING_SEED_LENGTH: Int = 32
 
         /** An X-Wing encapsulation seed. */
         public const val X_WING_ENCAPSULATION_SEED_LENGTH: Int = 64
+
+        /** An X-Wing encapsulation key. */
+        public const val X_WING_PUBLIC_KEY_LENGTH: Int = 1_216
+
+        /** An X-Wing ciphertext. */
+        public const val X_WING_CIPHERTEXT_LENGTH: Int = 1_120
+
+        /** An ML-KEM-768 or X-Wing shared secret. */
+        public const val KEM_SHARED_SECRET_LENGTH: Int = 32
     }
 }
 

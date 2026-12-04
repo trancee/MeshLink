@@ -1,9 +1,15 @@
 package ch.trancee.meshlink.crypto.sodium
 
 import ch.trancee.meshlink.internal.CryptoFailure
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.KEM_SHARED_SECRET_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ML_KEM_768_CIPHERTEXT_LENGTH
 import ch.trancee.meshlink.internal.CryptoProvider.Companion.ML_KEM_768_ENCAPSULATION_SEED_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ML_KEM_768_PUBLIC_KEY_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ML_KEM_768_SECRET_KEY_LENGTH
 import ch.trancee.meshlink.internal.CryptoProvider.Companion.ML_KEM_768_SEED_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.X_WING_CIPHERTEXT_LENGTH
 import ch.trancee.meshlink.internal.CryptoProvider.Companion.X_WING_ENCAPSULATION_SEED_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.X_WING_PUBLIC_KEY_LENGTH
 import ch.trancee.meshlink.internal.CryptoProvider.Companion.X_WING_SEED_LENGTH
 import ch.trancee.meshlink.internal.CryptoResult
 import ch.trancee.meshlink.internal.KemEncapsulation
@@ -13,13 +19,6 @@ import ch.trancee.meshlink.internal.KeyPair
 /** The libsodium [KeyEncapsulation] family of [SodiumCryptoProvider]. */
 internal object SodiumKems :
     KeyEncapsulation {
-    private const val ML_KEM_768_PUBLIC_KEY_LENGTH = 1184
-    private const val ML_KEM_768_SECRET_KEY_LENGTH = 2400
-    private const val ML_KEM_768_CIPHERTEXT_LENGTH = 1088
-    private const val X_WING_PUBLIC_KEY_LENGTH = 1216
-    private const val X_WING_CIPHERTEXT_LENGTH = 1120
-    private const val KEM_SHARED_SECRET_LENGTH = 32
-
     override fun mlKem768KeyPair(): KeyPair = withRandomSeed(ML_KEM_768_SEED_LENGTH) { mlKem768KeyPair(it) }
 
     override fun mlKem768KeyPair(seed: ByteArray): KeyPair {

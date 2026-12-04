@@ -1,5 +1,8 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.internal.Protocol.K_LENGTH
+import ch.trancee.meshlink.internal.Protocol.MESSAGE_ID_LENGTH
+
 /**
  * The end-to-end plaintext's content (spec "Plaintext"; ADR 0012 decision 11): a [MessageContent]
  * or a [ReceiptContent]. [encode] frames it as `u32(content_length) ‖ content ‖ padding`, where a
@@ -21,9 +24,11 @@ public sealed interface Content {
     public companion object {
         private const val LENGTH = 4
         private const val BLOCK = 32
-        internal const val MESSAGE_ID = 12
 
         internal const val SENDER_CERTIFICATE = 0x01
+
+        /** The zero-length plaintext TLV asking the recipient for a read receipt (spec "Plaintext"). */
+        internal const val READ_RECEIPT_REQUESTED = 0x04
         internal const val CONVERSATION_SEED = 0x82
         internal const val MESSAGE_IDS = 0x83
 
@@ -41,7 +46,7 @@ public sealed interface Content {
             content: Content,
             placements: List<Placement>,
         ) {
-            require(content.messageId.size == MESSAGE_ID) { "message_id must be $MESSAGE_ID bytes" }
+            require(content.messageId.size == MESSAGE_ID_LENGTH) { "message_id must be $MESSAGE_ID_LENGTH bytes" }
             require(placements.any { Tlv.violation(content.extensions, it.extensions) == null }) {
                 "extensions break the TLV rules"
             }
@@ -126,8 +131,7 @@ public class MessageContent(
         /** The largest payload of a small message, in bytes: `unicast-payload-small-max` (spec "Size classes"). */
         public const val PAYLOAD_SMALL_MAX: Int = 4_096
 
-        private const val K_LENGTH = 16
-        private const val EXPIRY_AT = Content.MESSAGE_ID
+        private const val EXPIRY_AT = MESSAGE_ID_LENGTH
         private const val K_AT = EXPIRY_AT + 4
         private const val EXTENSIONS_LENGTH_AT = K_AT + K_LENGTH
         private const val EXTENSIONS_AT = EXTENSIONS_LENGTH_AT + 2
@@ -167,7 +171,7 @@ public class MessageContent(
             end: Int,
         ): MessageContent =
             MessageContent(
-                bytes.copyOf(Content.MESSAGE_ID),
+                bytes.copyOf(MESSAGE_ID_LENGTH),
                 bytes.u32(EXPIRY_AT),
                 bytes.copyOfRange(K_AT, EXTENSIONS_LENGTH_AT),
                 extensions,
@@ -192,7 +196,7 @@ public class ReceiptContent(
     }
 
     public companion object {
-        private const val EXPIRY_AT = Content.MESSAGE_ID
+        private const val EXPIRY_AT = MESSAGE_ID_LENGTH
         private const val EXTENSIONS_LENGTH_AT = EXPIRY_AT + 4
         private const val EXTENSIONS_AT = EXTENSIONS_LENGTH_AT + 2
 
@@ -228,7 +232,7 @@ public class ReceiptContent(
         private fun receipt(
             bytes: ByteArray,
             extensions: List<Tlv>,
-        ): ReceiptContent = ReceiptContent(bytes.copyOf(Content.MESSAGE_ID), bytes.u32(EXPIRY_AT), extensions)
+        ): ReceiptContent = ReceiptContent(bytes.copyOf(MESSAGE_ID_LENGTH), bytes.u32(EXPIRY_AT), extensions)
     }
 }
 
@@ -242,13 +246,13 @@ public enum class Placement(
     allowed: Set<Int>,
 ) {
     /** A first `MESSAGE`, kind `0x01`. */
-    MESSAGE_FIRST(Container.IK_INITIATOR, setOf(SENDER, READ_RECEIPT_REQUESTED, SEED)),
+    MESSAGE_FIRST(Container.IK_INITIATOR, setOf(SENDER, READ, SEED)),
 
     /** A `MESSAGE` in a session, kind `0x03`. */
-    MESSAGE_TRANSPORT(Container.TRANSPORT, setOf(READ_RECEIPT_REQUESTED)),
+    MESSAGE_TRANSPORT(Container.TRANSPORT, setOf(READ)),
 
     /** An `unsecured` `MESSAGE`, kind `0x04`. */
-    MESSAGE_UNSECURED(Container.UNSECURED, setOf(READ_RECEIPT_REQUESTED)),
+    MESSAGE_UNSECURED(Container.UNSECURED, setOf(READ)),
 
     /** A `DELIVERY_RECEIPT` carrying `IK` message 2, kind `0x02`. */
     DELIVERY_REPLY(Container.IK_RESPONDER, setOf(SENDER, IDS)),
@@ -292,4 +296,5 @@ public enum class Placement(
 
 private const val SENDER = Content.SENDER_CERTIFICATE
 private const val SEED = Content.CONVERSATION_SEED
+private const val READ = Content.READ_RECEIPT_REQUESTED
 private const val IDS = Content.MESSAGE_IDS

@@ -48,7 +48,7 @@ internal class HandOver(
         held: List<LinkFrame.CatchUp.Held>,
     ) {
         val now = clock.monotonicMillis()
-        val nowSeconds = clock.wallClockMillis() / MILLIS_PER_SECOND
+        val nowSeconds = clock.wallClockSeconds()
         held.filter { claims(peer, it, now, nowSeconds) }.forEach {
             claimed.put(it.messageId, now + CLAIM_WINDOW_MILLIS)
             val graft = LinkFrame.Graft(it.messageId).encode()
@@ -77,7 +77,7 @@ internal class HandOver(
         val wanted =
             endpoint.owns(held.destinationTag, nowSeconds) ||
                 routes.active(held.destinationTag, now).let { it != null && it.peer != peer }
-        return wanted && !delivered.has(id, nowSeconds * MILLIS_PER_SECOND) && !claimed.has(id, now)
+        return wanted && !delivered.has(id, nowSeconds * Clock.MILLIS_PER_SECOND) && !claimed.has(id, now)
     }
 
     // A MESSAGE frame's tombstone commitment, after its unicast header.
@@ -89,7 +89,5 @@ internal class HandOver(
 
         // The unicast types a relay holds when it has no route on (spec "Holding").
         private val HELD_TYPES = setOf(MessageFrame.TYPE, DeliveryReceipt.TYPE, ReadReceipt.TYPE)
-
-        private const val MILLIS_PER_SECOND = 1_000L
     }
 }

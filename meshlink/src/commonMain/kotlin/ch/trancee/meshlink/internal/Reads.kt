@@ -22,21 +22,21 @@ import kotlinx.coroutines.launch
 internal class Reads(
     private val scope: CoroutineScope,
     private val allowed: Boolean,
-    private val send: (to: NodeId, messageIds: List<ByteArray>) -> Unit,
+    send: (to: NodeId, messageIds: List<ByteArray>) -> Unit,
     private val arrived: (from: NodeId, messageIds: List<ByteArray>) -> Unit,
 ) {
-    private val batches = mutableMapOf<NodeId, MutableList<ByteArray>>()
-    private lateinit var run: CoroutineScope
+    private val run = RunScope(scope)
+    private val batches = Batches(run, BATCH_DELAY_MILLIS, ReadReceipt.IDS_MAX, send)
 
     /** Starts a run of the node: nothing is batched yet. */
     fun begin() {
         batches.clear()
-        run = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext.job))
+        run.begin()
     }
 
     /** Ends the run: batches not yet sent are dropped, and so are messages marked read until the next run. */
     suspend fun end() {
-        run.coroutineContext.job.cancelAndJoin()
+        run.end()
     }
 
     /** [delivery] from [sender] as the app receives it. */
@@ -63,27 +63,7 @@ internal class Reads(
         messageId: ByteArray,
     ) {
         if (!run.isActive) return
-        val batch =
-            batches.getOrPut(sender) {
-                mutableListOf<ByteArray>().also {
-                    run.launch {
-                        delay(BATCH_DELAY_MILLIS)
-                        flush(sender, it)
-                    }
-                }
-            }
-        batch += messageId
-        if (batch.size == ReadReceipt.IDS_MAX) flush(sender, batch)
-    }
-
-    // A batch sent when full is gone by the time its timer fires.
-    private fun flush(
-        sender: NodeId,
-        batch: List<ByteArray>,
-    ) {
-        if (batches[sender] !== batch) return
-        batches -= sender
-        send(sender, batch)
+        batches.add(sender, messageId)
     }
 
     private companion object {

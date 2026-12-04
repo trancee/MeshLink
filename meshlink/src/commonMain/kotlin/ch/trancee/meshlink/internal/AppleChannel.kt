@@ -35,7 +35,7 @@ internal class AppleChannel(
     override val incoming: Flow<ByteArray> = inbox.receiveAsFlow()
 
     override fun readable() {
-        val buffer = ByteArray(READ_BUFFER_BYTES)
+        val buffer = ByteArray(RadioStream.READ_BUFFER_BYTES)
         while (!closed && channel.hasBytes) {
             val count = channel.read(buffer)
             if (count > 0) inbox.trySend(buffer.copyOf(count)) else disconnect()
@@ -71,10 +71,5 @@ internal class AppleChannel(
             wakeups.value++
             onClosed(this)
         }
-    }
-
-    private companion object {
-        /** The most bytes one read takes; the stream carries chunks of any size. */
-        const val READ_BUFFER_BYTES = 4_096
     }
 }

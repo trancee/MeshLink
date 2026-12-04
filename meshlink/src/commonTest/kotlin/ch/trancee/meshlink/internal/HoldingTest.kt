@@ -84,7 +84,7 @@ class HoldingTest {
     @Test
     fun aFrameExpiringFurtherAheadThanALifetimePlusSkewIsNotHeld() {
         // Arrange
-        val bound = NOW + UnsecuredMessaging.LIFETIME_MAX_SECONDS + UnsecuredMessaging.CLOCK_SKEW_SECONDS
+        val bound = NOW + UnsecuredMessaging.LIFETIME_MAX_SECONDS + Protocol.CLOCK_SKEW_SECONDS
 
         // Act
         val over = holding.hold(unicast(alice, 1, expiry = bound + 1), HOP_LIMIT, NOW_MILLIS)

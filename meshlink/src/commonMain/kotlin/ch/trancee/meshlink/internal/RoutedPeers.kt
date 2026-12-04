@@ -47,7 +47,7 @@ internal class RoutedPeers(
         expiry?.cancel()
         val now = clock.monotonicMillis()
         val wall = clock.wallClockMillis()
-        val epoch = Derivations.epoch(wall / MILLIS_PER_SECOND)
+        val epoch = Derivations.epoch(wall / Clock.MILLIS_PER_SECOND)
         val listed =
             known.mapNotNull { (id, node) ->
                 val key = tags.key(id)
@@ -126,8 +126,6 @@ internal class RoutedPeers(
     companion object {
         /** The most nodes known. */
         const val KNOWN_MAX: Int = 1_024
-
-        private const val MILLIS_PER_SECOND = 1_000L
     }
 }
 

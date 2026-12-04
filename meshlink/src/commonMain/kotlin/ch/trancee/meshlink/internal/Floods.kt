@@ -61,7 +61,7 @@ internal class Floods(
         when {
             !timely(expiry, nowSeconds) -> {}
 
-            seen.has(header.messageId, nowSeconds * MILLIS_PER_SECOND) -> {
+            seen.has(header.messageId, nowSeconds * Clock.MILLIS_PER_SECOND) -> {
                 duplicate(peer, frame.type)
             }
 
@@ -200,15 +200,11 @@ internal class Floods(
         if (frame.type == BroadcastFrame.TYPE) {
             tree.spread(peer, parcel, header.expiry.toLong())
             val copy = HeldFrame(peer, header.messageId, null, header.expiry.toLong(), bytes)
-            holding.hold(copy, header.hopLimit, nowSeconds * MILLIS_PER_SECOND)
+            holding.hold(copy, header.hopLimit, nowSeconds * Clock.MILLIS_PER_SECOND)
         } else {
             (lanes.peers - peer).forEach { lanes.put(it, parcel) }
             if (frame.type != LookupRequest.TYPE) diagnose(DiagnosticEvent.UnknownRoutedFrameRelayed(frame.type))
         }
-    }
-
-    private companion object {
-        const val MILLIS_PER_SECOND = 1_000L
     }
 }
 

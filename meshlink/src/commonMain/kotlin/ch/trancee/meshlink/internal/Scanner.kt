@@ -77,9 +77,8 @@ internal class Scanner(
     private val stale = mutableMapOf<PeerHandle, Long>()
 
     /**
-     * Why the radio last refused or failed to serve the capability record or scan, or `null`. Until
-     * real adapters show which failures recur, a failure ends discovery until the next run; tickets
-     * 32 and 54 decide retries and diagnostics.
+     * Why the radio last refused or failed to serve the capability record or scan, or `null`. A
+     * failure ends discovery until the next run and is reported as a diagnostic (ADR 0020 decision 7).
      */
     var failure: RadioFailure? = null
         private set
@@ -175,7 +174,7 @@ internal class Scanner(
         val coc = if (psm == null) 0 else Advertisement.COC_AVAILABLE
         val flags = coc or if (radio.supportsLe2MPhy) Advertisement.PHY_2M else 0
         val payload = discovery.advertisement(epoch, flags = flags, identifier = own)
-        val capability = CapabilityRecord.of(listOf(LinkPolicy.PROTOCOL_VERSION), payload, psm)
+        val capability = CapabilityRecord.of(listOf(Protocol.VERSION), payload, psm)
         val refused = (radio.serveCapability(capability.encode()) as? RadioResult.Failed)?.serveFailed()
         val advertised = if (refused == null) radio.startAdvertising(payload) else null
         if (advertised is RadioResult.Failed) {
@@ -367,7 +366,7 @@ internal class Scanner(
     }
 
     private fun epoch(nowMillis: Long = clock.wallClockMillis()): UInt {
-        val seconds = nowMillis / MILLIS_PER_SECOND
+        val seconds = nowMillis / Clock.MILLIS_PER_SECOND
         return Derivations.epoch(seconds)
     }
 
@@ -377,7 +376,7 @@ internal class Scanner(
 
         /**
          * Spec `candidate-unheard-max`: how long an identifier-less candidate may go unheard, and how long
-         * a stale address stays stale without a sighting (ticket 32, Q4).
+         * a stale address stays stale without a sighting (ADR 0010, amendment to decision 5).
          */
         private const val UNHEARD_FORGET_MILLIS = 600_000L
 
@@ -393,8 +392,7 @@ internal class Scanner(
         /** How far each sighting moves a candidate's smoothed signal toward its own, as in [Proximities]. */
         private const val RSSI_ALPHA = 0.25
 
-        private const val MILLIS_PER_SECOND = 1_000
-        private const val EPOCH_MILLIS = Derivations.EPOCH_SECONDS * MILLIS_PER_SECOND.toLong()
+        private const val EPOCH_MILLIS = Derivations.EPOCH_SECONDS * Clock.MILLIS_PER_SECOND
     }
 }
 

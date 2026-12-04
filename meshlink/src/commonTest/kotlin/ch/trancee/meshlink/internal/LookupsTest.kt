@@ -313,7 +313,7 @@ class LookupsTest {
             requester.lookups.find(NodeId(derivations.nodeId(identityKey(9).publicKey)), deadline())
             runCurrent()
             val request = requester.lanes.requests(alice).single()
-            val expired = request.header.expiry.toLong() + UnsecuredMessaging.CLOCK_SKEW_SECONDS + 1
+            val expired = request.header.expiry.toLong() + Protocol.CLOCK_SKEW_SECONDS + 1
 
             // Act
             val last = relay.lookups.answers.requested(alice, request.copy(1), nowSeconds())

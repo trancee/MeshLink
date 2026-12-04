@@ -1,5 +1,7 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.SHA256_LENGTH
+
 /** Noise's `SymmetricState`: the chaining key, the handshake hash and the current cipher state. */
 private class SymmetricState(
     private val crypto: CryptoProvider,
@@ -14,7 +16,7 @@ private class SymmetricState(
 
     init {
         val name = protocolName.encodeToByteArray()
-        hash = if (name.size <= HASH_LENGTH) name.copyOf(HASH_LENGTH) else crypto.sha256(name)
+        hash = if (name.size <= SHA256_LENGTH) name.copyOf(SHA256_LENGTH) else crypto.sha256(name)
         chainingKey = hash.copyOf()
     }
 
@@ -78,9 +80,11 @@ private class SymmetricState(
         outputs: Int,
     ): List<ByteArray> {
         val prk = crypto.hkdfSha256Extract(chainingKey, input)
-        val okm = crypto.hkdfSha256Expand(prk, Noise.EMPTY, HASH_LENGTH * outputs)
+        val okm = crypto.hkdfSha256Expand(prk, Noise.EMPTY, SHA256_LENGTH * outputs)
         prk.fill(0)
-        return List(outputs) { okm.copyOfRange(HASH_LENGTH * it, HASH_LENGTH * (it + 1)) }.also { okm.fill(0) }
+        return List(
+            outputs,
+        ) { okm.copyOfRange(SHA256_LENGTH * it, SHA256_LENGTH * (it + 1)) }.also { okm.fill(0) }
     }
 }
 
@@ -271,12 +275,12 @@ public class NoiseHandshake(
             }
 
             NoiseToken.E1 -> {
-                reader.takeHashed(KEM_PUBLIC_KEY_LENGTH) { remoteKem = it }
+                reader.takeHashed(CryptoProvider.ML_KEM_768_PUBLIC_KEY_LENGTH) { remoteKem = it }
             }
 
             NoiseToken.EKEM1 -> {
                 // The tag is checked before decapsulation, so a changed ciphertext never reaches the KEM.
-                reader.takeHashed(KEM_CIPHERTEXT_LENGTH) {
+                reader.takeHashed(CryptoProvider.ML_KEM_768_CIPHERTEXT_LENGTH) {
                     val shared = crypto.mlKem768Decapsulate(kem.secretKey, it)
                     symmetric.mixKey(shared)
                     shared.fill(0)
@@ -362,7 +366,7 @@ public class NoiseHandshake(
             length: Int,
             use: (ByteArray) -> Unit,
         ): NoiseFailure? {
-            val field = take(length + if (symmetric.hasKey) TAG_LENGTH else 0)
+            val field = take(length + if (symmetric.hasKey) CryptoProvider.AEAD_TAG_LENGTH else 0)
             val plaintext = field?.let(symmetric::decryptAndHash)
             return when {
                 field == null -> NoiseFailure.MESSAGE_TOO_SHORT
@@ -373,8 +377,4 @@ public class NoiseHandshake(
     }
 }
 
-private const val HASH_LENGTH = 32
-private const val TAG_LENGTH = 16
 private const val THREE_OUTPUTS = 3
-private const val KEM_PUBLIC_KEY_LENGTH = 1_184
-private const val KEM_CIPHERTEXT_LENGTH = 1_088

@@ -8,6 +8,10 @@ import ch.trancee.meshlink.crypto.sodium.cinterop.crypto_sign_ed25519_detached
 import ch.trancee.meshlink.crypto.sodium.cinterop.crypto_sign_ed25519_seed_keypair
 import ch.trancee.meshlink.crypto.sodium.cinterop.crypto_sign_ed25519_verify_detached
 import ch.trancee.meshlink.crypto.sodium.cinterop.sodium_memzero
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.AEAD_TAG_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ED25519_PUBLIC_KEY_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ED25519_SIGNATURE_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.X25519_KEY_LENGTH
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.UByteVar
 import kotlinx.cinterop.allocArray
@@ -17,11 +21,7 @@ import kotlinx.cinterop.memScoped
 // cinterop bindings to the static libsodium linked into the framework. A thin adapter (ADR 0005
 // "Coverage"): it only pins arrays and calls libsodium; the common tests prove it on the simulator.
 
-private const val ED25519_PUBLIC_KEY_LENGTH = 32
 private const val ED25519_SECRET_KEY_LENGTH = 64
-private const val ED25519_SIGNATURE_LENGTH = 64
-private const val X25519_LENGTH = 32
-private const val AEAD_TAG_LENGTH = 16
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun sodiumEd25519PublicKey(seed: ByteArray): ByteArray =
@@ -89,7 +89,7 @@ internal actual fun sodiumEd25519Verify(
 
 @OptIn(ExperimentalForeignApi::class)
 internal actual fun sodiumX25519PublicKey(key: ByteArray): ByteArray =
-    output(X25519_LENGTH) { outputPointer ->
+    output(X25519_KEY_LENGTH) { outputPointer ->
         key.pinned { crypto_scalarmult_curve25519_base(outputPointer, it) }
     }.checked("crypto_scalarmult_curve25519_base")
 
@@ -98,7 +98,7 @@ internal actual fun sodiumX25519(
     secretKey: ByteArray,
     publicKey: ByteArray,
 ): ByteArray? =
-    output(X25519_LENGTH) { outputPointer ->
+    output(X25519_KEY_LENGTH) { outputPointer ->
         secretKey.pinned { secretKeyPointer ->
             publicKey.pinned { publicKeyPointer ->
                 crypto_scalarmult_curve25519(outputPointer, secretKeyPointer, publicKeyPointer)

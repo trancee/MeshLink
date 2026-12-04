@@ -94,7 +94,7 @@ internal class Sessions(
 
     private fun prune(nowSeconds: Long) {
         records.forEach { record ->
-            record.outstanding.removeAll { it.expiry.toLong() + UnsecuredMessaging.CLOCK_SKEW_SECONDS < nowSeconds }
+            record.outstanding.removeAll { it.expiry.toLong() + Protocol.CLOCK_SKEW_SECONDS < nowSeconds }
             val conversation = record.conversation
             val worn = maxOf(conversation.sent, conversation.received) >= MAX_FRAMES
             if (worn || nowSeconds - record.openedSeconds >= MAX_AGE_SECONDS) record.ended = true

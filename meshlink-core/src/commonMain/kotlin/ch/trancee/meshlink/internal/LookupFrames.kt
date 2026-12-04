@@ -12,7 +12,9 @@ public class LookupRequest(
     public val ephemeralKey: ByteArray,
 ) {
     init {
-        require(salt.size == TAG && lookupTag.size == TAG) { "salt and lookup_tag must be $TAG bytes" }
+        require(salt.size == Derivations.ROUTING_TAG_LENGTH && lookupTag.size == Derivations.ROUTING_TAG_LENGTH) {
+            "salt and lookup_tag must be ${Derivations.ROUTING_TAG_LENGTH} bytes"
+        }
         require(ephemeralKey.size == KEY) { "ephemeral_key must be $KEY bytes" }
     }
 
@@ -27,8 +29,8 @@ public class LookupRequest(
         public const val LENGTH: Int = 66
 
         private const val SALT_AT = FloodHeader.LENGTH
-        private const val TAG_AT = SALT_AT + TAG
-        private const val KEY_AT = TAG_AT + TAG
+        private const val TAG_AT = SALT_AT + Derivations.ROUTING_TAG_LENGTH
+        private const val KEY_AT = TAG_AT + Derivations.ROUTING_TAG_LENGTH
 
         /** Decodes one `LOOKUP_REQUEST`; never throws. Any other type is [DecodeError.UNKNOWN_TYPE]. */
         public fun decode(bytes: ByteArray): Decoded<LookupRequest> =
@@ -157,5 +159,4 @@ public class LookupReply(
     }
 }
 
-private const val TAG = 8
 private const val KEY = 32

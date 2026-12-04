@@ -89,13 +89,11 @@ internal class Tombstones(
         val tombstone: Tombstone,
         val expiry: Long,
     ) {
-        fun liveAt(nowMillis: Long): Boolean = nowMillis < expiry * MILLIS_PER_SECOND
+        fun liveAt(nowMillis: Long): Boolean = nowMillis < expiry * Clock.MILLIS_PER_SECOND
     }
 
     companion object {
         /** `tombstone-store`: the most tombstones kept. */
         const val STORE_MAX: Int = 1_000
-
-        private const val MILLIS_PER_SECOND = 1_000L
     }
 }

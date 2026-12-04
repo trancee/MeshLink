@@ -62,7 +62,8 @@ class PassiveViewTest {
         // Assert
         assertEquals(emptyList(), empty)
         assertEquals(setOf(0, 1, 2).map { id(it).toList() }.toSet(), small.map { it.toList() }.toSet())
-        assertTrue(samples.all { it.size == PassiveView.ENTRIES_MAX && it.toSet().size == PassiveView.ENTRIES_MAX })
+        val max = LinkFrame.Shuffle.ENTRIES_MAX
+        assertTrue(samples.all { it.size == max && it.toSet().size == max })
         assertTrue(samples.toSet().size > 1, "always the same sample")
     }
 

@@ -2,7 +2,12 @@ package ch.trancee.meshlink.crypto.sodium
 
 import ch.trancee.meshlink.internal.Aead
 import ch.trancee.meshlink.internal.CryptoFailure
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.AEAD_KEY_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.AEAD_NONCE_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.AEAD_TAG_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ED25519_PUBLIC_KEY_LENGTH
 import ch.trancee.meshlink.internal.CryptoProvider.Companion.ED25519_SEED_LENGTH
+import ch.trancee.meshlink.internal.CryptoProvider.Companion.ED25519_SIGNATURE_LENGTH
 import ch.trancee.meshlink.internal.CryptoProvider.Companion.X25519_KEY_LENGTH
 import ch.trancee.meshlink.internal.CryptoResult
 import ch.trancee.meshlink.internal.Ed25519KeyPair
@@ -15,12 +20,6 @@ internal object SodiumClassical :
     Signatures,
     KeyAgreement,
     Aead {
-    private const val ED25519_PUBLIC_KEY_LENGTH = 32
-    private const val ED25519_SIGNATURE_LENGTH = 64
-    private const val AEAD_KEY_LENGTH = 32
-    private const val AEAD_NONCE_LENGTH = 12
-    private const val AEAD_TAG_LENGTH = 16
-
     override fun ed25519KeyPair(): Ed25519KeyPair = withRandomSeed(ED25519_SEED_LENGTH) { ed25519KeyPair(it) }
 
     override fun ed25519KeyPair(seed: ByteArray): Ed25519KeyPair {

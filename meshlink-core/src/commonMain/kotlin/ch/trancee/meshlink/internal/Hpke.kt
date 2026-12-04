@@ -120,9 +120,9 @@ public class Hpke(
         val keys =
             HpkeContext(
                 labels,
-                key = labels.expand(secret, "key", context, KEY_LENGTH),
-                baseNonce = labels.expand(secret, "base_nonce", context, NONCE_LENGTH),
-                exporterSecret = labels.expand(secret, "exp", context, HASH_LENGTH),
+                key = labels.expand(secret, "key", context, CryptoProvider.AEAD_KEY_LENGTH),
+                baseNonce = labels.expand(secret, "base_nonce", context, CryptoProvider.AEAD_NONCE_LENGTH),
+                exporterSecret = labels.expand(secret, "exp", context, CryptoProvider.SHA256_LENGTH),
             )
         listOf(pskIdHash, infoHash, context, secret).forEach { it.fill(0) }
         return keys
@@ -130,10 +130,10 @@ public class Hpke(
 
     public companion object {
         /** X-Wing's `enc`, in bytes. */
-        public const val ENC_LENGTH: Int = 1120
+        public const val ENC_LENGTH: Int = CryptoProvider.X_WING_CIPHERTEXT_LENGTH
 
         /** What [seal] adds to a plaintext: `enc` and the 16-byte tag, 1,136 bytes. */
-        public const val OVERHEAD: Int = ENC_LENGTH + 16
+        public const val OVERHEAD: Int = ENC_LENGTH + CryptoProvider.AEAD_TAG_LENGTH
     }
 }
 
@@ -226,9 +226,6 @@ internal class HpkeLabels(
 
 private const val DESTROYED = "The HPKE context was destroyed"
 private const val MODE_BASE: Byte = 0x00
-private const val KEY_LENGTH = 32
-private const val NONCE_LENGTH = 12
-private const val HASH_LENGTH = 32
 private val EMPTY = ByteArray(0)
 private val VERSION = "HPKE-v1".encodeToByteArray()
 
