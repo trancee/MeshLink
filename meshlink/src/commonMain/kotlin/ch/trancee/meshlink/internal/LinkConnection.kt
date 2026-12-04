@@ -1,0 +1,255 @@
+package ch.trancee.meshlink.internal
+
+import ch.trancee.meshlink.LinkSnapshot
+import ch.trancee.meshlink.NodeId
+import ch.trancee.meshlink.Peer
+import ch.trancee.meshlink.Proximity
+import ch.trancee.meshlink.Reachability
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import kotlin.time.Instant
+
+/** One link and what this node knows about it. */
+internal class LinkConnection(
+    val link: RadioLink,
+    /** The version this node chose as central, or `null` as peripheral. */
+    val selected: Int?,
+    /** The link's handshake in a secured profile, or `null` in `unsecured`. */
+    val secure: LinkHandshake?,
+    val reassembly: Reassembly,
+    private val clock: Clock,
+    /** The channel a central's peer offers, or `null`. */
+    val offer: ChannelOffer?,
+) {
+    val central: Boolean get() = selected != null
+    var peer: NodeId? = null
+
+    /** The handshake while it runs: until the peer is known, once the link is secured. */
+    val pending: LinkHandshake? get() = secure?.takeIf { peer == null }
+
+    /** Encrypts and decrypts every record once the handshake completes. */
+    var cipher: LinkCipher? = null
+        private set
+    private val keyed = CompletableDeferred<LinkCipher>()
+    var lastSeen: Instant = Instant.fromEpochMilliseconds(0)
+    var received: CloseReason? = null
+    private var closing = false
+
+    /** Why the link closed, set by its first close: the peer's reason, else this node's; `null` if lost. */
+    var ended: CloseReason? = null
+        private set
+
+    /** Whether the peer closed the link, set by its first close. */
+    var byPeer = false
+        private set
+
+    // Closed as a duplicate: still reading the peer's frames until its CLOSE or the timeout.
+    private var draining = false
+
+    /** Whether the peer's frames are still read: until this link closes, or ends its drain. */
+    val reading: Boolean get() = !closing || draining
+
+    /** Completes with the peer's NodeId once this is the peer's kept link. */
+    val chosen = CompletableDeferred<NodeId>()
+
+    /** The link's GATT notification credits (spec "Flow control"). */
+    val credits = Credits(peripheral = !central)
+
+    /** Where the link's records travel: GATT, then L2CAP CoC once switched (spec "Bearer switch"). */
+    val bearer = Bearer(link, credits)
+
+    /** Whether the peer's kept link ended as its channel did, without a `CLOSE`. */
+    var lost = false
+
+    // An open link's peripheral sends each frame but CLOSE as credited notifications.
+    private val crediting: Boolean get() = !central && peer != null
+
+    // Keeps each record whole on the bearer: a message's records and a CLOSE never interleave.
+    private val writing = Mutex()
+
+    // The stream being written, for a BUSY that answers it.
+    private var outgoing: OutgoingStream? = null
+    private var nextStream = 0
+
+    /**
+     * Writes control [frame] as one record, or as `FRAGMENT`s of a new stream if it is longer
+     * than a record's frame: `PostQuantum` handshake messages in cleartext, and a long
+     * `CATCH_UP` once secured, whose sealed records also carry the AEAD tag.
+     */
+    suspend fun send(frame: LinkFrame) {
+        val bytes = frame.encode()
+        val credited = crediting && frame !is LinkFrame.Close
+        writing.withLock {
+            // Nothing follows a CLOSE, not even a reply to a frame read while draining, and a
+            // CLOSE never follows a record cut short.
+            if (closing && (frame !is LinkFrame.Close || credits.torn)) return@withLock
+            val pieces =
+                if (bytes.size <= plainMax) {
+                    listOf(bytes)
+                } else {
+                    val dataMax = plainMax - LinkFrame.Fragment.HEADER
+                    LinkFrame.Fragment.split(stream(), bytes, dataMax).map { it.encode() }
+                }
+            for (piece in pieces) if (!put(piece, credited)) break
+            if (frame == LinkFrame.BearerSwitch) bearer.switched()
+        }
+    }
+
+    /** Encrypts every later record with [cipher]: the handshake completed. */
+    fun secured(cipher: LinkCipher) {
+        this.cipher = cipher
+        keyed.complete(cipher)
+    }
+
+    /**
+     * Once secured, sends `REKEY` each time the sending key is due until the link closes. A
+     * `REKEY` the cipher inserts at its record limit moves the due time on. A started `REKEY`
+     * is written whole.
+     */
+    suspend fun rekeyOnTime() {
+        val cipher = keyed.await()
+        while (!closing) {
+            val wait = cipher.rekeyDueMillis - clock.monotonicMillis()
+            if (wait > 0) delay(wait) else withContext(NonCancellable) { send(LinkFrame.Rekey) }
+        }
+    }
+
+    /** The longest frame one record carries: a sealed record body also carries the AEAD tag. */
+    private val plainMax: Int
+        get() = LinkRecord.BODY_MAX - if (cipher == null) 0 else LinkCipher.TAG_LENGTH
+
+    /** The next stream id; ids are taken in turn, so open streams' ids stay unique. */
+    private fun stream(): Int {
+        val id = nextStream
+        nextStream = (id + 1) and STREAM_ID_MASK
+        return id
+    }
+
+    /**
+     * Writes [frame] as one record, encrypted once secured, and then after a `REKEY` record when
+     * the sending key has one record left; whether it was written. A released link destroyed its
+     * cipher and writes nothing. Only the writer calls it, holding [writing], so nonces follow the
+     * record order.
+     */
+    private suspend fun put(
+        frame: ByteArray,
+        credited: Boolean,
+    ): Boolean {
+        val secured = cipher
+        val record = if (secured == null) LinkRecord.encode(frame) else secured.seal(frame) ?: return false
+        return bearer.write(record, credited) is RadioResult.Ok
+    }
+
+    /**
+     * Writes [letter]'s frame unless the link is closing, and settles it: [Settled.SENT] once
+     * every record is written, [Settled.FAILED] if a write fails, [Settled.BUSY] if the peer
+     * refuses its stream. Not cancellable once started, so a record is never cut short and a
+     * written frame is always settled. Returns whether the link can take the next frame.
+     */
+    suspend fun deliver(letter: Letter): Boolean {
+        var written = Settled.FAILED
+        try {
+            withContext(NonCancellable) { written = write(letter) }
+        } finally {
+            letter.settle(written)
+        }
+        return written != Settled.FAILED
+    }
+
+    /**
+     * One record if the frame fits, else `FRAGMENT`s of a new stream. Only the link's message
+     * pump calls it, so one stream at a time is in flight and stream ids taken in turn are
+     * unique among open streams. Each record takes [writing] apart, so a `CLOSE` can pass.
+     */
+    private suspend fun write(letter: Letter): Settled {
+        val frame = letter.frame
+        if (frame.size <= plainMax) return record(frame)
+        val id = stream()
+        val stream = OutgoingStream(id)
+        outgoing = stream
+        var written = Settled.SENT
+        for (piece in LinkFrame.Fragment.split(id, frame, plainMax - LinkFrame.Fragment.HEADER)) {
+            written = if (stream.refused) Settled.BUSY else record(piece.encode())
+            if (written != Settled.SENT) break
+        }
+        outgoing = null
+        return written
+    }
+
+    private suspend fun record(frame: ByteArray): Settled =
+        writing.withLock {
+            val written = !closing && put(frame, crediting)
+            if (written) Settled.SENT else Settled.FAILED
+        }
+
+    /**
+     * The peer refused stream [id] with `BUSY`: if it is still being written, it stops. One
+     * already written needs nothing: its message waits for its next retry either way.
+     */
+    fun refused(id: Int) {
+        outgoing?.takeIf { it.id == id }?.refused = true
+    }
+
+    /**
+     * Sends `CLOSE` with [reason] unless it is `null`, then disconnects; once only. A
+     * `DUPLICATE_LINK` close drains instead: it disconnects at the next close, which the peer's
+     * `CLOSE`, a fatal frame or the drain timeout makes. The first close records why the link
+     * [ended]: the peer's reason if it sent one, else [cause].
+     */
+    suspend fun close(
+        reason: CloseReason?,
+        cause: CloseReason? = reason,
+    ) {
+        if (closing) {
+            if (draining) {
+                draining = false
+                bearer.disconnect()
+            }
+            return
+        }
+        closing = true
+        byPeer = received != null
+        ended = received ?: cause
+        credits.stop()
+        if (reason == CloseReason.DUPLICATE_LINK) {
+            draining = true
+            send(LinkFrame.Close(reason))
+            return
+        }
+        try {
+            reason?.let { send(LinkFrame.Close(it)) }
+        } finally {
+            bearer.disconnect()
+        }
+    }
+
+    fun toPeer(
+        id: NodeId,
+        proximity: Proximity,
+    ): Peer = Peer(id, Reachability.Direct, secured = secure != null, lastSeen, proximity)
+}
+
+/** The stream [id] this link is writing, and whether the peer refused it. */
+internal class OutgoingStream(
+    val id: Int,
+) {
+    var refused = false
+}
+
+/** The wall clock as an instant, for a link's [LinkConnection.lastSeen]. */
+internal fun Clock.now(): Instant = Instant.fromEpochMilliseconds(wallClockMillis())
+
+// Stream ids are one byte and wrap (spec "Fragments").
+private const val STREAM_ID_MASK = 0xFF
+
+/** The snapshot form of a link's [phy]. */
+internal fun phy(phy: RadioPhy): LinkSnapshot.Phy =
+    when (phy) {
+        RadioPhy.LE_1M -> LinkSnapshot.Phy.Le1M
+        RadioPhy.LE_2M -> LinkSnapshot.Phy.Le2M
+        RadioPhy.LE_CODED -> LinkSnapshot.Phy.LeCoded
+    }
