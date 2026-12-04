@@ -1,10 +1,12 @@
 # Constitution D9: a maintained source or test file stays at 500 lines or fewer. Each line names a
 # longer file and its current line count, `<path> <lines>`, until the file is split (tickets 110
-# and later). `./gradlew checkFileSizes` (part of `check`) fails on a long file not listed here, on
-# a listed file that grew, and on an entry whose file is gone or back under the limit. Generated
-# files (`build/`) and vendored code (`third_party/`) are exempt.
+# and later), or for good where a comment above the entry gives the reason. `./gradlew
+# checkFileSizes` (part of `check`) fails on a long file not listed here, on a listed file that
+# grew, and on an entry whose file is gone or back under the limit. Generated files (`build/`) and
+# vendored code (`third_party/`) are exempt.
+# Permanent (owner 2026-12-04): one sealed hierarchy of wire frames, nested so each reads as
+# `LinkFrame.X`; Kotlin keeps a sealed class's nested subclasses in its file.
 meshlink-core/src/commonMain/kotlin/ch/trancee/meshlink/internal/LinkFrame.kt 685
-meshlink-core/src/commonMain/kotlin/ch/trancee/meshlink/internal/Noise.kt 661
 meshlink-crypto-sodium/native/meshlink_sodium_jni.c 548
 meshlink-crypto-sodium/src/commonTest/kotlin/ch/trancee/meshlink/crypto/sodium/ConversationTest.kt 513
 meshlink-crypto-sodium/src/commonTest/kotlin/ch/trancee/meshlink/crypto/sodium/FirstMessagesTest.kt 515
@@ -23,10 +25,10 @@ meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/AndroidRadioDis
 meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/AndroidRadioRequirementsTest.kt 533
 meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/AndroidRadioServerTest.kt 771
 meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/RadioShadows.kt 720
-meshlink/src/commonMain/kotlin/ch/trancee/meshlink/DiagnosticEvent.kt 1001
-meshlink/src/commonMain/kotlin/ch/trancee/meshlink/internal/Links.kt 1084
-meshlink/src/commonMain/kotlin/ch/trancee/meshlink/internal/Post.kt 527
-meshlink/src/commonMain/kotlin/ch/trancee/meshlink/internal/SecuredEnd.kt 569
+# Permanent (owner 2026-12-04): the public sealed event hierarchy, nested so each reads as
+# `DiagnosticEvent.X`; Kotlin keeps a sealed class's nested subclasses in its file. A new event
+# raises the count here.
+meshlink/src/commonMain/kotlin/ch/trancee/meshlink/DiagnosticEvent.kt 966
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/AppleRadioCentralTest.kt 575
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/FloodsTest.kt 620
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/LookupsTest.kt 681
@@ -34,7 +36,6 @@ meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/RouteDiscoveryTest.k
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/RouterTest.kt 884
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/SecuredEndTest.kt 719
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/ViewsTest.kt 504
-meshlink/src/iosArm64Main/kotlin/ch/trancee/meshlink/internal/IosCoreBluetooth.kt 504
 tools/lab/lab.py 659
 tools/reference/src/vectors.rs 2060
 tools/spec/check_spec.py 765
