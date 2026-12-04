@@ -1,6 +1,6 @@
 # File size gate for Constitution D9
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 
 ## Behavior
@@ -9,8 +9,8 @@ D9 says files MUST stay under 500 lines; 35 tracked files exceed it (2026-12-03)
 
 ## Acceptance criteria
 
-- [ ] Unit tests: an unlisted long file fails; a listed file at or below its count passes; a listed file that grew fails; a stale entry fails.
-- [ ] `PROJECT.md` gate table lists it.
+- [x] Unit tests: an unlisted long file fails; a listed file at or below its count passes; a listed file that grew fails; a stale entry fails.
+- [x] `PROJECT.md` gate table lists it.
 
 ## Proof commands
 
@@ -19,3 +19,7 @@ D9 says files MUST stay under 500 lines; 35 tracked files exceed it (2026-12-03)
 ## Devices needed
 
 None.
+
+## Outcome
+
+Done: `checkFileSizes` (`build-logic` `FileSizes.kt`), part of `check`, with `config/file-size-exceptions.txt` (`<path> <lines>`). It counts `.kt`, `.kts`, `.swift`, `.py`, `.rs`, `.c`, `.h` and `.sh` files outside `build/`, `target/`, `.scratch/` and `third_party/`; data, docs and workflow YAML are not source files under D9. The list starts with 37 files (2 more than the 35 counted on 2026-12-03, by the wider language set: `meshlink_sodium_jni.c` and `vectors.rs`).

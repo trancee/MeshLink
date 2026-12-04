@@ -12,7 +12,7 @@ import org.jetbrains.dokka.gradle.DokkaExtension
 /**
  * Configures the root build: the merged Kover report over every module with 100% line and branch
  * rules, the Dokka aggregate over the published modules, Spotless with ktlint, `checkChangelog`,
- * `checkThinAdapters`, `checkSuppressions`, `checkNames`, `checkTicketReferences`, `checkDependencyRegister`, `checkAgentDocs` with its
+ * `checkThinAdapters`, `checkSuppressions`, `checkNames`, `checkTicketReferences`, `checkFileSizes`, `checkDependencyRegister`, `checkAgentDocs` with its
  * `updateReference` writer, and `checkDocumentationRegions` with its `updateDocumentationRegions` writer.
  */
 class RootPlugin : Plugin<Project> {
@@ -84,6 +84,12 @@ class RootPlugin : Plugin<Project> {
                 description = "Fails on a forward reference (\"until ticket N\") to a ticket that is not open."
                 TicketReferences.configure(this, project)
             }
+        val fileSizes =
+            project.tasks.register("checkFileSizes", CheckFileSizes::class.java) {
+                group = LifecycleBasePlugin.VERIFICATION_GROUP
+                description = "Fails on a source file over 500 lines that config/file-size-exceptions.txt doesn't allow."
+                FileSizes.configure(this, project)
+            }
         val register =
             project.tasks.register("checkDependencyRegister", CheckDependencyRegister::class.java) {
                 group = LifecycleBasePlugin.VERIFICATION_GROUP
@@ -118,7 +124,17 @@ class RootPlugin : Plugin<Project> {
             DocumentationRegions.configure(this, project)
         }
         project.tasks.named(LifecycleBasePlugin.CHECK_TASK_NAME) {
-            dependsOn("spotlessCheck", thinAdapters, suppressions, names, ticketReferences, register, agentDocs, documentationRegions)
+            dependsOn(
+                "spotlessCheck",
+                thinAdapters,
+                suppressions,
+                names,
+                ticketReferences,
+                fileSizes,
+                register,
+                agentDocs,
+                documentationRegions,
+            )
         }
     }
 
