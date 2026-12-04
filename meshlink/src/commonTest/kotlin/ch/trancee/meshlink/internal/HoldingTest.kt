@@ -283,6 +283,23 @@ class HoldingTest {
     }
 
     @Test
+    fun aFrameDroppedEvictedOrClearedIsNoLongerHeldTowardItsTag() {
+        // Arrange: alice holds her share toward tag 9.
+        fill(alice, from = 0, count = SHARE)
+
+        // Act: a longer-lived frame evicts alice's first, then her second is dropped.
+        holding.hold(unicast(alice, 100, expiry = NOW + 300), HOP_LIMIT, NOW_MILLIS)
+        holding.drop(unicast(alice, 1))
+        val afterDrop = holding.toward(tag(9), NOW_MILLIS).map { it.messageId.toList() }
+        holding.clear()
+        val afterClear = holding.toward(tag(9), NOW_MILLIS)
+
+        // Assert
+        assertEquals((2 until SHARE).map(::id) + listOf(id(100)), afterDrop)
+        assertEquals(emptyList(), afterClear)
+    }
+
+    @Test
     fun clearDropsEveryHeldFrame() {
         // Arrange
         holding.hold(unicast(alice, 1), HOP_LIMIT, NOW_MILLIS)

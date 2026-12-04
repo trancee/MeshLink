@@ -12,7 +12,11 @@ internal class Tombstones(
     val holding: Holding,
     private val commitment: (k: ByteArray) -> ByteArray,
 ) {
-    private val kept = LinkedHashMap<String, Kept>()
+    // Indexed by message id, so a held frame finds its tombstones without a scan of the store.
+    private val kept = IndexedStore<Kept> { it.tombstone.messageId.toHexString() }
+
+    // No kept tombstone expires before this Unix second.
+    private var expiresFrom = Long.MAX_VALUE
 
     /** A relayed delivery receipt expiring at Unix second [expiry] carried [tombstones]. */
     fun relayed(
@@ -48,14 +52,12 @@ internal class Tombstones(
     fun buries(
         frame: HeldFrame,
         nowMillis: Long,
-    ): Boolean =
-        kept.values.any {
-            it.liveAt(nowMillis) && it.tombstone.messageId.contentEquals(frame.messageId) && opens(it.tombstone, frame)
-        }
+    ): Boolean = kept.indexed(frame.messageId.toHexString()).any { it.liveAt(nowMillis) && opens(it.tombstone, frame) }
 
     /** Drops every tombstone. */
     fun clear() {
         kept.clear()
+        expiresFrom = Long.MAX_VALUE
     }
 
     private fun opens(
@@ -78,11 +80,20 @@ internal class Tombstones(
         expiry: Long,
         nowMillis: Long,
     ) {
-        kept.values.removeAll { !it.liveAt(nowMillis) }
         val key = tombstone.encode().toHexString()
-        if (key in kept) return
-        if (kept.size == STORE_MAX) kept.remove(kept.keys.first())
-        kept[key] = Kept(tombstone, expiry)
+        val existing = kept[key]
+        if (existing != null && existing.liveAt(nowMillis)) return
+        existing?.let { kept.remove(key) }
+        // Expired tombstones are never offered nor bury anything, so they go only when they would take room.
+        if (kept.size == STORE_MAX && nowMillis >= expiresFrom * Clock.MILLIS_PER_SECOND) purge(nowMillis)
+        if (kept.size == STORE_MAX) kept.remove(kept.oldestKey)
+        expiresFrom = minOf(expiresFrom, expiry)
+        kept.put(key, Kept(tombstone, expiry))
+    }
+
+    private fun purge(nowMillis: Long) {
+        kept.removeAll { !it.liveAt(nowMillis) }
+        expiresFrom = kept.values.minOfOrNull { it.expiry } ?: Long.MAX_VALUE
     }
 
     private class Kept(

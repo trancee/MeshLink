@@ -15,7 +15,8 @@ internal class Holding(
     private val enabled: Boolean,
     private val diagnose: (DiagnosticEvent) -> Unit = {},
 ) {
-    private val frames = LinkedHashMap<String, HeldFrame>()
+    // Indexed by destination tag, so a new route finds the unicasts held toward it without a scan.
+    private val frames = IndexedStore<HeldFrame> { it.destinationTag?.toHexString() }
 
     /**
      * Holds [frame], which arrived with [hopLimit], if it can still go on, is small, has at least
@@ -32,10 +33,10 @@ internal class Holding(
         val admitted = enabled && admits(frame, hopLimit, nowMillis) && key !in frames
         val victims = if (admitted) Eviction(frames.values).victims(frame) else null
         victims?.forEach { (victim, reason) ->
-            frames -= victim.messageId.toHexString()
+            frames.remove(victim.messageId.toHexString())
             diagnose(DiagnosticEvent.HeldMessageEvicted(reason))
         }
-        victims?.let { frames[key] = frame }
+        victims?.let { frames.put(key, frame) }
         return victims != null
     }
 
@@ -55,7 +56,7 @@ internal class Holding(
     fun toward(
         tag: ByteArray,
         nowMillis: Long,
-    ): List<HeldFrame> = unicasts(nowMillis).filter { tag.contentEquals(it.destinationTag) }
+    ): List<HeldFrame> = frames.indexed(tag.toHexString()).filter { it.liveAt(nowMillis) }
 
     /** The live frame with message_id [id], if held. */
     fun copy(
@@ -65,7 +66,7 @@ internal class Holding(
 
     /** Drops [frame]. */
     fun drop(frame: HeldFrame) {
-        frames -= frame.messageId.toHexString()
+        frames.remove(frame.messageId.toHexString())
     }
 
     /** Drops every held frame. */
@@ -76,7 +77,7 @@ internal class Holding(
     private fun live(nowMillis: Long): List<HeldFrame> = frames.values.filter { it.liveAt(nowMillis) }
 
     private fun purge(nowMillis: Long) {
-        frames.values.removeAll { !it.liveAt(nowMillis) }
+        frames.removeAll { !it.liveAt(nowMillis) }
     }
 
     private fun admits(

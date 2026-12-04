@@ -105,6 +105,69 @@ class TombstonesTest {
     }
 
     @Test
+    fun aFullStoreDropsAnExpiredTombstoneBeforeTheOldestLiveOne() {
+        // Arrange: the second tombstone kept expires first.
+        tombstones.relayed(listOf(tombstone(0)), NOW + 100, NOW_MILLIS)
+        tombstones.relayed(listOf(tombstone(1)), NOW + 10, NOW_MILLIS)
+        tombstones.relayed((2 until Tombstones.STORE_MAX).map { tombstone(it) }, NOW + 100, NOW_MILLIS)
+
+        // Act
+        tombstones.relayed(listOf(tombstone(Tombstones.STORE_MAX)), NOW + 100, (NOW + 10) * MILLIS)
+
+        // Assert
+        val offered = tombstones.offered((NOW + 10) * MILLIS).map { it.messageId.toList() }
+        assertEquals(Tombstones.STORE_MAX, offered.size)
+        assertEquals(id(0), offered.first())
+        assertFalse(id(1) in offered)
+    }
+
+    @Test
+    fun aFullStoreOfExpiredTombstonesKeepsOnlyTheNewOne() {
+        // Arrange
+        tombstones.relayed((0 until Tombstones.STORE_MAX).map { tombstone(it) }, NOW + 10, NOW_MILLIS)
+
+        // Act
+        tombstones.relayed(listOf(tombstone(Tombstones.STORE_MAX)), NOW + 100, (NOW + 10) * MILLIS)
+
+        // Assert
+        val offered = tombstones.offered((NOW + 10) * MILLIS).map { it.messageId.toList() }
+        assertEquals(listOf(id(Tombstones.STORE_MAX)), offered)
+    }
+
+    @Test
+    fun afterAPurgeTheNextExpiredTombstoneIsStillDroppedBeforeTheOldestLiveOne() {
+        // Arrange: a purge at NOW + 10 leaves tombstone 0 (expiring last) and the last one (expiring next).
+        val last = Tombstones.STORE_MAX - 1
+        tombstones.relayed(listOf(tombstone(0)), NOW + 30, NOW_MILLIS)
+        tombstones.relayed((1 until last).map { tombstone(it) }, NOW + 10, NOW_MILLIS)
+        tombstones.relayed(listOf(tombstone(last)), NOW + 20, NOW_MILLIS)
+        tombstones.relayed(listOf(tombstone(last + 1)), NOW + 100, (NOW + 10) * MILLIS)
+        val refill = (last + 2 until last + Tombstones.STORE_MAX - 1).map { tombstone(it) }
+        tombstones.relayed(refill, NOW + 100, (NOW + 10) * MILLIS)
+
+        // Act
+        tombstones.relayed(listOf(tombstone(last * 2 + 1)), NOW + 100, (NOW + 20) * MILLIS)
+
+        // Assert
+        val offered = tombstones.offered((NOW + 20) * MILLIS).map { it.messageId.toList() }
+        assertEquals(Tombstones.STORE_MAX, offered.size)
+        assertEquals(id(0), offered.first())
+    }
+
+    @Test
+    fun anExpiredTombstoneArrivingAgainIsKeptUntilItsNewExpiry() {
+        // Arrange
+        tombstones.relayed(listOf(tombstone(1)), NOW + 10, NOW_MILLIS)
+
+        // Act
+        tombstones.relayed(listOf(tombstone(1)), NOW + 100, (NOW + 10) * MILLIS)
+
+        // Assert
+        assertEquals(listOf(id(1)), tombstones.offered((NOW + 100) * MILLIS - 1).map { it.messageId.toList() })
+        assertTrue(tombstones.buries(message(1), (NOW + 100) * MILLIS - 1))
+    }
+
+    @Test
     fun aTombstoneStoredAlreadyIsNotStoredAgain() {
         // Arrange
         tombstones.relayed(listOf(tombstone(1)), NOW + 100, NOW_MILLIS)
