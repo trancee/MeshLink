@@ -1,0 +1,113 @@
+exit=0 wall=213s
+| n200-low | 416/416 | 198/198 | – | 8205/8205 | 2693/2693 | – | 0.0927% | 4075 | 147 s | pass |
+samples 2233
+Holding.live                    144  6.45%
+Holding.toward                  158  7.08%
+Holding.unicasts                131  5.87%
+Holding.broadcasts               37  1.66%
+Holding.listed                    2  0.09%
+HandOver.flush                  191  8.55%
+Tombstones.buries               143  6.40%
+Tombstones.keep                 154  6.90%
+Lanes.put                       174  7.79%
+Post.queues                       0  0.00%
+Floods.catchUp                    0  0.00%
+== jdk.ExecutionSample total 2233
+-- by leaf <- first MeshLink frame
+  7.5%  ch.trancee.meshlink.internal.SeededMesh$dropLinksAtRandom$1.invokeSuspend <- ch.trancee.meshlink.internal.SeededMesh$dropLinksAtRandom$1.invokeSuspend:122
+  6.3%  ch.trancee.meshlink.internal.Tombstones.buries               <- ch.trancee.meshlink.internal.Tombstones.buries:114
+  6.0%  kotlin.collections.CollectionsKt__MutableCollectionsKt.filterInPlace$CollectionsKt__MutableCollectionsKt <- ch.trancee.meshlink.internal.Tombstones.keep:81
+  5.5%  ch.trancee.meshlink.internal.Holding.live                    <- ch.trancee.meshlink.internal.Holding.live:248
+  2.8%  kotlinx.coroutines.internal.Concurrent_commonKt.getValue     <- ch.trancee.meshlink.internal.Lanes.put:53
+  2.1%  java.lang.Long.valueOf                                       <- ch.trancee.meshlink.internal.CellRun.traffic:241
+  1.8%  ch.trancee.meshlink.internal.VirtualAir.move                 <- ch.trancee.meshlink.internal.VirtualAir.move:700
+  1.7%  kotlinx.coroutines.test.TestDispatchEvent.compareTo          <- ch.trancee.meshlink.internal.CellRun.traffic:241
+  1.6%  ch.trancee.meshlink.internal.Links.publish                   <- ch.trancee.meshlink.internal.Links.publish:528
+  1.4%  kotlin.text.HexExtensionsKt.toHexStringShortByteSeparatorNoPrefixAndSuffix <- ch.trancee.meshlink.internal.Holding.copy:64
+  1.2%  ch.trancee.meshlink.internal.Eviction.ownVictims             <- ch.trancee.meshlink.internal.Eviction.ownVictims:223
+  1.2%  ch.trancee.meshlink.internal.Holding.toward                  <- ch.trancee.meshlink.internal.Holding.toward:245
+  1.0%  ch.trancee.meshlink.internal.Advertisement.encode            <- ch.trancee.meshlink.internal.Advertisement.encode:32
+  0.9%  kotlin.collections.CollectionsKt__MutableCollectionsKt.filterInPlace$CollectionsKt__MutableCollectionsKt <- ch.trancee.meshlink.internal.Routes.unlinked:93
+  0.9%  java.util.HashMap.getNode                                    <- ch.trancee.meshlink.internal.Proximities.of:63
+  0.9%  ch.trancee.meshlink.internal.Tombstones.offered              <- ch.trancee.meshlink.internal.Tombstones.offered:107
+  0.8%  ch.trancee.meshlink.internal.Advertisement$Companion.decode  <- ch.trancee.meshlink.internal.Advertisement$Companion.decode:77
+  0.8%  java.util.HashMap.removeNode                                 <- ch.trancee.meshlink.internal.MessageIds.put:22
+  0.7%  ch.trancee.meshlink.internal.EpochWindowTags.contains-Qn1smSk <- ch.trancee.meshlink.internal.EpochWindowTags.contains-Qn1smSk:46
+  0.7%  kotlin.collections.CollectionsKt__MutableCollectionsKt.filterInPlace$CollectionsKt__MutableCollectionsKt <- ch.trancee.meshlink.internal.Holding.purge:79
+  0.7%  java.util.LinkedHashMap$LinkedHashIterator.nextNode          <- ch.trancee.meshlink.internal.Tombstones.offered:107
+  0.7%  java.util.HashMap.putVal                                     <- ch.trancee.meshlink.internal.AirReach.test:282
+  0.6%  ch.trancee.meshlink.internal.Holding.unicasts                <- ch.trancee.meshlink.internal.Holding.unicasts:225
+  0.6%  java.lang.Long.valueOf                                       <- ch.trancee.meshlink.internal.Lanes.put:53
+  0.6%  ch.trancee.meshlink.internal.HandOver.relayed                <- ch.trancee.meshlink.internal.HandOver.relayed:37
+-- by first MeshLink frame
+  7.5%  ch.trancee.meshlink.internal.SeededMesh$dropLinksAtRandom$1.invokeSuspend:122
+  7.3%  ch.trancee.meshlink.internal.CellRun.traffic:241
+  7.2%  ch.trancee.meshlink.internal.Lanes.put:53
+  6.4%  ch.trancee.meshlink.internal.Holding.live:248
+  6.3%  ch.trancee.meshlink.internal.Tombstones.buries:114
+  6.0%  ch.trancee.meshlink.internal.Tombstones.keep:81
+  2.7%  ch.trancee.meshlink.internal.Holding.copy:64
+  2.0%  ch.trancee.meshlink.internal.Tombstones.offered:107
+  1.8%  ch.trancee.meshlink.internal.VirtualAir.move:700
+  1.6%  ch.trancee.meshlink.internal.Links.publish:528
+  1.2%  ch.trancee.meshlink.internal.Eviction.ownVictims:223
+  1.2%  ch.trancee.meshlink.internal.AirReach.test:282
+  1.2%  ch.trancee.meshlink.internal.Roster.publish:35
+  1.2%  ch.trancee.meshlink.internal.Holding.toward:245
+  1.0%  ch.trancee.meshlink.internal.Advertisement.encode:32
+  0.9%  ch.trancee.meshlink.internal.Routes.active:84
+  0.9%  ch.trancee.meshlink.internal.Links.publish:440
+  0.9%  ch.trancee.meshlink.internal.Routes.unlinked:93
+  0.9%  ch.trancee.meshlink.internal.MessageIds.put:22
+  0.9%  ch.trancee.meshlink.internal.Proximities.of:63
+  0.8%  ch.trancee.meshlink.internal.MessageIds.has:14
+  0.8%  ch.trancee.meshlink.internal.Scanner.sighted:306
+  0.8%  ch.trancee.meshlink.internal.Holding.unicasts:225
+  0.8%  (no meshlink frame)
+  0.8%  ch.trancee.meshlink.internal.Advertisement$Companion.decode:77
+ 3.72% 
+      internal.Holding.live:248
+      internal.Holding.unicasts:43
+      internal.Holding.toward:58
+      internal.HandOver.flush:65
+      internal.Router.relay:244
+      internal.Router.received:128
+ 1.07% 
+      internal.Holding.live:248
+      internal.Holding.broadcasts:46
+      internal.Floods.linked:136
+      internal.Post.linked:256
+      internal.Links.open:381
+      internal.Links.access$open:48
+ 0.58% 
+      java.util.ArrayList.add:483
+      java.util.ArrayList.add:496
+      internal.Holding.live:248
+      internal.Holding.unicasts:43
+      internal.Holding.toward:58
+      internal.HandOver.flush:65
+      internal.Router.relay:244
+      internal.Router.received:128
+ 0.54% 
+      internal.Holding.live:248
+      internal.Holding.unicasts:43
+      internal.Holding.toward:58
+      internal.HandOver.flush:65
+      internal.Router.discovery$lambda$0:108
+      internal.Router$$Lambda.0x000000b0011f1610.invoke:-1
+ 0.22% 
+      java.util.ArrayList.add:483
+      java.util.ArrayList.add:496
+      internal.Holding.live:248
+      internal.Holding.broadcasts:46
+      internal.Floods.linked:136
+      internal.Post.linked:256
+      internal.Links.open:381
+      internal.Links.access$open:48
+ 0.13% 
+      internal.Holding.live:248
+      internal.Holding.unicasts:43
+      internal.Holding.toward:58
+      internal.HandOver.flush:65
+      internal.Router.accept:356
+      internal.Router.received:124

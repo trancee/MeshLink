@@ -1,9 +1,9 @@
 # Hot-path allocation and CPU profile of a density run: evidence
 
-- **Date:** 2026-12-04.
+- **Date:** 2026-12-04 (ticket 115 the same day).
 - **Ticket:** `.scratch/meshlink-0.1.0-build/issues/114-hot-path-allocation-baseline.md`
 - **Follow-up:** `.scratch/meshlink-0.1.0-build/issues/115-hot-path-cpu-scans.md`
-- **Code:** the three fixes and the `-Pdensity.jfr` hook ship in the ticket 114 pull request; the analysis programs are in [`raw/`](raw/).
+- **Code:** the three fixes and the `-Pdensity.jfr` hook ship in the ticket 114 pull request, the `Holding` and `Tombstones` indexes in the ticket 115 one; the analysis programs are in [`raw/`](raw/).
 
 ## Evidence labels
 
@@ -60,9 +60,22 @@ The fixes: `NodeId.order()` compares unsigned bytes, the same order as the hex d
 | n200-low | 416/416 | 198/198 | – | 8205/8205 | 2693/2693 | – | 0.0927% | 4075 | … | pass |
 ```
 
-### CPU-only sites, not changed [RUN]
+### CPU-only sites (ticket 115) [RUN] [SRC]
 
-Each takes 4–7 % of CPU samples and under 2 % of allocation: `Holding.live` filters every held frame on each call, `Tombstones.buries` scans up to 1,000 tombstones per held frame, `Tombstones.keep` purges the whole store on each keep, and `Lanes.put` updates a `StateFlow` counter. Ticket 115 holds them.
+Each took 4–7 % of CPU samples in this run and under 2 % of allocation. Ticket 115 measured each with [`raw/Inclusive.java`](raw/Inclusive.java): three JFR runs per variant on an idle Mac, mean samples whose stack holds the site ([`raw/cpu-sites-base-1.txt`](raw/cpu-sites-base-1.txt) and its siblings).
+
+| Site | Cause | Base | Changed |
+|---|---|---|---|
+| `HandOver.flush` → `Holding.toward` | every relayed frame filtered all held frames twice for its source tag | 171 (8.0 %) | 18 (0.9 %) |
+| `Tombstones.buries` | scanned up to 1,000 kept tombstones per frame to hold | 158 (7.4 %) | 11 (0.5 %) |
+| `Tombstones.keep` | purged the whole store on every keep | 164 (7.7 %) | 10 (0.5 %) |
+| `Lanes.put` | every put wakes every waiting sender of the node | 188 (8.8 %) | not changed |
+
+The fixes: `Holding` indexes its unicasts by destination tag; `Tombstones` indexes its store by message id and purges expired tombstones only when the store is full and the earliest expiry has passed. An expired tombstone is never offered and buries nothing, so the lazier purge changes no result. With both, all three runs wrote the row above, apart from wall time ([`raw/cpu-sites-changed-1.txt`](raw/cpu-sites-changed-1.txt) and its siblings).
+
+`Lanes.put` was not changed. Waking a waiting sender only when a put fills an empty lane cut the site to 4.1 %, but changed the seeded run: 415/416 unicasts and 4,170 B/s at the busiest node, and the one late message kept the run going at twice the CPU time ([`raw/cpu-sites-lanes-1.txt`](raw/cpu-sites-lanes-1.txt) and its siblings). Tagged debug code found no sender left waiting on a lane holding frames; the dropped wake-ups were no-ops for other peers' senders, and removing them reorders how the nodes' coroutines interleave. The cost is the test scheduler's dispatch of those wake-ups; on a phone a node wakes only its few links' senders.
+
+Total samples per run fell from 2,133 to 1,996 and wall time did not measurably change (200–232 s base, 212–227 s changed): the simulator dominates.
 
 ### The harness dominates what remains [RUN]
 
@@ -71,3 +84,5 @@ Each takes 4–7 % of CPU samples and under 2 % of allocation: `Holding.live` fi
 ## 4. Decision
 
 Owner, 2026-12-04: ship the three fixes; file the CPU-only sites as ticket 115; no kotlinx-benchmark baseline (ticket 114 option B), since no site needs a repeatable microbenchmark.
+
+Owner, 2026-12-04 (ticket 115): ship the `Holding` and `Tombstones` indexes; drop the `Lanes` change, which changes the seeded result.
