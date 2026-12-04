@@ -40,6 +40,8 @@ jobs:
         run: python3 -m unittest discover -s tools/ci/tests
       - name: Release tools unit tests
         run: python3 -m unittest discover -s tools/release/tests
+      - name: Spec tools unit tests
+        run: python3 -m unittest discover -s tools/spec/tests
 
   spec:
     name: Protocol spec

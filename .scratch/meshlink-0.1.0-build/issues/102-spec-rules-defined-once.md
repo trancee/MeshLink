@@ -1,6 +1,6 @@
 # A spec rule or limit value is stated in one section
 
-Status: needs-triage
+Status: done
 Type: HITL
 
 ## Behavior
@@ -13,9 +13,17 @@ Constitution O9 and ADR 0006 (amendment 2026-12-03): a normative rule or limit v
 
 ## Acceptance criteria
 
-- [ ] Owner decision on what the check can detect without false positives.
-- [ ] The check fails on a reintroduced copy of the ticket 87 and 89 conflicts (test in `tools/spec`).
-- [ ] `python3 tools/spec/check_spec.py` passes on `main`.
+- [x] Owner decision on what the check can detect without false positives (A, below).
+- [x] ~~The check fails on a reintroduced copy of the ticket 87 and 89 conflicts~~ replaced by the owner's decision: the check fails on a limit named with its value outside its defining section, such as the `not_after + 30 s` beside `clock-skew` it found in `identity.md` (`tools/spec/tests/test_one_definition.py`).
+- [x] `python3 tools/spec/check_spec.py` passes on `main`.
+
+## Evidence
+
+Prototype scan (session file `proto-102/scan.py`) over the spec without the decision log: a limit named with its value outside its defining section, 1 line (`identity.md:86`); a value without its name, 55 lines (many limits share `30 s` or `5 s`); the decision log alone, 11 lines of recorded rationale. The audit's cases 87 and 89 restated rules in words with no value, and `not_after` appears 14 times outside `identity.md`, nearly all as references, so a term check can't tell a restatement from a reference.
+
+## Owner decision (2026-12-04)
+
+A of three (A name+value check with the decision log exempt; B plus curated forbidden phrasings per rule; C no gate). Rule wording stays an audit rule in the PR template.
 
 ## Proof commands
 

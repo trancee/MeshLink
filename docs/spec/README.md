@@ -205,9 +205,10 @@ Run from the repository root with Python 3 and no third-party packages:
 ```sh
 python3 tools/spec/gen_vectors.py   # regenerate docs/spec/vectors (deterministic)
 python3 tools/spec/check_spec.py    # compare tables with data, check schemas, recompute vectors
+python3 -m unittest discover -s tools/spec/tests   # test the checks themselves
 ```
 
-`tools/spec/mlspec.py` is the reference codec both scripts share. It is a test aid, not a library.
+`tools/spec/mlspec.py` is the reference codec both scripts share. It is a test aid, not a library. `check_spec.py` also fails when prose outside a limit's defining section names the limit together with its value (`tools/spec/one_definition.py`, ADR 0006): name the limit instead.
 
 ## Change log
 
@@ -216,3 +217,4 @@ python3 tools/spec/check_spec.py    # compare tables with data, check schemas, r
 | 2026-11-08 | First draft of protocol 1 (ticket 29). |
 | 2026-11-08 | Owner accepted decisions D-01 to D-43 and conflict resolutions C-01 to C-10; `NEIGHBOR_LIST` carries the sender's next advertisement identifier (D-24). Decision log renamed to `decisions.md`. |
 | 2026-11-13 | Errata, no layout change: ADR decision citations in `link.md` (keep one link, close, neighbor list, shuffle, catch-up) and D-24 corrected; in `end-to-end.md`, retries of a first message resend the same container re-tagged for the current epoch, as `routing.md` already stated. |
+| 2026-12-04 | Editorial, no rule change: `identity.md` "Validation" names `clock-skew` instead of restating 30 s (ticket 102). |
