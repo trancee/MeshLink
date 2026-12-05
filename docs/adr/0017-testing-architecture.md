@@ -1,6 +1,6 @@
 # 0017: Testing architecture
 
-Status: accepted (2026-11-08; ticket "What is the testing architecture?"). Version: 21 (amended 2026-11-13, release device evidence; 2026-11-13, errata; 2026-11-14, test timeouts; 2026-11-14, sans-IO enforcement; 2026-11-14, system clock; 2026-11-14, Android adapter tests; 2026-11-15, iOS adapter tests; 2026-11-15, lab tools; 2026-11-15, vector runner; 2026-11-16, production randomness; 2026-11-18, fuzzing; 2026-11-21, self-hosted runner; 2026-11-22, density suites; 2026-11-22, Fedora runners; 2026-11-28, reference scenarios; 2026-11-28, Kotlin fake mesh; 2026-11-28, mutation testing; 2026-11-29, hosted release runner; 2026-12-03, unreachable failures; 2026-12-03, seeded identities).
+Status: accepted (2026-11-08; ticket "What is the testing architecture?"). Version: 22 (amended 2026-11-13, release device evidence; 2026-11-13, errata; 2026-11-14, test timeouts; 2026-11-14, sans-IO enforcement; 2026-11-14, system clock; 2026-11-14, Android adapter tests; 2026-11-15, iOS adapter tests; 2026-11-15, lab tools; 2026-11-15, vector runner; 2026-11-16, production randomness; 2026-11-18, fuzzing; 2026-11-21, self-hosted runner; 2026-11-22, density suites; 2026-11-22, Fedora runners; 2026-11-28, reference scenarios; 2026-11-28, Kotlin fake mesh; 2026-11-28, mutation testing; 2026-11-29, hosted release runner; 2026-12-03, unreachable failures; 2026-12-03, seeded identities; 2026-12-05, vectors on phones).
 
 ## Context
 
@@ -248,3 +248,8 @@ Inputs:
 2026-12-03, seeded identities (0.1.0 backlog ticket "DensityTest low link budget is not always used", ticket 113):
 
 - **Determinism (T8, decision 3):** `VirtualAir` seeds node identities too. It has an `identities` stream apart from its latency stream, so seeding identities left every latency draw unchanged, and each new identity's Ed25519 seed is drawn from it. Before, identities came from sodium's randomness, so the link pattern of a test could differ between runs: `DensityTest` failed for 22 of 120 identity seeds. Two airs with equal streams create equal identities, so a test with more than one air gives each its own seed. An assertion on an emergent property must hold at the designed steady state, not at a transient one; the low budget is now proved with a newcomer joining a settled full mesh.
+
+2026-12-05, vectors on phones (0.1.0 backlog ticket "Prove the crypto on phones", ticket 26):
+
+- **Location (decision 10; replaces the 2026-11-15 vector runner amendment's location):** the vector runner, its handlers and its sets live in the internal, unpublished module `:meshlink-vectors` (`commonMain`, package `ch.trancee.meshlink.vectors`), not in `:meshlink-crypto-sodium` `commonTest` (owner decision). `:meshlink-crypto-sodium` tests run it as before; the lab app's `crypto-bench` scenario runs the same files on real phones. The module depends on `:meshlink-core` and `:meshlink-crypto-sodium` and nothing ships it.
+- **Crypto bench (decision 7):** `crypto-bench` runs 30 warm-up and 300 timed repetitions per operation on the monotonic clock and records the nearest-rank median and p95. Bars: each `XXhfs` side median and p95 at most 50 ms (C1); ChaCha20-Poly1305 seal of 244 B and 2 KB median at most 0.5 ms (C3).

@@ -1,11 +1,13 @@
 package ch.trancee.meshlink.buildlogic
 
+import dev.detekt.gradle.Detekt
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.OutputDirectory
@@ -17,8 +19,8 @@ import java.io.File
 import java.security.MessageDigest
 
 /**
- * Embeds JSON vector files in `commonTest`, so one vector runner serves the Android host and the iOS
- * simulator without file access at test time.
+ * Embeds JSON vector files in `commonTest` (or the source set `sourceSet` names), so one vector runner
+ * serves the Android host, the iOS simulator and the phones without file access at run time.
  *
  * A module lists the files in `specVectors { files.from(…); vendored.from(…) }`. `generateSpecVectors`
  * writes each file's JSON, without whitespace outside strings, as string constants, and a map
@@ -31,17 +33,27 @@ class SpecVectorsPlugin : Plugin<Project> {
         val generate =
             project.tasks.register("generateSpecVectors", GenerateSpecVectors::class.java) {
                 group = "verification"
-                description = "Embeds the JSON vector files in commonTest Kotlin source."
+                description = "Embeds the JSON vector files in Kotlin source."
                 files.from(extension.files)
                 vendored.from(extension.vendored)
                 checksums.from(extension.vendored.elements.map { all -> all.map { File(it.asFile.parentFile, SUMS) } })
-                outputDirectory.set(project.layout.buildDirectory.dir("generated/meshlink/vectors/commonTest/kotlin"))
+                outputDirectory.set(
+                    extension.sourceSet.flatMap { project.layout.buildDirectory.dir("generated/meshlink/vectors/$it/kotlin") },
+                )
             }
-        project.pluginManager.withPlugin("org.jetbrains.kotlin.multiplatform") {
+        // After evaluation, so the module's `specVectors { sourceSet = … }` has been read.
+        project.afterEvaluate {
             project.extensions.configure(KotlinMultiplatformExtension::class.java) {
-                sourceSets.named("commonTest") { kotlin.srcDir(generate.flatMap { it.outputDirectory }) }
+                sourceSets.named(extension.sourceSet.get()) { kotlin.srcDir(generate.flatMap { it.outputDirectory }) }
             }
         }
+        // The generated files are data, not code to review; the kmp-library convention already keeps
+        // generated sources out of the source-set tasks, and this keeps them out of `detektMainAndroid`.
+        val generated =
+            project.layout.buildDirectory
+                .dir("generated/meshlink/vectors")
+                .map { it.asFile }
+        project.tasks.withType(Detekt::class.java).configureEach { exclude { it.file.startsWith(generated.get()) } }
         // AGP's lint tasks read the test sources but don't inherit the source directory's task
         // dependency; an app that depends on this module (the lab app) runs them.
         project.tasks
@@ -54,8 +66,15 @@ class SpecVectorsPlugin : Plugin<Project> {
     }
 }
 
-/** Which JSON vector files a module's `commonTest` embeds. */
+/** Which JSON vector files a module embeds, and in which source set. */
 abstract class SpecVectorsExtension {
+    /** The source set the generated files join: `commonTest` unless a module's main code runs the vectors. */
+    abstract val sourceSet: Property<String>
+
+    init {
+        sourceSet.convention("commonTest")
+    }
+
     /** Files kept in this repository: the published vectors in `docs/spec/vectors`. */
     abstract val files: ConfigurableFileCollection
 

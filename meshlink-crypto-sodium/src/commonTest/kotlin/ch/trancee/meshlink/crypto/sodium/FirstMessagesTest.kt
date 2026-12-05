@@ -27,7 +27,9 @@ import ch.trancee.meshlink.internal.Tombstone
 import ch.trancee.meshlink.internal.UnicastHeader
 import ch.trancee.meshlink.internal.UnsecuredMessaging
 import ch.trancee.meshlink.internal.WireProfile
+import ch.trancee.meshlink.vectors.FixedClock
 import ch.trancee.meshlink.vectors.mutationInputs
+import ch.trancee.meshlink.vectors.ok
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals

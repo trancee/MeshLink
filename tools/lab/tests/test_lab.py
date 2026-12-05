@@ -375,5 +375,116 @@ class EvidenceTest(unittest.TestCase):
                 lab.evidence([first, second], None, KEY, "2026-11-20")
 
 
+def fixed_random(count):
+    fixed_random.calls += 1
+    return bytes([fixed_random.calls]) * count
+
+
+class MeshKeyTest(unittest.TestCase):
+    def setUp(self):
+        fixed_random.calls = 0
+
+    def test_a_gated_run_gives_both_phones_one_random_key(self):
+        launches = lab.plan(["pixel6", "ip15"], None, "direct-message", "classical", "r", 60, "gated", fixed_random)
+
+        self.assertIn("meshkey=" + "01" * 32, launches["pixel6"])
+        self.assertIn("meshkey=" + "01" * 32, launches["ip15"])
+
+    def test_mismatched_keys_give_each_phone_its_own_key(self):
+        launches = lab.plan(["pixel6", "ip15"], None, "direct-message", "post-quantum", "r", 60, "mismatched", fixed_random)
+
+        self.assertIn("meshkey=" + "01" * 32, launches["pixel6"])
+        self.assertIn("meshkey=" + "02" * 32, launches["ip15"])
+
+    def test_an_open_run_has_no_key(self):
+        launches = lab.plan(["pixel6", "ip15"], None, "direct-message", "classical", "r", 60, "open", fixed_random)
+
+        self.assertFalse(any(arg.startswith("meshkey=") for args in launches.values() for arg in args))
+
+    def test_an_unsecured_mesh_cannot_be_gated(self):
+        with self.assertRaisesRegex(lab.LabError, "secured profile"):
+            lab.plan(["pixel6", "ip15"], None, "direct-message", "unsecured", "r", 60, "gated", fixed_random)
+
+    def test_the_recorded_arguments_hide_the_key(self):
+        self.assertEqual(["run=r", "meshkey=<hidden>"], lab.hidden_keys(["run=r", "meshkey=" + "ab" * 32]))
+
+    def test_the_command_line_selects_the_mesh(self):
+        base = ["run", "--scenario", "direct-message", "--devices", "a,b", "--profile", "classical"]
+
+        self.assertEqual("open", lab.parser().parse_args(base).mesh)
+        self.assertEqual("gated", lab.parser().parse_args([*base, "--gated"]).mesh)
+        self.assertEqual("mismatched", lab.parser().parse_args([*base, "--mismatched-keys"]).mesh)
+        with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+            lab.parser().parse_args([*base, "--gated", "--mismatched-keys"])
+
+    def test_mismatched_keys_pass_only_when_no_phone_links(self):
+        unlinked = [{"event": "done", "result": "fail", "failures": ["no peer linked"]}]
+        linked = [{"event": "link", "role": "central"}, *unlinked]
+
+        text, passed = lab.summary({"a": unlinked, "b": unlinked}, expect_link=False)
+        self.assertTrue(passed)
+        self.assertIn("a          no link", text)
+        self.assertFalse(lab.summary({"a": linked, "b": unlinked}, expect_link=False)[1])
+        self.assertFalse(lab.summary({"a": [{"event": "start"}], "b": unlinked}, expect_link=False)[1])
+
+
+class CryptoBenchPlanTest(unittest.TestCase):
+    def test_each_phone_benches_alone(self):
+        launches = lab.plan(["p10lite", "se2016"], None, "crypto-bench", "unsecured", "b-1", 900)
+
+        self.assertEqual({"p10lite": ["scenario=crypto-bench", "run=b-1", "duration=900"],
+                          "se2016": ["scenario=crypto-bench", "run=b-1", "duration=900"]}, launches)
+        self.assertEqual(["scenario=crypto-bench", "run=b-1", "duration=900"],
+                         lab.plan(["se2016"], None, "crypto-bench", "unsecured", "b-1", 900)["se2016"])
+
+    def test_a_bench_takes_no_roles_mesh_key_or_profile(self):
+        for roles, mesh, profile in ((["central"], "open", "unsecured"), (None, "gated", "classical"),
+                                     (None, "open", "classical")):
+            with self.subTest(roles=roles, mesh=mesh, profile=profile), self.assertRaises(lab.LabError):
+                lab.plan(["p10lite"], roles, "crypto-bench", profile, "b", 900, mesh, fixed_random)
+
+    def test_the_method_names_the_mesh_and_the_trace(self):
+        method = lab.method("direct-message", ["a", "b"], "classical", None, "r", build=True, mesh="gated",
+                            hci_snoop=True)
+
+        self.assertEqual("python3 tools/lab/lab.py run --scenario direct-message --devices a,b "
+                         "--profile classical --gated --hci-snoop --run-id r", method)
+        self.assertIn("--mismatched-keys", lab.method("direct-message", ["a", "b"], "classical", None, "r",
+                                                      build=True, mesh="mismatched"))
+
+
+class SnoopModeTest(unittest.TestCase):
+    def test_tracing_needs_the_full_snoop_mode(self):
+        lab.require_snoop_mode("pixel6", "full")
+        with self.assertRaisesRegex(lab.LabError, "pixel6.*Enable Bluetooth HCI snoop log"):
+            lab.require_snoop_mode("pixel6", "filtered")
+
+
+def bench_records(scale=1):
+    rows = [{"event": "start"},
+            {"event": "vectors", "result": "pass", "files": ["vectors/handshake-hfs.json: 4 valid"]},
+            {"event": "bench", "operation": "x25519-keypair", "median_ns": 40_000 * scale, "p95_ns": 50_000 * scale},
+            {"event": "bench", "operation": "blake2b-2048", "median_ns": 3_500, "p95_ns": 4_000},
+            {"event": "handshake", "pattern": "xxhfs", "side": "initiator", "median_ns": 800_000 * scale,
+             "p95_ns": 912_345 * scale, "sent_bytes": 2_500}]
+    return [*rows, {"event": "done", "result": "pass", "failures": []}]
+
+
+class BenchEvidenceTest(unittest.TestCase):
+    def test_a_bench_record_carries_the_table_and_vectors(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run_dir, _ = write_run(Path(folder), "b-1", {"se2016": SE2016})
+            meta = json.loads((run_dir / "run.json").read_text())
+            (run_dir / "run.json").write_text(json.dumps(dict(meta, scenario="crypto-bench")))
+            (run_dir / "se2016.jsonl").write_text("\n".join(json.dumps(row) for row in bench_records()) + "\n")
+
+            with mock.patch.object(lab, "EVIDENCE", Path(folder) / "evidence"):
+                record = lab.evidence([run_dir], None, KEY, "2026-12-05")
+
+            readme = (record / "README.md").read_text()
+            self.assertIn("| `x25519-keypair` | 40.0 / 50.0 | 42.92 |", readme)
+            self.assertIn("`se2016`: pass (vectors/handshake-hfs.json: 4 valid)", readme)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,7 +6,7 @@ Read this before any radio, device-lab, crypto-choice, gate or proof work (see [
 
 **Concept:** radio behavior counts only when measured on real phones (Constitution T9); simulators never count. The lab is a set of Android phones on a remote adb server and iPhones on the Mac. The inventory is in `../android-devices/devices.md`, outside the repository.
 
-**Code map:** `tools/lab/lab.py` builds the lab apps in `labapp/`, installs and launches them, pulls results into `build/lab/<run>/` and writes evidence records; its [README](../../tools/lab/README.md) has the local config format and the commands. The scenarios are Kotlin in `labapp/shared/`. The bake-off that proved these commands is `prototypes/bearer-bakeoff/` on throwaway branch `prototype/bearer-bakeoff`.
+**Code map:** `tools/lab/lab.py` builds the lab apps in `labapp/`, installs and launches them, pulls results into `build/lab/<run>/` and writes evidence records (the HCI trace check is in `tools/lab/hci_trace.py`, the crypto-bench table in `tools/lab/bench_evidence.py`); its [README](../../tools/lab/README.md) has the local config format and the commands. The scenarios are Kotlin in `labapp/shared/`. The bake-off that proved these commands is `prototypes/bearer-bakeoff/` on throwaway branch `prototype/bearer-bakeoff`.
 
 **Verified commands** (2026-11-01):
 
@@ -44,6 +44,7 @@ Read this before any radio, device-lab, crypto-choice, gate or proof work (see [
 - **Android 11 and older need location, not Nearby Devices, permissions** (the P10 lite, Mi Note 3 and XCover 4 included). `lab.py grant` picks the set by API level (`android_permissions(api)`: `ACCESS_FINE_LOCATION` below API 31).
 - **Android 9 can't toggle Bluetooth from the shell:** `cmd bluetooth_manager` doesn't exist and `service call` needs `BLUETOOTH_ADMIN`. Toggle by hand or reboot.
 - **A LabHost left running keeps advertising MESH** and joins later runs (the `ip15` app from ticket 16 did). Stop the lab apps after each run (`lab.py stop --devices …`).
+- **Android 16+ hides the HCI snoop mode from the shell** (ticket 26). `getprop persist.bluetooth.btsnooplogmode` prints nothing on the Pixel 6 (API 37) and the Nothing Phone (2) (API 36) even when the mode is `full`, and `setprop` is denied (`bluetooth_prop`). The bugreport's SYSTEM PROPERTIES section shows the real value, so `lab.py` checks it there. The agent can still turn the setting on: open Developer options with `adb shell am start -a android.settings.APPLICATION_DEVELOPMENT_SETTINGS`, use the Settings search (`input text snoop`) when the list doesn't scroll, pick Enabled, then `adb shell cmd bluetooth_manager disable` and `enable`. `uiautomator dump` can return a stale tree after a tap; take a screenshot instead.
 - **A Mac CoreBluetooth GATT probe is not evidence for Android peripherals.** It returned an Apple-like attribute database instead of the phone's. Use the Android central's logcat or an HCI snoop.
 - **The iOS 17.6.1 grant runner lost `testmanagerd`** because the phone's automatic screen capture crashed. The scheme turns it off (`captureScreenshotsAutomatically: false`). A Bluetooth denial survives reinstalling; uninstall the app to reset it.
 - **Device state can be changed from outside.** An external process switched the main worktree's branch during a run. Run long device jobs from a dedicated worktree and check the branch before committing.
@@ -229,8 +230,8 @@ Read this before any radio, device-lab, crypto-choice, gate or proof work (see [
 
 ## Vector runner
 
-- Code: `meshlink-crypto-sodium/src/commonTest/kotlin/ch/trancee/meshlink/vectors/` (runner, handlers, sets, skips), `build-logic/.../SpecVectorsPlugin.kt` (embedding and checksums), `third_party/vectors/` (vendored sets).
-- Verified: `./gradlew :meshlink-crypto-sodium:testAndroidHostTest --tests '*VectorRunnerTest'` prints each file's counts.
+- Code: `meshlink-vectors/src/commonMain/kotlin/ch/trancee/meshlink/vectors/` (runner, handlers, sets, skips; also run on phones by the lab `crypto-bench` scenario), `build-logic/.../SpecVectorsPlugin.kt` (embedding and checksums), `third_party/vectors/` (vendored sets).
+- Verified: `./gradlew :meshlink-vectors:testAndroidHostTest --tests '*VectorRunnerTest'` prints each file's counts.
 - A KDoc that contains `/*`, such as a `*.json` glob after a slash, opens a nested Kotlin comment and breaks compilation of the whole file.
 - To corrupt a layout vector in a T10 test, flip its last byte: the first byte is the frame type, which selects the handler, so flipping it moves the test into a skip.
 - libsodium's ML-KEM-768 decapsulation doesn't run the FIPS 203 decapsulation-key hash check; Wycheproof's `InvalidDecapsulationKey` tests pass through it.

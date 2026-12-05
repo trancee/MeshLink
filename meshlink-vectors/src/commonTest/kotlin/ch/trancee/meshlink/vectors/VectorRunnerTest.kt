@@ -9,11 +9,17 @@ class VectorRunnerTest {
     private val documents: Map<String, Json> = vectorFiles.mapValues { (_, text) -> Json.parse(text()) }
 
     @Test
-    fun everyVectorFilePasses() {
-        val reports = VectorRunner(vectorSets, vectorSkips).run(documents)
+    fun checkingAFileThatIsNotEmbeddedFailsNamingIt() {
+        val failure = assertFailsWith<AssertionError> { checkVectorFiles(setOf("vectors/absent.json")) }
 
-        reports.forEach(::println)
-        assertEquals(documents.keys, reports.map { it.file }.toSet())
+        assertEquals("not embedded: [vectors/absent.json]", failure.message)
+    }
+
+    @Test
+    fun checkingOneFileReportsOnlyThatFile() {
+        val reports = checkVectorFiles(setOf("vectors/handshake-hfs.json"))
+
+        assertEquals(listOf("vectors/handshake-hfs.json"), reports.map { it.substringBefore(':') })
     }
 
     @Test

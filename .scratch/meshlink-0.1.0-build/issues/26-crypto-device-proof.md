@@ -24,8 +24,8 @@ The agent prepares the scenarios and the benchmark. The owner runs the phones, b
 
 ## Acceptance criteria
 
-- [ ] AFK: `tools/lab/` gains the `crypto-bench` scenario with a timeout, and the lab app runs it on Android and iOS.
-- [ ] AFK: the ticket 17 scenario accepts the `Classical` and `PostQuantum` profiles and a mesh key.
+- [x] AFK: `tools/lab/` gains the `crypto-bench` scenario with a timeout, and the lab app runs it on Android and iOS.
+- [x] AFK: the ticket 17 scenario accepts the `Classical` and `PostQuantum` profiles and a mesh key.
 - [ ] Owner: each pair above links and exchanges a direct message both ways in all three profiles, open and gated. The radio trace shows no cleartext message body in the secured profiles.
 - [ ] Owner: a gated pair with mismatched mesh keys never links, on one Android↔iOS pair.
 - [ ] Owner: `crypto-bench` passes on `p10lite` and `se2016`, with every on-device vector matching.
@@ -35,12 +35,14 @@ The agent prepares the scenarios and the benchmark. The owner runs the phones, b
 
 ## Proof commands
 
-Scenario and profile names are the ones ticket 16 defines, plus `crypto-bench` from this ticket.
+Each pair runs `--profile unsecured`, `classical` and `post-quantum`, each open and with `--gated`. `--hci-snoop` needs HCI snoop logging on the Android phones ([lab tools, HCI trace](../../../tools/lab/README.md#hci-trace)); the `unsecured` run is its positive control. `ip15`+`ip12mini` has no HCI trace, which the record states.
 
 ```sh
-python3 tools/lab/lab.py run --scenario <ticket-17 scenario> --devices pixel6,nothing2 --profile classical
-python3 tools/lab/lab.py run --scenario <ticket-17 scenario> --devices pixel6,ip15 --profile post-quantum
-python3 tools/lab/lab.py run --scenario crypto-bench --devices p10lite,se2016
+python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,nothing2 --profile classical --gated --hci-snoop
+python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,ip15 --profile post-quantum --gated --hci-snoop
+python3 tools/lab/lab.py run --scenario direct-message --devices ip15,ip12mini --profile post-quantum --gated
+python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,ip15 --profile classical --mismatched-keys
+python3 tools/lab/lab.py run --scenario crypto-bench --devices p10lite,se2016 --duration 900
 python3 tools/lab/lab.py evidence --run <dir>
 python3 tools/check_private.py
 npx --yes markdownlint-cli2@0.24.1 "docs/**/*.md"

@@ -1,6 +1,5 @@
 package ch.trancee.meshlink.vectors
 
-import ch.trancee.meshlink.crypto.sodium.hex
 import ch.trancee.meshlink.internal.Advertisement
 import ch.trancee.meshlink.internal.BroadcastFrame
 import ch.trancee.meshlink.internal.CapabilityRecord

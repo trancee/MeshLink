@@ -46,17 +46,24 @@ class DependencyDirectionPlugin : Plugin<Project> {
                 ":meshlink-crypto-sodium" to setOf(":meshlink-core"),
                 ":meshlink" to setOf(":meshlink-core", ":meshlink-crypto-sodium"),
                 ":meshlink-testing" to setOf(":meshlink"),
+                // The vector runner (ADR 0017 decision 10) checks crypto-sodium against the vectors.
+                ":meshlink-vectors" to setOf(":meshlink-core", ":meshlink-crypto-sodium"),
                 // The lab apps (ADR 0017 decision 7) drive the library like an app; nothing depends on them.
-                ":labapp-shared" to setOf(":meshlink"),
+                // crypto-bench times the provider and runs the vectors on the phone (ticket 26).
+                ":labapp-shared" to setOf(":meshlink", ":meshlink-crypto-sodium", ":meshlink-vectors"),
                 ":labapp-android" to setOf(":labapp-shared"),
             )
 
         /**
          * Extra edges for test configurations only; they never publish. `:meshlink-testing` tests build
-         * fake peers whose mesh digests, NodeIds and advertisements need the real crypto provider.
+         * fake peers whose mesh digests, NodeIds and advertisements need the real crypto provider;
+         * `:meshlink-crypto-sodium` tests run the vectors.
          */
         val TEST_ALLOWED: Map<String, Set<String>> =
-            mapOf(":meshlink-testing" to setOf(":meshlink-crypto-sodium"))
+            mapOf(
+                ":meshlink-testing" to setOf(":meshlink-crypto-sodium"),
+                ":meshlink-crypto-sodium" to setOf(":meshlink-vectors"),
+            )
 
         /** `testImplementation`, `commonTestImplementation`, `androidHostTestApi` and the like. */
         private fun isTestConfiguration(name: String): Boolean = name.startsWith("test") || "Test" in name
