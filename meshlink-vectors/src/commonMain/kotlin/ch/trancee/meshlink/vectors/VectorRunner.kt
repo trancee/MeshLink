@@ -1,6 +1,5 @@
 package ch.trancee.meshlink.vectors
 
-import ch.trancee.meshlink.crypto.sodium.hex
 import kotlin.test.fail
 
 /** One test of a vector file, with the group it belongs to and the handler key it dispatches on. */
@@ -146,12 +145,10 @@ internal class VectorRunner(
         handler: Handler,
         case: VectorCase,
     ) {
-        try {
-            handler.check(case)
-        } catch (failure: AssertionError) {
-            throw AssertionError("${case.label}: ${failure.message}", failure)
-        } catch (failure: RuntimeException) {
-            throw AssertionError("${case.label}: unexpected $failure", failure)
+        // Any throw fails the case under its label, so a phone's crypto-bench records it rather than crashing.
+        runCatching { handler.check(case) }.onFailure { failure ->
+            val reason = if (failure is AssertionError) failure.message else "unexpected $failure"
+            throw AssertionError("${case.label}: $reason", failure)
         }
     }
 

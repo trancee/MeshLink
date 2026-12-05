@@ -13,6 +13,8 @@ import ch.trancee.meshlink.internal.NoiseResult
 import ch.trancee.meshlink.internal.NoiseRole
 import ch.trancee.meshlink.internal.NoiseTransport
 import ch.trancee.meshlink.internal.SeededRandom
+import ch.trancee.meshlink.vectors.flipped
+import ch.trancee.meshlink.vectors.hex
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals

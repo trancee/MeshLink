@@ -7,7 +7,7 @@ import ch.trancee.meshlink.internal.SeededRandom
  * over-long inputs and, unless [valid] is empty, [MUTATIONS] copies with up to [MAX_FLIPS] bytes
  * overwritten, from a fixed seed.
  */
-internal fun mutationInputs(valid: ByteArray): List<ByteArray> {
+public fun mutationInputs(valid: ByteArray): List<ByteArray> {
     val random = SeededRandom(MUTATION_SEED)
     return (0..valid.size).map { valid.copyOf(it) } +
         (1..OVERLONG_EXTRA).map { valid + ByteArray(it) } +

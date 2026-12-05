@@ -7,6 +7,7 @@ import ch.trancee.meshlink.internal.Derivations
 import ch.trancee.meshlink.internal.IdentityCertificate
 import ch.trancee.meshlink.internal.StaticKeys
 import ch.trancee.meshlink.internal.WireProfile
+import ch.trancee.meshlink.vectors.FixedClock
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals

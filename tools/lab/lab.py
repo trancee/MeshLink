@@ -11,6 +11,8 @@ Phones are named by lab alias only. Aliases resolve through the local, untracked
 
 Usage (from a dedicated worktree with a clean tree):
   python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,ip15 --profile unsecured
+  python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,nothing2 --profile classical --gated --hci-snoop
+  python3 tools/lab/lab.py run --scenario crypto-bench --devices p10lite,se2016 --duration 900
   python3 tools/lab/lab.py evidence --run build/lab/<run>
   python3 tools/lab/lab.py grant --devices ip15
   python3 tools/lab/lab.py stop --devices pixel6,ip15
@@ -30,6 +32,9 @@ import sys
 import time
 from pathlib import Path
 
+import bench_evidence
+import hci_trace
+
 ROOT = Path(__file__).resolve().parents[2]
 RESULTS = ROOT / "build" / "lab"
 EVIDENCE = ROOT / "docs" / "evidence"
@@ -37,7 +42,11 @@ APK = ROOT / "labapp/android/build/outputs/apk/debug/labapp-android-debug.apk"
 IOS_PROJECT = ROOT / "labapp/ios"
 ANDROID_PACKAGE = "ch.trancee.lab.host"
 IOS_EXECUTABLE = "/LabHost.app/LabHost"
-SCENARIOS = ("direct-message",)
+SCENARIOS = ("direct-message", "crypto-bench")
+PAIRED = "direct-message"
+BENCH = "crypto-bench"
+# open: no mesh key; gated: one random key on both phones; mismatched: a different random key on each.
+MESHES = ("open", "gated", "mismatched")
 # Lab profile names (ADR 0007 decision 5). The apps fail fast on a profile their build lacks.
 PROFILES = ("unsecured", "classical", "post-quantum")
 ROLES = ("any", "central", "peripheral")
@@ -47,6 +56,7 @@ RUN_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 MAC = re.compile(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])")
 DURATION_S = range(5, 3601)
 KEY_BYTES = 32
+DEFAULT_DURATION_S = 60
 GZIP_ABOVE_BYTES = 64 * 1024
 DONE_GRACE_S = 120
 POLL_S = 10
@@ -119,7 +129,7 @@ def bundle_id(config, device):
 
 # ---------------------------------------------------------------- launch arguments
 
-def launch_args(scenario, role, peer, mesh, profile, run_id, duration_s):
+def launch_args(scenario, role, peer, mesh, profile, run_id, duration_s, mesh_key=None):
     """The `key=value` launch arguments the lab apps parse (`labapp/shared`, `LabArgs`)."""
     if scenario not in SCENARIOS:
         raise LabError(f"scenario must be one of {list(SCENARIOS)}, not {scenario}")
@@ -131,27 +141,52 @@ def launch_args(scenario, role, peer, mesh, profile, run_id, duration_s):
         raise LabError(f"run id must match {RUN_ID.pattern}, not {run_id}")
     if duration_s not in DURATION_S:
         raise LabError(f"duration must be {DURATION_S.start}-{DURATION_S.stop - 1} s, not {duration_s}")
+    if mesh_key is not None and profile == "unsecured":
+        raise LabError("a mesh key needs a secured profile (classical or post-quantum)")
     return [
         f"scenario={scenario}",
         f"role={role}",
         f"peer={peer}",
         f"mesh={mesh}",
         f"profile={profile}",
+        *([f"meshkey={mesh_key}"] if mesh_key is not None else []),
         f"run={run_id}",
         f"duration={duration_s}",
     ]
 
 
-def plan(aliases, roles, scenario, profile, run_id, duration_s):
-    """Launch arguments per alias: each phone's peer is the other phone; both share one mesh ID."""
+def bench_args(run_id, duration_s):
+    """The launch arguments of a `crypto-bench` run, which needs no peer, mesh or profile."""
+    launch_args(BENCH, "any", "-", "-", "unsecured", run_id, duration_s)
+    return [f"scenario={BENCH}", f"run={run_id}", f"duration={duration_s}"]
+
+
+def hidden_keys(args):
+    """`args` with the mesh key hidden, as run records keep them."""
+    return ["meshkey=<hidden>" if arg.startswith("meshkey=") else arg for arg in args]
+
+
+def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", random_bytes=os.urandom):
+    """Launch arguments per alias. A `crypto-bench` phone runs alone. In a `direct-message` run each phone's
+    peer is the other phone and both share one mesh ID; `mesh` picks no key, one random key or two."""
+    if mesh not in MESHES:
+        raise LabError(f"mesh must be one of {list(MESHES)}, not {mesh}")
+    if scenario == BENCH:
+        if roles or mesh != "open" or profile != "unsecured":
+            raise LabError(f"{BENCH} takes no --roles, mesh key or --profile")
+        if not aliases:
+            raise LabError(f"{BENCH} needs at least one phone")
+        return {alias: bench_args(run_id, duration_s) for alias in aliases}
     if len(aliases) != 2:
         raise LabError(f"{scenario} needs exactly two phones, not {len(aliases)}")
     roles = roles or ["any"] * len(aliases)
     if len(roles) != len(aliases):
         raise LabError(f"--roles needs one role per phone, not {len(roles)} for {len(aliases)}")
-    mesh = f"lab-{run_id}"[:64]
+    mesh_id = f"lab-{run_id}"[:64]
+    shared = random_bytes(KEY_BYTES).hex() if mesh == "gated" else None
+    keys = [random_bytes(KEY_BYTES).hex() if mesh == "mismatched" else shared for _ in aliases]
     return {
-        alias: launch_args(scenario, role, aliases[1 - index], mesh, profile, run_id, duration_s)
+        alias: launch_args(scenario, role, aliases[1 - index], mesh_id, profile, run_id, duration_s, keys[index])
         for index, (alias, role) in enumerate(zip(aliases, roles))
     }
 
@@ -208,13 +243,16 @@ def outcome(rows):
     return done[-1].get("result", "fail"), list(done[-1].get("failures", []))
 
 
-def summary(results):
-    """One line per phone plus the overall result; `results` maps alias to its records."""
+def summary(results, expect_link=True):
+    """One line per phone plus the overall result; `results` maps alias to its records. With mismatched mesh
+    keys (`expect_link` false) a phone passes when it reports `done` without ever linking."""
     lines, passed = [], True
     for alias, rows in results.items():
         result, failures = outcome(rows)
         link = next((row for row in rows if row.get("event") == "link"), None)
-        passed &= result == "pass"
+        if not expect_link and result != "incomplete":
+            result, failures = ("linked", ["linked despite mismatched mesh keys"]) if link else ("no link", [])
+        passed &= result in ("pass", "no link")
         role = f" role={link.get('role')}" if link else ""
         lines.append(f"  {alias:10} {result:10}{role} {'; '.join(failures)}".rstrip())
     lines.append(f"result: {'pass' if passed else 'fail'}")
@@ -255,6 +293,12 @@ def identities(runs):
             if link and link["peer_node"] not in seen:
                 seen.append(link["peer_node"])
     return ids
+
+
+def require_snoop_mode(alias, mode):
+    problem = hci_trace.mode_problem(alias, mode)
+    if problem:
+        raise LabError(problem)
 
 
 # ---------------------------------------------------------------- git
@@ -391,6 +435,13 @@ class Lab:
         failed = "Error" in result.stdout or "Error" in result.stderr
         return result.returncode == 0 and not failed and destination.exists() and destination.stat().st_size > 0
 
+    def snoop_mode(self, device):
+        return self.adb(device, "shell", "getprop", "persist.bluetooth.btsnooplogmode", quiet=True).stdout.strip()
+
+    def bugreport(self, device, destination):
+        """Pulls a bugreport zip, which holds the HCI snoop log a shell cannot read directly."""
+        self.adb(device, "bugreport", str(destination), timeout=900)
+
     def describe(self, device):
         """Model and OS version, read from the phone (T9)."""
         if device["platform"] == "android":
@@ -409,26 +460,40 @@ class Lab:
 
 # ---------------------------------------------------------------- commands
 
-def method(scenario, aliases, profile, roles, run_id, build):
+def method(scenario, aliases, profile, roles, run_id, build, mesh="open", hci_snoop=False, duration_s=None):
     """The `lab.py run` command line that reproduces a run."""
     parts = ["python3 tools/lab/lab.py run", f"--scenario {scenario}", f"--devices {','.join(aliases)}",
              f"--profile {profile}"]
     if roles:
         parts.append(f"--roles {','.join(roles)}")
+    if mesh == "gated":
+        parts.append("--gated")
+    if mesh == "mismatched":
+        parts.append("--mismatched-keys")
+    if hci_snoop:
+        parts.append("--hci-snoop")
+    if duration_s is not None:
+        parts.append(f"--duration {duration_s}")
     parts.append(f"--run-id {run_id}")
     if not build:
         parts.append("--no-build")
     return " ".join(parts)
 
 
-def run(lab, devices, roles, scenario, profile, duration_s, run_id, build):
-    """Runs one scenario on `devices`; returns whether every phone passed."""
+def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh="open", hci_snoop=False):
+    """Runs one scenario on `devices`; returns whether every phone passed. With `hci_snoop` each Android phone's
+    HCI trace is pulled after the run and searched for the message body (`hci_trace.failure`)."""
     commit = require_worktree()
     aliases = [device["alias"] for device in devices]
-    launches = plan(aliases, roles, scenario, profile, run_id, duration_s)
+    launches = plan(aliases, roles, scenario, profile, run_id, duration_s, mesh)
     out_dir = RESULTS / run_id
     if out_dir.exists():
         raise LabError(f"{out_dir} exists; pick another --run-id")
+    traced = [device for device in devices if hci_snoop and device["platform"] == "android"]
+    if hci_snoop and (scenario != PAIRED or not traced):
+        raise LabError(f"--hci-snoop needs {PAIRED} and at least one Android phone")
+    for device in traced:
+        require_snoop_mode(device["alias"], lab.snoop_mode(device))
     if build:
         lab.build(devices)
     for device in devices:
@@ -438,14 +503,17 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build):
         "run": run_id,
         "scenario": scenario,
         "profile": profile,
+        "mesh": mesh,
         "duration_s": duration_s,
         "commit": commit,
         "date": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-        "method": method(scenario, aliases, profile, roles, run_id, build),
+        "method": method(scenario, aliases, profile, roles, run_id, build, mesh, hci_snoop,
+                         None if duration_s == DEFAULT_DURATION_S else duration_s),
         "xcode": command(["xcodebuild", "-version"], quiet=True).stdout.splitlines()[0]
         if any(device["platform"] == "ios" for device in devices) else None,
         "devices": {
-            device["alias"]: {"platform": device["platform"], **lab.describe(device), "args": launches[device["alias"]]}
+            device["alias"]: {"platform": device["platform"], **lab.describe(device),
+                              "args": hidden_keys(launches[device["alias"]])}
             for device in devices
         },
     }
@@ -464,7 +532,18 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build):
         results[device["alias"]] = records(destination)
     for device in devices:
         lab.stop(device)
-    text, passed = summary(results)
+    text, passed = summary(results, expect_link=mesh != "mismatched")
+    for device in traced:
+        bugreport = out_dir / f"{device['alias']}-bugreport.zip"
+        lab.bugreport(device, bugreport)
+        search = hci_trace.search(bugreport, hci_trace.needle(run_id))
+        failure = hci_trace.failure(profile, search)
+        bugreport.unlink()
+        meta.setdefault("hci_snoop", {})[device["alias"]] = dict(search, failure=failure)
+        passed &= failure is None
+        text += f"\n  {device['alias']:10} hci trace: {failure or 'as expected'} ({search['logs']} logs, {search['bytes']} B)"
+    if traced:
+        (out_dir / "run.json").write_text(json.dumps(meta, indent=2) + "\n")
     log(f"run {run_id} at {commit[:12]}; results in {out_dir.relative_to(ROOT)}")
     print(text)
     return passed
@@ -493,7 +572,10 @@ def evidence(run_dirs, name, key, today):
                 (raw / path.name).write_bytes(data)
         shutil.copyfile(run_dir / "run.json", raw / "run.json")
         runs.append(results)
-        text, run_passed = summary(results)
+        text, run_passed = summary(results, expect_link=meta.get("mesh", "open") != "mismatched")
+        for alias, trace in meta.get("hci_snoop", {}).items():
+            run_passed &= trace["failure"] is None
+            text += f"\n  {alias:10} hci trace: {trace['failure'] or 'as expected'} ({trace['logs']} logs, {trace['bytes']} B)"
         passed &= run_passed
         devices.update(meta["devices"])
         pair = "-".join(sorted(device["platform"] for device in meta["devices"].values()))
@@ -510,13 +592,23 @@ def evidence(run_dirs, name, key, today):
         args = "\n".join(f"- `{alias}`: `{' '.join(device['args'])}`" for alias, device in meta["devices"].items())
         ios = any(device["platform"] == "ios" for device in meta["devices"].values())
         xcode = f"; iOS apps built with {meta['xcode']}" if ios and meta.get("xcode") else ""
+        bench = "" if meta["scenario"] != BENCH else f"""
+Median / p95 in µs; the SE 2016 prior column is the median (handshakes: median / p95) of
+[the prior run](../2026-11-se2016-bench/README.md), which timed prototype code, not MeshLink's.
+
+{bench_evidence.table(results)}
+
+On-device vectors:
+
+{bench_evidence.vector_lines(results)}
+"""
         sections.append(f"""### `{meta['run']}`
 
 - **Date:** {meta['date']}
 - **Commit:** `{meta['commit']}`
 - **Method:** `{meta['method']}`{xcode}
-- **Profile:** `{meta['profile']}`, {meta['duration_s']} s per phone
-
+- **Profile:** `{meta['profile']}`, {meta.get('mesh', 'open')} mesh, {meta['duration_s']} s per phone
+{bench}
 Launch arguments:
 
 {args}
@@ -615,10 +707,19 @@ def parser():
     subparsers = root.add_subparsers(dest="command", required=True)
     run = subparsers.add_parser("run", help="build, install, launch, wait and fetch one scenario")
     run.add_argument("--scenario", required=True, choices=SCENARIOS)
-    run.add_argument("--devices", required=True, type=split_list, help="two lab aliases, comma-separated")
+    run.add_argument("--devices", required=True, type=split_list,
+                     help="lab aliases, comma-separated: two for direct-message, one or more for crypto-bench")
     run.add_argument("--profile", default="unsecured", choices=PROFILES)
     run.add_argument("--roles", type=split_list, help="one role per phone (any, central, peripheral), comma-separated")
-    run.add_argument("--duration", type=int, default=60, help="seconds each phone runs (5-3600)")
+    run.add_argument("--duration", type=int, default=DEFAULT_DURATION_S,
+                     help="seconds each phone runs (5-3600); crypto-bench gives up after it")
+    keys = run.add_mutually_exclusive_group()
+    keys.add_argument("--gated", dest="mesh", action="store_const", const="gated", default="open",
+                      help="both phones get one random mesh key (secured profiles only)")
+    keys.add_argument("--mismatched-keys", dest="mesh", action="store_const", const="mismatched",
+                      help="each phone gets its own random mesh key; passes only if no phone links")
+    run.add_argument("--hci-snoop", action="store_true",
+                     help="search each Android phone's HCI snoop log for the message body after the run")
     run.add_argument("--run-id", help="defaults to <scenario>-<date>-<time>")
     run.add_argument("--no-build", action="store_true", help="install the apps already built in this worktree")
     evidence = subparsers.add_parser("evidence", help="write a T9 record under docs/evidence/ from a run folder")
@@ -643,7 +744,8 @@ def main(argv=None):
         devices = resolve(lab.config, args.devices)
         if args.command == "run":
             run_id = args.run_id or default_run_id(args.scenario, datetime.datetime.now())
-            passed = run(lab, devices, args.roles, args.scenario, args.profile, args.duration, run_id, not args.no_build)
+            passed = run(lab, devices, args.roles, args.scenario, args.profile, args.duration, run_id,
+                         not args.no_build, args.mesh, args.hci_snoop)
             return 0 if passed else 2
         if args.command == "grant":
             return 0 if all([grant(lab, device) for device in devices]) else 2

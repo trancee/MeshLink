@@ -1,17 +1,18 @@
 package ch.trancee.lab
 
+import ch.trancee.meshlink.SecurityProfile
 import ch.trancee.meshlink.internal.LinkRole
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
-/** A lab profile name (ADR 0007 decision 5) and the ticket that adds its security profile, if any is missing. */
+/** A lab profile name (ADR 0007 decision 5) and the security profile it runs. */
 internal enum class LabProfile(
     val label: String,
-    val missingUntilTicket: Int?,
+    val securityProfile: SecurityProfile,
 ) {
-    UNSECURED("unsecured", null),
-    CLASSICAL("classical", CLASSICAL_TICKET),
-    POST_QUANTUM("post-quantum", POST_QUANTUM_TICKET),
+    UNSECURED("unsecured", SecurityProfile.Unsecured),
+    CLASSICAL("classical", SecurityProfile.Classical),
+    POST_QUANTUM("post-quantum", SecurityProfile.PostQuantum),
 }
 
 /**
@@ -25,8 +26,8 @@ internal class LabArgs private constructor(
 ) {
     val scenario: String =
         values["scenario"].let { name ->
-            argument(name == DIRECT_MESSAGE) { "scenario must be $DIRECT_MESSAGE, not $name" }
-            DIRECT_MESSAGE
+            argument(name != null && name in SCENARIOS) { "scenario must be one of $SCENARIOS, not $name" }
+            name
         }
 
     /** The link role this node is restricted to, or `null` for either. */
@@ -45,10 +46,17 @@ internal class LabArgs private constructor(
         (values["profile"] ?: LabProfile.UNSECURED.label).let { name ->
             val profile = LabProfile.entries.firstOrNull { it.label == name }
             argument(profile != null) { "profile must be one of ${LabProfile.entries.map { it.label }}, not $name" }
-            argument(profile.missingUntilTicket == null) {
-                "profile $name needs a security profile this build lacks (ticket ${profile.missingUntilTicket})"
-            }
             profile
+        }
+
+    /** The 32-byte key of a gated mesh, from 64 hex digits, or `null` for an open mesh. */
+    val meshKey: ByteArray? =
+        values["meshkey"]?.let { hex ->
+            argument(profile != LabProfile.UNSECURED) { "meshkey needs a secured profile" }
+            argument(hex.length == MESH_KEY_HEX_DIGITS && hex.all { it in HEX_DIGITS }) {
+                "meshkey must be $MESH_KEY_HEX_DIGITS lowercase hex digits"
+            }
+            hex.chunked(2).map { it.toInt(radix = 16).toByte() }.toByteArray()
         }
 
     val duration: Duration =
@@ -59,7 +67,11 @@ internal class LabArgs private constructor(
 
     companion object {
         const val DIRECT_MESSAGE = "direct-message"
-        private val KEYS = setOf("scenario", "role", "peer", "mesh", "profile", "run", "duration")
+        const val CRYPTO_BENCH = "crypto-bench"
+        private val SCENARIOS = listOf(DIRECT_MESSAGE, CRYPTO_BENCH)
+        private val KEYS = setOf("scenario", "role", "peer", "mesh", "profile", "meshkey", "run", "duration")
+        private const val MESH_KEY_HEX_DIGITS = 64
+        private const val HEX_DIGITS = "0123456789abcdef"
         private val RUN_ID = Regex("[A-Za-z0-9._-]{1,64}")
         private val ROLES = mapOf("any" to null, "central" to LinkRole.CENTRAL, "peripheral" to LinkRole.PERIPHERAL)
         private val DURATION_SECONDS = 5..3_600
@@ -102,6 +114,3 @@ private inline fun argument(
     kotlin.contracts.contract { returns() implies valid }
     if (!valid) throw LabArgsException(message())
 }
-
-private const val CLASSICAL_TICKET = 24
-private const val POST_QUANTUM_TICKET = 25

@@ -6,7 +6,7 @@ Read this before any radio, device-lab, crypto-choice, gate or proof work (see [
 
 **Concept:** radio behavior counts only when measured on real phones (Constitution T9); simulators never count. The lab is a set of Android phones on a remote adb server and iPhones on the Mac. The inventory is in `../android-devices/devices.md`, outside the repository.
 
-**Code map:** `tools/lab/lab.py` builds the lab apps in `labapp/`, installs and launches them, pulls results into `build/lab/<run>/` and writes evidence records; its [README](../../tools/lab/README.md) has the local config format and the commands. The scenarios are Kotlin in `labapp/shared/`. The bake-off that proved these commands is `prototypes/bearer-bakeoff/` on throwaway branch `prototype/bearer-bakeoff`.
+**Code map:** `tools/lab/lab.py` builds the lab apps in `labapp/`, installs and launches them, pulls results into `build/lab/<run>/` and writes evidence records (the HCI trace check is in `tools/lab/hci_trace.py`, the crypto-bench table in `tools/lab/bench_evidence.py`); its [README](../../tools/lab/README.md) has the local config format and the commands. The scenarios are Kotlin in `labapp/shared/`. The bake-off that proved these commands is `prototypes/bearer-bakeoff/` on throwaway branch `prototype/bearer-bakeoff`.
 
 **Verified commands** (2026-11-01):
 
@@ -229,8 +229,8 @@ Read this before any radio, device-lab, crypto-choice, gate or proof work (see [
 
 ## Vector runner
 
-- Code: `meshlink-crypto-sodium/src/commonTest/kotlin/ch/trancee/meshlink/vectors/` (runner, handlers, sets, skips), `build-logic/.../SpecVectorsPlugin.kt` (embedding and checksums), `third_party/vectors/` (vendored sets).
-- Verified: `./gradlew :meshlink-crypto-sodium:testAndroidHostTest --tests '*VectorRunnerTest'` prints each file's counts.
+- Code: `meshlink-vectors/src/commonMain/kotlin/ch/trancee/meshlink/vectors/` (runner, handlers, sets, skips; also run on phones by the lab `crypto-bench` scenario), `build-logic/.../SpecVectorsPlugin.kt` (embedding and checksums), `third_party/vectors/` (vendored sets).
+- Verified: `./gradlew :meshlink-vectors:testAndroidHostTest --tests '*VectorRunnerTest'` prints each file's counts.
 - A KDoc that contains `/*`, such as a `*.json` glob after a slash, opens a nested Kotlin comment and breaks compilation of the whole file.
 - To corrupt a layout vector in a T10 test, flip its last byte: the first byte is the frame type, which selects the handler, so flipping it moves the test into a skip.
 - libsodium's ML-KEM-768 decapsulation doesn't run the FIPS 203 decapsulation-key hash check; Wycheproof's `InvalidDecapsulationKey` tests pass through it.

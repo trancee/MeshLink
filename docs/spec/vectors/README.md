@@ -81,7 +81,7 @@ The format follows Wycheproof. Each file has a JSON Schema next to it (`*.schema
 
 ## Vector runner
 
-One runner executes every tier 1 file and every vendored external set: `VectorRunner` in `:meshlink-crypto-sodium` `commonTest` (package `ch.trancee.meshlink.vectors`). It runs in the Android host tests (`./gradlew check`) and on the iOS simulator (`./gradlew iosSimulatorArm64Test`), with no network access. It lives in the crypto module, not in `:meshlink-core`, because derivation and Wycheproof handlers need the real `CryptoProvider` (ADR 0017 decision 10).
+One runner executes every tier 1 file and every vendored external set: `VectorRunner` in the internal module `:meshlink-vectors` (package `ch.trancee.meshlink.vectors`). `:meshlink-crypto-sodium` tests run it in the Android host tests (`./gradlew check`) and on the iOS simulator (`./gradlew iosSimulatorArm64Test`), with no network access, and the lab app's `crypto-bench` scenario runs it on real phones. It is not in `:meshlink-core`, because derivation and Wycheproof handlers need the real `CryptoProvider` (ADR 0017 decision 10 and its 2026-12-05 amendment).
 
 - **Embedding.** The `meshlink.spec-vectors` build plugin copies each JSON file into generated test sources as minified text chunks. A vendored file must match its line in the `SHA256SUMS` next to it, or the build fails.
 - **Dispatch.** `VectorSets.kt` gives each file a `VectorSet`: a key function, such as the group's `layout` or `derivation`, a frame's first byte or a Wycheproof group `type`, and one handler per key. A handler checks one test against its `result`.

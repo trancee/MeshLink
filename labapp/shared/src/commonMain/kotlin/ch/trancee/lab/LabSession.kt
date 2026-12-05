@@ -56,9 +56,13 @@ public class LabSession internal constructor(
                     "peer" to args.peer,
                     "mesh" to args.mesh,
                     "profile" to args.profile.label,
+                    "gated" to (args.meshKey != null),
                     "duration_s" to args.duration.inWholeSeconds,
                 )
-                node(args.mesh).use { DirectMessage(it, args, recorder).run() }
+                when (args.scenario) {
+                    LabArgs.CRYPTO_BENCH -> CryptoBench(recorder, markNow, deadline = args.duration).run()
+                    else -> node(args).use { DirectMessage(it, args, recorder).run() }
+                }
             } catch (exception: LabArgsException) {
                 listOf(exception.message.orEmpty())
             } catch (exception: MeshLinkException) {
@@ -69,7 +73,7 @@ public class LabSession internal constructor(
     }
 
     private suspend fun grant(onStatus: (String) -> Unit) {
-        val node = node(GRANT_MESH)
+        val node = MeshLink.create(config(GRANT_MESH, SecurityProfile.Unsecured, meshKey = null), platform)
         scope.launch { node.state.collect { onStatus("state=$it") } }
         node.start()
     }
@@ -82,10 +86,19 @@ public class LabSession internal constructor(
             close()
         }
 
-    private fun node(mesh: String): MeshLink {
-        val config = meshLinkConfig(Preset.OfflineChat, SecurityProfile.Unsecured) { meshId = mesh }.build()
+    private fun node(args: LabArgs): MeshLink {
+        val config = config(args.mesh, args.profile.securityProfile, args.meshKey)
         return MeshLink.create(config, platform)
     }
+
+    private fun config(
+        mesh: String,
+        profile: SecurityProfile,
+        meshKey: ByteArray?,
+    ) = meshLinkConfig(Preset.OfflineChat, profile) {
+        meshId = mesh
+        this.meshKey = meshKey
+    }.build()
 
     private companion object {
         const val GRANT = "grant=1"

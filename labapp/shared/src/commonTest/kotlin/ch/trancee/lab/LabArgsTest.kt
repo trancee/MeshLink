@@ -1,11 +1,12 @@
 package ch.trancee.lab
 
+import ch.trancee.meshlink.SecurityProfile
 import ch.trancee.meshlink.internal.LinkRole
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
-import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 class LabArgsTest {
@@ -46,14 +47,37 @@ class LabArgsTest {
     }
 
     @Test
-    fun classicalAndPostQuantumFailFastNamingTheTicketThatAddsThem() {
-        for ((profile, ticket) in listOf("classical" to 24, "post-quantum" to 25)) {
-            val tokens = listOf("scenario=direct-message", "run=r", "profile=$profile")
+    fun eachProfileNameSelectsItsSecurityProfile() {
+        val profiles =
+            listOf("unsecured", "classical", "post-quantum").map { name ->
+                LabArgs.parse(listOf("scenario=direct-message", "run=r", "profile=$name")).profile.securityProfile
+            }
 
-            val error = assertFailsWith<LabArgsException> { LabArgs.parse(tokens) }
+        assertEquals(
+            listOf(SecurityProfile.Unsecured, SecurityProfile.Classical, SecurityProfile.PostQuantum),
+            profiles,
+        )
+    }
 
-            assertTrue("ticket $ticket" in error.message.orEmpty(), error.message)
-        }
+    @Test
+    fun aMeshKeyIsReadFromItsHexForASecuredProfile() {
+        val tokens = listOf("scenario=direct-message", "run=r", "profile=classical", "meshkey=${"0f".repeat(32)}")
+
+        val args = LabArgs.parse(tokens)
+
+        assertContentEquals(ByteArray(32) { 0x0f }, args.meshKey)
+    }
+
+    @Test
+    fun anOpenMeshHasNoMeshKey() {
+        assertNull(LabArgs.parse(listOf("scenario=direct-message", "run=r", "profile=classical")).meshKey)
+    }
+
+    @Test
+    fun theCryptoBenchScenarioNeedsNoPeer() {
+        val args = LabArgs.parse(listOf("scenario=crypto-bench", "run=r"))
+
+        assertEquals(LabArgs.CRYPTO_BENCH, args.scenario)
     }
 
     @Test
@@ -68,6 +92,9 @@ class LabArgsTest {
                 listOf("scenario=direct-message", "run=r", "profile=none"),
                 listOf("scenario=direct-message", "run=r", "duration=4"),
                 listOf("scenario=direct-message", "run=r", "duration=soon"),
+                listOf("scenario=direct-message", "run=r", "profile=classical", "meshkey=0f"),
+                listOf("scenario=direct-message", "run=r", "profile=classical", "meshkey=${"zz".repeat(32)}"),
+                listOf("scenario=direct-message", "run=r", "profile=unsecured", "meshkey=${"0f".repeat(32)}"),
             )
 
         invalid.forEach { tokens -> assertFailsWith<LabArgsException>(tokens.toString()) { LabArgs.parse(tokens) } }

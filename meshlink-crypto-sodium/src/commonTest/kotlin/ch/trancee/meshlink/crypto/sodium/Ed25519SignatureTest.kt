@@ -1,6 +1,7 @@
 package ch.trancee.meshlink.crypto.sodium
 
 import ch.trancee.meshlink.internal.CryptoProvider
+import ch.trancee.meshlink.vectors.hex
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith

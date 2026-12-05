@@ -33,6 +33,7 @@ import ch.trancee.meshlink.internal.UnicastHeader
 import ch.trancee.meshlink.internal.WireProfile
 import ch.trancee.meshlink.internal.frame
 import ch.trancee.meshlink.internal.session
+import ch.trancee.meshlink.vectors.FixedClock
 import ch.trancee.meshlink.vectors.mutationInputs
 import kotlin.test.Test
 import kotlin.test.assertContentEquals

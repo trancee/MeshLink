@@ -1,5 +1,7 @@
 package ch.trancee.meshlink.crypto.sodium
 
+import ch.trancee.meshlink.vectors.hex
+
 // Known-answer vectors too long to inline in SodiumCryptoProviderTest, generated from their sources.
 // ML-KEM-768: NIST ACVP-Server gen-val/json-files at 975de31eb83d87039ec88934fdc47d8c312b892d,
 // ML-KEM-keyGen-FIPS203 and ML-KEM-encapDecap-FIPS203 internalProjection.json.

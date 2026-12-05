@@ -9,6 +9,7 @@ import ch.trancee.meshlink.internal.SecuredKeys
 import ch.trancee.meshlink.internal.StaticKeys
 import ch.trancee.meshlink.internal.WireProfile
 import ch.trancee.meshlink.internal.frame
+import ch.trancee.meshlink.vectors.FixedClock
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
