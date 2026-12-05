@@ -81,9 +81,9 @@ Both options need `classical` or `post-quantum`.
 
 ### HCI trace
 
-`--hci-snoop` proves that a secured run sends no message body in clear. After the run, `lab.py` pulls each Android phone's bugreport, searches every `btsnoop_hci.log*` in it for `direct-message run=<run>`, records the counts in `run.json` under `hci_snoop` and deletes the bugreport. The run fails if a phone has no trace, if a secured trace holds the body, or if an `unsecured` trace lacks it: the `unsecured` run is the positive control that shows the search finds the body. iPhones have no HCI trace, so an iPhone-only run can't use it.
+`--hci-snoop` proves that a secured run sends no message body in clear. After the run, `lab.py` pulls each Android phone's bugreport, searches every `btsnoop_hci.log*` in it for `direct-message run=<run>`, records the counts in `run.json` under `hci_snoop` and deletes the bugreport. The run fails if a phone has no trace, if the bugreport's system properties don't show `persist.bluetooth.btsnooplogmode` as `full` (a filtered trace cuts payloads and would hide the body anyway), if a secured trace holds the body, or if an `unsecured` trace lacks it: the `unsecured` run is the positive control that shows the search finds the body. iPhones have no HCI trace, so an iPhone-only run can't use it.
 
-Before the run, on each Android phone: Settings > System > Developer options > Enable Bluetooth HCI snoop log > Enabled, then turn Bluetooth off and on. A non-root shell can't set it. `run` checks `persist.bluetooth.btsnooplogmode` is `full` first and stops otherwise. A bugreport takes minutes.
+Before the run, on each Android phone: Settings > System > Developer options > Enable Bluetooth HCI snoop log > Enabled, then turn Bluetooth off and on. A non-root shell can't set it, and on Android 16 and later it can't read it either. `run` stops early only when the shell reads a mode other than `full`; the bugreport decides otherwise. A bugreport takes minutes.
 
 ## Scenarios
 
