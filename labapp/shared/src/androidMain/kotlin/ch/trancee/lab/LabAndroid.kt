@@ -24,12 +24,14 @@ public fun labSession(
 
 internal actual fun sha256(bytes: ByteArray): ByteArray = MessageDigest.getInstance("SHA-256").digest(bytes)
 
-internal actual fun appendLine(
+internal actual fun writeLine(
     directory: String,
     name: String,
     line: String,
+    append: Boolean,
 ) {
     val folder = File(directory)
     folder.mkdirs()
-    File(folder, name).appendText(line + "\n")
+    val file = File(folder, name)
+    if (append) file.appendText(line + "\n") else file.writeText(line + "\n")
 }

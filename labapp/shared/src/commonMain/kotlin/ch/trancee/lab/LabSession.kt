@@ -39,10 +39,10 @@ public class LabSession internal constructor(
     }
 
     private suspend fun run(onStatus: (String) -> Unit) {
-        val runId = LabArgs.runId(tokens)
+        val write = LabArgs.runId(tokens)?.let { resultsFile(results, it) }
         val recorder =
             Recorder({ line ->
-                if (runId != null) appendLine(results, "$runId.jsonl", line)
+                write?.invoke(line)
                 onStatus(line)
             }, markNow())
         val failures =

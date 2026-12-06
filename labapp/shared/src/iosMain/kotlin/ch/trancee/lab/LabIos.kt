@@ -40,10 +40,11 @@ internal actual fun sha256(bytes: ByteArray): ByteArray {
     return digest
 }
 
-internal actual fun appendLine(
+internal actual fun writeLine(
     directory: String,
     name: String,
     line: String,
+    append: Boolean,
 ) {
     NSFileManager.defaultManager.createDirectoryAtPath(
         directory,
@@ -51,7 +52,7 @@ internal actual fun appendLine(
         attributes = null,
         error = null,
     )
-    val file = fopen("$directory/$name", "a") ?: return
+    val file = fopen("$directory/$name", if (append) "a" else "w") ?: return
     fputs(line + "\n", file)
     fclose(file)
 }
