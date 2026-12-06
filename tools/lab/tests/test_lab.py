@@ -408,6 +408,16 @@ class MeshKeyTest(unittest.TestCase):
     def test_the_recorded_arguments_hide_the_key(self):
         self.assertEqual(["run=r", "meshkey=<hidden>"], lab.hidden_keys(["run=r", "meshkey=" + "ab" * 32]))
 
+    def test_echoed_and_failed_commands_hide_the_key(self):
+        key = "ab" * 32
+        failed = mock.Mock(returncode=1, stdout="", stderr="no device")
+        with mock.patch.object(lab.subprocess, "run", return_value=failed), \
+                contextlib.redirect_stdout(io.StringIO()) as echoed, self.assertRaises(lab.LabError) as error:
+            lab.command(["adb", "shell", "am", "start", "--es", "args", f"run=r,meshkey={key},duration=60"])
+
+        self.assertNotIn(key, echoed.getvalue() + str(error.exception))
+        self.assertIn("meshkey=<hidden>,duration=60", echoed.getvalue())
+
     def test_the_command_line_selects_the_mesh(self):
         base = ["run", "--scenario", "direct-message", "--devices", "a,b", "--profile", "classical"]
 
