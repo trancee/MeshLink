@@ -10,7 +10,7 @@ The M3 exit criterion holds on real phones: `Classical` and `PostQuantum` links 
 
 The agent prepares the scenarios and the benchmark. The owner runs the phones, because they sit in the home lab. Each run becomes a T9 evidence record.
 
-- **Profile runs:** the ticket 17 direct-message scenario, once per profile, on one minimal pair per platform pairing: `pixel6`+`nothing2` (Android↔Android), `pixel6`+`ip15` (Android↔iOS), `ip15`+`ip12mini` (iOS↔iOS). Each pair runs an open and a gated mesh.
+- **Profile runs:** the ticket 17 direct-message scenario, once per profile, on one minimal pair per platform pairing: `pixel6`+`nothing2` (Android↔Android), `pixel6`+`ip15` (Android↔iOS), `ip15`+`ip12mini` (iOS↔iOS), and `se2020`+`ipx` as a second iOS↔iOS pair on older iOS, across `devicectl` and libimobiledevice (owner, 2026-12-06). Each pair runs an open and a gated mesh.
 - **Crypto benchmark:** a new lab scenario, `crypto-bench`, times each `CryptoProvider` primitive, one full `XX` and one full `XXhfs` handshake per side, on `p10lite` (Android 8.0) and `se2016` (iOS 15.8). It reports the median and the spread over a fixed number of runs.
 - **Vectors on device:** the benchmark build also runs the X-Wing A.5 and tier 2 `XXhfs` vectors on both phones and fails on any mismatch.
 
@@ -35,12 +35,13 @@ The agent prepares the scenarios and the benchmark. The owner runs the phones, b
 
 ## Proof commands
 
-Each pair runs `--profile unsecured`, `classical` and `post-quantum` open, and the two secured profiles again with `--gated` (a mesh key needs a secured profile: `MeshLinkConfig` and `lab.py` refuse `unsecured` with a key). `--hci-snoop` needs HCI snoop logging on the Android phones ([lab tools, HCI trace](../../../tools/lab/README.md#hci-trace)); the `unsecured` run is its positive control. `ip15`+`ip12mini` has no HCI trace, which the record states.
+Each pair runs `--profile unsecured`, `classical` and `post-quantum` open, and the two secured profiles again with `--gated` (a mesh key needs a secured profile: `MeshLinkConfig` and `lab.py` refuse `unsecured` with a key). `--hci-snoop` needs HCI snoop logging on the Android phones ([lab tools, HCI trace](../../../tools/lab/README.md#hci-trace)); the `unsecured` run is its positive control. The two iOS↔iOS pairs have no HCI trace, which the record states.
 
 ```sh
 python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,nothing2 --profile classical --gated --hci-snoop
 python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,ip15 --profile post-quantum --gated --hci-snoop
 python3 tools/lab/lab.py run --scenario direct-message --devices ip15,ip12mini --profile post-quantum --gated
+python3 tools/lab/lab.py run --scenario direct-message --devices se2020,ipx --profile post-quantum --gated
 python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,ip15 --profile classical --mismatched-keys
 python3 tools/lab/lab.py run --scenario crypto-bench --devices p10lite,se2016 --duration 900
 python3 tools/lab/lab.py evidence --run <dir>
@@ -58,4 +59,4 @@ lychee --offline .
 ## Devices needed
 
 - Android: `pixel6`, `nothing2`, `p10lite`, through the remote adb server.
-- iOS: `ip15`, `ip12mini` through `devicectl`; `se2016` through libimobiledevice, signed with `apple-team-2` and bundle `ch.trancee.lab.host.b`.
+- iOS: `ip15`, `ip12mini`, `se2020` through `devicectl`; `se2016`, `ipx` through libimobiledevice, signed with `apple-team-2` and bundle `ch.trancee.lab.host.b`.
