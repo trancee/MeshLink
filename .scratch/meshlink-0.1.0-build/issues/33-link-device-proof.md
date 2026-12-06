@@ -10,13 +10,13 @@ The M4 exit criterion holds on real phones: links rotate, fragment, flow-control
 
 New lab scenarios, each with a timeout:
 
-- **`link-rotation`:** a gated `Classical` pair stays linked across at least 3 own rotations and one resolving-key update; neither side ever shows a second peer. An open-mesh run shows recognition only after a new handshake.
+- **`link-rotation`:** a gated `Classical` pair stays linked across at least 3 own rotations and one resolving-key update; neither side ever shows a second peer. An open-mesh run stays linked across the rotations with one peer, the link never closes, and no resolving key moves (S4).
 - **`link-fragments`:** bursts of multi-record direct messages both ways, up to the largest size the API accepts before ticket 50, on GATT and on CoC. Every message arrives once, intact, and any `BUSY` is followed by a retry.
 - **`link-rekey`:** a secured link held for more than 3,600 s with steady traffic shows a rekey in each direction and no drop.
-- **`link-coc`:** the link switches to CoC on pairs where both support it, and stays on GATT otherwise. A forced CoC close ends the link, and a fresh GATT link follows.
-- **`link-phy`:** the trace shows the 1M|2M mask and a 2M request on 2M phones, and no PHY command on `p10lite`.
+- **`link-coc`:** the link switches to CoC on pairs where both support it, and stays on GATT otherwise. A forced CoC close ends the link; a fresh GATT link follows and switches again.
+- **`link-phy`:** the Android central's trace shows a 2M request both ways from API 29, LE 1M and LE 2M initiating PHYs on every extended connect on API 29–36, and no PHY command on `p10lite`.
 - **`link-credit`:** sustained GATT notification bursts from the peripheral with the `gatt-credit-window` of 8 records (ticket 29). The peripheral never exceeds its credits, no notification is dropped, and the link stays up past 60 s after the burst, on the two pairs that failed in the bake-off: `ip15`↔`p10lite` and `se2016`↔`pixel6`.
-- **`link-proximity`:** the phones stand at about 0.3 m, 2 m and 8 m in turn; each side records `Peer.proximity` (smoothed RSSI and bucket) over time. The buckets should read `Immediate`, `Near` and `Far`, and `Unknown` 30 s after one phone stops.
+- **`link-proximity`:** the phones stand at about 0.3 m, 2 m and 8 m in turn; each side records `Peer.proximity` (smoothed RSSI and bucket) over time. Each phase lasts 90 s, and the most common bucket in its last 30 s should read `Immediate`, `Near` and `Far`. After the last phase one phone stops, and the other drops it from its peers within 30 s. The device doesn't check `Unknown`: the stale rule is unit-tested (S1).
 
 Pairs, one per platform pairing plus the oldest Android:
 
@@ -45,11 +45,19 @@ Pairs, one per platform pairing plus the oldest Android:
 - Q3 A: an internal call closes a link's CoC channel, so `link-coc` proves the relink after a lost channel.
 - All three are `MeshLink.linkLab` (ADR 0007 amendment of 2026-12-06, link lab hooks).
 
+Scenario rules (owner, 2026-12-06, all A):
+
+- S1 `link-proximity`: fixed 90 s phases at 0.3 m, 2 m and 8 m with a countdown cue from `lab.py`; the most common bucket in the last 30 s of each phase decides. No device `Unknown` check: after the phases one phone stops and the other must drop it from its peers within 30 s; the stale rule is unit-tested.
+- S2 `link-credit`: `linkLab` also counts credits granted and credited notifications per link (ADR 0007 amendment of 2026-12-06, link lab credit counts); on each side notifications ≤ credits granted.
+- S3 run durations go up to 7,200 s; `link-rekey` runs 4,200 s by default.
+- S4 an open-mesh `link-rotation` passes with one peer, no link close and no resolving key moved.
+- S5 `link-coc`: one `BearerSwitched` (ML3010) per link, and one L2CAP CoC connection request per link in the Android HCI trace.
+
 ## Acceptance criteria
 
-- [ ] AFK: `tools/lab/` and the lab app gain the seven scenarios above, each with a timeout and a pass rule.
+- [x] AFK: `tools/lab/` and the lab app gain the seven scenarios above, each with a timeout and a pass rule.
 - [ ] Owner: every scenario passes on every pair in the table where it applies; `link-coc` expects GATT on the `p10lite` pair.
-- [ ] Owner: the radio trace of each CoC run shows exactly one `BEARER_SWITCH` per direction, and the `p10lite` run shows no PHY command.
+- [ ] Owner: each CoC run records exactly one `BearerSwitched` (ML3010) per link, and the Android HCI trace shows exactly one L2CAP CoC connection request per link (S5), and the `p10lite` run shows no PHY command.
 - [ ] Owner: flow control holds during `link-fragments` on the Android peripheral: no `already congested` drop, and no iOS close about 30 s after a burst (rule R14).
 - [ ] Owner: `link-credit` passes on `ip15`↔`p10lite` and `se2016`↔`pixel6`. If the window of 8 fails, the agent changes `gatt-credit-window` through a spec change (D-xx entry, regenerated vectors) and the ADR 0009 amendment of ticket 29, and the run repeats.
 - [ ] Owner: `link-proximity` runs on `pixel6`↔`ip15` and `pixel6`↔`nothing2`. If the buckets disagree with the distances, the agent adjusts the thresholds through the ADR 0007 amendment of ticket 32, with the evidence record cited, and the run repeats.

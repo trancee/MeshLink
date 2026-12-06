@@ -36,7 +36,6 @@ meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/RouteDiscoveryTest.k
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/RouterTest.kt 884
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/SecuredEndTest.kt 719
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/ViewsTest.kt 504
-tools/lab/lab.py 761
 tools/reference/src/vectors.rs 2060
 tools/spec/check_spec.py 775
 tools/spec/gen_vectors.py 695

@@ -166,11 +166,36 @@ class LinkLabTest {
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert
-            assertEquals(LinkCounts(emptyMap(), emptyMap(), counts.ownRotations, 0, 0), counts)
+            assertEquals(LinkCounts(emptyMap(), emptyMap(), emptyMap(), emptyMap(), counts.ownRotations, 0, 0), counts)
             assertFalse(hastened)
             assertFalse(closed)
             assertEquals(0, nodes[0].linkLab.counts().resolvingKeysAnnounced)
             assertEquals(listOf(1, 1), nodes.map { it.peers.value.size })
+        }
+
+    @Test
+    fun theNotificationsOfAGattLinkStayWithinTheCreditsItsCentralGranted() =
+        runTest {
+            // Arrange
+            val air = air()
+            val nodes = List(2) { node(air.platform(StandardTestDispatcher(testScheduler))) }
+            nodes.forEach { it.start() }
+            advanceTimeBy(SETTLE_MILLIS)
+            val (central, peripheral) = nodes.sortedBy { it.linkRoles.getValue(it.peer()) != LinkRole.CENTRAL }
+
+            // Act
+            peripheral.send(peripheral.peer(), ByteArray(BURST_BYTES))
+            advanceTimeBy(SETTLE_MILLIS)
+
+            // Assert
+            val sent = peripheral.linkLab.counts()
+            val received = central.linkLab.counts()
+            val notified = sent.creditedNotifications.getValue(peripheral.peer())
+            val granted = received.creditsGranted.getValue(central.peer())
+            assertTrue(notified > CREDIT_WINDOW)
+            assertEquals(notified, received.creditedNotifications.getValue(central.peer()))
+            assertEquals(granted, sent.creditsGranted.getValue(peripheral.peer()))
+            assertTrue(notified <= granted)
         }
 
     /** A stopped `Classical` node of [MESH], gated with [meshKey] if set. */
@@ -190,6 +215,8 @@ class LinkLabTest {
 
     private companion object {
         const val HOURS = 2
+        const val BURST_BYTES = 20_000
+        const val CREDIT_WINDOW = 8
         const val EPOCHS = 4
         const val EPOCH_MILLIS = 300_000L
 

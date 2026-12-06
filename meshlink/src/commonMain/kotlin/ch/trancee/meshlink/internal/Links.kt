@@ -408,7 +408,7 @@ internal class Links(
             }
         }
         // A closing link sends no grant, so only a kept central link grants the window.
-        if (connection.central) connection.send(LinkFrame.Credit(Credits.WINDOW))
+        if (connection.central) connection.send(LinkFrame.Credit(connection.credits.opening()))
     }
 
     private fun release(connection: LinkConnection) {

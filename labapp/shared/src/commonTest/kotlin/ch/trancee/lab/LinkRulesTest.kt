@@ -1,0 +1,37 @@
+package ch.trancee.lab
+
+import ch.trancee.meshlink.ProximityBucket
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.time.Duration.Companion.seconds
+
+class LinkRulesTest {
+    @Test
+    fun eachPhaseTakesTheMostCommonBucketOfItsLastThirtySeconds() {
+        val samples =
+            listOf(
+                10.seconds to ProximityBucket.Far,
+                62.seconds to ProximityBucket.Immediate,
+                64.seconds to ProximityBucket.Immediate,
+                66.seconds to ProximityBucket.Near,
+                150.seconds to ProximityBucket.Near,
+                152.seconds to ProximityBucket.Far,
+                90.seconds to ProximityBucket.Immediate,
+            )
+
+        val buckets = LinkRules.phaseBuckets(samples)
+
+        assertEquals(listOf(ProximityBucket.Immediate, ProximityBucket.Near, null), buckets)
+    }
+
+    @Test
+    fun aLinkFailsOnlyWhenItCarriedMoreNotificationsThanItGrantedCredits() {
+        val failures =
+            LinkRules.creditFailures(
+                granted = mapOf("kept" to 12, "overrun" to 8),
+                notifications = mapOf("kept" to 12, "overrun" to 9),
+            )
+
+        assertEquals(listOf("link to overrun carried 9 notifications on 8 credits"), failures)
+    }
+}

@@ -6,7 +6,9 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 
 class LabArgsTest {
@@ -81,6 +83,29 @@ class LabArgsTest {
     }
 
     @Test
+    fun aLinkScenarioReadsItsBearerExpectationAndLeaverAndRunsUpToTwoHours() {
+        val tokens =
+            listOf("scenario=link-coc", "run=r", "bearer=gatt", "expect=gatt", "leaves=1", "duration=7200")
+
+        val args = LabArgs.parse(tokens)
+
+        assertEquals(LabArgs.LINK_COC, args.scenario)
+        assertTrue(args.gattOnly)
+        assertEquals(LabArgs.GATT, args.expectedBearer)
+        assertTrue(args.leaves)
+        assertEquals(7_200.seconds, args.duration)
+    }
+
+    @Test
+    fun aLinkScenarioDefaultsToEitherBearerExpectsCocAndStays() {
+        val args = LabArgs.parse(listOf("scenario=link-proximity", "run=r"))
+
+        assertFalse(args.gattOnly)
+        assertEquals(LabArgs.COC, args.expectedBearer)
+        assertFalse(args.leaves)
+    }
+
+    @Test
     fun rejectsUnknownMissingOrInvalidArguments() {
         val invalid =
             listOf(
@@ -91,6 +116,10 @@ class LabArgsTest {
                 listOf("scenario=direct-message", "run=r", "role=both"),
                 listOf("scenario=direct-message", "run=r", "profile=none"),
                 listOf("scenario=direct-message", "run=r", "duration=4"),
+                listOf("scenario=direct-message", "run=r", "duration=7201"),
+                listOf("scenario=link-coc", "run=r", "bearer=coc"),
+                listOf("scenario=link-coc", "run=r", "expect=any"),
+                listOf("scenario=link-proximity", "run=r", "leaves=yes"),
                 listOf("scenario=direct-message", "run=r", "duration=soon"),
                 listOf("scenario=direct-message", "run=r", "profile=classical", "meshkey=0f"),
                 listOf("scenario=direct-message", "run=r", "profile=classical", "meshkey=${"zz".repeat(32)}"),
