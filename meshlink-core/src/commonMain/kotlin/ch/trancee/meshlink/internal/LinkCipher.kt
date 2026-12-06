@@ -17,6 +17,14 @@ public class LinkCipher(
     private var rekeyedMillis = clock.monotonicMillis()
     private var destroyed = false
 
+    /** How many `REKEY`s this end sealed: its sending key's rekeys; for the lab apps. */
+    public var rekeysSent: Int = 0
+        private set
+
+    /** How many `REKEY`s this end opened: its receiving key's rekeys; for the lab apps. */
+    public var rekeysReceived: Int = 0
+        private set
+
     /** When the sending key is due its timed rekey, on [Clock.monotonicMillis]. */
     public val rekeyDueMillis: Long get() = rekeyedMillis + REKEY_INTERVAL_MILLIS
 
@@ -52,6 +60,7 @@ public class LinkCipher(
         if (frame.contentEquals(REKEY)) {
             transport.rekeyReceiving()
             received = 0
+            rekeysReceived++
         }
         return frame
     }
@@ -76,6 +85,7 @@ public class LinkCipher(
     private fun rekey() {
         transport.rekeySending()
         sent = 0
+        rekeysSent++
         rekeyedMillis = clock.monotonicMillis()
     }
 

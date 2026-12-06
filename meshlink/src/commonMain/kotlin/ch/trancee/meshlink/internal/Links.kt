@@ -56,7 +56,9 @@ internal class Links(
     private val clock = port.clock
     private val policy = admission.policy
     private val handshakes = admission.handshakes
-    private val keys = handshakes?.keys
+
+    /** This node's resolving keys in a gated mesh, else `null`. */
+    val keys = handshakes?.keys
     private val diagnostics = admission.diagnostics
     private val limits = LinkLimits(port.radio, diagnostics)
     private val coc = admission.coc
@@ -72,6 +74,9 @@ internal class Links(
     /** The peer of each kept link, by its handle. */
     val handles: Map<PeerHandle, NodeId>
         get() = table.entries.associate { (id, connection) -> connection.link.peer to id }
+
+    /** Each kept link, by peer; for the lab apps. */
+    val connections: Map<NodeId, LinkConnection> get() = table.toMap()
 
     /** This node's role on each kept link; for the lab apps. */
     val roles: StateFlow<Map<NodeId, LinkRole>> = mutableRoles.asStateFlow()

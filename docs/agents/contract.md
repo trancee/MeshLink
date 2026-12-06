@@ -145,6 +145,7 @@ One line per public declaration of each published module, from its committed kli
 | val | `final val ch.trancee.meshlink/MeshLink.certificateLookups: ch.trancee.meshlink.internal/CertificateLookups?` |
 | val | `final val ch.trancee.meshlink/MeshLink.config: ch.trancee.meshlink/MeshLinkConfig` |
 | val | `final val ch.trancee.meshlink/MeshLink.diagnostics: ch.trancee.meshlink/MeshDiagnostics` |
+| val | `final val ch.trancee.meshlink/MeshLink.linkLab: ch.trancee.meshlink.internal/LinkLab` |
 | val | `final val ch.trancee.meshlink/MeshLink.linkRoles: kotlin.collections/Map<ch.trancee.meshlink/NodeId, ch.trancee.meshlink.internal/LinkRole>` |
 | val | `final val ch.trancee.meshlink/MeshLink.messages: kotlinx.coroutines.flow/Flow<ch.trancee.meshlink/ReceivedMessage>` |
 | val | `final val ch.trancee.meshlink/MeshLink.peers: kotlinx.coroutines.flow/StateFlow<kotlin.collections/List<ch.trancee.meshlink/Peer>>` |
@@ -455,6 +456,17 @@ Declarations in `ch.trancee.meshlink.internal`: public only so MeshLink's own mo
 | constructor | `constructor ch.trancee.meshlink.internal/InMemoryIdentityStore()` |
 | fun | `final fun ch.trancee.meshlink.internal/InMemoryIdentityStore.delete(): kotlin/Boolean` |
 | fun | `final fun ch.trancee.meshlink.internal/InMemoryIdentityStore.loadOrCreate(ch.trancee.meshlink.internal/CryptoProvider): ch.trancee.meshlink.internal/Ed25519KeyPair` |
+| class | `final class ch.trancee.meshlink.internal/LinkCounts` |
+| constructor | `constructor ch.trancee.meshlink.internal/LinkCounts(kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin/Int, kotlin/Int, kotlin/Int)` |
+| val | `final val ch.trancee.meshlink.internal/LinkCounts.ownRotations: kotlin/Int` |
+| val | `final val ch.trancee.meshlink.internal/LinkCounts.rekeysReceived: kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>` |
+| val | `final val ch.trancee.meshlink.internal/LinkCounts.rekeysSent: kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>` |
+| val | `final val ch.trancee.meshlink.internal/LinkCounts.resolvingKeysAnnounced: kotlin/Int` |
+| val | `final val ch.trancee.meshlink.internal/LinkCounts.resolvingKeysLearned: kotlin/Int` |
+| class | `final class ch.trancee.meshlink.internal/LinkLab` |
+| fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.closeCocChannel(ch.trancee.meshlink/NodeId): kotlin/Boolean` |
+| fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.counts(): ch.trancee.meshlink.internal/LinkCounts` |
+| fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.hastenResolvingKey(): kotlin/Boolean` |
 
 ## meshlink-testing
 

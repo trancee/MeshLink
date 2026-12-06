@@ -22,6 +22,14 @@ internal class ResolvingKeys(
     var next: ResolvingKey? = null
         private set
 
+    /** How many next keys this node announced; for the lab apps. */
+    var announcements: Int = 0
+        private set
+
+    /** How many keys this node's peers sent, in handshakes and updates, that it stored; for the lab apps. */
+    var learned: Int = 0
+        private set
+
     // Least recently learned first.
     private val peers = LinkedHashMap<NodeId, List<ResolvingKey>>()
     private var tagsEpoch: UInt? = null
@@ -52,7 +60,17 @@ internal class ResolvingKeys(
     fun announce(nowMillis: Long): ResolvingKey {
         val following = ResolvingKey(crypto.randomBytes(ResolvingKey.KEY_LENGTH), own(nowMillis).notAfter + LIFETIME)
         next = following
+        announcements++
         return following
+    }
+
+    /**
+     * Makes the current key expire two epochs after [nowMillis] and forgets any [next], so the next key
+     * is due for announcement at once and in use one epoch later; for the lab apps.
+     */
+    fun hasten(nowMillis: Long) {
+        current = ResolvingKey(current.key, (nowMillis / MILLIS + 2 * EPOCH_SECONDS).toUInt())
+        next = null
     }
 
     /**
@@ -69,6 +87,7 @@ internal class ResolvingKeys(
             peers[peer] = (held + key).sortedByDescending { it.notAfter }.take(KEYS_PER_PEER)
             if (peers.size > PEERS) peers.remove(peers.keys.first())
             tags = null
+            learned++
         }
     }
 
