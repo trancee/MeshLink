@@ -1,0 +1,11 @@
+{"t_ms":0,"event":"start","scenario":"direct-message","run":"t26-ii-pq-open","role":"any","peer":"ip12mini","mesh":"lab-t26-ii-pq-open","profile":"post-quantum","gated":false,"duration_s":60}
+{"t_ms":2,"event":"state","state":"Stopped","role":null}
+{"t_ms":2,"event":"state","state":"Starting","role":null}
+{"t_ms":14,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":2731,"event":"link","peer_node":"dd64e167f1f78232","role":"peripheral"}
+{"t_ms":2732,"event":"send","to":"dd64e167f1f78232","bytes":90,"sha256":"044ef643d50bfb3cc747ce8c1ad6acb7bf5431bedccd1c04a586961d3fb8e775","role":"peripheral"}
+{"t_ms":2733,"event":"status","status":"Queued","role":"peripheral"}
+{"t_ms":3006,"event":"received","from":"dd64e167f1f78232","bytes":86,"sha256":"e3a96bd0391beabfb4714765af73ae41d7ca948147c34e38d7fda71d08ddfe48","intact":true,"role":"peripheral"}
+{"t_ms":3036,"event":"status","status":"Sent","role":"peripheral"}
+{"t_ms":3691,"event":"status","status":"Delivered","role":"peripheral"}
+{"t_ms":60032,"event":"done","result":"pass","failures":[]}

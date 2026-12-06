@@ -1,0 +1,52 @@
+{
+  "run": "t26-pi-pq-gated",
+  "scenario": "direct-message",
+  "profile": "post-quantum",
+  "mesh": "gated",
+  "duration_s": 60,
+  "commit": "5dc2659160972e367ebda83c7b9b2a5ff0f67619",
+  "date": "2026-12-06T20:51:17+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,ip15 --profile post-quantum --gated --hci-snoop --run-id t26-pi-pq-gated",
+  "xcode": "Xcode 16.4",
+  "devices": {
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=direct-message",
+        "role=any",
+        "peer=ip15",
+        "mesh=lab-t26-pi-pq-gated",
+        "profile=post-quantum",
+        "meshkey=<hidden>",
+        "run=t26-pi-pq-gated",
+        "duration=60"
+      ]
+    },
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=direct-message",
+        "role=any",
+        "peer=pixel6",
+        "mesh=lab-t26-pi-pq-gated",
+        "profile=post-quantum",
+        "meshkey=<hidden>",
+        "run=t26-pi-pq-gated",
+        "duration=60"
+      ]
+    }
+  },
+  "hci_snoop": {
+    "pixel6": {
+      "logs": 1,
+      "bytes": 2306468,
+      "found": false,
+      "mode": "full",
+      "failure": null
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{"t_ms":0,"event":"start","scenario":"direct-message","run":"t26-pi-c-mismatched","role":"any","peer":"pixel6","mesh":"lab-t26-pi-c-mismatched","profile":"classical","gated":true,"duration_s":60}
+{"t_ms":1,"event":"state","state":"Stopped","role":null}
+{"t_ms":2,"event":"state","state":"Starting","role":null}
+{"t_ms":12,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":60029,"event":"error","message":"no peer linked"}
+{"t_ms":60030,"event":"error","message":"message never left this node"}
+{"t_ms":60030,"event":"error","message":"received 0 messages, expected 1"}
+{"t_ms":60030,"event":"done","result":"fail","failures":["no peer linked","message never left this node","received 0 messages, expected 1"]}

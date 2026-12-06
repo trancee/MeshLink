@@ -9,7 +9,7 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 | [0001](0001-threat-model-and-profile-guarantees.md) | Threat model and security-profile guarantees | accepted | 6 |
 | [0002](0002-noise-suites-and-handshake-patterns.md) | Noise suites and handshake patterns per security profile | accepted | 7 |
 | [0003](0003-installation-identity-key-model.md) | Installation identity key model | accepted | 6 |
-| [0004](0004-crypto-provider-libsodium.md) | libsodium as the crypto provider; Rust only as a test-only reference | accepted | 6 |
+| [0004](0004-crypto-provider-libsodium.md) | libsodium as the crypto provider; Rust only as a test-only reference | accepted | 7 |
 | [0005](0005-toolchain-and-dependency-baseline.md) | Toolchain and dependency baseline | accepted | 14 |
 | [0006](0006-documentation-architecture.md) | Documentation architecture for humans and agents | accepted | 7 |
 | [0007](0007-public-api-shape.md) | Public API shape and error model | accepted | 22 |

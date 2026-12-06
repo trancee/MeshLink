@@ -2,6 +2,8 @@
 
 Per-profile guarantees against the adversaries A1–A7 defined in the [threat model](../explanation/threat-model.md). "Yes" is a guarantee the specification commits to; "No" is a stated non-guarantee. Mechanisms and algorithms are fixed by later specification work; status: accepted for v1 planning, 2026-10-31.
 
+On real phones, Android and iOS, the `classical` and `post-quantum` profiles link and deliver direct messages in open and gated meshes. Gated phones with mismatched mesh keys never link, and the Android radio traces show no cleartext message body ([evidence](../evidence/2026-12-06-secured-profiles/README.md)). On the oldest phones in the release set, the crypto of a post-quantum link handshake takes under 1 ms per side on the iPhone SE (2016) and about 2–2.5 ms on Android 8.0 ([evidence](../evidence/2026-12-06-crypto-bench/README.md)).
+
 | Property | `unsecured` | `classical` | `post-quantum` |
 |---|---|---|---|
 | Unicast content confidentiality vs outsiders (A1, A2) | No | Yes (link + end-to-end) | Yes (link + end-to-end) |

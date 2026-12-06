@@ -1,0 +1,33 @@
+{
+  "run": "t26-bench",
+  "scenario": "crypto-bench",
+  "profile": "unsecured",
+  "mesh": "open",
+  "duration_s": 900,
+  "commit": "5dc2659160972e367ebda83c7b9b2a5ff0f67619",
+  "date": "2026-12-06T20:58:18+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario crypto-bench --devices p10lite,se2016 --profile unsecured --duration 900 --run-id t26-bench",
+  "xcode": "Xcode 16.4",
+  "devices": {
+    "p10lite": {
+      "platform": "android",
+      "model": "WAS-LX1A",
+      "os": "Android 8.0.0 (API 26)",
+      "args": [
+        "scenario=crypto-bench",
+        "run=t26-bench",
+        "duration=900"
+      ]
+    },
+    "se2016": {
+      "platform": "ios",
+      "model": "iPhone8,4",
+      "os": "iOS 15.8.8",
+      "args": [
+        "scenario=crypto-bench",
+        "run=t26-bench",
+        "duration=900"
+      ]
+    }
+  }
+}

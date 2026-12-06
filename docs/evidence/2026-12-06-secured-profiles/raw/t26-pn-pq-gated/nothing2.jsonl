@@ -1,0 +1,19 @@
+{"t_ms":4,"event":"start","scenario":"direct-message","run":"t26-pn-pq-gated","role":"any","peer":"pixel6","mesh":"lab-t26-pn-pq-gated","profile":"post-quantum","gated":true,"duration_s":60}
+{"t_ms":32,"event":"state","state":"Stopped","role":null}
+{"t_ms":33,"event":"state","state":"Starting","role":null}
+{"t_ms":56,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":60141,"event":"error","message":"no peer linked"}
+{"t_ms":60142,"event":"error","message":"message never left this node"}
+{"t_ms":60143,"event":"error","message":"received 0 messages, expected 1"}
+{"t_ms":60143,"event":"done","result":"fail","failures":["no peer linked","message never left this node","received 0 messages, expected 1"]}
+{"t_ms":4,"event":"start","scenario":"direct-message","run":"t26-pn-pq-gated","role":"any","peer":"pixel6","mesh":"lab-t26-pn-pq-gated","profile":"post-quantum","gated":true,"duration_s":60}
+{"t_ms":29,"event":"state","state":"Stopped","role":null}
+{"t_ms":32,"event":"state","state":"Starting","role":null}
+{"t_ms":55,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":1121,"event":"link","peer_node":"4568b8b286e5f544","role":"peripheral"}
+{"t_ms":1123,"event":"send","to":"4568b8b286e5f544","bytes":89,"sha256":"e55858efaa2756c70ea1c0b9462103f3a440c598b61398353117f15ea8515d55","role":"peripheral"}
+{"t_ms":1125,"event":"status","status":"Queued","role":"peripheral"}
+{"t_ms":1155,"event":"received","from":"4568b8b286e5f544","bytes":91,"sha256":"6ed091c86bf067a76d5de68b7b1535e47f0a52ed4decc7213b8a1a2e07ab7277","intact":true,"role":"peripheral"}
+{"t_ms":1164,"event":"status","status":"Sent","role":"peripheral"}
+{"t_ms":1432,"event":"status","status":"Delivered","role":"peripheral"}
+{"t_ms":60133,"event":"done","result":"pass","failures":[]}

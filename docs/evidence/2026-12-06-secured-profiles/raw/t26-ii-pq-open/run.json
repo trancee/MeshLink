@@ -1,0 +1,41 @@
+{
+  "run": "t26-ii-pq-open",
+  "scenario": "direct-message",
+  "profile": "post-quantum",
+  "mesh": "open",
+  "duration_s": 60,
+  "commit": "5dc2659160972e367ebda83c7b9b2a5ff0f67619",
+  "date": "2026-12-06T20:36:29+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario direct-message --devices ip15,ip12mini --profile post-quantum --run-id t26-ii-pq-open",
+  "xcode": "Xcode 16.4",
+  "devices": {
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=direct-message",
+        "role=any",
+        "peer=ip12mini",
+        "mesh=lab-t26-ii-pq-open",
+        "profile=post-quantum",
+        "run=t26-ii-pq-open",
+        "duration=60"
+      ]
+    },
+    "ip12mini": {
+      "platform": "ios",
+      "model": "iPhone13,1",
+      "os": "iOS 27.2.1",
+      "args": [
+        "scenario=direct-message",
+        "role=any",
+        "peer=ip15",
+        "mesh=lab-t26-ii-pq-open",
+        "profile=post-quantum",
+        "run=t26-ii-pq-open",
+        "duration=60"
+      ]
+    }
+  }
+}
