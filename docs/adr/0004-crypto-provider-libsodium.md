@@ -1,6 +1,6 @@
 # 0004: libsodium as the crypto provider; Rust only as a test-only reference
 
-Status: accepted (2026-11-01; ticket "Which crypto provider is approved, and is Rust part of it?"). Version: 6 (amended 2026-11-03, iPhone SE (2016) benchmark; 2026-11-14, native gates; 2026-11-14, Swift export list; 2026-11-15, full binding; 2026-11-29, host-test shims).
+Status: accepted (2026-11-01; ticket "Which crypto provider is approved, and is Rust part of it?"). Version: 7 (amended 2026-11-03, iPhone SE (2016) benchmark; 2026-11-14, native gates; 2026-11-14, Swift export list; 2026-11-15, full binding; 2026-11-29, host-test shims; 2026-12-06, MeshLink device benchmark).
 
 ## Context
 
@@ -119,3 +119,9 @@ Facts verified 2026-11-01:
 - **Where the shims ship.** `meshlink-testing`'s Android artifact carries the macOS arm64 and Linux x86_64 shims as Java resources under `ch/trancee/meshlink/crypto/sodium/host/<host>/`. They never go into `meshlink-crypto-sodium`'s AAR, because an AAR's Java resources are merged into the app's APK. The `meshlink.sodium-host-shims` build plugin packs them: the build's own host shim from `:meshlink-crypto-sodium`, plus the `<host>/` directories under `-Pmeshlink.hostShims=DIR`. With `meshlink.publish` set, a missing host fails the build, so the release's Linux job hands its shim to the macOS job.
 - **How they load.** One `SodiumLibrary` object loads the library once for all four JNI classes: first `System.loadLibrary("meshlink_sodium")`, then, on failure, the matching resource extracted to a temporary file and `System.load`. Another host, or no `meshlink-testing` on the classpath, throws `UnsatisfiedLinkError` that names the supported hosts or the missing dependency, with the original error as its cause.
 - **Proof.** `tools/maven-consumer/test.sh` runs a consumer's JVM host test that delivers one message between two `VirtualMesh` nodes from the published artifacts.
+
+2026-12-06, MeshLink device benchmark (0.1.0 backlog ticket 26 "Prove the secured profiles and crypto speed on real phones", [evidence](../evidence/2026-12-06-crypto-bench/README.md)):
+
+- **Measured, not prototyped.** The `crypto-bench` lab scenario timed MeshLink's own `CryptoProvider` and handshakes, through JNI and Kotlin/Native, on `se2016` (iOS 15.8) and `p10lite` (Android 8.0). Every on-device vector matched on both phones: X-Wing A.5, Wycheproof, hpke-pq, cacophony and MeshLink's own.
+- **Corrects the 2026-11-03 figure.** On `se2016`, all crypto of one post-quantum link handshake (`XXhfs`) takes under 1 ms median per side: 971 µs as initiator and 889 µs as responder, against 790 and 729 µs for the prototype. The classical `XX` handshake takes about 745 µs per side. Single primitives are slower than in the prototype: ed25519 signing is 2.3× slower and ML-KEM-768 about 1.6×. On `p10lite`, one side of a handshake takes 2.0–2.5 ms.
+- **Owner accepted the numbers (2026-12-06).** Crypto cost stays negligible against the radio: in the paired device runs, app start to first secured link took about 0.8–9 s ([evidence](../evidence/2026-12-06-secured-profiles/README.md)). ADR 0002's latency safeguard is not triggered.

@@ -1,0 +1,11 @@
+{"t_ms":1,"event":"start","scenario":"direct-message","run":"t26-pn-unsecured-open","role":"any","peer":"nothing2","mesh":"lab-t26-pn-unsecured-open","profile":"unsecured","gated":false,"duration_s":60}
+{"t_ms":34,"event":"state","state":"Stopped","role":null}
+{"t_ms":39,"event":"state","state":"Starting","role":null}
+{"t_ms":143,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":2809,"event":"link","peer_node":"b1114649dab98256","role":"central"}
+{"t_ms":2811,"event":"send","to":"b1114649dab98256","bytes":97,"sha256":"bab9da4355269cc17841a372435c1d56c193e4d19f40bf0780378456cfc3a4dc","role":"central"}
+{"t_ms":2813,"event":"status","status":"Queued","role":"central"}
+{"t_ms":2823,"event":"status","status":"Sent","role":"central"}
+{"t_ms":2893,"event":"received","from":"b1114649dab98256","bytes":95,"sha256":"8a45a502ae74088eddcce3d55c7d710152694b40c66cd05132daf514a5cdfde5","intact":true,"role":"central"}
+{"t_ms":3420,"event":"status","status":"Delivered","role":"central"}
+{"t_ms":60268,"event":"done","result":"pass","failures":[]}

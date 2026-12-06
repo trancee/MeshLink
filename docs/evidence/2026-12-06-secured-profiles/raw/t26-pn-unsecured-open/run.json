@@ -1,0 +1,57 @@
+{
+  "run": "t26-pn-unsecured-open",
+  "scenario": "direct-message",
+  "profile": "unsecured",
+  "mesh": "open",
+  "duration_s": 60,
+  "commit": "4ca172a01c774d78f749e10d7d5b2558d3198840",
+  "date": "2026-12-06T01:12:04+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,nothing2 --profile unsecured --hci-snoop --run-id t26-pn-unsecured-open",
+  "xcode": null,
+  "devices": {
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=direct-message",
+        "role=any",
+        "peer=nothing2",
+        "mesh=lab-t26-pn-unsecured-open",
+        "profile=unsecured",
+        "run=t26-pn-unsecured-open",
+        "duration=60"
+      ]
+    },
+    "nothing2": {
+      "platform": "android",
+      "model": "A065",
+      "os": "Android 16 (API 36)",
+      "args": [
+        "scenario=direct-message",
+        "role=any",
+        "peer=pixel6",
+        "mesh=lab-t26-pn-unsecured-open",
+        "profile=unsecured",
+        "run=t26-pn-unsecured-open",
+        "duration=60"
+      ]
+    }
+  },
+  "hci_snoop": {
+    "pixel6": {
+      "logs": 1,
+      "bytes": 200756,
+      "found": true,
+      "mode": "full",
+      "failure": null
+    },
+    "nothing2": {
+      "logs": 2,
+      "bytes": 5173398,
+      "found": true,
+      "mode": "full",
+      "failure": null
+    }
+  }
+}

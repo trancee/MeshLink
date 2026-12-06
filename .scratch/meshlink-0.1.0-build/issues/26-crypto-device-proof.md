@@ -1,6 +1,6 @@
 # Prove the secured profiles and crypto speed on real phones
 
-Status: ready-for-human
+Status: done
 Type: HITL
 Blocked by: 17, 25
 
@@ -10,7 +10,7 @@ The M3 exit criterion holds on real phones: `Classical` and `PostQuantum` links 
 
 The agent prepares the scenarios and the benchmark. The owner runs the phones, because they sit in the home lab. Each run becomes a T9 evidence record.
 
-- **Profile runs:** the ticket 17 direct-message scenario, once per profile, on one minimal pair per platform pairing: `pixel6`+`nothing2` (Android↔Android), `pixel6`+`ip15` (Android↔iOS), `ip15`+`ip12mini` (iOS↔iOS). Each pair runs an open and a gated mesh.
+- **Profile runs:** the ticket 17 direct-message scenario, once per profile, on one minimal pair per platform pairing: `pixel6`+`nothing2` (Android↔Android), `pixel6`+`ip15` (Android↔iOS), `ip15`+`ip12mini` (iOS↔iOS), and `se2020`+`ipx` as a second iOS↔iOS pair on older iOS, across `devicectl` and libimobiledevice (owner, 2026-12-06). Each pair runs an open and a gated mesh.
 - **Crypto benchmark:** a new lab scenario, `crypto-bench`, times each `CryptoProvider` primitive, one full `XX` and one full `XXhfs` handshake per side, on `p10lite` (Android 8.0) and `se2016` (iOS 15.8). It reports the median and the spread over a fixed number of runs.
 - **Vectors on device:** the benchmark build also runs the X-Wing A.5 and tier 2 `XXhfs` vectors on both phones and fails on any mismatch.
 
@@ -26,21 +26,22 @@ The agent prepares the scenarios and the benchmark. The owner runs the phones, b
 
 - [x] AFK: `tools/lab/` gains the `crypto-bench` scenario with a timeout, and the lab app runs it on Android and iOS.
 - [x] AFK: the ticket 17 scenario accepts the `Classical` and `PostQuantum` profiles and a mesh key.
-- [ ] Owner: each pair above links and exchanges a direct message both ways in all three profiles, open and gated. The radio trace shows no cleartext message body in the secured profiles.
-- [ ] Owner: a gated pair with mismatched mesh keys never links, on one Android↔iOS pair.
-- [ ] Owner: `crypto-bench` passes on `p10lite` and `se2016`, with every on-device vector matching.
-- [ ] `python3 tools/lab/lab.py evidence --run <dir>` writes one T9 record per run under `docs/evidence/`, with handshake time per profile, the benchmark table and the environment metadata. Only aliases appear, and `python3 tools/check_private.py` passes.
-- [ ] The record compares each `se2016` result with the prior SE 2016 evidence. The owner accepts or rejects the numbers and handshake times; a rejection returns the trade-off to the owner (ADR 0002 latency safeguard).
-- [ ] No retry hides a failure (ADR 0017 decision 13).
+- [x] Owner: each pair above links and exchanges a direct message both ways in all three profiles, open and gated. The radio trace shows no cleartext message body in the secured profiles.
+- [x] Owner: a gated pair with mismatched mesh keys never links, on one Android↔iOS pair.
+- [x] Owner: `crypto-bench` passes on `p10lite` and `se2016`, with every on-device vector matching.
+- [x] `python3 tools/lab/lab.py evidence --run <dir>` writes the T9 records under `docs/evidence/` (one per `--run`, or one `--name`d record covering several), with handshake time per profile, the benchmark table and the environment metadata. Only aliases appear, and `python3 tools/check_private.py` passes.
+- [x] The record compares each `se2016` result with the prior SE 2016 evidence. The owner accepts or rejects the numbers and handshake times; a rejection returns the trade-off to the owner (ADR 0002 latency safeguard).
+- [x] No retry hides a failure (ADR 0017 decision 13).
 
 ## Proof commands
 
-Each pair runs `--profile unsecured`, `classical` and `post-quantum` open, and the two secured profiles again with `--gated` (a mesh key needs a secured profile: `MeshLinkConfig` and `lab.py` refuse `unsecured` with a key). `--hci-snoop` needs HCI snoop logging on the Android phones ([lab tools, HCI trace](../../../tools/lab/README.md#hci-trace)); the `unsecured` run is its positive control. `ip15`+`ip12mini` has no HCI trace, which the record states.
+Each pair runs `--profile unsecured`, `classical` and `post-quantum` open, and the two secured profiles again with `--gated` (a mesh key needs a secured profile: `MeshLinkConfig` and `lab.py` refuse `unsecured` with a key). `--hci-snoop` needs HCI snoop logging on the Android phones ([lab tools, HCI trace](../../../tools/lab/README.md#hci-trace)); the `unsecured` run is its positive control. The two iOS↔iOS pairs have no HCI trace, which the record states.
 
 ```sh
 python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,nothing2 --profile classical --gated --hci-snoop
 python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,ip15 --profile post-quantum --gated --hci-snoop
 python3 tools/lab/lab.py run --scenario direct-message --devices ip15,ip12mini --profile post-quantum --gated
+python3 tools/lab/lab.py run --scenario direct-message --devices se2020,ipx --profile post-quantum --gated
 python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,ip15 --profile classical --mismatched-keys
 python3 tools/lab/lab.py run --scenario crypto-bench --devices p10lite,se2016 --duration 900
 python3 tools/lab/lab.py evidence --run <dir>
@@ -48,6 +49,11 @@ python3 tools/check_private.py
 npx --yes markdownlint-cli2@0.24.1 "docs/**/*.md"
 lychee --offline .
 ```
+
+## Outcome (2026-12-06)
+
+- [Secured profiles](../../../docs/evidence/2026-12-06-secured-profiles/README.md): 21 runs on four pairs pass, including the mismatched-key run. Every Android HCI trace is as expected. The record's Notes list each rerun and its non-MeshLink cause (ticket 117, Local Network privacy, an untrusted developer profile).
+- [Crypto bench](../../../docs/evidence/2026-12-06-crypto-bench/README.md): every vector matches on `p10lite` and `se2016`. The `se2016` `XXhfs` handshake takes 971 / 889 µs median per side, against 790 / 729 µs for the prototype. The owner accepted the numbers; see ADR 0004's 2026-12-06 amendment.
 
 ## Docs to update
 
@@ -58,4 +64,4 @@ lychee --offline .
 ## Devices needed
 
 - Android: `pixel6`, `nothing2`, `p10lite`, through the remote adb server.
-- iOS: `ip15`, `ip12mini` through `devicectl`; `se2016` through libimobiledevice, signed with `apple-team-2` and bundle `ch.trancee.lab.host.b`.
+- iOS: `ip15`, `ip12mini`, `se2020` through `devicectl`; `se2016`, `ipx` through libimobiledevice, signed with `apple-team-2` and bundle `ch.trancee.lab.host.b`.

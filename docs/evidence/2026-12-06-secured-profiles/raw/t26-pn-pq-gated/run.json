@@ -1,0 +1,59 @@
+{
+  "run": "t26-pn-pq-gated",
+  "scenario": "direct-message",
+  "profile": "post-quantum",
+  "mesh": "gated",
+  "duration_s": 60,
+  "commit": "de9f0e5ad7579d6b01f1cded5ec3eebdf22a1076",
+  "date": "2026-12-06T18:53:57+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,nothing2 --profile post-quantum --gated --hci-snoop --run-id t26-pn-pq-gated",
+  "xcode": null,
+  "devices": {
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=direct-message",
+        "role=any",
+        "peer=nothing2",
+        "mesh=lab-t26-pn-pq-gated",
+        "profile=post-quantum",
+        "meshkey=<hidden>",
+        "run=t26-pn-pq-gated",
+        "duration=60"
+      ]
+    },
+    "nothing2": {
+      "platform": "android",
+      "model": "A065",
+      "os": "Android 16 (API 36)",
+      "args": [
+        "scenario=direct-message",
+        "role=any",
+        "peer=pixel6",
+        "mesh=lab-t26-pn-pq-gated",
+        "profile=post-quantum",
+        "meshkey=<hidden>",
+        "run=t26-pn-pq-gated",
+        "duration=60"
+      ]
+    }
+  },
+  "hci_snoop": {
+    "pixel6": {
+      "logs": 1,
+      "bytes": 1522488,
+      "found": false,
+      "mode": "full",
+      "failure": null
+    },
+    "nothing2": {
+      "logs": 2,
+      "bytes": 5812417,
+      "found": false,
+      "mode": "full",
+      "failure": null
+    }
+  }
+}

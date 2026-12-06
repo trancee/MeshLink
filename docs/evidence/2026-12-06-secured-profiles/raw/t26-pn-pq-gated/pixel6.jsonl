@@ -1,0 +1,15 @@
+{"t_ms":3,"event":"start","scenario":"direct-message","run":"t26-pn-pq-gated","role":"any","peer":"nothing2","mesh":"lab-t26-pn-pq-gated","profile":"post-quantum","gated":true,"duration_s":60}
+{"t_ms":41,"event":"state","state":"Stopped","role":null}
+{"t_ms":45,"event":"state","state":"Starting","role":null}
+{"t_ms":146,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":3,"event":"start","scenario":"direct-message","run":"t26-pn-pq-gated","role":"any","peer":"nothing2","mesh":"lab-t26-pn-pq-gated","profile":"post-quantum","gated":true,"duration_s":60}
+{"t_ms":43,"event":"state","state":"Stopped","role":null}
+{"t_ms":45,"event":"state","state":"Starting","role":null}
+{"t_ms":146,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":1578,"event":"link","peer_node":"b1114649dab98256","role":"central"}
+{"t_ms":1580,"event":"send","to":"b1114649dab98256","bytes":91,"sha256":"6ed091c86bf067a76d5de68b7b1535e47f0a52ed4decc7213b8a1a2e07ab7277","role":"central"}
+{"t_ms":1582,"event":"status","status":"Queued","role":"central"}
+{"t_ms":1618,"event":"status","status":"Sent","role":"central"}
+{"t_ms":1806,"event":"received","from":"b1114649dab98256","bytes":89,"sha256":"e55858efaa2756c70ea1c0b9462103f3a440c598b61398353117f15ea8515d55","intact":true,"role":"central"}
+{"t_ms":1877,"event":"status","status":"Delivered","role":"central"}
+{"t_ms":60293,"event":"done","result":"pass","failures":[]}

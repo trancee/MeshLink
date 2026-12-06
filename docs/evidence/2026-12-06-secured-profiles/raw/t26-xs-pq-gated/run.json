@@ -1,0 +1,43 @@
+{
+  "run": "t26-xs-pq-gated",
+  "scenario": "direct-message",
+  "profile": "post-quantum",
+  "mesh": "gated",
+  "duration_s": 60,
+  "commit": "5dc2659160972e367ebda83c7b9b2a5ff0f67619",
+  "date": "2026-12-06T21:57:12+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario direct-message --devices se2020,ipx --profile post-quantum --gated --run-id t26-xs-pq-gated",
+  "xcode": "Xcode 16.4",
+  "devices": {
+    "se2020": {
+      "platform": "ios",
+      "model": "iPhone12,8",
+      "os": "iOS 18.7.8",
+      "args": [
+        "scenario=direct-message",
+        "role=any",
+        "peer=ipx",
+        "mesh=lab-t26-xs-pq-gated",
+        "profile=post-quantum",
+        "meshkey=<hidden>",
+        "run=t26-xs-pq-gated",
+        "duration=60"
+      ]
+    },
+    "ipx": {
+      "platform": "ios",
+      "model": "iPhone10,6",
+      "os": "iOS 16.7.16",
+      "args": [
+        "scenario=direct-message",
+        "role=any",
+        "peer=se2020",
+        "mesh=lab-t26-xs-pq-gated",
+        "profile=post-quantum",
+        "meshkey=<hidden>",
+        "run=t26-xs-pq-gated",
+        "duration=60"
+      ]
+    }
+  }
+}

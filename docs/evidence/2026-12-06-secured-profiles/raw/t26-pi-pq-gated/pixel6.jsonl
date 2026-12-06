@@ -1,0 +1,11 @@
+{"t_ms":4,"event":"start","scenario":"direct-message","run":"t26-pi-pq-gated","role":"any","peer":"ip15","mesh":"lab-t26-pi-pq-gated","profile":"post-quantum","gated":true,"duration_s":60}
+{"t_ms":27,"event":"state","state":"Stopped","role":null}
+{"t_ms":30,"event":"state","state":"Starting","role":null}
+{"t_ms":846,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":4998,"event":"link","peer_node":"58e7d1351c54870d","role":"peripheral"}
+{"t_ms":5004,"event":"send","to":"58e7d1351c54870d","bytes":87,"sha256":"136fc91543b86698b59571dcd347d92d661dc7030f60512552ff87e51d9e6423","role":"peripheral"}
+{"t_ms":5010,"event":"status","status":"Queued","role":"peripheral"}
+{"t_ms":5052,"event":"received","from":"58e7d1351c54870d","bytes":89,"sha256":"419ddaf3413d12af6d17d19ab6a8c04f42fee9a36caaf0d870884e1537d8d1a6","intact":true,"role":"peripheral"}
+{"t_ms":5118,"event":"status","status":"Sent","role":"peripheral"}
+{"t_ms":5472,"event":"status","status":"Delivered","role":"peripheral"}
+{"t_ms":61055,"event":"done","result":"pass","failures":[]}

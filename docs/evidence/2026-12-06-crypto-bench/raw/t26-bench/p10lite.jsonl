@@ -1,0 +1,26 @@
+{"t_ms":2,"event":"start","scenario":"crypto-bench","run":"t26-bench","role":"any","peer":"unknown","mesh":"meshlink-lab","profile":"unsecured","gated":false,"duration_s":900}
+{"t_ms":219543,"event":"vectors","result":"pass","files":["cacophony/cacophony.txt: 3 valid, 0 invalid, 0 acceptable, 941 skipped","hpke-pq/test-vectors.json: 1 valid, 0 invalid, 0 acceptable, 12 skipped","vectors/advertisement.json: 4 valid, 5 invalid, 1 acceptable, 0 skipped","vectors/broadcast-signatures.json: 6 valid, 6 invalid, 0 acceptable, 0 skipped","vectors/capability.json: 4 valid, 10 invalid, 0 acceptable, 0 skipped","vectors/certificate-signatures.json: 6 valid, 22 invalid, 0 acceptable, 0 skipped","vectors/certificate.json: 3 valid, 10 invalid, 0 acceptable, 0 skipped","vectors/derivations.json: 51 valid, 0 invalid, 0 acceptable, 0 skipped","vectors/e2e-sessions.json: 2 valid, 10 invalid, 0 acceptable, 0 skipped","vectors/first-message.json: 2 valid, 6 invalid, 0 acceptable, 0 skipped","vectors/handshake-hfs.json: 2 valid, 5 invalid, 0 acceptable, 0 skipped","vectors/handshake-payload.json: 4 valid, 4 invalid, 0 acceptable, 0 skipped","vectors/handshake-xx.json: 2 valid, 5 invalid, 0 acceptable, 0 skipped","vectors/hpke-seal.json: 2 valid, 5 invalid, 0 acceptable, 0 skipped","vectors/inner-plaintext.json: 16 valid, 16 invalid, 0 acceptable, 0 skipped","vectors/link-frames.json: 22 valid, 53 invalid, 0 acceptable, 0 skipped","vectors/link-transport.json: 4 valid, 6 invalid, 0 acceptable, 0 skipped","vectors/lookup-reply.json: 2 valid, 5 invalid, 0 acceptable, 0 skipped","vectors/records.json: 3 valid, 5 invalid, 0 acceptable, 0 skipped","vectors/routed-frames.json: 14 valid, 43 invalid, 2 acceptable, 0 skipped","wycheproof/chacha20_poly1305_test.json: 256 valid, 69 invalid, 0 acceptable, 0 skipped","wycheproof/ed25519_test.json: 117 valid, 64 invalid, 29 acceptable, 0 skipped","wycheproof/hkdf_sha256_test.json: 83 valid, 3 invalid, 0 acceptable, 0 skipped","wycheproof/mlkem_768_encaps_test.json: 133 valid, 132 invalid, 0 acceptable, 0 skipped","wycheproof/mlkem_768_keygen_seed_test.json: 100 valid, 0 invalid, 0 acceptable, 0 skipped","wycheproof/mlkem_768_semi_expanded_decaps_test.json: 3 valid, 4 invalid, 0 acceptable, 2 skipped","wycheproof/mlkem_768_test.json: 161 valid, 40 invalid, 0 acceptable, 0 skipped","wycheproof/x25519_test.json: 264 valid, 0 invalid, 254 acceptable, 0 skipped"]}
+{"t_ms":219615,"event":"bench","operation":"x25519-keypair","median_ns":153125,"p95_ns":159896,"runs":300}
+{"t_ms":219740,"event":"bench","operation":"x25519-scalarmult","median_ns":329166,"p95_ns":343750,"runs":300}
+{"t_ms":219841,"event":"bench","operation":"ed25519-sign","median_ns":264584,"p95_ns":271875,"runs":300}
+{"t_ms":219970,"event":"bench","operation":"ed25519-verify","median_ns":369271,"p95_ns":374479,"runs":300}
+{"t_ms":219984,"event":"bench","operation":"chacha20poly1305-seal-244","median_ns":20313,"p95_ns":26042,"runs":300}
+{"t_ms":220001,"event":"bench","operation":"chacha20poly1305-seal-2048","median_ns":33854,"p95_ns":37500,"runs":300}
+{"t_ms":220016,"event":"bench","operation":"sha256-2048","median_ns":29167,"p95_ns":32813,"runs":300}
+{"t_ms":220028,"event":"bench","operation":"blake2b-2048","median_ns":24479,"p95_ns":27605,"runs":300}
+{"t_ms":220041,"event":"bench","operation":"hkdf-sha256","median_ns":25521,"p95_ns":29687,"runs":300}
+{"t_ms":220114,"event":"bench","operation":"mlkem768-keypair","median_ns":201042,"p95_ns":220834,"runs":300}
+{"t_ms":220195,"event":"bench","operation":"mlkem768-encapsulate","median_ns":231250,"p95_ns":248438,"runs":300}
+{"t_ms":220282,"event":"bench","operation":"mlkem768-decapsulate","median_ns":252604,"p95_ns":263021,"runs":300}
+{"t_ms":220391,"event":"bench","operation":"xwing-keypair","median_ns":314063,"p95_ns":355209,"runs":300}
+{"t_ms":220616,"event":"bench","operation":"xwing-encapsulate","median_ns":665104,"p95_ns":703125,"runs":300}
+{"t_ms":220904,"event":"bench","operation":"xwing-decapsulate","median_ns":852604,"p95_ns":946875,"runs":300}
+{"t_ms":222359,"event":"handshake","pattern":"xx","side":"initiator","median_ns":2113542,"p95_ns":2403646,"sent_bytes":234,"runs":300}
+{"t_ms":222363,"event":"handshake","pattern":"xx","side":"responder","median_ns":2071875,"p95_ns":2315625,"sent_bytes":234,"runs":300}
+{"t_ms":223725,"event":"handshake","pattern":"xx+psk3","side":"initiator","median_ns":2070312,"p95_ns":2253645,"sent_bytes":250,"runs":300}
+{"t_ms":223728,"event":"handshake","pattern":"xx+psk3","side":"responder","median_ns":2046354,"p95_ns":2239583,"sent_bytes":234,"runs":300}
+{"t_ms":225270,"event":"handshake","pattern":"xxhfs","side":"initiator","median_ns":2401563,"p95_ns":2540625,"sent_bytes":2634,"runs":300}
+{"t_ms":225272,"event":"handshake","pattern":"xxhfs","side":"responder","median_ns":2144791,"p95_ns":2256250,"sent_bytes":2554,"runs":300}
+{"t_ms":226862,"event":"handshake","pattern":"xxhfs+psk3","side":"initiator","median_ns":2469791,"p95_ns":2638020,"sent_bytes":2666,"runs":300}
+{"t_ms":226863,"event":"handshake","pattern":"xxhfs+psk3","side":"responder","median_ns":2216666,"p95_ns":2364063,"sent_bytes":2554,"runs":300}
+{"t_ms":226864,"event":"done","result":"pass","failures":[]}
