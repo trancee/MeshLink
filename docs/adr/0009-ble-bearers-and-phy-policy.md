@@ -1,6 +1,6 @@
 # 0009: BLE bearers, PHY policy and link rules
 
-Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 12 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues).
+Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 13 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues; 2026-12-06, chunk size).
 
 ## Context
 
@@ -140,7 +140,7 @@ Measured, medians unless noted:
 
 2026-11-16, link limits and flow control (0.1.0 backlog ticket "Enforce link limits, flow control and connect retries"):
 
-- **Flow control (decision 7; reverses [C-09](../spec/decisions.md#c-09) and the 2026-11-08 amendment):** the central grants the peripheral GATT notification credits with the link-local `CREDIT` frame ([D-47](../spec/decisions.md#d-47-gatt-credit-frame)). One credit allows one notification of up to ATT MTU − 3 bytes. The central grants the window `gatt-credit-window` = 8 when the link opens and 4 more after every 4 notifications it receives. `CLOSE` needs no credit. A grant above the window, or a `CREDIT` from the peripheral, closes the link with `PROTOCOL_ERROR`. Central writes and CoC traffic are not credited. Evidence: library rule R14. Owner decision.
+- **Flow control (decision 7; reverses [C-09](../spec/decisions.md#c-09) and the 2026-11-08 amendment):** the central grants the peripheral GATT notification credits with the link-local `CREDIT` frame ([D-47](../spec/decisions.md#d-47-gatt-credit-frame)). One credit allows one notification of up to ATT MTU − 3 bytes, at most `attribute-value-max` (amendment of 2026-12-06). The central grants the window `gatt-credit-window` = 8 when the link opens and 4 more after every 4 notifications it receives. `CLOSE` needs no credit. A grant above the window, or a `CREDIT` from the peripheral, closes the link with `PROTOCOL_ERROR`. Central writes and CoC traffic are not credited. Evidence: library rule R14. Owner decision.
 - **Connect retries (decision 4):** implemented in the core. A connect that fails with `RadioFailure.TRANSIENT` is retried up to 3 times, after 500 ms × n, and each failed attempt reports `ML3003`. A link the radio reports lost with `RadioEvent.Disconnected(transient = true)` is reconnected by its central through the same retries. The adapters map status 133 and 147 and the silent 30 s close in ticket 31.
 - **Link limits (decision 6):** implemented in the core against `RadioPort.peripheralLinkCap`. Every bearer held as peripheral counts toward the cap, including those still opening. A bearer beyond the cap gets `CLOSE` `RESOURCE_LIMIT` at once and reports `ML3004`, and the node keeps advertising and dialing as central. A central refused this way before its link opens doesn't dial that address again while it stays a candidate. The iOS adapter reports its cap of 3 in ticket 31.
 
@@ -185,3 +185,7 @@ Measured, medians unless noted:
 - **Received messages:** the app's inbox channel holds at most 1,024 messages, its existing count bound (ADR 0007 decision 9).
 - **Gate (Q15):** `checkUnboundedQueues`, part of `check`, fails on `UNLIMITED` in a main source set. VirtualAir in `meshlink-testing` stays unbounded: it models the air, not a queue the library ships.
 - **Not changed:** the set of refused reassembly streams holds at most 256 stream ids (`stream_id` is a `u8`), so it needs no expiry. Hot-path allocations move to ticket 114, which measures them first.
+
+2026-12-06, chunk size (ticket 116; found by the ticket 26 device runs):
+
+- **Chunk size:** a GATT write or notification carries at most `min(ATT MTU − 3, attribute-value-max)` bytes, `attribute-value-max` = 512 (Bluetooth Core Specification Vol 3, Part F, 3.2.9). At the requested MTU of 517 the old rule gave 514-byte chunks: Android 13+ throws `IllegalArgumentException` from `BluetoothGatt.writeCharacteristic` for a value over 512 B, which ended the app during a post-quantum handshake. Classical handshakes never filled a chunk. `RadioPort.chunkMax` holds the rule for the GATT links, the credits and VirtualAir.

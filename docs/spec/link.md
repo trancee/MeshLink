@@ -9,7 +9,7 @@ A link joins two directly connected nodes. It carries one ordered byte stream in
 (ADR 0009 decisions 1, 2, 5 and 6; ADR 0012 decision 3; [D-15].)
 
 - The GATT central is the link initiator: it reads the capability record, selects the version and sends the first handshake message. The peripheral is the responder.
-- Every link starts on GATT ([discovery.md](discovery.md#gatt-service)). The central writes its stream to the central-to-peripheral characteristic with write without response; the peripheral sends its stream as notifications. Each write or notification carries the next bytes of the stream, up to the ATT payload size. Record boundaries need not align with writes.
+- Every link starts on GATT ([discovery.md](discovery.md#gatt-service)). The central writes its stream to the central-to-peripheral characteristic with write without response; the peripheral sends its stream as notifications. Each write or notification carries the next bytes of the stream: at most ATT MTU − 3 bytes, and never more than `attribute-value-max`, the largest attribute value the Bluetooth Core Specification allows (Vol 3, Part F, 3.2.9). Record boundaries need not align with writes.
 - When the capability record has `L2CAP_PSM` and the central supports CoC, the central MAY open an unbonded L2CAP CoC channel to that PSM after the handshake completes. The stream then moves to CoC with `BEARER_SWITCH` ([below](#bearer-switch)).
 
 ## Link records
@@ -441,7 +441,7 @@ A node sends its next resolving key on every link at least `resolving-key-lead` 
 
 Total: 3 B.
 
-On a GATT link the central grants the peripheral notification credits; one credit allows one GATT notification, which carries up to ATT MTU − 3 bytes of the peripheral's stream. Platform requests such as an iOS GAP name read then still get through the stack's queue (library rule R14).
+On a GATT link the central grants the peripheral notification credits; one credit allows one GATT notification, which carries up to ATT MTU − 3 bytes of the peripheral's stream, at most `attribute-value-max`. Platform requests such as an iOS GAP name read then still get through the stack's queue (library rule R14).
 
 - The central sends `CREDIT` granting `gatt-credit-window` as soon as the link opens: after the peer's `PLAIN_HELLO` in `unsecured`, after its handshake completes otherwise. Each time it has received half the window in notifications since its last grant, it grants that many again, restoring the peripheral's outstanding credits to the full window.
 - From the moment its link opens, the peripheral never has more notifications sent than credits granted. With none left it queues, never drops, and keeps reading the central's frames, so a grant behind a waiting reply such as `BUSY` still arrives. Grants add to its outstanding credits.
@@ -455,6 +455,7 @@ On a GATT link the central grants the peripheral notification credits; one credi
 
 | Name | Value | Unit | Decision |
 |---|---|---|---|
+| attribute-value-max | 512 | B | - |
 | gatt-credit-window | 8 | - | D-47 |
 | unread-chunk-bound | 256 | - | - |
 

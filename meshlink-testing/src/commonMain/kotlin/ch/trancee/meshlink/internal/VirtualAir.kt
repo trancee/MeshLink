@@ -572,7 +572,7 @@ internal open class VirtualLinkEnd(
             mutableWrites += air.clock.wallClockMillis() to bytes.copyOf()
         }
         val target = connection.oppositeOf(this)
-        val chunkMax = attMtu - RadioPort.ATT_HEADER
+        val chunkMax = RadioPort.chunkMax(attMtu)
         val received = CompletableDeferred<Unit>()
         var start = 0
         while (start < bytes.size) {

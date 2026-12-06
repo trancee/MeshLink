@@ -84,6 +84,15 @@ public interface RadioPort {
 
         /** The ATT header bytes in a write without response or a notification. */
         public const val ATT_HEADER: Int = 3
+
+        /** The largest attribute value in bytes (spec `attribute-value-max`); a chunk never exceeds it. */
+        public const val ATTRIBUTE_VALUE_MAX: Int = 512
+
+        /**
+         * The largest chunk one write without response or notification carries on a link with
+         * [attMtu]: `min(attMtu - ATT_HEADER, ATTRIBUTE_VALUE_MAX)`. Android rejects a longer value.
+         */
+        public fun chunkMax(attMtu: Int): Int = minOf(attMtu - ATT_HEADER, ATTRIBUTE_VALUE_MAX)
     }
 }
 
