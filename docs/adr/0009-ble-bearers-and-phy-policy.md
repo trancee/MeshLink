@@ -1,6 +1,6 @@
 # 0009: BLE bearers, PHY policy and link rules
 
-Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 12 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues).
+Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 13 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues; 2026-12-06, chunk size).
 
 ## Context
 

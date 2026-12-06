@@ -5,7 +5,7 @@ Type: AFK
 
 ## Behavior
 
-Ticket 26 run `t26-pn-pq-open` (pixel6 + nothing2, `pq` profile): nothing2 ended with `IllegalArgumentException: value should not be longer than max length of an attribute value` from `BluetoothGatt.writeCharacteristic`, during the link handshake. `StreamLink.write` and `Credits.write` cut the stream into chunks of ATT MTU − 3 bytes: 514 at the requested MTU of 517. The Bluetooth Core Specification caps an attribute value at 512 B (Vol 3, Part F, 3.2.9), and Android 13+ throws above it. Classical handshake messages fit in one chunk; post-quantum ones don't.
+Ticket 26's open-mesh run on pixel6 + nothing2 with the `pq` profile: nothing2 ended with `IllegalArgumentException: value should not be longer than max length of an attribute value` from `BluetoothGatt.writeCharacteristic`, during the link handshake. `StreamLink.write` and `Credits.write` cut the stream into chunks of ATT MTU − 3 bytes: 514 at the requested MTU of 517. The Bluetooth Core Specification caps an attribute value at 512 B (Vol 3, Part F, 3.2.9), and Android 13+ throws above it. Classical handshake messages fit in one chunk; post-quantum ones don't.
 
 Fix: a chunk is at most `min(ATT MTU − 3, 512)` bytes (`RadioPort.chunkMax`), for GATT link writes, credited notifications and VirtualAir.
 
