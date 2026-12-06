@@ -20,6 +20,14 @@ internal class Credits(
     private val granted = Channel<Unit>(Channel.CONFLATED)
     private var unacknowledged = 0
 
+    /** The credits granted on this link: by this central, or to this peripheral (lab counts, ticket 33). */
+    var creditsGranted: Int = 0
+        private set
+
+    /** The credited notifications on this link: sent by this peripheral, or counted by this central. */
+    var notifications: Int = 0
+        private set
+
     /** Whether a record was cut short because the link closed while it waited for a credit. */
     var torn: Boolean = false
         private set
@@ -29,6 +37,7 @@ internal class Credits(
         val within = peripheral && available + credits <= WINDOW
         if (within) {
             available += credits
+            creditsGranted += credits
             granted.trySend(Unit)
         }
         return within
@@ -41,6 +50,12 @@ internal class Credits(
     fun waive() {
         waived = true
         granted.trySend(Unit)
+    }
+
+    /** The central's first grant, the full [WINDOW], sent as the link opens. */
+    fun opening(): Int {
+        creditsGranted += WINDOW
+        return WINDOW
     }
 
     /** Ends every wait for a credit: the link is closing. */
@@ -65,6 +80,7 @@ internal class Credits(
         while (start < bytes.size && result is RadioResult.Ok) {
             result =
                 if (take()) {
+                    if (!waived) notifications++
                     link.write(bytes.copyOfRange(start, min(start + chunk, bytes.size)))
                 } else {
                     if (start > 0) torn = true
@@ -81,8 +97,11 @@ internal class Credits(
      */
     fun notified(counts: Boolean): Int? {
         if (peripheral || !counts) return null
+        notifications++
         unacknowledged = (unacknowledged + 1) % HALF
-        return if (unacknowledged == 0) HALF else null
+        val grant = HALF.takeIf { unacknowledged == 0 }
+        creditsGranted += grant ?: 0
+        return grant
     }
 
     private suspend fun take(): Boolean {

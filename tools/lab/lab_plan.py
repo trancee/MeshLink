@@ -1,0 +1,177 @@
+"""Lab run plans: the scenarios, their launch arguments per phone, and the command line that reproduces a run."""
+
+import os
+import re
+
+from lab_config import KEY_BYTES, LabError
+
+PAIRED = "direct-message"
+BENCH = "crypto-bench"
+LINK_ROTATION = "link-rotation"
+LINK_FRAGMENTS = "link-fragments"
+LINK_REKEY = "link-rekey"
+LINK_COC = "link-coc"
+LINK_PHY = "link-phy"
+LINK_CREDIT = "link-credit"
+LINK_PROXIMITY = "link-proximity"
+LINK_SCENARIOS = (LINK_ROTATION, LINK_FRAGMENTS, LINK_REKEY, LINK_COC, LINK_PHY, LINK_CREDIT, LINK_PROXIMITY)
+SCENARIOS = (PAIRED, BENCH, *LINK_SCENARIOS)
+# Seconds each phone runs unless --duration says otherwise (ticket 33 for the link scenarios).
+DEFAULT_DURATIONS_S = {
+    PAIRED: 60,
+    BENCH: 60,
+    LINK_ROTATION: 1500,
+    LINK_FRAGMENTS: 240,
+    LINK_REKEY: 4200,
+    LINK_COC: 180,
+    LINK_PHY: 120,
+    LINK_CREDIT: 180,
+    LINK_PROXIMITY: 320,
+}
+# open: no mesh key; gated: one random key on both phones; mismatched: a different random key on each.
+MESHES = ("open", "gated", "mismatched")
+# Lab profile names (ADR 0007 decision 5). The apps fail fast on a profile their build lacks.
+PROFILES = ("unsecured", "classical", "post-quantum")
+ROLES = ("any", "central", "peripheral")
+# any: GATT, then L2CAP CoC where both phones support it; gatt: the CoC upgrade off.
+BEARERS = ("any", "gatt")
+EXPECTED_BEARERS = ("coc", "gatt")
+# MeshLink opens L2CAP CoC channels on Android from API 29 (spec "Bearer switch"); every lab iPhone can.
+COC_API = 29
+RUN_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
+DURATION_S = range(5, 7201)
+PROXIMITY_PHASES = (("0.3 m", 0), ("2 m", 90), ("8 m", 180))
+PROXIMITY_END_S = 270
+CUE_WARNING_S = 10
+
+
+def launch_args(scenario, role, peer, mesh, profile, run_id, duration_s, mesh_key=None, *, bearer="any",
+                expect=None, leaves=False):
+    """The `key=value` launch arguments the lab apps parse (`labapp/shared`, `LabArgs`)."""
+    if scenario not in SCENARIOS:
+        raise LabError(f"scenario must be one of {list(SCENARIOS)}, not {scenario}")
+    if profile not in PROFILES:
+        raise LabError(f"profile must be one of {list(PROFILES)}, not {profile}")
+    if role not in ROLES:
+        raise LabError(f"role must be one of {list(ROLES)}, not {role}")
+    if bearer not in BEARERS:
+        raise LabError(f"bearer must be one of {list(BEARERS)}, not {bearer}")
+    if expect is not None and expect not in EXPECTED_BEARERS:
+        raise LabError(f"expected bearer must be one of {list(EXPECTED_BEARERS)}, not {expect}")
+    if not RUN_ID.fullmatch(run_id):
+        raise LabError(f"run id must match {RUN_ID.pattern}, not {run_id}")
+    if duration_s not in DURATION_S:
+        raise LabError(f"duration must be {DURATION_S.start}-{DURATION_S.stop - 1} s, not {duration_s}")
+    if mesh_key is not None and profile == "unsecured":
+        raise LabError("a mesh key needs a secured profile (classical or post-quantum)")
+    return [
+        f"scenario={scenario}",
+        f"role={role}",
+        f"peer={peer}",
+        f"mesh={mesh}",
+        f"profile={profile}",
+        *([f"meshkey={mesh_key}"] if mesh_key is not None else []),
+        f"run={run_id}",
+        f"duration={duration_s}",
+        *([f"bearer={bearer}"] if bearer != "any" else []),
+        *([f"expect={expect}"] if expect is not None else []),
+        *(["leaves=1"] if leaves else []),
+    ]
+
+
+def bench_args(run_id, duration_s):
+    """The launch arguments of a `crypto-bench` run, which needs no peer, mesh or profile."""
+    launch_args(BENCH, "any", "-", "-", "unsecured", run_id, duration_s)
+    return [f"scenario={BENCH}", f"run={run_id}", f"duration={duration_s}"]
+
+
+def hidden_keys(args):
+    """`args` as text with every mesh key hidden, as run records keep them and commands echo them."""
+    return [re.sub(r"meshkey=[^,\s]+", "meshkey=<hidden>", str(arg)) for arg in args]
+
+
+def default_bearer(scenario):
+    """The bearer a scenario runs on unless --bearer says otherwise: `link-credit` proves GATT flow control."""
+    return "gatt" if scenario == LINK_CREDIT else "any"
+
+
+def expected_bearer(apis):
+    """The bearer a `link-coc` link must end on: `coc` if every phone opens CoC channels, else `gatt`.
+    `apis` holds each phone's Android API level, `None` for an iPhone."""
+    return "coc" if all(api is None or api >= COC_API for api in apis) else "gatt"
+
+
+def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", random_bytes=os.urandom, *,
+         bearer=None, expect=None):
+    """Launch arguments per alias. A `crypto-bench` phone runs alone. In a paired run each phone's peer is
+    the other phone and both share one mesh ID; `mesh` picks no key, one random key or two. In
+    `link-proximity` the second phone leaves after the last phase; `link-coc` needs the `expect`ed bearer."""
+    if mesh not in MESHES:
+        raise LabError(f"mesh must be one of {list(MESHES)}, not {mesh}")
+    if scenario == BENCH:
+        if roles or mesh != "open" or profile != "unsecured" or bearer is not None:
+            raise LabError(f"{BENCH} takes no --roles, mesh key, --profile or --bearer")
+        if not aliases:
+            raise LabError(f"{BENCH} needs at least one phone")
+        return {alias: bench_args(run_id, duration_s) for alias in aliases}
+    if bearer is not None and scenario not in LINK_SCENARIOS:
+        raise LabError(f"--bearer needs a link scenario, not {scenario}")
+    bearer = bearer or default_bearer(scenario)
+    if scenario == LINK_CREDIT and bearer != "gatt":
+        raise LabError(f"{LINK_CREDIT} proves GATT flow control; it runs on --bearer gatt only")
+    if (scenario == LINK_COC) != (expect is not None):
+        raise LabError(f"an expected bearer goes with {LINK_COC} only")
+    if len(aliases) != 2:
+        raise LabError(f"{scenario} needs exactly two phones, not {len(aliases)}")
+    roles = roles or ["any"] * len(aliases)
+    if len(roles) != len(aliases):
+        raise LabError(f"--roles needs one role per phone, not {len(roles)} for {len(aliases)}")
+    mesh_id = f"lab-{run_id}"[:64]
+    shared = random_bytes(KEY_BYTES).hex() if mesh == "gated" else None
+    keys = [random_bytes(KEY_BYTES).hex() if mesh == "mismatched" else shared for _ in aliases]
+    return {
+        alias: launch_args(scenario, role, aliases[1 - index], mesh_id, profile, run_id, duration_s, keys[index],
+                           bearer=bearer, expect=expect, leaves=scenario == LINK_PROXIMITY and index == 1)
+        for index, (alias, role) in enumerate(zip(aliases, roles))
+    }
+
+
+def cues(scenario, aliases):
+    """What the owner does when, in seconds since launch: `link-proximity` moves the phones apart in three
+    phases, each announced 10 s ahead, then the second phone stops by itself."""
+    if scenario != LINK_PROXIMITY:
+        return []
+    out = []
+    for distance, at_s in PROXIMITY_PHASES:
+        if at_s:
+            out.append((at_s - CUE_WARNING_S, f"in {CUE_WARNING_S} s: move the phones {distance} apart"))
+        out.append((at_s, f"now: hold the phones {distance} apart"))
+    out.append((PROXIMITY_END_S, f"phases over: {aliases[1]} stops by itself; keep {aliases[0]} running"))
+    return out
+
+
+def default_run_id(scenario, now):
+    return f"{scenario}-{now.strftime('%Y%m%d-%H%M%S')}"
+
+
+def method(scenario, aliases, profile, roles, run_id, build, mesh="open", hci_snoop=False, duration_s=None,
+           bearer=None):
+    """The `lab.py run` command line that reproduces a run."""
+    parts = ["python3 tools/lab/lab.py run", f"--scenario {scenario}", f"--devices {','.join(aliases)}",
+             f"--profile {profile}"]
+    if roles:
+        parts.append(f"--roles {','.join(roles)}")
+    if mesh == "gated":
+        parts.append("--gated")
+    if mesh == "mismatched":
+        parts.append("--mismatched-keys")
+    if bearer is not None:
+        parts.append(f"--bearer {bearer}")
+    if hci_snoop:
+        parts.append("--hci-snoop")
+    if duration_s is not None:
+        parts.append(f"--duration {duration_s}")
+    parts.append(f"--run-id {run_id}")
+    if not build:
+        parts.append("--no-build")
+    return " ".join(parts)

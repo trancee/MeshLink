@@ -3,6 +3,7 @@ package ch.trancee.lab
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PayloadTest {
@@ -26,5 +27,15 @@ class PayloadTest {
         assertTrue(Payload.intact(payload))
         assertFalse(Payload.intact(altered))
         assertFalse(Payload.intact(ByteArray(31)))
+    }
+
+    @Test
+    fun aNumberedMessageHasItsSizeItsSequenceAndItsDigest() {
+        val payload = Payload.numbered(sequence = 42, size = 4_096)
+
+        assertEquals(4_096, payload.size)
+        assertEquals(42, Payload.sequence(payload))
+        assertTrue(Payload.intact(payload))
+        assertNull(Payload.sequence(Payload.create("meshlink-lab")))
     }
 }

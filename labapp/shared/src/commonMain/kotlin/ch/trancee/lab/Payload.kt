@@ -32,10 +32,34 @@ internal fun resultsFile(
 /** The lab message: a text body followed by its SHA-256, so the receiver checks it arrived intact. */
 internal object Payload {
     private const val DIGEST_BYTES = 32
+    private const val HEADER_BYTES = 16
+    private const val SEQUENCE = "seq="
+    private const val FILLER = "."
 
     fun create(body: String): ByteArray {
         val bytes = body.encodeToByteArray()
         return bytes + sha256(bytes)
+    }
+
+    /**
+     * A message of [size] bytes in all: the line `seq=<sequence>`, filler, then the digest, so the
+     * receiver tells the numbered messages of a link scenario apart.
+     */
+    fun numbered(
+        sequence: Int,
+        size: Int,
+    ): ByteArray {
+        val header = "$SEQUENCE$sequence\n"
+        val smallest = header.length + DIGEST_BYTES
+        require(size >= smallest) { "a numbered message needs at least $smallest bytes" }
+        return create(header + FILLER.repeat(size - DIGEST_BYTES - header.length))
+    }
+
+    /** The sequence number of a [numbered] message, or `null` if [payload] isn't one. */
+    fun sequence(payload: ByteArray): Int? {
+        val prefix = payload.copyOfRange(0, minOf(payload.size, HEADER_BYTES)).decodeToString()
+        if (!prefix.startsWith(SEQUENCE)) return null
+        return prefix.removePrefix(SEQUENCE).substringBefore('\n', missingDelimiterValue = "").toIntOrNull()
     }
 
     fun intact(payload: ByteArray): Boolean {

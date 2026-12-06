@@ -28,10 +28,13 @@ public class LinkLab internal constructor(
     public suspend fun counts(): LinkCounts =
         withContext(dispatcher) {
             val session = links.value
-            val ciphers = session?.connections.orEmpty().mapNotNull { (peer, link) -> link.cipher?.let { peer to it } }
+            val connections = session?.connections.orEmpty()
+            val ciphers = connections.mapNotNull { (peer, link) -> link.cipher?.let { peer to it } }
             LinkCounts(
                 rekeysSent = ciphers.associate { (peer, cipher) -> peer to cipher.rekeysSent },
                 rekeysReceived = ciphers.associate { (peer, cipher) -> peer to cipher.rekeysReceived },
+                creditsGranted = connections.mapValues { (_, link) -> link.credits.creditsGranted },
+                creditedNotifications = connections.mapValues { (_, link) -> link.credits.notifications },
                 ownRotations = scanner.rotated,
                 resolvingKeysAnnounced = session?.keys?.announcements ?: 0,
                 resolvingKeysLearned = session?.keys?.learned ?: 0,
@@ -65,14 +68,18 @@ public class LinkLab internal constructor(
 
 /**
  * A node's link-layer counts for the lab apps. [rekeysSent] and [rekeysReceived] hold each kept
- * link's `REKEY`s, by peer, since it opened; [ownRotations] counts advertisement rotations since the
- * node was created; the resolving-key counts are the current run's next keys this node announced
- * and the keys its peers sent, in handshakes and updates, that it stored.
+ * link's `REKEY`s, by peer, since it opened; [creditsGranted] and [creditedNotifications] hold each
+ * kept GATT link's notification credits granted and credited notifications, as its central or its
+ * peripheral counts them, until it switches to CoC (spec "Flow control"); [ownRotations] counts
+ * advertisement rotations since the node was created; the resolving-key counts are the current
+ * run's next keys this node announced and the keys its peers sent, in handshakes and updates, that
+ * it stored.
  */
-@HiddenFromObjC
 public data class LinkCounts(
     public val rekeysSent: Map<NodeId, Int>,
     public val rekeysReceived: Map<NodeId, Int>,
+    public val creditsGranted: Map<NodeId, Int>,
+    public val creditedNotifications: Map<NodeId, Int>,
     public val ownRotations: Int,
     public val resolvingKeysAnnounced: Int,
     public val resolvingKeysLearned: Int,

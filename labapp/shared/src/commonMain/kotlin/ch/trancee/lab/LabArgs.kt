@@ -59,6 +59,27 @@ internal class LabArgs private constructor(
             hex.chunked(2).map { it.toInt(radix = 16).toByte() }.toByteArray()
         }
 
+    /** Whether the node stays on GATT: `bearer=gatt` turns the L2CAP CoC upgrade off. */
+    val gattOnly: Boolean =
+        (values["bearer"] ?: "any").let { name ->
+            argument(name in BEARERS) { "bearer must be one of $BEARERS, not $name" }
+            name == GATT
+        }
+
+    /** The bearer a `link-coc` run expects its link to end on: `coc` where both phones support it, else `gatt`. */
+    val expectedBearer: String =
+        (values["expect"] ?: COC).let { name ->
+            argument(name in EXPECTED_BEARERS) { "expect must be one of $EXPECTED_BEARERS, not $name" }
+            name
+        }
+
+    /** Whether this phone is the one that stops after the last `link-proximity` phase. */
+    val leaves: Boolean =
+        (values["leaves"] ?: "0").let { flag ->
+            argument(flag in FLAGS) { "leaves must be one of $FLAGS, not $flag" }
+            flag == "1"
+        }
+
     val duration: Duration =
         (values["duration"] ?: "$DEFAULT_DURATION_SECONDS").toIntOrNull().let { seconds ->
             argument(seconds != null && seconds in DURATION_SECONDS) { "duration must be seconds in $DURATION_SECONDS" }
@@ -68,13 +89,49 @@ internal class LabArgs private constructor(
     companion object {
         const val DIRECT_MESSAGE = "direct-message"
         const val CRYPTO_BENCH = "crypto-bench"
-        private val SCENARIOS = listOf(DIRECT_MESSAGE, CRYPTO_BENCH)
-        private val KEYS = setOf("scenario", "role", "peer", "mesh", "profile", "meshkey", "run", "duration")
+        const val LINK_ROTATION = "link-rotation"
+        const val LINK_FRAGMENTS = "link-fragments"
+        const val LINK_REKEY = "link-rekey"
+        const val LINK_COC = "link-coc"
+        const val LINK_PHY = "link-phy"
+        const val LINK_CREDIT = "link-credit"
+        const val LINK_PROXIMITY = "link-proximity"
+        const val COC = "coc"
+        const val GATT = "gatt"
+        private val SCENARIOS =
+            listOf(
+                DIRECT_MESSAGE,
+                CRYPTO_BENCH,
+                LINK_ROTATION,
+                LINK_FRAGMENTS,
+                LINK_REKEY,
+                LINK_COC,
+                LINK_PHY,
+                LINK_CREDIT,
+                LINK_PROXIMITY,
+            )
+        private val BEARERS = listOf("any", GATT)
+        private val EXPECTED_BEARERS = listOf(COC, GATT)
+        private val FLAGS = listOf("0", "1")
+        private val KEYS =
+            setOf(
+                "scenario",
+                "role",
+                "peer",
+                "mesh",
+                "profile",
+                "meshkey",
+                "run",
+                "duration",
+                "bearer",
+                "expect",
+                "leaves",
+            )
         private const val MESH_KEY_HEX_DIGITS = 64
         private const val HEX_DIGITS = "0123456789abcdef"
         private val RUN_ID = Regex("[A-Za-z0-9._-]{1,64}")
         private val ROLES = mapOf("any" to null, "central" to LinkRole.CENTRAL, "peripheral" to LinkRole.PERIPHERAL)
-        private val DURATION_SECONDS = 5..3_600
+        private val DURATION_SECONDS = 5..7_200
         private const val DEFAULT_DURATION_SECONDS = 60
 
         /**

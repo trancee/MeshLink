@@ -1,5 +1,6 @@
 package ch.trancee.lab
 
+import kotlin.time.Duration
 import kotlin.time.TimeMark
 
 /**
@@ -10,6 +11,9 @@ internal class Recorder(
     private val write: (String) -> Unit,
     private val start: TimeMark,
 ) {
+    /** The time since [start]. */
+    val elapsed: Duration get() = start.elapsedNow()
+
     fun record(
         event: String,
         vararg fields: Pair<String, Any?>,

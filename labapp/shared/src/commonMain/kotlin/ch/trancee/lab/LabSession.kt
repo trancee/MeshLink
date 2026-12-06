@@ -1,6 +1,7 @@
 package ch.trancee.lab
 
 import ch.trancee.meshlink.MeshLink
+import ch.trancee.meshlink.MeshLinkConfigBuilder
 import ch.trancee.meshlink.MeshLinkException
 import ch.trancee.meshlink.MeshPlatform
 import ch.trancee.meshlink.Preset
@@ -57,11 +58,12 @@ public class LabSession internal constructor(
                     "mesh" to args.mesh,
                     "profile" to args.profile.label,
                     "gated" to (args.meshKey != null),
+                    "bearer" to if (args.gattOnly) LabArgs.GATT else "any",
                     "duration_s" to args.duration.inWholeSeconds,
                 )
                 when (args.scenario) {
                     LabArgs.CRYPTO_BENCH -> CryptoBench(recorder, markNow, deadline = args.duration).run()
-                    else -> node(args).use { DirectMessage(it, args, recorder).run() }
+                    else -> node(args).use { scenario(it, args, recorder) }
                 }
             } catch (exception: LabArgsException) {
                 listOf(exception.message.orEmpty())
@@ -86,8 +88,29 @@ public class LabSession internal constructor(
             close()
         }
 
+    private suspend fun scenario(
+        node: MeshLink,
+        args: LabArgs,
+        recorder: Recorder,
+    ): List<String> =
+        when (args.scenario) {
+            LabArgs.LINK_ROTATION -> LinkRotation(node, args, recorder).run()
+            LabArgs.LINK_FRAGMENTS -> LinkFragments(node, args, recorder).run()
+            LabArgs.LINK_REKEY -> LinkRekey(node, args, recorder).run()
+            LabArgs.LINK_COC -> LinkCoc(node, args, recorder).run()
+            LabArgs.LINK_PHY -> LinkPhy(node, args, recorder).run()
+            LabArgs.LINK_CREDIT -> LinkCredit(node, args, recorder).run()
+            LabArgs.LINK_PROXIMITY -> LinkProximity(node, args, recorder).run()
+            else -> DirectMessage(node, args, recorder).run()
+        }
+
+    /** The node of a run: link scenarios also need the debug events (`ML3009`, `ML3010`). */
     private fun node(args: LabArgs): MeshLink {
-        val config = config(args.mesh, args.profile.securityProfile, args.meshKey)
+        val config =
+            config(args.mesh, args.profile.securityProfile, args.meshKey) {
+                l2capUpgrade = !args.gattOnly
+                diagnostics.debug = args.scenario != LabArgs.DIRECT_MESSAGE
+            }
         return MeshLink.create(config, platform)
     }
 
@@ -95,9 +118,11 @@ public class LabSession internal constructor(
         mesh: String,
         profile: SecurityProfile,
         meshKey: ByteArray?,
+        tune: MeshLinkConfigBuilder.() -> Unit = {},
     ) = meshLinkConfig(Preset.OfflineChat, profile) {
         meshId = mesh
         this.meshKey = meshKey
+        tune()
     }.build()
 
     private companion object {
