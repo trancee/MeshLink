@@ -53,7 +53,6 @@ ROLES = ("any", "central", "peripheral")
 TOOLS = ("devicectl", "imd")
 NEARBY_DEVICES_API = 31
 RUN_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
-MESH_KEY = re.compile(r"meshkey=[0-9A-Fa-f]+")
 MAC = re.compile(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])")
 DURATION_S = range(5, 3601)
 KEY_BYTES = 32
@@ -163,8 +162,8 @@ def bench_args(run_id, duration_s):
 
 
 def hidden_keys(args):
-    """`args` with the mesh key hidden, as run records keep them."""
-    return ["meshkey=<hidden>" if arg.startswith("meshkey=") else arg for arg in args]
+    """`args` as text with every mesh key hidden, as run records keep them and commands echo them."""
+    return [re.sub(r"meshkey=[^,\s]+", "meshkey=<hidden>", str(arg)) for arg in args]
 
 
 def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", random_bytes=os.urandom):
@@ -297,8 +296,7 @@ def identities(runs):
 
 
 def require_snoop_mode(alias, mode):
-    problem = hci_trace.mode_problem(alias, mode)
-    if problem:
+    if problem := hci_trace.mode_problem(alias, mode):
         raise LabError(problem)
 
 
@@ -320,7 +318,7 @@ def require_worktree():
 # ---------------------------------------------------------------- device commands
 
 def command(arguments, timeout=300, check=True, environment=None, quiet=False, stdin=None):
-    shown = MESH_KEY.sub("meshkey=<hidden>", " ".join(str(part) for part in arguments))
+    shown = " ".join(hidden_keys(arguments))
     if not quiet:
         log("$ " + shown)
     result = subprocess.run(arguments, capture_output=True, text=True, timeout=timeout, env=environment, input=stdin)
