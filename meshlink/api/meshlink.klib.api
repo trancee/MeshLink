@@ -403,6 +403,37 @@ final class ch.trancee.meshlink.internal/InMemoryIdentityStore : ch.trancee.mesh
     final fun loadOrCreate(ch.trancee.meshlink.internal/CryptoProvider): ch.trancee.meshlink.internal/Ed25519KeyPair // ch.trancee.meshlink.internal/InMemoryIdentityStore.loadOrCreate|loadOrCreate(ch.trancee.meshlink.internal.CryptoProvider){}[0]
 }
 
+final class ch.trancee.meshlink.internal/LinkCounts { // ch.trancee.meshlink.internal/LinkCounts|null[0]
+    constructor <init>(kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin/Int, kotlin/Int, kotlin/Int) // ch.trancee.meshlink.internal/LinkCounts.<init>|<init>(kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+
+    final val ownRotations // ch.trancee.meshlink.internal/LinkCounts.ownRotations|{}ownRotations[0]
+        final fun <get-ownRotations>(): kotlin/Int // ch.trancee.meshlink.internal/LinkCounts.ownRotations.<get-ownRotations>|<get-ownRotations>(){}[0]
+    final val rekeysReceived // ch.trancee.meshlink.internal/LinkCounts.rekeysReceived|{}rekeysReceived[0]
+        final fun <get-rekeysReceived>(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> // ch.trancee.meshlink.internal/LinkCounts.rekeysReceived.<get-rekeysReceived>|<get-rekeysReceived>(){}[0]
+    final val rekeysSent // ch.trancee.meshlink.internal/LinkCounts.rekeysSent|{}rekeysSent[0]
+        final fun <get-rekeysSent>(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> // ch.trancee.meshlink.internal/LinkCounts.rekeysSent.<get-rekeysSent>|<get-rekeysSent>(){}[0]
+    final val resolvingKeysAnnounced // ch.trancee.meshlink.internal/LinkCounts.resolvingKeysAnnounced|{}resolvingKeysAnnounced[0]
+        final fun <get-resolvingKeysAnnounced>(): kotlin/Int // ch.trancee.meshlink.internal/LinkCounts.resolvingKeysAnnounced.<get-resolvingKeysAnnounced>|<get-resolvingKeysAnnounced>(){}[0]
+    final val resolvingKeysLearned // ch.trancee.meshlink.internal/LinkCounts.resolvingKeysLearned|{}resolvingKeysLearned[0]
+        final fun <get-resolvingKeysLearned>(): kotlin/Int // ch.trancee.meshlink.internal/LinkCounts.resolvingKeysLearned.<get-resolvingKeysLearned>|<get-resolvingKeysLearned>(){}[0]
+
+    final fun component1(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> // ch.trancee.meshlink.internal/LinkCounts.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> // ch.trancee.meshlink.internal/LinkCounts.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // ch.trancee.meshlink.internal/LinkCounts.component3|component3(){}[0]
+    final fun component4(): kotlin/Int // ch.trancee.meshlink.internal/LinkCounts.component4|component4(){}[0]
+    final fun component5(): kotlin/Int // ch.trancee.meshlink.internal/LinkCounts.component5|component5(){}[0]
+    final fun copy(kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> = ..., kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ...): ch.trancee.meshlink.internal/LinkCounts // ch.trancee.meshlink.internal/LinkCounts.copy|copy(kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ch.trancee.meshlink.internal/LinkCounts.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ch.trancee.meshlink.internal/LinkCounts.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ch.trancee.meshlink.internal/LinkCounts.toString|toString(){}[0]
+}
+
+final class ch.trancee.meshlink.internal/LinkLab { // ch.trancee.meshlink.internal/LinkLab|null[0]
+    final suspend fun closeCocChannel(ch.trancee.meshlink/NodeId): kotlin/Boolean // ch.trancee.meshlink.internal/LinkLab.closeCocChannel|closeCocChannel(ch.trancee.meshlink.NodeId){}[0]
+    final suspend fun counts(): ch.trancee.meshlink.internal/LinkCounts // ch.trancee.meshlink.internal/LinkLab.counts|counts(){}[0]
+    final suspend fun hastenResolvingKey(): kotlin/Boolean // ch.trancee.meshlink.internal/LinkLab.hastenResolvingKey|hastenResolvingKey(){}[0]
+}
+
 final class ch.trancee.meshlink/DiagnosticCounters { // ch.trancee.meshlink/DiagnosticCounters|null[0]
     final val events // ch.trancee.meshlink/DiagnosticCounters.events|{}events[0]
         final fun <get-events>(): kotlin.collections/Map<kotlin/String, kotlin/Long> // ch.trancee.meshlink/DiagnosticCounters.events.<get-events>|<get-events>(){}[0]
@@ -518,6 +549,8 @@ final class ch.trancee.meshlink/MeshLink : kotlin/AutoCloseable { // ch.trancee.
         final fun <get-config>(): ch.trancee.meshlink/MeshLinkConfig // ch.trancee.meshlink/MeshLink.config.<get-config>|<get-config>(){}[0]
     final val diagnostics // ch.trancee.meshlink/MeshLink.diagnostics|{}diagnostics[0]
         final fun <get-diagnostics>(): ch.trancee.meshlink/MeshDiagnostics // ch.trancee.meshlink/MeshLink.diagnostics.<get-diagnostics>|<get-diagnostics>(){}[0]
+    final val linkLab // ch.trancee.meshlink/MeshLink.linkLab|{}linkLab[0]
+        final fun <get-linkLab>(): ch.trancee.meshlink.internal/LinkLab // ch.trancee.meshlink/MeshLink.linkLab.<get-linkLab>|<get-linkLab>(){}[0]
     final val linkRoles // ch.trancee.meshlink/MeshLink.linkRoles|{}linkRoles[0]
         final fun <get-linkRoles>(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, ch.trancee.meshlink.internal/LinkRole> // ch.trancee.meshlink/MeshLink.linkRoles.<get-linkRoles>|<get-linkRoles>(){}[0]
     final val messages // ch.trancee.meshlink/MeshLink.messages|{}messages[0]

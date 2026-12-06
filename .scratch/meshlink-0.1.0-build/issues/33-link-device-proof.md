@@ -38,6 +38,13 @@ Pairs, one per platform pairing plus the oldest Android:
 - [Ticket 29](29-link-limits-flow-control.md) (`CREDIT` frame, `gatt-credit-window` = 8) and [ticket 32](32-phy-advertising-scanning.md) (proximity EWMA and buckets, recorded in an ADR 0007 amendment).
 - [Lessons, Device lab](../../../docs/agents/lessons.md#device-lab).
 
+## Owner decisions (2026-12-06)
+
+- Q1 A: the lab reads link-layer counts the public diagnostics don't show through an internal hook: `REKEY`s sent and received per link, own advertisement rotations, resolving keys announced and learned.
+- Q2 A: an internal call hastens the next resolving key, so `link-rotation` sees a key change in minutes instead of a day.
+- Q3 A: an internal call closes a link's CoC channel, so `link-coc` proves the relink after a lost channel.
+- All three are `MeshLink.linkLab` (ADR 0007 amendment of 2026-12-06, link lab hooks).
+
 ## Acceptance criteria
 
 - [ ] AFK: `tools/lab/` and the lab app gain the seven scenarios above, each with a timeout and a pass rule.

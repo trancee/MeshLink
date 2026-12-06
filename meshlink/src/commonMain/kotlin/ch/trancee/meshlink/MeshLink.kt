@@ -11,6 +11,7 @@ import ch.trancee.meshlink.internal.Handshakes
 import ch.trancee.meshlink.internal.InstallationIdentity
 import ch.trancee.meshlink.internal.LinkAdmission
 import ch.trancee.meshlink.internal.LinkCredentials
+import ch.trancee.meshlink.internal.LinkLab
 import ch.trancee.meshlink.internal.LinkPolicy
 import ch.trancee.meshlink.internal.LinkRole
 import ch.trancee.meshlink.internal.Links
@@ -30,7 +31,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -45,6 +45,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.experimental.ExperimentalObjCRefinement
 import kotlin.native.HiddenFromObjC
@@ -323,6 +324,11 @@ public class MeshLink private constructor(
     public val certificateLookups: CertificateLookups? =
         post.lookups?.let { CertificateLookups(scope, port.dispatcher, port.clock, config.messageLifetimeSeconds, it) }
 
+    /** This node's link-layer counts and forced events; for the lab apps. */
+    @InternalMeshLinkApi
+    @HiddenFromObjC
+    public val linkLab: LinkLab = LinkLab(port.dispatcher, port.clock, links, scanner)
+
     /** Why the radio last refused to serve the capability record or scan, or `null`; for `meshlink-testing`. */
     @InternalMeshLinkApi
     @HiddenFromObjC
@@ -411,12 +417,15 @@ public class MeshLink private constructor(
                 val linking = launch { scanner.candidates.collect { session.connectTo(it, scanner::vet) } }
                 val lifecycle = watchLifecycle(port, hub)
                 val keys = handshakes?.keys
-                // Announces each next resolving key a lead before use (spec "Resolving key update").
+                // Announces each next resolving key a lead before use (spec "Resolving key update"), or
+                // at once when the lab hastens it.
                 val announcing =
                     launch {
                         while (keys != null) {
-                            delay(keys.nextAnnouncementMillis() - port.clock.wallClockMillis())
-                            session.announce(keys.announce(port.clock.wallClockMillis()))
+                            val wait = keys.nextAnnouncementMillis() - port.clock.wallClockMillis()
+                            withTimeoutOrNull(wait) { linkLab.hastened.receive() }
+                            val now = port.clock.wallClockMillis()
+                            if (keys.nextAnnouncementMillis() <= now) session.announce(keys.announce(now))
                         }
                     }
                 // Rotates the static keys every 12 h (spec "Static-key rotation").

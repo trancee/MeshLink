@@ -1,0 +1,79 @@
+@file:OptIn(ExperimentalObjCRefinement::class)
+
+package ch.trancee.meshlink.internal
+
+import ch.trancee.meshlink.NodeId
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import kotlin.experimental.ExperimentalObjCRefinement
+import kotlin.native.HiddenFromObjC
+
+/**
+ * What the lab apps read and force on a node's links (ticket 33): link-layer events the public
+ * diagnostics don't show. It reads the running session's [links] on the node's serial [dispatcher].
+ */
+@HiddenFromObjC
+public class LinkLab internal constructor(
+    private val dispatcher: CoroutineDispatcher,
+    private val clock: Clock,
+    private val links: StateFlow<Links?>,
+    private val scanner: Scanner,
+) {
+    /** Wakes the node's resolving-key announcer after [hastenResolvingKey]. */
+    internal val hastened = Channel<Unit>(Channel.CONFLATED)
+
+    /** This node's counts now; all zero but [LinkCounts.ownRotations] while it isn't running. */
+    public suspend fun counts(): LinkCounts =
+        withContext(dispatcher) {
+            val session = links.value
+            val ciphers = session?.connections.orEmpty().mapNotNull { (peer, link) -> link.cipher?.let { peer to it } }
+            LinkCounts(
+                rekeysSent = ciphers.associate { (peer, cipher) -> peer to cipher.rekeysSent },
+                rekeysReceived = ciphers.associate { (peer, cipher) -> peer to cipher.rekeysReceived },
+                ownRotations = scanner.rotated,
+                resolvingKeysAnnounced = session?.keys?.announcements ?: 0,
+                resolvingKeysLearned = session?.keys?.learned ?: 0,
+            )
+        }
+
+    /**
+     * Announces this node's next resolving key now and uses it one epoch later, instead of a day after
+     * the start (spec "Resolving key update"). Returns `false` unless the node runs in a gated mesh.
+     */
+    public suspend fun hastenResolvingKey(): Boolean =
+        withContext(dispatcher) {
+            val keys = links.value?.keys
+            keys?.hasten(clock.wallClockMillis())
+            hastened.trySend(Unit)
+            keys != null
+        }
+
+    /**
+     * Disconnects the L2CAP CoC channel of the kept link to [peer], as if the radio lost it (spec
+     * "Bearer switch"). Returns `false` if there is no such link or it doesn't run on a channel.
+     */
+    public suspend fun closeCocChannel(peer: NodeId): Boolean =
+        withContext(dispatcher) {
+            val connection = links.value?.let { it.connections[peer] }
+            val channel = connection?.let { it.bearer.channel }
+            channel?.disconnect()
+            channel != null
+        }
+}
+
+/**
+ * A node's link-layer counts for the lab apps. [rekeysSent] and [rekeysReceived] hold each kept
+ * link's `REKEY`s, by peer, since it opened; [ownRotations] counts advertisement rotations since the
+ * node was created; the resolving-key counts are the current run's next keys this node announced
+ * and the keys its peers sent, in handshakes and updates, that it stored.
+ */
+@HiddenFromObjC
+public data class LinkCounts(
+    public val rekeysSent: Map<NodeId, Int>,
+    public val rekeysReceived: Map<NodeId, Int>,
+    public val ownRotations: Int,
+    public val resolvingKeysAnnounced: Int,
+    public val resolvingKeysLearned: Int,
+)

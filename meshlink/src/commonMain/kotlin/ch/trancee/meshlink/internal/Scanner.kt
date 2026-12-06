@@ -83,6 +83,10 @@ internal class Scanner(
     var failure: RadioFailure? = null
         private set
 
+    /** How many times this node rotated its advertisement in an epoch; for the lab apps. */
+    var rotated: Int = 0
+        private set
+
     private val mutableAdvertisingLost = MutableStateFlow(false)
 
     /** Reports a radio failure and returns its reason; see [reportFailure]. */
@@ -239,7 +243,8 @@ internal class Scanner(
                 delay(EPOCH_MILLIS - (now - phase) % EPOCH_MILLIS)
                 if (mutableAdvertisingLost.value) break
                 recognition.neighbors.changed()
-                advertise(recognition, next)?.let { emit(it) }
+                val refused = advertise(recognition, next)
+                if (refused == null) rotated++ else emit(refused)
                 recognition.neighbors.changed()
             }
         }
