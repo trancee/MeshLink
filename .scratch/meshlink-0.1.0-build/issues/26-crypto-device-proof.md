@@ -35,7 +35,7 @@ The agent prepares the scenarios and the benchmark. The owner runs the phones, b
 
 ## Proof commands
 
-Each pair runs `--profile unsecured`, `classical` and `post-quantum`, each open and with `--gated`. `--hci-snoop` needs HCI snoop logging on the Android phones ([lab tools, HCI trace](../../../tools/lab/README.md#hci-trace)); the `unsecured` run is its positive control. `ip15`+`ip12mini` has no HCI trace, which the record states.
+Each pair runs `--profile unsecured`, `classical` and `post-quantum` open, and the two secured profiles again with `--gated` (a mesh key needs a secured profile: `MeshLinkConfig` and `lab.py` refuse `unsecured` with a key). `--hci-snoop` needs HCI snoop logging on the Android phones ([lab tools, HCI trace](../../../tools/lab/README.md#hci-trace)); the `unsecured` run is its positive control. `ip15`+`ip12mini` has no HCI trace, which the record states.
 
 ```sh
 python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,nothing2 --profile classical --gated --hci-snoop
