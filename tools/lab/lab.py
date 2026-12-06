@@ -53,6 +53,7 @@ ROLES = ("any", "central", "peripheral")
 TOOLS = ("devicectl", "imd")
 NEARBY_DEVICES_API = 31
 RUN_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
+MESH_KEY = re.compile(r"meshkey=[0-9A-Fa-f]+")
 MAC = re.compile(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])")
 DURATION_S = range(5, 3601)
 KEY_BYTES = 32
@@ -319,11 +320,12 @@ def require_worktree():
 # ---------------------------------------------------------------- device commands
 
 def command(arguments, timeout=300, check=True, environment=None, quiet=False, stdin=None):
+    shown = MESH_KEY.sub("meshkey=<hidden>", " ".join(str(part) for part in arguments))
     if not quiet:
-        log("$ " + " ".join(str(part) for part in arguments))
+        log("$ " + shown)
     result = subprocess.run(arguments, capture_output=True, text=True, timeout=timeout, env=environment, input=stdin)
     if check and result.returncode != 0:
-        raise LabError(f"command failed ({result.returncode}): {' '.join(map(str, arguments))}\n{result.stdout}{result.stderr}")
+        raise LabError(f"command failed ({result.returncode}): {shown}\n{result.stdout}{result.stderr}")
     return result
 
 
