@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * A GATT link's ordered byte stream, either end: [write] cuts the bytes into chunks of at most
- * `attMtu - 3` and [send]s them in order; [receive] queues the peer's chunks on [incoming]. A chunk
+ * [RadioPort.chunkMax] and [send]s them in order; [receive] queues the peer's chunks on [incoming]. A chunk
  * that fails to send, or an MTU without room for one, breaks the stream, so the link disconnects.
  */
 internal abstract class StreamLink(
@@ -23,7 +23,7 @@ internal abstract class StreamLink(
         private set
 
     override suspend fun write(bytes: ByteArray): RadioResult<Unit> {
-        val size = attMtu - RadioPort.ATT_HEADER
+        val size = RadioPort.chunkMax(attMtu)
         val sent = !isClosed && size > 0 && chunks(bytes, size).all { send(it) }
         if (!sent) disconnect()
         return if (sent) RadioResult.Ok(Unit) else RadioResult.Failed(RadioFailure.LINK_CLOSED)

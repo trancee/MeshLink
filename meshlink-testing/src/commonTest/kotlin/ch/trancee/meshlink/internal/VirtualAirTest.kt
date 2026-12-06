@@ -99,7 +99,7 @@ class VirtualAirTest {
     fun streamOf2KbArrivesInOrderAtMtu23() = streamArrivesInOrder(mtu = 23)
 
     @Test
-    fun streamOf2KbArrivesInOrderAtMtu247() = streamArrivesInOrder(mtu = 247)
+    fun streamOf2KbArrivesInOrderInLargestAttributeChunksAtMtu517() = streamArrivesInOrder(mtu = 517)
 
     private fun streamArrivesInOrder(mtu: Int) =
         runTest {
@@ -116,10 +116,10 @@ class VirtualAirTest {
             link.write(toPeripheral).ok()
             inbound.write(toCentral).ok()
 
-            val chunks = (2_048 + mtu - RadioPort.ATT_HEADER - 1) / (mtu - RadioPort.ATT_HEADER)
+            val chunks = (2_048 + RadioPort.chunkMax(mtu) - 1) / RadioPort.chunkMax(mtu)
             val atPeripheral = inbound.incoming.take(chunks).toList()
             val atCentral = link.incoming.take(chunks).toList()
-            assertTrue((atPeripheral + atCentral).all { it.size <= mtu - RadioPort.ATT_HEADER })
+            assertTrue((atPeripheral + atCentral).all { it.size <= RadioPort.chunkMax(mtu) })
             assertContentEquals(toPeripheral, atPeripheral.reduce(ByteArray::plus))
             assertContentEquals(toCentral, atCentral.reduce(ByteArray::plus))
         }

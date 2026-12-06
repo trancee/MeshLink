@@ -50,8 +50,8 @@ internal class Credits(
     }
 
     /**
-     * Writes [bytes] to [link]: at once if not [credited], else as one write per ATT MTU − 3 byte
-     * chunk, each after taking a credit. Fails without writing more if the link closes first.
+     * Writes [bytes] to [link]: at once if not [credited], else as one write per
+     * [RadioPort.chunkMax] byte chunk, each after taking a credit. Fails without writing more if the link closes first.
      */
     suspend fun write(
         link: RadioLink,
@@ -59,7 +59,7 @@ internal class Credits(
         credited: Boolean,
     ): RadioResult<Unit> {
         if (!credited) return link.write(bytes)
-        val chunk = link.attMtu - RadioPort.ATT_HEADER
+        val chunk = RadioPort.chunkMax(link.attMtu)
         var result: RadioResult<Unit> = RadioResult.Ok(Unit)
         var start = 0
         while (start < bytes.size && result is RadioResult.Ok) {
