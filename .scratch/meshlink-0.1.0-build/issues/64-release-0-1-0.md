@@ -25,7 +25,7 @@ MeshLink 0.1.0 is published to Maven Central and through `meshlink-swift`, with 
 - [ ] **Owner approval 2:** the owner approves the `release` environment gate after the gate jobs pass.
 - [ ] The workflow completes every step. After a partial failure, only steps 5–7 are rerun, as ADR 0019 "Risks" allows. A failure before Central upload needs a fix and a new dry run; a fault in published artifacts is fixed by 0.1.1, never a re-release.
 - [ ] **Independent verification:** on a clean machine or fresh worktree, `python3 tools/release/verify_release.py --version 0.1.0` passes. It downloads every artifact from Maven Central, checks coordinates, POM identity, PGP signatures against the recorded fingerprint and published checksums. It resolves `meshlink-swift` at `0.1.0` through SwiftPM, matches the ZIP checksum to `Package.swift` and the GitHub Release, and verifies the attestation. A fresh Gradle consumer and a fresh SwiftPM consumer each build against the published 0.1.0 and run one reference scenario.
-- [ ] **Pages live:** the site root and `/api/` return the 0.1.0 content.
+- [ ] **Pages live:** the site root and `/api/` return the 0.1.0 content, and `lychee.toml` no longer excludes `https://trancee.github.io/MeshLink/api/`.
 - [ ] **Release notes:** the GitHub Release `v0.1.0` carries the changelog section, the evidence links, the background-unverified note and the density-is-simulator-evidence note.
 - [ ] **State:** a PR updates [`PROJECT.md`](../../../PROJECT.md) (released 0.1.0, coordinates, `meshlink-swift` tag) and [`docs/README.md`](../../../docs/README.md). The release is done only after this PR merges.
 
