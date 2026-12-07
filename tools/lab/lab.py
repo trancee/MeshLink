@@ -81,6 +81,12 @@ def trace_failure(scenario, api, expect, rows, packets):
     return link_trace.coc_failure(expect, opened, link_trace.coc_requests(packets))
 
 
+def traced_summary(text, traces, passed):
+    """The run summary `text` with the HCI trace lines before its result line, which counts them too."""
+    lines = text.splitlines()[:-1]
+    return "\n".join([*lines, *traces, f"result: {'pass' if passed else 'fail'}"])
+
+
 def traced_devices(scenario, devices, hci_snoop, results=None):
     """The phones whose HCI trace a run checks; `link-phy` checks the Android central only."""
     android = [device for device in devices if hci_snoop and device["platform"] == "android"]
@@ -145,8 +151,10 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
         lab.stop(device)
     text, passed = summary(results, expect_link=mesh != "mismatched")
     traced = traced_devices(scenario, devices, hci_snoop, results)
+    traces = []
     if hci_snoop and scenario == LINK_PHY and not traced:
-        passed, text = False, text + "\n  no Android phone was the central; nothing to trace"
+        passed = False
+        traces.append("  no Android phone was the central; nothing to trace")
     for device in traced:
         alias = device["alias"]
         bugreport = out_dir / f"{alias}-bugreport.zip"
@@ -157,18 +165,18 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
         else:
             start_us = int((started - TRACE_SLACK_S) * 1_000_000)
             end_us = int((ended + TRACE_SLACK_S) * 1_000_000)
-            packets, logs, mode = link_trace.read(bugreport, start_us, end_us)
+            packets, logs, mode, problem = link_trace.read(bugreport, start_us, end_us)
             search = {"logs": logs, "bytes": sum(len(packet) for _, packet in packets), "mode": mode}
-            failure = (hci_trace.mode_problem(alias, mode) if not logs else None) or trace_failure(
+            failure = problem or (hci_trace.mode_problem(alias, mode) if not logs else None) or trace_failure(
                 scenario, apis[alias], expect, results[alias], packets)
         bugreport.unlink()
         meta.setdefault("hci_snoop", {})[alias] = dict(search, failure=failure)
         passed &= failure is None
-        text += f"\n  {alias:10} hci trace: {failure or 'as expected'} ({search['logs']} logs, {search['bytes']} B)"
+        traces.append(f"  {alias:10} hci trace: {failure or 'as expected'} ({search['logs']} logs, {search['bytes']} B)")
     if traced:
         (out_dir / "run.json").write_text(json.dumps(meta, indent=2) + "\n")
     log(f"run {run_id} at {commit[:12]}; results in {out_dir.relative_to(ROOT)}")
-    print(text)
+    print(traced_summary(text, traces, passed))
     return passed
 
 
