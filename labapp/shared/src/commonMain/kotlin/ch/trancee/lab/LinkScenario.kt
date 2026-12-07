@@ -6,14 +6,17 @@ import ch.trancee.meshlink.internal.LinkRole
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A link scenario of ticket 33: starts [node], waits for its first peer, then runs [exercise] with
- * it until the run's duration ends or [exercise] returns, and finally adds the failures [check]
- * finds while the node still runs. [watch] and [traffic] collect from before the start.
+ * it until [LinkRules.checkTime] or until [exercise] returns, and adds the failures [check] finds
+ * while the node still runs. If [exercise] ran until the check, the node keeps running to the end
+ * of the run, so the peer's check never sees this node stop. [watch] and [traffic] collect from
+ * before the start.
  */
 internal abstract class LinkScenario(
     protected val node: MeshLink,
@@ -37,24 +40,26 @@ internal abstract class LinkScenario(
             node.restrictedLinkRole = args.role
             node.start()
             var peer: NodeId? = null
-            withTimeoutOrNull(args.duration) {
-                val linked =
-                    node.peers
-                        .first { it.isNotEmpty() }
-                        .first()
-                        .nodeId
-                peer = linked
-                linked(linked)
-                exercise(linked)
-            }
+            val finished =
+                withTimeoutOrNull(LinkRules.checkTime(args.duration)) {
+                    val linked =
+                        node.peers
+                            .first { it.isNotEmpty() }
+                            .first()
+                            .nodeId
+                    peer = linked
+                    linked(linked)
+                    exercise(linked)
+                }
             val linked = peer
             if (linked == null) failures += "no peer linked" else check(linked)
+            if (finished == null) delay(args.duration - recorder.elapsed)
             coroutineContext.cancelChildren()
         }
         return failures
     }
 
-    /** Runs the scenario with [peer] until the run's duration ends or it is done. */
+    /** Runs the scenario with [peer] until [LinkRules.checkTime] or until it is done. */
     protected abstract suspend fun CoroutineScope.exercise(peer: NodeId)
 
     /** Adds the failures of the run with [peer], after [exercise]. */

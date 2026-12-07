@@ -103,7 +103,7 @@ Before the run, on each Android phone from Android 9: Settings > System > Develo
 
 ## Link scenarios
 
-The seven `link-*` scenarios prove the link layer on two phones (ticket 33). Each phone waits for its first peer, runs the scenario until `--duration` ends and then checks the pass rule while its node still runs. `diagnostics.debug` is on, so every diagnostic event lands in a `diagnostic` record.
+The seven `link-*` scenarios prove the link layer on two phones (ticket 33). Each phone waits for its first peer and runs the scenario. It checks the pass rule 15 s before `--duration` ends (but not before half of it) and keeps its node running until the end, so the peer, launched a moment later, never counts this phone's stop as a close. When both phones link at once, the spec keeps one link and closes the other as `DuplicateLink`; the scenarios count that collapse neither as an open nor as a close. `diagnostics.debug` is on, so every diagnostic event lands in a `diagnostic` record.
 
 | Scenario | Default s | What it does | A phone passes when |
 |---|---|---|---|

@@ -1,5 +1,6 @@
 package ch.trancee.lab
 
+import ch.trancee.meshlink.DiagnosticEvent.LinkClosed
 import ch.trancee.meshlink.ProximityBucket
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -33,5 +34,24 @@ class LinkRulesTest {
             )
 
         assertEquals(listOf("link to overrun carried 9 notifications on 8 credits"), failures)
+    }
+
+    @Test
+    fun aDuplicateLinkCollapseCountsNeitherAnOpenNorAClose() {
+        val tally = LinkTally()
+
+        tally.opened(1)
+        tally.closed(LinkClosed.Reason.DuplicateLink, 1)
+        tally.opened(1)
+        tally.closed(LinkClosed.Reason.ConnectionLost, 1)
+        tally.opened(1)
+
+        assertEquals(2 to 1, tally.opened to tally.closed)
+    }
+
+    @Test
+    fun aScenarioChecksFifteenSecondsBeforeItsEndButNotBeforeItsMiddle() {
+        assertEquals(1_485.seconds, LinkRules.checkTime(1_500.seconds))
+        assertEquals(10.seconds, LinkRules.checkTime(20.seconds))
     }
 }
