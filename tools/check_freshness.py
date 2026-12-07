@@ -33,6 +33,8 @@ SKIP = {
 HELD = {
     "agp": "held by ADR 0005: KGP's compatibility table must list the AGP version first",
     "Gradle": "held by ADR 0005: KGP's compatibility table must list the Gradle version first",
+    "kotlin": "held by ADR 0005 until 0.1.0 ships: the device proofs run on Kotlin 2.4.21 (ticket 118)",
+    "android-ndk": "held by ADR 0005 until 0.1.0 ships: the device proofs run on the NDK 30 libsodium build (ticket 118)",
 }
 # Catalog versions that need a source other than their library or plugin.
 MODULES = {"ktlint": "com.pinterest.ktlint:ktlint-cli"}

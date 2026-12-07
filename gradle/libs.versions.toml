@@ -24,7 +24,7 @@ androidx-test-core = "1.7.0"
 # The scheduled fuzz task only (ADR 0017 decision 9); never on a test or published classpath.
 jazzer = "0.30.0"
 # Lab apps only (labapp/, ADR 0005 2026-11-15 lab apps amendment); never in a published artifact.
-compose-bom = "2026.11.01"
+compose-bom = "2026.12.00"
 androidx-activity = "1.13.0"
 
 # Security floors (ADR 0005 2026-11-24 amendment): the lowest version build tooling may resolve for a module it pulls
