@@ -1,5 +1,6 @@
 """Tests of the link scenarios' host side (ticket 33): plans, cues, HCI trace checks and result details."""
 
+import base64
 import io
 import struct
 import sys
@@ -7,6 +8,7 @@ import tempfile
 import unittest
 import unittest.mock
 import zipfile
+import zlib
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -33,6 +35,18 @@ def btsnoop(*records):
                                          timestamp + link_trace.EPOCH_DELTA_US))
         out.write(packet)
     return out.getvalue()
+
+
+def btsnooz(*records):
+    """A bugreport's btsnooz v2 summary of (UTC microseconds, btsnooz type, HCI packet without its H4 type)."""
+    body, previous = io.BytesIO(), records[0][0]
+    for timestamp, snooz_type, packet in records:
+        body.write(struct.pack("<HHIB", len(packet) + 1, len(packet), timestamp - previous, snooz_type) + packet)
+        previous = timestamp
+    raw = struct.pack("<BQ", 2, records[-1][0]) + zlib.compress(body.getvalue())
+    encoded = base64.b64encode(raw).decode()
+    lines = "\n".join(encoded[index:index + 128] for index in range(0, len(encoded), 128))
+    return f"--- BEGIN:BTSNOOP_LOG_SUMMARY ({len(raw)} bytes in) ---\n{lines}\n--- END:BTSNOOP_LOG_SUMMARY ---\n"
 
 
 def command(opcode, parameters):
@@ -156,10 +170,41 @@ class LinkTraceTest(unittest.TestCase):
                 archive.writestr("FS/data/misc/bluetooth/logs/btsnoop_hci.log.last",
                                  btsnoop((UTC_US - 10_000_000, False, set_phy())))
 
-            packets, logs, _ = link_trace.read(bugreport, UTC_US - 1, UTC_US + 1)
+            packets, logs, _, _ = link_trace.read(bugreport, UTC_US - 1, UTC_US + 1)
 
         self.assertEqual(2, logs)
         self.assertEqual([(False, set_phy())], packets)
+
+    def test_read_falls_back_to_the_btsnooz_summary_of_an_android_8_bugreport(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bugreport = Path(folder) / "bugreport.zip"
+            summary = btsnooz((UTC_US - 5, 0x20, set_phy()[1:]), (UTC_US, 0x10, b"\x0e\x01"))
+            with zipfile.ZipFile(bugreport, "w") as archive:
+                archive.writestr("bugreport-p10lite.txt", "------ dumpsys ------\n" + summary + "done\n")
+
+            packets, logs, _, problem = link_trace.read(bugreport, UTC_US - 10, UTC_US + 1)
+
+        self.assertEqual(1, logs)
+        self.assertEqual([(False, set_phy()), (True, b"\x04\x0e\x01")], packets)
+        self.assertIsNone(problem)
+
+    def test_a_btsnooz_summary_that_starts_after_the_window_fails_the_trace(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bugreport = Path(folder) / "bugreport.zip"
+            with zipfile.ZipFile(bugreport, "w") as archive:
+                archive.writestr("bugreport-p10lite.txt", btsnooz((UTC_US, 0x20, set_phy()[1:])))
+
+            packets, _, _, problem = link_trace.read(bugreport, UTC_US - 3_000_000, UTC_US + 1)
+
+        self.assertEqual([(False, set_phy())], packets)
+        self.assertEqual("the btsnooz buffer starts 3 s after the trace window does", problem)
+
+    def test_the_result_line_follows_the_trace_lines_and_counts_them(self):
+        text = "  p10lite    pass       role=central\nresult: pass"
+        traces = ["  p10lite    hci trace: no LE Set PHY (1 logs, 9 B)"]
+
+        self.assertEqual("  p10lite    pass       role=central\n  p10lite    hci trace: no LE Set PHY (1 logs, 9 B)\n"
+                         "result: fail", lab.traced_summary(text, traces, passed=False))
 
     def test_the_coc_trace_counts_requests_against_the_opened_links(self):
         rows = [{"event": "bearer", "opened": 1}]

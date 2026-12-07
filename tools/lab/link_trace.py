@@ -7,8 +7,10 @@ since year 0 on the UTC clock (AOSP `snoop_logger.cc`, and `btsnoop.cc` up to An
 set for packets the controller sent to the host. An H4 packet starts with its type: 0x01 command, 0x02 ACL.
 """
 
+import base64
 import struct
 import zipfile
+import zlib
 
 import hci_trace
 
@@ -19,6 +21,7 @@ RECORD = struct.Struct(">IIIIq")
 EPOCH_DELTA_US = 0x00DCDDB30F2F8000
 COMMAND = 0x01
 ACL = 0x02
+EVENT = 0x04
 CONTINUATION = 0b01
 LE_SET_DEFAULT_PHY = 0x2031
 LE_SET_PHY = 0x2032
@@ -35,6 +38,14 @@ CREDIT_BASED_CONNECTION_REQUESTS = (0x14, 0x17)
 # BluetoothGattConnectionSettings, without an initiating PHY mask, from API 37 (`AndroidGatt.connect`).
 PHY_API = 29
 CONNECTION_SETTINGS_API = 37
+SUMMARY_BEGIN = b"--- BEGIN:BTSNOOP_LOG_SUMMARY"
+SUMMARY_END = b"--- END:BTSNOOP_LOG_SUMMARY"
+SNOOZ_VERSION = 2
+SNOOZ_HEADER = struct.Struct("<BQ")
+SNOOZ_RECORD = struct.Struct("<HHIB")
+# btsnooz types (AOSP `btsnooz.py`): events and ACL in, commands and ACL out, mapped to H4 packet types.
+SNOOZ_H4 = {0x10: EVENT, 0x11: ACL, 0x20: COMMAND, 0x21: ACL}
+SNOOZ_RECEIVED = (0x10, 0x11)
 
 
 class TraceError(Exception):
@@ -110,8 +121,10 @@ def coc_failure(expect, links, requests):
 
 
 def read(bugreport, start_us, end_us):
-    """The packets of every btsnoop log in the `bugreport` zip within the window, and the snoop mode."""
-    found, logs, mode = [], 0, None
+    """The packets of every btsnoop log in the `bugreport` zip within the window, the number of logs, the snoop
+    mode, and why the trace can't cover the window or `None`. Android 8 keeps no btsnoop file in its bugreport;
+    its btsnooz summary stands in for one."""
+    found, logs, mode, summary = [], 0, None, None
     with zipfile.ZipFile(bugreport) as archive:
         for name in archive.namelist():
             if hci_trace.SNOOP_LOG.search(name):
@@ -119,4 +132,46 @@ def read(bugreport, start_us, end_us):
                 found += window(archive.read(name), start_us, end_us)
             elif hci_trace.MAIN_TEXT.match(name):
                 mode = hci_trace.read_mode(archive, name) or mode
-    return found, logs, mode
+                summary = summary or btsnooz_summary(archive, name)
+    if logs or summary is None:
+        return found, logs, mode, None
+    records = list(btsnooz_packets(summary))
+    found = [(received, packet) for timestamp, received, packet in records if start_us <= timestamp <= end_us]
+    late_s = (records[0][0] - start_us) // 1_000_000 if records else None
+    problem = f"the btsnooz buffer starts {late_s} s after the trace window does" if late_s and late_s > 0 else None
+    return found, 1, mode, problem
+
+
+def btsnooz_summary(archive, name):
+    """The decoded BTSNOOP_LOG_SUMMARY section of the bugreport text `name` in `archive`, or `None`."""
+    lines, inside = [], False
+    with archive.open(name) as text:
+        for line in text:
+            if line.startswith(SUMMARY_END) and inside:
+                return base64.b64decode(b"".join(lines))
+            if inside:
+                lines.append(line.strip())
+            inside = inside or line.startswith(SUMMARY_BEGIN)
+    return None
+
+
+def btsnooz_packets(summary):
+    """Yields each record of a btsnooz v2 `summary` (AOSP `btif_debug_btsnoop.cc`, Android 8 and 9) as (UTC
+    microseconds since 1970, sent by the controller, H4 packet). The summary is a version byte, the last
+    record's gettimeofday timestamp and the deflated records: length (with the type byte), original length,
+    time since the previous record (both microseconds despite AOSP's `_ms` names) and a btsnooz type. The ring
+    buffer cuts ACL packets to 14 bytes."""
+    version, last_us = SNOOZ_HEADER.unpack_from(summary)
+    if version != SNOOZ_VERSION:
+        raise TraceError(f"btsnooz version {version}, expected {SNOOZ_VERSION}")
+    body, offset, records = zlib.decompress(summary[SNOOZ_HEADER.size:]), 0, []
+    while offset + SNOOZ_RECORD.size <= len(body):
+        length, _, delta_us, snooz_type = SNOOZ_RECORD.unpack_from(body, offset)
+        offset += SNOOZ_RECORD.size
+        records.append((delta_us, snooz_type, body[offset:offset + length - 1]))
+        offset += length - 1
+    timestamp, out = last_us, []
+    for delta_us, snooz_type, packet in reversed(records):
+        out.append((timestamp, snooz_type in SNOOZ_RECEIVED, bytes([SNOOZ_H4[snooz_type]]) + packet))
+        timestamp -= delta_us
+    return reversed(out)

@@ -89,9 +89,11 @@ Both options need `classical` or `post-quantum`.
 - From API 29 it must send LE Set PHY asking for LE 2M both ways. Below API 29 it must send no PHY command at all.
 - On API 29 to 36, every LE Extended Create Connection must initiate on LE 1M and LE 2M. A controller that uses the legacy LE Create Connection has no PHY field to check.
 
+Android 8 keeps no `btsnoop_hci.log` in its bugreport. There `lab.py` decodes the bugreport's `BTSNOOP_LOG_SUMMARY` instead: the btsnooz ring buffer, which logs every HCI command whatever the snoop setting, cuts ACL packets to 14 bytes and keeps only the most recent records. The trace fails if the buffer starts after the trace window does, so a busy run that overflows it can't pass unseen.
+
 `link-coc` counts the L2CAP credit-based connection requests in either direction against the links the phone opened: exactly one per link when the run expects CoC, none when it expects GATT.
 
-Before the run, on each Android phone: Settings > System > Developer options > Enable Bluetooth HCI snoop log > Enabled, then turn Bluetooth off and on. A non-root shell can't set it, and on Android 16 and later it can't read it either. `run` stops early only when the shell reads a mode other than `full`; the bugreport decides otherwise. A bugreport takes minutes.
+Before the run, on each Android phone from Android 9: Settings > System > Developer options > Enable Bluetooth HCI snoop log > Enabled, then turn Bluetooth off and on. A non-root shell can't set it, and on Android 16 and later it can't read it either. `run` stops early only when the shell reads a mode other than `full`; the bugreport decides otherwise. A bugreport takes minutes.
 
 ## Scenarios
 
