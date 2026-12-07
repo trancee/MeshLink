@@ -267,6 +267,9 @@ internal class GattServerHost(
             served?.takeIf { !links.containsKey(device) }?.let { current ->
                 val link = PeripheralLink(device, current)
                 links[device] = link
+                // The stack disconnects a link seconds after its last holder app lets go, such as another app's GATT
+                // client (ADR 0009); a direct server connect makes this server a holder until cancelConnection.
+                current.server.connect(device, false)
                 // Without 2M support a PHY command can abort the stack (rule R6); onPhyUpdate still reports the PHY.
                 if (le2M()) current.server.readPhy(device)
                 emit(RadioEvent.Connected(link))

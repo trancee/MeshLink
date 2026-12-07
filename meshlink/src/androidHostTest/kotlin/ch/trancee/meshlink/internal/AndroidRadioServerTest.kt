@@ -268,6 +268,22 @@ class AndroidRadioServerTest {
         }
 
     @Test
+    fun aCentralsLinkHoldsItsConnectionWithADirectServerConnectOnce() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            collect(radio)
+            radio.serveCapability(record)
+
+            // Act
+            enable(central)
+            enable(central)
+
+            // Assert
+            assertEquals(listOf(central to false), ShadowMeshGattServer.connects)
+        }
+
+    @Test
     fun otherDescriptorWritesConnectNothing() =
         runTest {
             // Arrange
