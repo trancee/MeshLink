@@ -473,7 +473,6 @@ private fun Outbox.Entry.drafted(
     if (draft?.let(lapsed) == true) draft = null
     return draft ?: end.draft(this)?.also {
         draft = it
-        tombstone = it.tombstone
         draftedAt = retries
     }
 }
