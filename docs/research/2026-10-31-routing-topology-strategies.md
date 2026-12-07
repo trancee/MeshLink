@@ -69,8 +69,8 @@ work come from secondary descriptions and are flagged.
 | AOSP | `system/internal_include/bt_target.h`, `stack/gatt/gatt_utils.cc` (`gatt_get_max_phy_channel`), `stack/gatt/gatt_int.h`, main and `android14-release`, <https://android.googlesource.com/platform/packages/modules/Bluetooth/> |
 | SIG-DF | Bluetooth SIG, *Bluetooth Mesh Directed Forwarding — Technical Overview* v1.0.0, 2023-09-19, <https://www.bluetooth.com/mesh-directed-forwarding/> |
 | BITCHAT | bitchat Protocol Whitepaper v2.0, 2026-07-06, <https://github.com/permissionlesstech/bitchat/blob/main/WHITEPAPER.md> §4.2–4.5, §6 |
-| HYPARVIEW | Leitão, Pereira, Rodrigues, *HyParView*, DI-FCUL TR-07-13 (DSN 2007), <https://asc.di.fct.unl.pt/~jleitao/pdf/dsn07-leitao.pdf> |
-| PLUMTREE | Leitão, Pereira, Rodrigues, *Epidemic Broadcast Trees*, SRDS 2007, doi:10.1109/SRDS.2007.27, TR <https://asc.di.fct.unl.pt/~jleitao/pdf/srds07-leitao.pdf> |
+| HYPARVIEW | Leitão, Pereira, Rodrigues, *HyParView*, DI-FCUL TR-07-13 (DSN 2007), doi:10.1109/DSN.2007.56, TR (archived) <https://web.archive.org/web/20261103185535/https://asc.di.fct.unl.pt/~jleitao/pdf/dsn07-leitao.pdf> |
+| PLUMTREE | Leitão, Pereira, Rodrigues, *Epidemic Broadcast Trees*, SRDS 2007, doi:10.1109/SRDS.2007.27, TR (archived) <https://web.archive.org/web/20261009103024/https://asc.di.fct.unl.pt/~jleitao/pdf/srds07-leitao.pdf> |
 | SNW | Spyropoulos, Psounis, Raghavendra, *Spray and Wait*, WDTN '05, doi:10.1145/1080139.1080143 *(metadata only)* |
 | STORM | Ni et al., *The broadcast storm problem in a mobile ad hoc network*, MobiCom '99, doi:10.1145/313451.313525 *(metadata only)* |
 | GOSSIP | Haas, Halpern, Li, *Gossip-based ad hoc routing*, INFOCOM 2002, doi:10.1109/INFCOM.2002.1019424 *(metadata only)* |
