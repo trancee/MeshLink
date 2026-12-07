@@ -30,7 +30,7 @@ jobs:
       - uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
           globs: "**/*.md"
-      - uses: crate-ci/typos@276087d9a4f06398b3e04825487805e2d7375888 # v1.52.2
+      - uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
       # The runner image's python3; the tool uses the standard library only.
       - name: ADR versions match their amendments
         run: python3 tools/check_adrs.py

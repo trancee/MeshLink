@@ -1,6 +1,6 @@
 # 0005: Toolchain and dependency baseline
 
-Status: accepted (2026-11-01; ticket "What is the toolchain and dependency baseline?"). Version: 14 (amended 2026-11-08, ADRs 0017 and 0019; 2026-11-13, toolchain refresh; 2026-11-14, quality gates; 2026-11-14, Robolectric proof; 2026-11-14, libsodium build; 2026-11-14, lifecycle opt-ins; 2026-11-15, lab apps; 2026-11-16, Rust reference; 2026-11-21, self-hosted runner; 2026-11-22, Fedora runners; 2026-11-24, security floors; 2026-11-27, dependency refresh).
+Status: accepted (2026-11-01; ticket "What is the toolchain and dependency baseline?"). Version: 15 (amended 2026-11-08, ADRs 0017 and 0019; 2026-11-13, toolchain refresh; 2026-11-14, quality gates; 2026-11-14, Robolectric proof; 2026-11-14, libsodium build; 2026-11-14, lifecycle opt-ins; 2026-11-15, lab apps; 2026-11-16, Rust reference; 2026-11-21, self-hosted runner; 2026-11-22, Fedora runners; 2026-11-24, security floors; 2026-11-27, dependency refresh; 2026-12-07, release hold).
 
 ## Context
 
@@ -274,3 +274,9 @@ None: greenfield. Scaffolding the build applies this baseline. Bumping the Const
 - **Rejected:** compileSdk 37.2 for the lab app alone (the lab app and the library would compile against different SDKs); holding the Compose BOM at 2026.09.00 (no BOM between it and 2026.11.01 exists, and the hold would have no end).
 - **Held:** Gradle 9.9.3 and AGP 9.5.3 stay outside KGP 2.4.21's documented range (Gradle 9.7.0, AGP 9.3.1), so Gradle 9.7.1 and AGP 9.3.3 stay. The Jackson floor stays 2.22.4: no GitHub advisory affects it, and floors move only for an alert (2026-11-24 amendment).
 - **Freshness report:** `tools/check_freshness.py` lists the held versions in their own table without failing, skips the security floors, reads both Maven Central and Google Maven (Maven Central's stale AGP copy stops at 2.3.0, which hid every AGP release) and counts minor SDK platforms such as 37.2.
+
+2026-12-07, release hold (owner decision, option B: the scheduled freshness report found four newer releases while the 0.1.0 device proofs were running):
+
+- **Updated:** the Compose BOM 2026.12.00 (`ui` 1.13.1, `material3` 1.5.0; the lab app only) and `typos` 1.53.0 (a dictionary update).
+- **Held until 0.1.0 ships:** Kotlin 2.5.0 and NDK 31.0.16996043. Tickets 33, 43 and 61–63 prove the library on phones with Kotlin 2.4.21 and the NDK 30 libsodium build. A new compiler or native toolchain would change the code under proof, and Kotlin 2.5 must also be checked against SKIE and against KGP's Gradle and AGP range. Ticket 118 updates both after release 64.
+- **Freshness report:** `tools/check_freshness.py` lists `kotlin` and `android-ndk` as held, so the weekly job no longer fails for them.
