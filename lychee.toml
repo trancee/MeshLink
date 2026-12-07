@@ -11,6 +11,9 @@ accept = ["200..=299", "429"]
 # eprint.iacr.org returned 200 to a browser user agent; silabs.com (Akamai)
 # blocked every client tried, so it cannot be checked automatically.
 exclude = [
+  # Pages publishes the API reference on the first v* tag; ticket 64 removes this
+  # line when 0.1.0 is live.
+  '^https://trancee\.github\.io/MeshLink/api/$',
   '^https://eprint\.iacr\.org/',
   '^https://www\.silabs\.com/',
 ]
