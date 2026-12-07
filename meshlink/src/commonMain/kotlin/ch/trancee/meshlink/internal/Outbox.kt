@@ -115,7 +115,9 @@ internal class Outbox(
 
     /**
      * [from]'s delivery receipt, or its read receipt if [read], arrived for [messageIds]: those of its
-     * messages are `Delivered`, or those that asked for a read receipt `Read`.
+     * messages are `Delivered`, or those that asked for a read receipt `Read`. A message matches by its
+     * kept `message_id`, so a receipt for a copy sent before its session lapsed still counts while its
+     * new draft waits.
      */
     fun delivered(
         from: NodeId,
@@ -124,8 +126,8 @@ internal class Outbox(
     ) {
         val listed =
             entries.mapNotNull { entry ->
-                val draft = entry.draft ?: return@mapNotNull null
-                val id = draft.messageId.takeIf { id -> messageIds.any { it.contentEquals(id) } }
+                val tombstone = entry.tombstone ?: return@mapNotNull null
+                val id = tombstone.messageId.takeIf { id -> messageIds.any { it.contentEquals(id) } }
                 id?.takeIf { entry.to == from && (entry.readReceipt || !read) }?.let { entry to it }
             }
         listed.forEach { (entry, id) ->
@@ -210,14 +212,22 @@ internal class Outbox(
         /** The reserved bytes. */
         val size: Int get() = payload.size
 
-        /** The message drafted for its first send, which every retry sends again; `null` before. */
+        /**
+         * The message's current draft, which every retry sends again; `null` before its first send and while
+         * a draft sealed again after its session lapsed waits. Each draft sets [tombstone].
+         */
         var draft: Draft? = null
+            set(value) {
+                field = value
+                value?.let { tombstone = it.tombstone }
+            }
 
         /**
          * The `message_id` and tombstone secret of this message's first draft, which a draft sealed again
          * after its session lapsed keeps, so its destination takes it once; `null` before.
          */
         var tombstone: Tombstone? = null
+            private set
 
         /** The timed retries so far: the sends after the first on the retry schedule. */
         var retries = 0

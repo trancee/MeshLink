@@ -661,7 +661,7 @@ class SecuredEndTest {
             alice.arrived.clear()
             val entry = entry(bob.nodeId, SECOND)
             val draft = assertNotNull(alice.end.draft(entry))
-            entry.tombstone = draft.tombstone
+            entry.draft = draft
 
             // Act
             val once = alice.end.lapsed(draft, retries = 1)

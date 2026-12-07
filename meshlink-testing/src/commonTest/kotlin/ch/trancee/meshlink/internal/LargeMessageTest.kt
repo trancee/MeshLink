@@ -1,9 +1,14 @@
 package ch.trancee.meshlink.internal
 
 import ch.trancee.meshlink.DeliveryStatus
+import ch.trancee.meshlink.InternalMeshLinkApi
 import ch.trancee.meshlink.MeshLink
+import ch.trancee.meshlink.MeshPlatform
 import ch.trancee.meshlink.NodeId
+import ch.trancee.meshlink.Preset
+import ch.trancee.meshlink.SecurityProfile
 import ch.trancee.meshlink.SendResult
+import ch.trancee.meshlink.meshLinkConfig
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -146,6 +151,35 @@ class LargeMessageTest {
             assertEquals(List(HUB_SENDERS) { delivered }, statuses)
         }
 
+    /**
+     * A burst outlasts its session on a slow link: the sender's retries lapse the session while the
+     * receiver's receipts still come back for the copies it took. Each of those receipts counts though
+     * the message's new draft waits behind the one outstanding first message (device run t33-credit-ip).
+     */
+    @Test
+    fun receiptsForCopiesSentBeforeTheSessionLapsedStillCount() =
+        runTest(timeout = 5.minutes) {
+            val air = air(airtimeBytesPerSecond = SLOW_AIRTIME)
+            val platforms = List(2) { air.platform(StandardTestDispatcher(testScheduler)) }
+            val nodes = platforms.map { securedNode(it) }.onEach { it.start() }
+            advanceTimeBy(SETTLE_MILLIS)
+            inbox(nodes[0])
+            val to = nodes[1].peerOn(platforms[0])
+            val statuses =
+                List(BURST) { index -> statuses(nodes[1].send(to, ByteArray(BURST_SIZE) { index.toByte() })) }
+
+            advanceTimeBy(BURST_MILLIS)
+
+            assertEquals(List(BURST) { DeliveryStatus.Delivered }, statuses.map { it.last() })
+        }
+
+    @OptIn(InternalMeshLinkApi::class)
+    private fun securedNode(platform: VirtualPlatform): MeshLink =
+        MeshLink.create(
+            meshLinkConfig(Preset.OfflineChat, SecurityProfile.Classical) { meshId = MESH }.build(),
+            MeshPlatform.of(platform),
+        )
+
     /** [count] started nodes, three by default, side by side and linked, on [airtimeBytesPerSecond] air. */
     private suspend fun TestScope.trio(
         count: Int = 3,
@@ -227,5 +261,15 @@ class LargeMessageTest {
          * across 2 hops, about 21 s (D-65), to cross.
          */
         const val RECOVERY_MILLIS = 30_000L
+
+        /** About the airtime the device run's link carried: a burst takes longer than its session lasts. */
+        const val SLOW_AIRTIME = 5_500
+
+        /** The device run's burst: messages of [BURST_SIZE] bytes. */
+        const val BURST = 20
+        const val BURST_SIZE = 8_192
+
+        /** Long enough for the burst and its resent copies to cross at [SLOW_AIRTIME]. */
+        const val BURST_MILLIS = 180_000L
     }
 }
