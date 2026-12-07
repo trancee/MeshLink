@@ -14,10 +14,13 @@ internal class LinkWatch(
     private val node: MeshLink,
     private val recorder: Recorder,
 ) {
-    var opened = 0
-        private set
-    var closed = 0
-        private set
+    private val tally = LinkTally()
+
+    /** The links kept, see [LinkTally]. */
+    val opened: Int get() = tally.opened
+
+    /** The kept links that closed, see [LinkTally]. */
+    val closed: Int get() = tally.closed
     var switched = 0
         private set
     var busy = 0
@@ -37,8 +40,8 @@ internal class LinkWatch(
     suspend fun events() =
         node.diagnostics.events.collect { event ->
             when (event) {
-                is DiagnosticEvent.LinkOpened -> opened += event.count
-                is DiagnosticEvent.LinkClosed -> closed += event.count
+                is DiagnosticEvent.LinkOpened -> tally.opened(event.count)
+                is DiagnosticEvent.LinkClosed -> tally.closed(event.reason, event.count)
                 is DiagnosticEvent.BearerSwitched -> switched += event.count
                 is DiagnosticEvent.BusyReply -> busy += event.count
                 is DiagnosticEvent.BearerFallback -> fallbacks += event.count

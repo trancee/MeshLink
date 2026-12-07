@@ -9,6 +9,15 @@ internal object LinkRules {
     /** How long each `link-proximity` phase holds the phones at one distance. */
     val PHASE: Duration = 90.seconds
 
+    /** How long before its end a link scenario checks, so the peer's own end never counts. */
+    val CLOSING: Duration = 15.seconds
+
+    /**
+     * When a link scenario of [duration] checks: [CLOSING] before its end, but not before its middle.
+     * The node then runs until the end, so a peer launched a little later checks while it still runs.
+     */
+    fun checkTime(duration: Duration): Duration = (duration - CLOSING).coerceAtLeast(duration / 2)
+
     /** The end of each phase whose samples decide its bucket. */
     val DECIDING: Duration = 30.seconds
 

@@ -52,6 +52,7 @@ Scenario rules (owner, 2026-12-06, all A):
 - S3 run durations go up to 7,200 s; `link-rekey` runs 4,200 s by default.
 - S4 an open-mesh `link-rotation` passes with one peer, no link close and no resolving key moved.
 - S5 `link-coc`: one `BearerSwitched` (ML3010) per link, and one L2CAP CoC connection request per link in the Android HCI trace.
+- S6 (owner, 2026-12-07, A) link counts: when both phones link at once, the spec keeps one link and closes the other as `DuplicateLink`; that collapse counts neither as an open nor as a close. Each link scenario checks 15 s before its end (not before its middle) and keeps running to the end, so the peer's own stop never counts as a close. Found on the first `link-rotation` run, which failed only on these two closes.
 
 ## Acceptance criteria
 
