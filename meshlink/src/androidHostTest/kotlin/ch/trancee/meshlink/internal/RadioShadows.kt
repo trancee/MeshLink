@@ -263,6 +263,15 @@ class ShadowMeshGattServer : ShadowBluetoothGattServer() {
     }
 
     @Implementation
+    fun connect(
+        device: BluetoothDevice,
+        autoConnect: Boolean,
+    ): Boolean {
+        connects += device to autoConnect
+        return true
+    }
+
+    @Implementation
     fun readPhy(device: BluetoothDevice) {
         phyReads++
         gattServerCallback.onPhyRead(device, phy, phy, BluetoothGatt.GATT_SUCCESS)
@@ -302,6 +311,9 @@ class ShadowMeshGattServer : ShadowBluetoothGattServer() {
     companion object {
         val notified = mutableListOf<Notified>()
 
+        /** Every device the radio connected through a server, with its `autoConnect` argument. */
+        val connects = mutableListOf<Pair<BluetoothDevice, Boolean>>()
+
         /** The PHY `readPhy` answers with. */
         var phy = BluetoothDevice.PHY_LE_1M
 
@@ -319,6 +331,7 @@ class ShadowMeshGattServer : ShadowBluetoothGattServer() {
 
         fun clear() {
             notified.clear()
+            connects.clear()
             phy = BluetoothDevice.PHY_LE_1M
             phyReads = 0
             addServiceFailures = 0

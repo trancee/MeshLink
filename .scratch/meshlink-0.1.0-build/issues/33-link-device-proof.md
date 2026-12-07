@@ -86,7 +86,8 @@ python3 tools/check_private.py
 ## Findings
 
 - `t33-coc-pi` (pixel6 central, ip15 peripheral) failed: after the deliberate drop, the iPhone closed each new CoC channel about 10 s after it opened (18 opens, 17 closes), while the ACL link stayed up. Cause: freeing a closed `CBL2CAPChannel` closes the peer's current channel on the same PSM, and Kotlin/Native's timer garbage collection freed it. Fix: the iOS radio keeps closed channels until its session ends (owner decision C; ADR 0009 amendment of 2026-12-07). Rerun as `t33-coc-pi-2`.
-- Open: with ip15 as central (`t33-coc-pi-debug`), the Pixel 6 peripheral counted 2 bearer switches on 1 link and no close after the iPhone dropped its channel. To be root-caused after the fix.
+- Not a defect: `t33-coc-pi-debug` (ip15 central) counted 2 bearer switches on 1 link because it ran with role `any` for 60 s, so the deliberate drop collided with a duplicate-link collapse. `t33-coc-ip-fix` (ip15 central, pixel6 peripheral, fixed roles) passed, and the Pixel 6 saw the iPhone's close about 0.2 s after the switch.
+- `t33-coc-p10` (p10lite central, pixel6 peripheral) failed: the first link dropped about 7 s after it opened (P10 lite `platformCode` 19); the earlier `link-phy` runs on this pair show the same drop. The Pixel 6 host sent HCI Disconnect 0x13 about 4 s after another app's GATT client, the link's only holder, let go of it. A GATT server holds no link. Fix: the Android radio holds a central's link with a direct `BluetoothGattServer.connect` (ADR 0009 amendment of 2026-12-07). Rerun `t33-coc-p10-fix` passed on both phones, with that app holding and letting go of the link again. The run's verdict is fail only because the P10 lite's Android 8 btsnooz buffer does not reach the trace window.
 
 ## Docs to update
 
