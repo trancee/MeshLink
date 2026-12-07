@@ -23,8 +23,8 @@ meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/AndroidRadioCen
 meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/AndroidRadioChannelTest.kt 629
 meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/AndroidRadioDiscoveryTest.kt 602
 meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/AndroidRadioRequirementsTest.kt 533
-meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/AndroidRadioServerTest.kt 771
-meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/RadioShadows.kt 720
+meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/AndroidRadioServerTest.kt 787
+meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/RadioShadows.kt 733
 # Permanent (owner 2026-12-04): the public sealed event hierarchy, nested so each reads as
 # `DiagnosticEvent.X`; Kotlin keeps a sealed class's nested subclasses in its file. A new event
 # raises the count here.
