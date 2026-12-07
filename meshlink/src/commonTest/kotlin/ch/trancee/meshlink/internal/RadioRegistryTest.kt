@@ -13,7 +13,8 @@ class RadioRegistryTest {
     private val dispatcher = StandardTestDispatcher()
     private val lifecycle = FakeAppLifecycle()
     private val bluetooth = FakeCoreBluetooth()
-    private val port = ApplePlatformPort(bluetooth, FakeKeychain(), dispatcher, "18.2.0", lifecycle) { _, _, _ -> }
+    private val radio = AppleRadio(bluetooth) {}
+    private val port = ApplePlatformPort(radio, FakeKeychain(), dispatcher, "18.2.0", lifecycle) { _, _, _ -> }
     private val holder = Any()
 
     @AfterTest

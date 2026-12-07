@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  */
 internal class AppleCentral(
     private val bluetooth: CoreBluetooth,
+    private val retired: RetiredChannels,
     private val emit: (RadioEvent) -> Unit,
 ) : CentralManagerEvents {
     private var scanning = false
@@ -18,7 +19,7 @@ internal class AppleCentral(
     val managerState = MutableStateFlow<Long?>(null)
 
     /** Routes the `CBPeripheral` callbacks to the link of their peripheral. */
-    val links = AppleLinkEvents(open)
+    val links = AppleLinkEvents(open, retired)
 
     /**
      * Scans for the MESH service, reporting duplicates. Each call starts a fresh scan: the core's scan
@@ -49,7 +50,7 @@ internal class AppleCentral(
 
             else -> {
                 val id = peer.peripheral.id
-                val link = AppleCentralLink(bluetooth, peer.peripheral, emit) { open.remove(id) }
+                val link = AppleCentralLink(bluetooth, peer.peripheral, retired, emit) { open.remove(id) }
                 open[id] = link
                 link.open()
             }
@@ -98,6 +99,7 @@ internal class AppleCentral(
 /** Routes each `CBPeripheral` callback to the link of its peripheral in [links], if it has one. */
 internal class AppleLinkEvents(
     private val links: Map<String, AppleCentralLink>,
+    private val retired: RetiredChannels,
 ) : PeripheralEvents {
     override fun servicesDiscovered(
         peripheral: CoreBluetoothPeripheral,
@@ -168,12 +170,12 @@ internal class AppleLinkEvents(
         if (services.any { it.contentEquals(AppleGatt.SERVICE) }) links[peripheral.id]?.disconnect()
     }
 
-    /** `didOpen` an L2CAP channel; one to a peripheral without a link is closed. */
+    /** `didOpen` an L2CAP channel; one to a peripheral without a link is closed and kept in [retired]. */
     override fun channelOpened(
         peripheral: CoreBluetoothPeripheral,
         channel: CoreBluetoothChannel?,
     ) {
         val link = links[peripheral.id]
-        if (link != null) link.channels.opened(channel) else channel?.close()
+        if (link != null) link.channels.opened(channel) else channel?.let(retired::close)
     }
 }

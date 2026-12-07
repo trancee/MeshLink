@@ -28,7 +28,8 @@ class ApplePlatformPortTest {
             val bluetooth = FakeCoreBluetooth()
             val dispatcher = StandardTestDispatcher(testScheduler)
             val keychain = FakeKeychain()
-            val port = ApplePlatformPort(bluetooth, keychain, dispatcher, OS_VERSION, FakeAppLifecycle()) { _, _, _ -> }
+            val radio = AppleRadio(bluetooth) {}
+            val port = ApplePlatformPort(radio, keychain, dispatcher, OS_VERSION, FakeAppLifecycle()) { _, _, _ -> }
             val missing = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { port.requirements.first() }
 
             // Act
@@ -53,7 +54,8 @@ class ApplePlatformPortTest {
             val lifecycle = FakeAppLifecycle { testScheduler.currentTime }
             val dispatcher = StandardTestDispatcher(testScheduler)
             val bluetooth = FakeCoreBluetooth()
-            val port = ApplePlatformPort(bluetooth, FakeKeychain(), dispatcher, OS_VERSION, lifecycle) { _, _, _ -> }
+            val radio = AppleRadio(bluetooth) {}
+            val port = ApplePlatformPort(radio, FakeKeychain(), dispatcher, OS_VERSION, lifecycle) { _, _, _ -> }
             val suspended = mutableListOf<Long>()
             backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
                 port.suspensions.collect { suspended += it }
@@ -75,8 +77,9 @@ class ApplePlatformPortTest {
         // Arrange
         val written = mutableListOf<Triple<UByte, String, String>>()
         val dispatcher = StandardTestDispatcher()
+        val radio = AppleRadio(FakeCoreBluetooth()) {}
         val port =
-            ApplePlatformPort(FakeCoreBluetooth(), FakeKeychain(), dispatcher, OS_VERSION, FakeAppLifecycle()) {
+            ApplePlatformPort(radio, FakeKeychain(), dispatcher, OS_VERSION, FakeAppLifecycle()) {
                 type,
                 shown,
                 hidden,

@@ -22,7 +22,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppleRadioCentralTest {
     private val bluetooth = FakeCoreBluetooth()
-    private val radio = AppleRadio(bluetooth).also { bluetooth.events = FakeEvents(it.delegates) }
+    private val radio = AppleRadio(bluetooth) {}.also { bluetooth.events = FakeEvents(it.delegates) }
     private val peripheral = FakePeripheral("A")
     private val peer = ApplePeer(peripheral)
     private val characteristics = listOf(AppleGatt.CAPABILITY, AppleGatt.TO_PERIPHERAL, AppleGatt.TO_CENTRAL)

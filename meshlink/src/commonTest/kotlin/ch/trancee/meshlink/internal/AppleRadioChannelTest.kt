@@ -17,7 +17,8 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppleRadioChannelTest {
     private val bluetooth = FakeCoreBluetooth()
-    private val radio = AppleRadio(bluetooth).also { bluetooth.events = FakeEvents(it.delegates) }
+    private var collections = 0
+    private val radio = AppleRadio(bluetooth) { collections++ }.also { bluetooth.events = FakeEvents(it.delegates) }
     private val channel = FakeChannel("C")
 
     private fun TestScope.events(): List<RadioEvent> {
@@ -212,6 +213,34 @@ class AppleRadioChannelTest {
 
             // Assert
             assertEquals(1, channel.closed)
+        }
+
+    @Test
+    fun aChannelThePeerClosedIsKeptUntilListeningStops() =
+        runTest {
+            // Arrange
+            accepted()
+
+            // Act
+            channel.events!!.ended()
+
+            // Assert
+            assertEquals(1, radio.retired.count)
+            assertEquals(0, collections)
+        }
+
+    @Test
+    fun stoppingReleasesTheClosedChannelsAndCollectsGarbageOnce() =
+        runTest {
+            // Arrange
+            accepted().disconnect()
+
+            // Act
+            radio.stopListening()
+
+            // Assert
+            assertEquals(0, radio.retired.count)
+            assertEquals(1, collections)
         }
 
     @Test

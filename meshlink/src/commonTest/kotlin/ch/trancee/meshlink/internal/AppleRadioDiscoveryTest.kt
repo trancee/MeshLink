@@ -19,7 +19,7 @@ import kotlin.test.assertNotEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppleRadioDiscoveryTest {
     private val bluetooth = FakeCoreBluetooth()
-    private val radio = AppleRadio(bluetooth).also { bluetooth.events = FakeEvents(it.delegates) }
+    private val radio = AppleRadio(bluetooth) {}.also { bluetooth.events = FakeEvents(it.delegates) }
     private val payload = ByteArray(RadioPort.ADVERTISEMENT_LENGTH) { it.toByte() }
     private val payloadHex = payload.toHexString()
     private val other = FakePeripheral("B")

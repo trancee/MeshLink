@@ -16,7 +16,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class ScannerCandidateTest {
     private val bluetooth = FakeCoreBluetooth()
-    private val radio = AppleRadio(bluetooth).also { bluetooth.events = FakeEvents(it.delegates) }
+    private val radio = AppleRadio(bluetooth) {}.also { bluetooth.events = FakeEvents(it.delegates) }
     private val peripheral = FakePeripheral("A")
     private val discovery = Discovery(SodiumCryptoProvider, MESH_ID, WireProfile.UNSECURED)
 
