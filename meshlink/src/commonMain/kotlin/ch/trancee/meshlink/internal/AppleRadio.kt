@@ -12,19 +12,24 @@ import kotlinx.coroutines.flow.flow
 /**
  * The iOS radio (ADR 0017): [AppleCentral] scans and connects as central, and
  * [ApplePeripheralHost] advertises and serves as peripheral, each fed by the CoreBluetooth
- * callbacks in [delegates].
+ * callbacks in [delegates]. [collectGarbage] runs Kotlin/Native's garbage collector, which frees
+ * the session's closed channels when it ends.
  */
 internal class AppleRadio(
     private val bluetooth: CoreBluetooth,
+    collectGarbage: () -> Unit,
 ) : RadioPort {
     private val inbox = RadioEvents()
 
-    private val central = AppleCentral(bluetooth) { inbox.emit(it) }
+    /** The session's closed channels, kept until [stopListening]. */
+    val retired = RetiredChannels(collectGarbage)
+
+    private val central = AppleCentral(bluetooth, retired) { inbox.emit(it) }
 
     private val host: ApplePeripheralHost =
         ApplePeripheralHost(bluetooth, onPowerLoss = { channels.powerLost() }) { inbox.emit(it) }
 
-    private val channels = AppleChannelListener(bluetooth, host.managerState) { inbox.emit(it) }
+    private val channels = AppleChannelListener(bluetooth, host.managerState, retired) { inbox.emit(it) }
 
     /** Where the thin layer passes CoreBluetooth's callbacks on. */
     val delegates = CoreBluetoothDelegates(central, central.links, host, channels)
@@ -96,7 +101,14 @@ internal class AppleRadio(
 
     override suspend fun listenForChannels(): RadioResult<Int> = channels.listen()
 
-    override fun stopListening() = channels.stop()
+    /**
+     * Unpublishes the channel and ends the radio session, freeing its closed channels (ADR 0009
+     * amendment of 2026-12-07).
+     */
+    override fun stopListening() {
+        channels.stop()
+        retired.release()
+    }
 
     override suspend fun connect(peer: PeerHandle): RadioResult<CentralLink> = central.connect(peer)
 }

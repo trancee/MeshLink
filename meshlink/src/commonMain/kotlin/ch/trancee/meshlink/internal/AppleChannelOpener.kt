@@ -9,11 +9,12 @@ import kotlinx.coroutines.withTimeoutOrNull
  * The L2CAP CoC channels an [AppleCentralLink] opens to its [peripheral] (library rules R1 and
  * R2), one open at a time. CoreBluetooth never times out `openL2CAPChannel`, so [open] gives up
  * after [AppleCentralLink.CONNECT_TIMEOUT_MILLIS], and a channel that opens later, or as the link
- * closes, is closed. [close] closes them all with the link.
+ * closes, is closed. [close] closes them all with the link. Each closed channel goes to [retired].
  */
 internal class AppleChannelOpener(
     private val bluetooth: CoreBluetooth,
     private val peripheral: CoreBluetoothPeripheral,
+    private val retired: RetiredChannels,
 ) {
     private val opening = Mutex()
     private var pending: CompletableDeferred<CoreBluetoothChannel?>? = null
@@ -26,7 +27,7 @@ internal class AppleChannelOpener(
             val channel = if (closed) null else request(psm)
             when {
                 closed -> {
-                    channel?.close()
+                    channel?.let(retired::close)
                     RadioResult.Failed(RadioFailure.LINK_CLOSED)
                 }
 
@@ -35,7 +36,11 @@ internal class AppleChannelOpener(
                 }
 
                 else -> {
-                    val stream = AppleChannel(ApplePeer(peripheral), channel) { open -= it }
+                    val stream =
+                        AppleChannel(ApplePeer(peripheral), channel) {
+                            open -= it
+                            retired.retire(channel)
+                        }
                     open += stream
                     RadioResult.Ok(stream)
                 }
@@ -45,7 +50,7 @@ internal class AppleChannelOpener(
     /** `didOpen` an L2CAP channel, or null on an error; a channel nobody waits for is closed. */
     fun opened(channel: CoreBluetoothChannel?) {
         val waiting = pending
-        if (waiting != null) waiting.complete(channel) else channel?.close()
+        if (waiting != null) waiting.complete(channel) else channel?.let(retired::close)
     }
 
     /** The link closed: fails a pending [open] and closes every channel. */

@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 
 /**
- * The port of an iPhone or iPad: the CoreBluetooth radio [AppleRadio] over [bluetooth]. The
+ * The port of an iPhone or iPad: the CoreBluetooth radio [apple]. The
  * [dispatcher] runs on the serial queue CoreBluetooth calls back on, so the radio's state needs no
  * lock. The identity's seed lives in the item of [keychain]. [osVersion] is `major.minor.patch`.
  * [lifecycle] tells when the app moves to the background and how long iOS suspended it.
@@ -16,15 +16,13 @@ import kotlinx.coroutines.flow.flowOf
  * Bluetooth prompt when a node first starts, never on `create()`.
  */
 internal class ApplePlatformPort(
-    bluetooth: CoreBluetooth,
+    apple: AppleRadio,
     keychain: Keychain,
     override val dispatcher: CoroutineDispatcher,
     override val osVersion: String,
     lifecycle: AppLifecycle,
     osLog: OsLog,
 ) : PlatformPort {
-    private val apple = AppleRadio(bluetooth)
-
     override val requirements: Flow<Set<Requirement>> = apple.requirements
 
     override val limitations: Flow<Set<Limitation>> = flowOf(emptySet())

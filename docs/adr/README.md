@@ -14,7 +14,7 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 | [0006](0006-documentation-architecture.md) | Documentation architecture for humans and agents | accepted | 7 |
 | [0007](0007-public-api-shape.md) | Public API shape and error model | accepted | 24 |
 | [0008](0008-routing-topology-and-density-adaptation.md) | Routing, topology and density adaptation | accepted | 22 |
-| [0009](0009-ble-bearers-and-phy-policy.md) | BLE bearers, PHY policy and link rules | accepted | 13 |
+| [0009](0009-ble-bearers-and-phy-policy.md) | BLE bearers, PHY policy and link rules | accepted | 14 |
 | [0010](0010-discovery-and-advertising.md) | Discovery, advertising and identifier rotation | accepted | 14 |
 | [0011](0011-modules-toggles-and-presets.md) | Modules, feature toggles and presets | accepted | 15 |
 | [0012](0012-wire-format-and-codec.md) | Wire format principles and codec | accepted | 8 |

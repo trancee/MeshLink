@@ -25,6 +25,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 internal class AppleCentralLink(
     private val bluetooth: CoreBluetooth,
     private val peripheral: CoreBluetoothPeripheral,
+    retired: RetiredChannels,
     private val emit: (RadioEvent) -> Unit,
     private val closing: (AppleCentralLink) -> Unit,
 ) : StreamLink(ApplePeer(peripheral)),
@@ -37,7 +38,7 @@ internal class AppleCentralLink(
     private val wakeups = MutableStateFlow(0)
 
     /** The link's L2CAP CoC channels, which close with it. */
-    val channels = AppleChannelOpener(bluetooth, peripheral)
+    val channels = AppleChannelOpener(bluetooth, peripheral, retired)
 
     override val attMtu: Int get() = bluetooth.maximumWriteLength(peripheral) + RadioPort.ATT_HEADER
 

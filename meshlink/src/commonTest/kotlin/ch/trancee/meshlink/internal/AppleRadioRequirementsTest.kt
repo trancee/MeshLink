@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppleRadioRequirementsTest {
     private val bluetooth = FakeCoreBluetooth()
-    private val radio = AppleRadio(bluetooth)
+    private val radio = AppleRadio(bluetooth) {}
 
     private fun TestScope.collect(): List<Set<Requirement>> {
         val seen = mutableListOf<Set<Requirement>>()

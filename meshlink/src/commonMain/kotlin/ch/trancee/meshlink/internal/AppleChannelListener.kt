@@ -12,10 +12,12 @@ import kotlinx.coroutines.sync.withLock
  * CoreBluetooth ignores a publish while the peripheral manager in [managerState] isn't powered on,
  * so [listen] fails at once then. Bluetooth turning off forgets the PSM, fails a pending [listen]
  * and closes the accepted channels; a PSM published after its [listen] was cancelled is unpublished.
+ * Each closed channel goes to [retired].
  */
 internal class AppleChannelListener(
     private val bluetooth: CoreBluetooth,
     private val managerState: StateFlow<Long?>,
+    private val retired: RetiredChannels,
     private val emit: (RadioEvent) -> Unit,
 ) : ChannelListenerEvents {
     private val publishing = Mutex()
@@ -55,7 +57,11 @@ internal class AppleChannelListener(
 
     override fun channelOpened(channel: CoreBluetoothChannel?) {
         if (channel != null) {
-            val stream = AppleChannel(AppleCentralPeer(channel.peerId), channel) { accepted -= it }
+            val stream =
+                AppleChannel(AppleCentralPeer(channel.peerId), channel) {
+                    accepted -= it
+                    retired.retire(channel)
+                }
             accepted += stream
             emit(RadioEvent.ChannelOpened(stream))
         }

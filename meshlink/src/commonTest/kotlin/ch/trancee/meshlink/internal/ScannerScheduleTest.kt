@@ -96,7 +96,7 @@ class ScannerScheduleTest {
         pinned: DensityClass? = null,
     ) {
         val bluetooth = FakeCoreBluetooth()
-        val radio = AppleRadio(bluetooth).also { bluetooth.events = FakeEvents(it.delegates) }
+        val radio = AppleRadio(bluetooth) {}.also { bluetooth.events = FakeEvents(it.delegates) }
         val clock = SchedulerClock(scope)
         val scanner = Scanner(radio, clock, SeededRandom(1L), discovery, ScanSchedule(policy, pinned))
     }

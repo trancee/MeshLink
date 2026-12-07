@@ -1,6 +1,6 @@
 # 0009: BLE bearers, PHY policy and link rules
 
-Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 13 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues; 2026-12-06, chunk size).
+Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 14 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues; 2026-12-06, chunk size; 2026-12-07, closed iOS CoC channels).
 
 ## Context
 
@@ -189,3 +189,9 @@ Measured, medians unless noted:
 2026-12-06, chunk size (ticket 116; found by the ticket 26 device runs):
 
 - **Chunk size:** a GATT write or notification carries at most `min(ATT MTU − 3, attribute-value-max)` bytes, `attribute-value-max` = 512 (Bluetooth Core Specification Vol 3, Part F, 3.2.9). At the requested MTU of 517 the old rule gave 514-byte chunks: Android 13+ throws `IllegalArgumentException` from `BluetoothGatt.writeCharacteristic` for a value over 512 B, which ended the app during a post-quantum handshake. Classical handshakes never filled a chunk. `RadioPort.chunkMax` holds the rule for the GATT links, the credits and VirtualAir.
+
+2026-12-07, closed iOS CoC channels (ticket 33; found by the `link-coc` device run `t33-coc-pi`, owner decision C):
+
+- **Finding:** freeing a `CBL2CAPChannel` makes CoreBluetooth close the channel to its peer and PSM, even if that channel already closed. iOS reuses the PSM for the peer's next channel, so this closes the open successor. Kotlin/Native frees an unreachable channel at its timer garbage collection, every 10 s by default. In `t33-coc-pi`, the iPhone 15's own app process logged `Close L2CAP channel for peerUUID … psm :192` every 10.005 s after the first deliberate drop. The Pixel 6's HCI trace shows the ACL link stayed up while the iPhone sent an L2CAP disconnection request for each new channel. The link opened 18 times and closed 17 times in 180 s. A probe that kept closed channels reachable passed the same run.
+- **Rule:** the iOS radio keeps every closed or unwanted `CBL2CAPChannel` reachable until its radio session ends. The radio session ends at `stopListening`, which the scanner calls once as the node's session stops. At that point the radio drops them and runs one full garbage collection (`kotlin.native.runtime.GC.collect`), so iOS frees them while no channel is wanted.
+- **Cost:** each kept channel holds its two streams until the session ends; the memory per channel is not measured. Rejected: keep them for the process lifetime (grows without bound), or drop them on a timer (the successor may still be open).
