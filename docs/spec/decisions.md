@@ -600,6 +600,14 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Consequences:** under a heavier load the sender of a forgotten message retries until its own expiry instead of getting a second receipt. No wire change.
 - **Alternatives:** 256: less memory, forgotten sooner under bursts.
 
+### D-73 An initiator paces its handshakes to one address
+
+- **Question:** a responder answers one new handshake per remote address per `handshake-neighbor-interval` ([D-20](#d-20-handshake-denial-of-service-bounds)) and drops the rest without a reply. A central whose L2CAP CoC channel ends right after the bearer switch links again at once, about 1 s after its last message 1, and the peer dropped it. On Android the dropped link's connection stays up while the central's own GATT client holds it, so the central waited out `handshake-timeout` and then for a fresh sighting: 40 s on device, or never when the peer was barely in range (0.1.0 ticket 33, Pixel 6 central and Nothing Phone (2) peripheral). How does a central relink without being dropped?
+- **Decision:** the initiator applies the same interval to itself: it sends message 1 to one remote address at most once per `handshake-neighbor-interval` and waits out the rest before it dials that address again. Owner decision 2026-12-08.
+- **Evidence:** VirtualAir `aChannelLostWithinTheNeighborIntervalLinksAgainWithoutADroppedHandshake` drops the channel 1 s after start; without pacing both sides report `ML4002 NeighborInterval` and no link opens within 9 s, with pacing the link opens on CoC again. Device run `t33-coc-pn-dbg` logged the drop on the peripheral.
+- **Consequences:** a relink after a quick loss takes up to 2 s longer; the responder's bound is unchanged. A peripheral that changed its address in that window is a new address to the central, so its first message 1 may still be dropped by a responder keyed on the central's unchanged address. No wire change.
+- **Alternatives:** the responder exempts an address whose authenticated link just closed: no delay, but it weakens the bound and adds state. The responder replies `CLOSE` instead of dropping, and the initiator retries after the interval: a wire change, and a reply costs the responder work the bound exists to avoid.
+
 ## Conflicts resolved
 
 Each entry names the ADR text and the problem found while writing the specification, and how the owner resolved it on 2026-11-08.

@@ -29,6 +29,7 @@ internal class LinkHandshake(
         val limit = handshakes.admit(null)
         if (limit != null) return drop(limit)
         counted = true
+        handshakes.neighbors.initiated(handle)
         version = selected
         expected = SECOND
         val noise = handshakes.noise(NoiseRole.INITIATOR, versions, selected).also { noise = it }
