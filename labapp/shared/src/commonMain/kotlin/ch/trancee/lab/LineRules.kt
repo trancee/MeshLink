@@ -21,15 +21,28 @@ internal object LineRules {
     const val BROADCASTS: Int = 10
     val BROADCAST_GAP: Duration = 2.seconds
 
-    /** How often each end sends the other a unicast in `mesh-line-churn`. */
+    /** How often each end sends the other a unicast in `mesh-line-churn` and `mesh-line-store`. */
     val CHURN_GAP: Duration = 30.seconds
 
-    /** How long before its end a `mesh-line-churn` run stops sending, so the last message is delivered. */
+    /**
+     * How long before its end a `mesh-line-churn` or `mesh-line-store` run stops sending, so the last
+     * message is delivered.
+     */
     val CHURN_QUIET: Duration = 180.seconds
 
     /** How long a dropped link may take to leave the peers, and then to return. */
     val DROP_LIMIT: Duration = 30.seconds
     val RELINK_LIMIT: Duration = 120.seconds
+
+    /**
+     * The relay of a `mesh-line-store` run that stops its node at [STOP_AT] for [OUTAGE]: the one next
+     * to the first end, so that end's own outbox keeps its messages and the relay after the gap holds
+     * the other end's (spec routing.md "Holding"). The run needs [STORE_PHONES] phones.
+     */
+    const val STOPPER: Int = 1
+    val STOP_AT: Duration = 180.seconds
+    val OUTAGE: Duration = 120.seconds
+    val STORE_PHONES: IntRange = 4..8
 
     /** How long a link the line refuses may stay up: its hello and the close right after it. */
     val REFUSAL_LIMIT: Duration = 10.seconds
@@ -57,7 +70,10 @@ internal object LineRules {
 
     private const val DROP_PARTS = 3
 
-    /** When each end sends in a `mesh-line-churn` run of [duration]: every [CHURN_GAP] from [START] on. */
+    /**
+     * When each end sends in a `mesh-line-churn` or `mesh-line-store` run of [duration]: every
+     * [CHURN_GAP] from [START] on.
+     */
     fun churnSends(duration: Duration): List<Duration> =
         generateSequence(START) { it + CHURN_GAP }.takeWhile { it <= duration - CHURN_QUIET }.toList()
 

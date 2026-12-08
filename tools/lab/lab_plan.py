@@ -19,7 +19,8 @@ WHOAMI = "whoami"
 MESH_LINE_UNICAST = "mesh-line-unicast"
 MESH_LINE_BROADCAST = "mesh-line-broadcast"
 MESH_LINE_CHURN = "mesh-line-churn"
-MESH_LINES = (MESH_LINE_UNICAST, MESH_LINE_BROADCAST, MESH_LINE_CHURN)
+MESH_LINE_STORE = "mesh-line-store"
+MESH_LINES = (MESH_LINE_UNICAST, MESH_LINE_BROADCAST, MESH_LINE_CHURN, MESH_LINE_STORE)
 SCENARIOS = (PAIRED, BENCH, *LINK_SCENARIOS, WHOAMI, *MESH_LINES)
 # Seconds each phone runs unless --duration says otherwise (ticket 33 for the link scenarios).
 DEFAULT_DURATIONS_S = {
@@ -36,9 +37,12 @@ DEFAULT_DURATIONS_S = {
     MESH_LINE_UNICAST: 600,
     MESH_LINE_BROADCAST: 600,
     MESH_LINE_CHURN: 900,
+    MESH_LINE_STORE: 900,
 }
 # A mesh line (ticket 43) runs on 2-8 phones in the order given; each phone keeps links to its neighbors only.
 LINE_PHONES = range(2, 9)
+# A store line (ticket 62) needs a relay left after the gap the stopped relay at position 1 leaves.
+STORE_PHONES = range(4, 9)
 NODE_ID = re.compile(r"[0-9a-f]{64}")
 # open: no mesh key; gated: one random key on both phones; mismatched: a different random key on each.
 MESHES = ("open", "gated", "mismatched")
@@ -164,6 +168,8 @@ def line_plan(aliases, roles, scenario, profile, run_id, duration_s, mesh, beare
         raise LabError(f"{scenario} takes no --roles, mesh key or --bearer")
     if len(aliases) not in LINE_PHONES or len(set(aliases)) != len(aliases):
         raise LabError(f"{scenario} needs {LINE_PHONES.start}-{LINE_PHONES.stop - 1} distinct phones, not {aliases}")
+    if scenario == MESH_LINE_STORE and len(aliases) not in STORE_PHONES:
+        raise LabError(f"{scenario} needs {STORE_PHONES.start}-{STORE_PHONES.stop - 1} phones, not {aliases}")
     if scenario in MESH_LINES and (line is None or len(line) != len(aliases)):
         raise LabError(f"{scenario} needs one NodeId per phone")
     mesh_id = f"lab-{run_id}"[:64]

@@ -145,6 +145,7 @@ class LabArgsTest {
                 listOf("scenario=mesh-line-unicast", "run=r", "line=$FIRST_NODE-$SECOND_NODE", "position=2"),
                 listOf("scenario=mesh-line-unicast", "run=r", "line=$FIRST_NODE-$SECOND_NODE", "position=first"),
                 listOf("scenario=direct-message", "run=r", "position=0"),
+                listOf("scenario=mesh-line-store", "run=r", "line=$FIRST_NODE-$SECOND_NODE-$THIRD_NODE", "position=0"),
             )
 
         invalid.forEach { tokens -> assertFailsWith<LabArgsException>(tokens.toString()) { LabArgs.parse(tokens) } }

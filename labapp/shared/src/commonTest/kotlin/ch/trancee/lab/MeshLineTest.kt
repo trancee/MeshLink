@@ -53,6 +53,21 @@ class MeshLineTest {
             assertEquals(2, drops)
         }
 
+    @Test
+    fun theEndsOfALineDeliverEveryMessageOnceWhileARelayIsStopped() =
+        runTest(timeout = TIMEOUT) {
+            val records = line(LabArgs.MESH_LINE_STORE, 900.seconds)
+
+            assertEquals(List(PHONES) { "pass" }, records.map { it.result() })
+            val outage = records[LineRules.STOPPER].single { "\"event\":\"outage\"" in it }
+            assertTrue("\"restarted\":true" in outage && "\"relinked\":true" in outage, outage)
+            // A message sent while the relay was stopped waited for it: its receipt took longer than a minute.
+            val waited = { record: String -> latency(record) > 60_000 }
+            listOf(records[0], records[PHONES - 1]).forEach { end ->
+                assertTrue(end.any { "\"status\":\"Delivered\"" in it && waited(it) }, end.joinToString("\n"))
+            }
+        }
+
     /** Runs [scenario] for [duration] on four nodes in one reach, each recording like a phone; returns the records. */
     private suspend fun TestScope.line(
         scenario: String,
@@ -97,6 +112,11 @@ class MeshLineTest {
 
     private fun Recorder.done(failures: List<String>) {
         record("done", "result" to if (failures.isEmpty()) "pass" else "fail")
+    }
+
+    private fun latency(record: String): Long {
+        val digits = record.substringAfter("\"latency_ms\":", "0").takeWhile(Char::isDigit)
+        return digits.toLong()
     }
 
     private fun List<String>.result() = last().substringAfter("\"result\":\"").substringBefore('"')

@@ -90,6 +90,9 @@ internal class LabArgs private constructor(
             val needed = scenario in MESH_LINES
             argument(line.isNotEmpty() == needed) { "line goes with $MESH_LINES only" }
             argument(line.isEmpty() || line.size in LINE_PHONES) { "line must name $LINE_PHONES NodeIds" }
+            argument(scenario != MESH_LINE_STORE || line.size in LineRules.STORE_PHONES) {
+                "$MESH_LINE_STORE needs ${LineRules.STORE_PHONES} NodeIds in line"
+            }
             argument(line.all { it.length == NODE_ID_HEX_DIGITS && it.all { digit -> digit in HEX_DIGITS } }) {
                 "line must hold NodeIds of $NODE_ID_HEX_DIGITS lowercase hex digits"
             }
@@ -125,7 +128,8 @@ internal class LabArgs private constructor(
         const val MESH_LINE_UNICAST = "mesh-line-unicast"
         const val MESH_LINE_BROADCAST = "mesh-line-broadcast"
         const val MESH_LINE_CHURN = "mesh-line-churn"
-        val MESH_LINES = listOf(MESH_LINE_UNICAST, MESH_LINE_BROADCAST, MESH_LINE_CHURN)
+        const val MESH_LINE_STORE = "mesh-line-store"
+        val MESH_LINES = listOf(MESH_LINE_UNICAST, MESH_LINE_BROADCAST, MESH_LINE_CHURN, MESH_LINE_STORE)
         const val COC = "coc"
         const val GATT = "gatt"
         private val SCENARIOS =
