@@ -1,0 +1,41 @@
+{
+  "run": "t33-fragments-pn",
+  "scenario": "link-fragments",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 240,
+  "commit": "469bd19b360f7f8be42b88b4b60ab6f67887ebba",
+  "date": "2026-12-07T13:17:15+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-fragments --devices pixel6,nothing2 --profile classical --run-id t33-fragments-pn",
+  "xcode": null,
+  "devices": {
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=link-fragments",
+        "role=any",
+        "peer=nothing2",
+        "mesh=lab-t33-fragments-pn",
+        "profile=classical",
+        "run=t33-fragments-pn",
+        "duration=240"
+      ]
+    },
+    "nothing2": {
+      "platform": "android",
+      "model": "A065",
+      "os": "Android 16 (API 36)",
+      "args": [
+        "scenario=link-fragments",
+        "role=any",
+        "peer=pixel6",
+        "mesh=lab-t33-fragments-pn",
+        "profile=classical",
+        "run=t33-fragments-pn",
+        "duration=240"
+      ]
+    }
+  }
+}

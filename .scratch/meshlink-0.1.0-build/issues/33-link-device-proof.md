@@ -1,6 +1,6 @@
 # Prove the link layer on real phone pairs
 
-Status: ready-for-human
+Status: done
 Type: HITL
 Blocked by: 30, 31, 31a, 31b, 32, 32a, 32b
 
@@ -58,13 +58,13 @@ Scenario rules (owner, 2026-12-06, all A):
 ## Acceptance criteria
 
 - [x] AFK: `tools/lab/` and the lab app gain the seven scenarios above, each with a timeout and a pass rule.
-- [ ] Owner: every scenario passes on every pair in the table where it applies; `link-coc` expects GATT on the `p10lite` pair.
-- [ ] Owner: each CoC run records exactly one `BearerSwitched` (ML3010) per link, and the Android HCI trace shows exactly one L2CAP CoC connection request per link (S5), and the `p10lite` run shows no PHY command.
-- [ ] Owner: flow control holds during `link-fragments` on the Android peripheral: no `already congested` drop, and no iOS close about 30 s after a burst (rule R14).
-- [ ] Owner: `link-credit` passes on `ip15`↔`p10lite` and `se2016`↔`pixel6`. If the window of 8 fails, the agent changes `gatt-credit-window` through a spec change (D-xx entry, regenerated vectors) and the ADR 0009 amendment of ticket 29, and the run repeats.
-- [ ] Owner: `link-proximity` runs on `pixel6`↔`ip15` and `pixel6`↔`nothing2`. Each phase's median RSSI falls at least 5 dB below the phase before, on both phones. Fixed bucket thresholds can't match every pair (S7), so the buckets are recorded, not checked.
-- [ ] `python3 tools/lab/lab.py evidence --run <dir>` writes one T9 record per run under `docs/evidence/`, with throughput, connect time and rekey times per pair, and environment metadata. Only aliases appear, and `python3 tools/check_private.py` passes.
-- [ ] A failure is fixed in its owning ticket's code with a regression test, then the run repeats. No retry hides it (ADR 0017 decision 13).
+- [x] Owner: every scenario passes on every pair in the table where it applies; `link-coc` expects GATT on the `p10lite` pair. 16 passing runs in [the link-layer record](../../../docs/evidence/2026-12-08-link-layer/README.md), `link-rotation` gated and open, `link-fragments` on GATT and CoC.
+- [x] Owner: each CoC run records exactly one `BearerSwitched` (ML3010) per link, and the Android HCI trace shows exactly one L2CAP CoC connection request per link (S5), and the `p10lite` run shows no PHY command.
+- [x] Owner: flow control holds during `link-fragments` on the Android peripheral: no `already congested` drop, and no iOS close about 30 s after a burst (rule R14).
+- [x] Owner: `link-credit` passes on `ip15`↔`p10lite` and `se2016`↔`pixel6`. If the window of 8 fails, the agent changes `gatt-credit-window` through a spec change (D-xx entry, regenerated vectors) and the ADR 0009 amendment of ticket 29, and the run repeats.
+- [x] Owner: `link-proximity` runs on `pixel6`↔`ip15` and `pixel6`↔`nothing2`. Each phase's median RSSI falls at least 5 dB below the phase before, on both phones. Fixed bucket thresholds can't match every pair (S7), so the buckets are recorded, not checked.
+- [x] `python3 tools/lab/lab.py evidence --run <dir>` writes one T9 record per run under `docs/evidence/`, with throughput, connect time and rekey times per pair, and environment metadata. Only aliases appear, and `python3 tools/check_private.py` passes.
+- [x] A failure is fixed in its owning ticket's code with a regression test, then the run repeats. No retry hides it (ADR 0017 decision 13).
 
 ## Proof commands
 
@@ -91,7 +91,10 @@ python3 tools/check_private.py
 - `t33-coc-p10` (p10lite central, pixel6 peripheral) failed: the first link dropped about 7 s after it opened (P10 lite `platformCode` 19); the earlier `link-phy` runs on this pair show the same drop. The Pixel 6 host sent HCI Disconnect 0x13 about 4 s after another app's GATT client, the link's only holder, let go of it. A GATT server holds no link. Fix: the Android radio holds a central's link with a direct `BluetoothGattServer.connect` (ADR 0009 amendment of 2026-12-07). Rerun `t33-coc-p10-fix` passed on both phones, with that app holding and letting go of the link again. The run's verdict is fail only because the P10 lite's Android 8 btsnooz buffer does not reach the trace window.
 - `t33-credit-ip`, `t33-credit-ip-2`, `t33-credit-ip-dbg2` (ip15 peripheral, p10lite central, `link-credit`) failed: the P10 lite received all 20 messages of 8,192 B, but 10 or 11 stayed `Sent` on the iPhone. The link carried about 5.5 KB/s, so the burst outlasted the session: at about 16 s the sender's second retries ended it and the waiting messages were sealed again as first messages, one at a time per peer. The receiver's receipts for the copies it took still came, but the sender matched them against each message's current draft, which was empty while its first message waited. Fix: a receipt matches the message's kept `message_id` (spec `end-to-end.md` "Sessions"). VirtualAir regression `receiptsForCopiesSentBeforeTheSessionLapsedStillCount` at 5,500 B/s. Rerun `t33-credit-ip-3` passed: all 20 `Delivered`, 519 notifications against 605 before.
 - `t33-credit-se` (se2016 peripheral, pixel6 central, `link-credit`) failed only on time: the link opened at 139 s, so the burst's last 3 messages arrived after the check at 165 s. Credits held (440 notifications, 440 granted). Rerun `t33-credit-se-2` linked at 10 s and passed: 519 notifications, 524 credits, all 20 `Delivered`. The slow link-up is [ticket 119](119-intermittent-slow-link-up.md).
-- `t33-prox-pi-3` (pixel6 central, ip15 peripheral) and `t33-prox-pn` (pixel6 central, nothing2 peripheral) failed the bucket check (`[Immediate, Far, Far]` on ip15; `[Near, Near, Far]` and `[Near, Far, Far]` on the pn pair), though every direction's median RSSI fell with distance; see S7 and the ADR 0007 amendment "proximity on phones". In `t33-prox-pi-3`, ip15's smoothed RSSI also jumped from −76 to −25 dBm for 3 samples: CoreBluetooth reported 127 ("RSSI is not available"), which the iOS adapter took as a reading. Fixed: such a discovery is no sighting and such a read fails (`AppleRadioDiscoveryTest`, `AppleRadioCentralTest`).
+- `t33-prox-pi-3` (pixel6 central, ip15 peripheral) and `t33-prox-pn` (pixel6 central, nothing2 peripheral) failed the bucket check (`[Immediate, Far, Far]` on ip15; `[Near, Near, Far]` and `[Near, Far, Far]` on the `pixel6`↔`nothing2` pair), though every direction's median RSSI fell with distance; see S7 and the ADR 0007 amendment "proximity on phones". In `t33-prox-pi-3`, ip15's smoothed RSSI also jumped from −76 to −25 dBm for 3 samples: CoreBluetooth reported 127 ("RSSI is not available"), which the iOS adapter took as a reading. Fixed: such a discovery is no sighting and such a read fails (`AppleRadioDiscoveryTest`, `AppleRadioCentralTest`).
+- `t33-coc-pn` (pixel6 central, nothing2 peripheral) failed: after the deliberate drop the phones never linked again. The central relinked over the open connection 1.2 s after its first handshake, and the responder's `handshake-neighbor-interval` (2 s per address, D-20) dropped the new message 1 silently (`ML4002 HandshakeLimitDropped`). Android left the connection up, so the central waited out its 10 s handshake timeout. Fix (owner A, D-73, #217): an initiator paces its handshakes to one address by the same interval. VirtualAir regression `aChannelLostWithinTheNeighborIntervalLinksAgainWithoutADroppedHandshake`. Rerun `t33-coc-pn-2` passed: relink 1.9 s after the drop, one CoC request per link on both phones.
+- `t33-coc-pn-fix` passed on both phones but failed nothing2's HCI count (1 request for 2 links): Qualcomm's stack stamps the snoop log in local time, and the lab read it as UTC, so the window fell in an hour-old log. Fixed in the lab: the bugreport's own records tell the clock (owner A, #218; [Lessons, Device lab](../../../docs/agents/lessons.md#device-lab)).
+- `t33-credit-ip-3` ran on the unpushed pre-squash commit of #215; `t33-credit-ip-4` repeats it on main and passed (524 credits, 519 notifications on both phones, all 20 `Delivered`).
 
 ## Docs to update
 

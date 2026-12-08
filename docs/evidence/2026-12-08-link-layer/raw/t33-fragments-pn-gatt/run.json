@@ -1,0 +1,43 @@
+{
+  "run": "t33-fragments-pn-gatt",
+  "scenario": "link-fragments",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 240,
+  "commit": "345a64a0157f79e8fae340062a3feedd12f0a98e",
+  "date": "2026-12-08T13:39:24+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-fragments --devices pixel6,nothing2 --profile classical --bearer gatt --run-id t33-fragments-pn-gatt",
+  "xcode": null,
+  "devices": {
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=link-fragments",
+        "role=any",
+        "peer=nothing2",
+        "mesh=lab-t33-fragments-pn-gatt",
+        "profile=classical",
+        "run=t33-fragments-pn-gatt",
+        "duration=240",
+        "bearer=gatt"
+      ]
+    },
+    "nothing2": {
+      "platform": "android",
+      "model": "A065",
+      "os": "Android 16 (API 36)",
+      "args": [
+        "scenario=link-fragments",
+        "role=any",
+        "peer=pixel6",
+        "mesh=lab-t33-fragments-pn-gatt",
+        "profile=classical",
+        "run=t33-fragments-pn-gatt",
+        "duration=240",
+        "bearer=gatt"
+      ]
+    }
+  }
+}

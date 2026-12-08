@@ -1,0 +1,51 @@
+{
+  "run": "t33-coc-ip-fix",
+  "scenario": "link-coc",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 180,
+  "commit": "d1db1d08f043d047fb66a513e4c0671ad92249f5",
+  "date": "2026-12-07T14:25:45+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc --devices ip15,pixel6 --profile classical --roles central,peripheral --hci-snoop --run-id t33-coc-ip-fix",
+  "xcode": "Xcode 16.4",
+  "devices": {
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=link-coc",
+        "role=central",
+        "peer=pixel6",
+        "mesh=lab-t33-coc-ip-fix",
+        "profile=classical",
+        "run=t33-coc-ip-fix",
+        "duration=180",
+        "expect=coc"
+      ]
+    },
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=link-coc",
+        "role=peripheral",
+        "peer=ip15",
+        "mesh=lab-t33-coc-ip-fix",
+        "profile=classical",
+        "run=t33-coc-ip-fix",
+        "duration=180",
+        "expect=coc"
+      ]
+    }
+  },
+  "hci_snoop": {
+    "pixel6": {
+      "logs": 2,
+      "bytes": 11812,
+      "mode": "full",
+      "failure": null
+    }
+  }
+}
