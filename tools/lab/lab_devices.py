@@ -155,6 +155,10 @@ class Lab:
         """Pulls a bugreport zip, which holds the HCI snoop log a shell cannot read directly."""
         self.adb(device, "bugreport", str(destination), timeout=900)
 
+    def utc_offset(self, device):
+        """The zone offset of an Android `device`'s clock from UTC, in seconds."""
+        return utc_offset_seconds(self.adb(device, "shell", "date", "+%z", quiet=True).stdout)
+
     def api(self, device):
         """The Android API level of `device`, `None` for an iPhone."""
         if device["platform"] != "android":
@@ -175,3 +179,10 @@ class Lab:
         info = lambda key: command(["ideviceinfo", "-u", device["udid"], "-k", key], timeout=60,  # noqa: E731
                                    quiet=True).stdout.strip()
         return {"model": info("ProductType"), "os": f"iOS {info('ProductVersion')}"}
+
+
+def utc_offset_seconds(zone):
+    """Seconds east of UTC in a `date +%z` zone such as `+0100` or `-0930`."""
+    zone = zone.strip()
+    sign = -1 if zone.startswith("-") else 1
+    return sign * (int(zone[1:3]) * 3600 + int(zone[3:5]) * 60)

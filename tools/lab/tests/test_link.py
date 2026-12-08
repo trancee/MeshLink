@@ -14,12 +14,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import lab  # noqa: E402
+import lab_devices  # noqa: E402
 import lab_plan  # noqa: E402
 import lab_results  # noqa: E402
 import link_trace  # noqa: E402
 from lab_config import LabError  # noqa: E402
 
 UTC_US = 1_800_000_000_000_000
+HOUR_S = 3600
 
 
 def fixed_random(size):
@@ -170,10 +172,52 @@ class LinkTraceTest(unittest.TestCase):
                 archive.writestr("FS/data/misc/bluetooth/logs/btsnoop_hci.log.last",
                                  btsnoop((UTC_US - 10_000_000, False, set_phy())))
 
-            packets, logs, _, _ = link_trace.read(bugreport, UTC_US - 1, UTC_US + 1)
+            packets, logs, _, problem = link_trace.read(bugreport, UTC_US - 1, UTC_US + 1, UTC_US + 30_000_000,
+                                                        HOUR_S)
 
         self.assertEqual(2, logs)
         self.assertEqual([(False, set_phy())], packets)
+        self.assertIsNone(problem)
+
+    def test_a_local_time_snoop_log_is_read_on_the_phones_clock(self):
+        local_us = UTC_US + HOUR_S * 1_000_000
+        with tempfile.TemporaryDirectory() as folder:
+            bugreport = Path(folder) / "bugreport.zip"
+            with zipfile.ZipFile(bugreport, "w") as archive:
+                archive.writestr("FS/data/misc/bluetooth/logs/btsnoop_hci.log",
+                                 btsnoop((local_us, False, set_phy()), (local_us + 20_000_000, False, b"\x01")))
+                archive.writestr("FS/data/misc/bluetooth/logs/btsnoop_hci.log.last",
+                                 btsnoop((UTC_US, False, signaling(0x14))))
+
+            packets, logs, _, problem = link_trace.read(bugreport, UTC_US - 1, UTC_US + 1, UTC_US + 30_000_000,
+                                                        HOUR_S)
+
+        self.assertEqual(2, logs)
+        self.assertEqual([(False, set_phy())], packets)
+        self.assertIsNone(problem)
+
+    def test_a_snoop_log_whose_newest_record_fits_neither_clock_fails_the_trace(self):
+        with tempfile.TemporaryDirectory() as folder:
+            bugreport = Path(folder) / "bugreport.zip"
+            with zipfile.ZipFile(bugreport, "w") as archive:
+                archive.writestr("FS/data/misc/bluetooth/logs/btsnoop_hci.log", btsnoop((UTC_US, False, set_phy())))
+
+            packets, _, _, problem = link_trace.read(bugreport, UTC_US - 1, UTC_US + 1, UTC_US + 600_000_000,
+                                                     HOUR_S)
+
+        self.assertEqual([], packets)
+        self.assertEqual("cannot tell the snoop clock: its newest record is neither UTC nor local time "
+                         "within 120 s before the bugreport", problem)
+
+    def test_snoop_logs_without_a_current_log_cannot_tell_their_clock(self):
+        logs = {"FS/data/misc/bluetooth/logs/btsnoop_hci.log.last": btsnoop((UTC_US, False, set_phy()))}
+
+        self.assertIsNone(link_trace.snoop_clock(logs, UTC_US, HOUR_S))
+        self.assertEqual(0, link_trace.snoop_clock({}, UTC_US, HOUR_S))
+
+    def test_the_utc_offset_reads_the_phones_date_zone(self):
+        self.assertEqual(3600, lab_devices.utc_offset_seconds("+0100\n"))
+        self.assertEqual(-(9 * 3600 + 30 * 60), lab_devices.utc_offset_seconds("-0930"))
 
     def test_read_falls_back_to_the_btsnooz_summary_of_an_android_8_bugreport(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -182,7 +226,7 @@ class LinkTraceTest(unittest.TestCase):
             with zipfile.ZipFile(bugreport, "w") as archive:
                 archive.writestr("bugreport-p10lite.txt", "------ dumpsys ------\n" + summary + "done\n")
 
-            packets, logs, _, problem = link_trace.read(bugreport, UTC_US - 10, UTC_US + 1)
+            packets, logs, _, problem = link_trace.read(bugreport, UTC_US - 10, UTC_US + 1, UTC_US, HOUR_S)
 
         self.assertEqual(1, logs)
         self.assertEqual([(False, set_phy()), (True, b"\x04\x0e\x01")], packets)
@@ -194,7 +238,7 @@ class LinkTraceTest(unittest.TestCase):
             with zipfile.ZipFile(bugreport, "w") as archive:
                 archive.writestr("bugreport-p10lite.txt", btsnooz((UTC_US, 0x20, set_phy()[1:])))
 
-            packets, _, _, problem = link_trace.read(bugreport, UTC_US - 3_000_000, UTC_US + 1)
+            packets, _, _, problem = link_trace.read(bugreport, UTC_US - 3_000_000, UTC_US + 1, UTC_US, HOUR_S)
 
         self.assertEqual([(False, set_phy())], packets)
         self.assertEqual("the btsnooz buffer starts 3 s after the trace window does", problem)

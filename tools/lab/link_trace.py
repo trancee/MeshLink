@@ -5,6 +5,11 @@ A btsnoop log is a 16-byte header (`btsnoop\\0`, version 1, datalink 1002 for H4
 length, included length, flags, drops (4 bytes each, big-endian) and a timestamp (8 bytes), in microseconds
 since year 0 on the UTC clock (AOSP `snoop_logger.cc`, and `btsnoop.cc` up to Android 9). Flags bit 0 is
 set for packets the controller sent to the host. An H4 packet starts with its type: 0x01 command, 0x02 ACL.
+
+Qualcomm's stack writes local time instead: its `btsnoop.cc` adds the zone offset it read when snooping
+started (Nothing Phone (2)). Taking a bugreport makes the stack write HCI records, so the reading that puts
+the current log's newest record shortly before the bugreport finished tells the clock; older logs of the
+same stack share it.
 """
 
 import base64
@@ -46,6 +51,9 @@ SNOOZ_RECORD = struct.Struct("<HHIB")
 # btsnooz types (AOSP `btsnooz.py`): events and ACL in, commands and ACL out, mapped to H4 packet types.
 SNOOZ_H4 = {0x10: EVENT, 0x11: ACL, 0x20: COMMAND, 0x21: ACL}
 SNOOZ_RECEIVED = (0x10, 0x11)
+CURRENT_LOG = "btsnoop_hci.log"
+NEWEST_RECORD_S = 120
+CLOCK_SKEW_S = 10
 
 
 class TraceError(Exception):
@@ -120,26 +128,48 @@ def coc_failure(expect, links, requests):
     return None if requests == wanted else f"{requests} L2CAP CoC connection requests for {links} links, expected {wanted}"
 
 
-def read(bugreport, start_us, end_us):
+def read(bugreport, start_us, end_us, taken_us, utc_offset_s):
     """The packets of every btsnoop log in the `bugreport` zip within the window, the number of logs, the snoop
-    mode, and why the trace can't cover the window or `None`. Android 8 keeps no btsnoop file in its bugreport;
-    its btsnooz summary stands in for one."""
-    found, logs, mode, summary = [], 0, None, None
+    mode, and why the trace can't cover the window or `None`. `taken_us` is when the bugreport finished and
+    `utc_offset_s` the phone's zone offset, both to tell the snoop clock (see the module). Android 8 keeps no
+    btsnoop file in its bugreport; its btsnooz summary stands in for one."""
+    logs, mode, summary = {}, None, None
     with zipfile.ZipFile(bugreport) as archive:
         for name in archive.namelist():
             if hci_trace.SNOOP_LOG.search(name):
-                logs += 1
-                found += window(archive.read(name), start_us, end_us)
+                logs[name] = archive.read(name)
             elif hci_trace.MAIN_TEXT.match(name):
                 mode = hci_trace.read_mode(archive, name) or mode
                 summary = summary or btsnooz_summary(archive, name)
     if logs or summary is None:
-        return found, logs, mode, None
+        offset_us = snoop_clock(logs, taken_us, utc_offset_s)
+        if offset_us is None:
+            problem = (f"cannot tell the snoop clock: its newest record is neither UTC nor local time within "
+                       f"{NEWEST_RECORD_S} s before the bugreport")
+            return [], len(logs), mode, problem
+        found = [packet for data in logs.values() for packet in window(data, start_us + offset_us, end_us + offset_us)]
+        return found, len(logs), mode, None
     records = list(btsnooz_packets(summary))
     found = [(received, packet) for timestamp, received, packet in records if start_us <= timestamp <= end_us]
     late_s = (records[0][0] - start_us) // 1_000_000 if records else None
     problem = f"the btsnooz buffer starts {late_s} s after the trace window does" if late_s and late_s > 0 else None
     return found, 1, mode, problem
+
+
+def snoop_clock(logs, taken_us, utc_offset_s):
+    """How far the snoop `logs` (name to data) run ahead of UTC in microseconds: 0 or the zone offset, whichever
+    alone puts the current log's newest record within `NEWEST_RECORD_S` before `taken_us`. `None` if neither or
+    both do or no current log has a record, except that a phone on UTC has only one reading. No logs: 0."""
+    if not logs:
+        return 0
+    current = [data for name, data in logs.items() if name.rsplit("/", 1)[-1] == CURRENT_LOG]
+    newest = max((timestamp for data in current for timestamp, _, _ in packets(data)), default=None)
+    if newest is None:
+        return None
+    readings = {0, utc_offset_s * 1_000_000}
+    fits = [offset for offset in readings
+            if taken_us - NEWEST_RECORD_S * 1_000_000 <= newest - offset <= taken_us + CLOCK_SKEW_S * 1_000_000]
+    return fits[0] if len(fits) == 1 else None
 
 
 def btsnooz_summary(archive, name):
