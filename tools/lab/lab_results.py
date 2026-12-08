@@ -159,6 +159,10 @@ def details(scenario, rows):
         fields["position"] = line.get("position")
         fields["sent"] = sum(1 for row in rows if row.get("event") in ("send", "broadcast"))
         fields["received"] = sum(1 for row in rows if row.get("event") == "received")
+        refusals = sorted((row for row in rows if row.get("event") == "refusal"), key=lambda row: row.get("position"))
+        if refusals:
+            fields["refused"] = ",".join(f"{row.get('position')}:{row.get('count')}/{row.get('slowest_ms')}ms"
+                                         for row in refusals)
     if scenario == MESH_LINE_CHURN:
         drops = [row for row in rows if row.get("event") == "drop"]
         if drops:

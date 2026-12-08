@@ -41,6 +41,7 @@ public class LinkLab internal constructor(
                 ownRotations = scanner.rotated,
                 resolvingKeysAnnounced = session?.keys?.announcements ?: 0,
                 resolvingKeysLearned = session?.keys?.learned ?: 0,
+                refusals = allowlist.refusals,
             )
         }
 
@@ -111,7 +112,8 @@ public class LinkLab internal constructor(
  * peripheral counts them, until it switches to CoC (spec "Flow control"); [ownRotations] counts
  * advertisement rotations since the node was created; the resolving-key counts are the current
  * run's next keys this node announced and the keys its peers sent, in handshakes and updates, that
- * it stored.
+ * it stored; [refusals] holds, by peer, the links [LinkLab.restrictLinks] made this node close right
+ * after their hello, since the node was created (ticket 43).
  */
 public data class LinkCounts(
     public val rekeysSent: Map<NodeId, Int>,
@@ -121,6 +123,16 @@ public data class LinkCounts(
     public val ownRotations: Int,
     public val resolvingKeysAnnounced: Int,
     public val resolvingKeysLearned: Int,
+    public val refusals: Map<NodeId, LinkRefusals>,
+)
+
+/**
+ * The links to one peer that a node refused (ticket 43): [count] refusals, the slowest closing
+ * [slowestMillis] after its link came up.
+ */
+public data class LinkRefusals(
+    public val count: Int,
+    public val slowestMillis: Long,
 )
 
 private val nodeIdHex = Regex("[0-9a-f]{${NODE_ID_BYTES * 2}}")

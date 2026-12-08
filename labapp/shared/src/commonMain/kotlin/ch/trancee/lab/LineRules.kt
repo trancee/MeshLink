@@ -31,6 +31,9 @@ internal object LineRules {
     val DROP_LIMIT: Duration = 30.seconds
     val RELINK_LIMIT: Duration = 120.seconds
 
+    /** How long a link the line refuses may stay up: its hello and the close right after it. */
+    val REFUSAL_LIMIT: Duration = 10.seconds
+
     /** The positions next to [position] in a line of [size] phones. */
     fun neighbors(
         size: Int,

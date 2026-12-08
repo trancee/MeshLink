@@ -29,6 +29,9 @@ class MeshLineTest {
                     "\"event\":\"status\"" in it && "\"status\":\"Delivered\"" in it && "\"hops\":3" in it
                 },
             )
+            // The ends are in reach of each other, so they link up and refuse each other after the hello.
+            val refusals = listOf(records[0] to 3, records[PHONES - 1] to 0)
+            assertTrue(refusals.any { (ends, other) -> ends.any { "\"event\":\"refusal\",\"position\":$other" in it } })
         }
 
     @Test

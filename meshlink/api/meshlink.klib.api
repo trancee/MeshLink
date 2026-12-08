@@ -404,7 +404,7 @@ final class ch.trancee.meshlink.internal/InMemoryIdentityStore : ch.trancee.mesh
 }
 
 final class ch.trancee.meshlink.internal/LinkCounts { // ch.trancee.meshlink.internal/LinkCounts|null[0]
-    constructor <init>(kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin/Int, kotlin/Int, kotlin/Int) // ch.trancee.meshlink.internal/LinkCounts.<init>|<init>(kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+    constructor <init>(kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin/Int, kotlin/Int, kotlin/Int, kotlin.collections/Map<ch.trancee.meshlink/NodeId, ch.trancee.meshlink.internal/LinkRefusals>) // ch.trancee.meshlink.internal/LinkCounts.<init>|<init>(kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.collections.Map<ch.trancee.meshlink.NodeId,ch.trancee.meshlink.internal.LinkRefusals>){}[0]
 
     final val creditedNotifications // ch.trancee.meshlink.internal/LinkCounts.creditedNotifications|{}creditedNotifications[0]
         final fun <get-creditedNotifications>(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> // ch.trancee.meshlink.internal/LinkCounts.creditedNotifications.<get-creditedNotifications>|<get-creditedNotifications>(){}[0]
@@ -412,6 +412,8 @@ final class ch.trancee.meshlink.internal/LinkCounts { // ch.trancee.meshlink.int
         final fun <get-creditsGranted>(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> // ch.trancee.meshlink.internal/LinkCounts.creditsGranted.<get-creditsGranted>|<get-creditsGranted>(){}[0]
     final val ownRotations // ch.trancee.meshlink.internal/LinkCounts.ownRotations|{}ownRotations[0]
         final fun <get-ownRotations>(): kotlin/Int // ch.trancee.meshlink.internal/LinkCounts.ownRotations.<get-ownRotations>|<get-ownRotations>(){}[0]
+    final val refusals // ch.trancee.meshlink.internal/LinkCounts.refusals|{}refusals[0]
+        final fun <get-refusals>(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, ch.trancee.meshlink.internal/LinkRefusals> // ch.trancee.meshlink.internal/LinkCounts.refusals.<get-refusals>|<get-refusals>(){}[0]
     final val rekeysReceived // ch.trancee.meshlink.internal/LinkCounts.rekeysReceived|{}rekeysReceived[0]
         final fun <get-rekeysReceived>(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> // ch.trancee.meshlink.internal/LinkCounts.rekeysReceived.<get-rekeysReceived>|<get-rekeysReceived>(){}[0]
     final val rekeysSent // ch.trancee.meshlink.internal/LinkCounts.rekeysSent|{}rekeysSent[0]
@@ -428,7 +430,8 @@ final class ch.trancee.meshlink.internal/LinkCounts { // ch.trancee.meshlink.int
     final fun component5(): kotlin/Int // ch.trancee.meshlink.internal/LinkCounts.component5|component5(){}[0]
     final fun component6(): kotlin/Int // ch.trancee.meshlink.internal/LinkCounts.component6|component6(){}[0]
     final fun component7(): kotlin/Int // ch.trancee.meshlink.internal/LinkCounts.component7|component7(){}[0]
-    final fun copy(kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> = ..., kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> = ..., kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> = ..., kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ...): ch.trancee.meshlink.internal/LinkCounts // ch.trancee.meshlink.internal/LinkCounts.copy|copy(kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+    final fun component8(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, ch.trancee.meshlink.internal/LinkRefusals> // ch.trancee.meshlink.internal/LinkCounts.component8|component8(){}[0]
+    final fun copy(kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> = ..., kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> = ..., kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> = ..., kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin.collections/Map<ch.trancee.meshlink/NodeId, ch.trancee.meshlink.internal/LinkRefusals> = ...): ch.trancee.meshlink.internal/LinkCounts // ch.trancee.meshlink.internal/LinkCounts.copy|copy(kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.collections.Map<ch.trancee.meshlink.NodeId,ch.trancee.meshlink.internal.LinkRefusals>){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ch.trancee.meshlink.internal/LinkCounts.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ch.trancee.meshlink.internal/LinkCounts.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // ch.trancee.meshlink.internal/LinkCounts.toString|toString(){}[0]
@@ -442,6 +445,22 @@ final class ch.trancee.meshlink.internal/LinkLab { // ch.trancee.meshlink.intern
     final suspend fun hastenResolvingKey(): kotlin/Boolean // ch.trancee.meshlink.internal/LinkLab.hastenResolvingKey|hastenResolvingKey(){}[0]
     final suspend fun nodeId(): ch.trancee.meshlink/NodeId? // ch.trancee.meshlink.internal/LinkLab.nodeId|nodeId(){}[0]
     final suspend fun restrictLinks(kotlin.collections/Set<ch.trancee.meshlink/NodeId>?) // ch.trancee.meshlink.internal/LinkLab.restrictLinks|restrictLinks(kotlin.collections.Set<ch.trancee.meshlink.NodeId>?){}[0]
+}
+
+final class ch.trancee.meshlink.internal/LinkRefusals { // ch.trancee.meshlink.internal/LinkRefusals|null[0]
+    constructor <init>(kotlin/Int, kotlin/Long) // ch.trancee.meshlink.internal/LinkRefusals.<init>|<init>(kotlin.Int;kotlin.Long){}[0]
+
+    final val count // ch.trancee.meshlink.internal/LinkRefusals.count|{}count[0]
+        final fun <get-count>(): kotlin/Int // ch.trancee.meshlink.internal/LinkRefusals.count.<get-count>|<get-count>(){}[0]
+    final val slowestMillis // ch.trancee.meshlink.internal/LinkRefusals.slowestMillis|{}slowestMillis[0]
+        final fun <get-slowestMillis>(): kotlin/Long // ch.trancee.meshlink.internal/LinkRefusals.slowestMillis.<get-slowestMillis>|<get-slowestMillis>(){}[0]
+
+    final fun component1(): kotlin/Int // ch.trancee.meshlink.internal/LinkRefusals.component1|component1(){}[0]
+    final fun component2(): kotlin/Long // ch.trancee.meshlink.internal/LinkRefusals.component2|component2(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/Long = ...): ch.trancee.meshlink.internal/LinkRefusals // ch.trancee.meshlink.internal/LinkRefusals.copy|copy(kotlin.Int;kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // ch.trancee.meshlink.internal/LinkRefusals.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // ch.trancee.meshlink.internal/LinkRefusals.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // ch.trancee.meshlink.internal/LinkRefusals.toString|toString(){}[0]
 }
 
 final class ch.trancee.meshlink/DiagnosticCounters { // ch.trancee.meshlink/DiagnosticCounters|null[0]

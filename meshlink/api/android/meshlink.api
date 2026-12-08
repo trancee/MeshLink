@@ -958,7 +958,7 @@ public final class ch/trancee/meshlink/internal/InMemoryIdentityStore : ch/tranc
 }
 
 public final class ch/trancee/meshlink/internal/LinkCounts {
-	public fun <init> (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;III)V
+	public fun <init> (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;IIILjava/util/Map;)V
 	public final fun component1 ()Ljava/util/Map;
 	public final fun component2 ()Ljava/util/Map;
 	public final fun component3 ()Ljava/util/Map;
@@ -966,12 +966,14 @@ public final class ch/trancee/meshlink/internal/LinkCounts {
 	public final fun component5 ()I
 	public final fun component6 ()I
 	public final fun component7 ()I
-	public final fun copy (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;III)Lch/trancee/meshlink/internal/LinkCounts;
-	public static synthetic fun copy$default (Lch/trancee/meshlink/internal/LinkCounts;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;IIIILjava/lang/Object;)Lch/trancee/meshlink/internal/LinkCounts;
+	public final fun component8 ()Ljava/util/Map;
+	public final fun copy (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;IIILjava/util/Map;)Lch/trancee/meshlink/internal/LinkCounts;
+	public static synthetic fun copy$default (Lch/trancee/meshlink/internal/LinkCounts;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;IIILjava/util/Map;ILjava/lang/Object;)Lch/trancee/meshlink/internal/LinkCounts;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCreditedNotifications ()Ljava/util/Map;
 	public final fun getCreditsGranted ()Ljava/util/Map;
 	public final fun getOwnRotations ()I
+	public final fun getRefusals ()Ljava/util/Map;
 	public final fun getRekeysReceived ()Ljava/util/Map;
 	public final fun getRekeysSent ()Ljava/util/Map;
 	public final fun getResolvingKeysAnnounced ()I
@@ -988,6 +990,19 @@ public final class ch/trancee/meshlink/internal/LinkLab {
 	public final fun nodeId (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun nodeIdOf (Ljava/lang/String;)Lch/trancee/meshlink/NodeId;
 	public final fun restrictLinks (Ljava/util/Set;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class ch/trancee/meshlink/internal/LinkRefusals {
+	public fun <init> (IJ)V
+	public final fun component1 ()I
+	public final fun component2 ()J
+	public final fun copy (IJ)Lch/trancee/meshlink/internal/LinkRefusals;
+	public static synthetic fun copy$default (Lch/trancee/meshlink/internal/LinkRefusals;IJILjava/lang/Object;)Lch/trancee/meshlink/internal/LinkRefusals;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCount ()I
+	public final fun getSlowestMillis ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class ch/trancee/meshlink/internal/LinkRole : java/lang/Enum {

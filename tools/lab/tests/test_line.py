@@ -121,6 +121,14 @@ class LineResultTest(unittest.TestCase):
         self.assertEqual("position=2 sent=2 received=1 relinked_after_ms=[4000, 6000]",
                          lab_results.details("mesh-line-churn", rows))
 
+    def test_a_line_phone_reports_each_refused_position_with_its_count_and_slowest_close(self):
+        rows = [{"event": "line", "position": 0, "node_id": LINE[0]},
+                {"event": "refusal", "position": 3, "count": 2, "slowest_ms": 140},
+                {"event": "refusal", "position": 2, "count": 1, "slowest_ms": 90}]
+
+        self.assertEqual("position=0 sent=0 received=0 refused=2:1/90ms,3:2/140ms",
+                         lab_results.details("mesh-line-unicast", rows))
+
     def test_identities_come_from_each_line_phone_and_from_the_partner_of_a_pair(self):
         line_run = {alias: [{"event": "line", "node_id": node_id}] for alias, node_id in zip(ALIASES, LINE)}
         pair_run = {"pixel6": [{"event": "link", "peer_node": "beef"}], "ip15": [{"event": "link", "peer_node": LINE[0]}]}
