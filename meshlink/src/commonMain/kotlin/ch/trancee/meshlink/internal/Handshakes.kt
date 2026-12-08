@@ -31,8 +31,8 @@ internal class Handshakes(
     private var certificate = credentials.certificate.encode()
     private var halfOpen = 0
 
-    // When each remote address last started a handshake this node answered, monotonic milliseconds.
-    private val recent = mutableMapOf<PeerHandle, Long>()
+    /** The `handshake-neighbor-interval` of this node's handshakes, as responder and as initiator. */
+    val neighbors = NeighborInterval(clock)
 
     /** Uses [credentials], of the same profile and mesh, for every later handshake. */
     fun rotate(credentials: LinkCredentials) {
@@ -69,17 +69,15 @@ internal class Handshakes(
      * initiator's [handle]; an initiator passes `null`, since the neighbor bound is for answering.
      */
     fun admit(handle: PeerHandle?): HandshakeLimitDropped.Limit? {
-        val now = clock.monotonicMillis()
-        recent.entries.removeAll { now - it.value >= NEIGHBOR_INTERVAL_MILLIS }
         val limit =
             when {
                 halfOpen >= HALF_OPEN_GLOBAL -> HandshakeLimitDropped.Limit.Global
-                handle != null && handle in recent -> HandshakeLimitDropped.Limit.NeighborInterval
+                handle != null && neighbors.recent(handle) -> HandshakeLimitDropped.Limit.NeighborInterval
                 else -> null
             }
         if (limit == null) {
             halfOpen++
-            handle?.let { recent[it] = now }
+            handle?.let(neighbors::answering)
         }
         return limit
     }
@@ -136,9 +134,6 @@ internal class Handshakes(
     private companion object {
         /** Spec `handshake-half-open-global`. */
         const val HALF_OPEN_GLOBAL = 8
-
-        /** Spec `handshake-neighbor-interval`. */
-        const val NEIGHBOR_INTERVAL_MILLIS = 2_000L
     }
 }
 
