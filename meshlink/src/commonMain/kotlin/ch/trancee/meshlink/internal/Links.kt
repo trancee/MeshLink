@@ -236,6 +236,7 @@ internal class Links(
         handle: PeerHandle,
         vet: ((ByteArray?) -> Boolean)? = null,
     ): Boolean {
+        handshakes?.let { it.neighbors.pace(handle) }
         val link = limits.connect(handle)
         if (link == null) {
             vet?.invoke(null)
