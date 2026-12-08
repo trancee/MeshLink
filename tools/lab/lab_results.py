@@ -1,8 +1,11 @@
 """Lab results: the JSON Lines records a phone writes, its outcome, and the numbers a record reports."""
 
 import json
+import math
 
-from lab_plan import LINK_COC, LINK_CREDIT, LINK_FRAGMENTS, LINK_PHY, LINK_PROXIMITY, LINK_REKEY, LINK_ROTATION
+from lab_config import LabError
+from lab_plan import (LINK_COC, LINK_CREDIT, LINK_FRAGMENTS, LINK_PHY, LINK_PROXIMITY, LINK_REKEY, LINK_ROTATION,
+                      MESH_LINE_CHURN, MESH_LINES)
 
 # The record whose fields sum up a link scenario on one phone; the last one written counts.
 DETAIL_EVENTS = {
@@ -76,15 +79,44 @@ def timings(rows):
 
 
 def identities(runs):
-    """Maps each phone to the NodeIds its partner recorded for it, in run order; `runs` hold two phones each."""
+    """Maps each phone to its NodeIds in run order: the one a mesh-line phone recorded for itself, else the one
+    its partner of a two-phone run recorded on linking."""
     ids = {}
     for results in runs:
-        for alias, partner in zip(results, reversed(list(results))):
-            link = first(results[partner], "link")
+        partners = dict(zip(results, reversed(list(results)))) if len(results) == 2 else {}
+        for alias, rows in results.items():
+            own = first(rows, "line")
+            link = first(results[partners[alias]], "link") if alias in partners else None
+            node_id = own["node_id"] if own else link["peer_node"] if link else None
             seen = ids.setdefault(alias, [])
-            if link and link["peer_node"] not in seen:
-                seen.append(link["peer_node"])
+            if node_id and node_id not in seen:
+                seen.append(node_id)
     return ids
+
+
+def node_ids(results):
+    """Each phone's full NodeId from its `whoami` record, by alias; fails if a phone recorded none."""
+    ids = {alias: (last(rows, "whoami") or {}).get("node_id") for alias, rows in results.items()}
+    if missing := [alias for alias, node_id in ids.items() if not node_id]:
+        raise LabError(f"no NodeId from {missing}; see their whoami results")
+    return ids
+
+
+def percentile(values, fraction):
+    """The nearest-rank percentile of `values`."""
+    ordered = sorted(values)
+    return ordered[max(0, math.ceil(len(ordered) * fraction) - 1)] if ordered else None
+
+
+def hop_latencies(results):
+    """Send-to-`Delivered` ms of the unicasts of every phone by hop count: count, median and p95."""
+    latencies = {}
+    for rows in results.values():
+        for row in rows:
+            if row.get("event") == "status" and row.get("status") in DELIVERED and "hops" in row:
+                latencies.setdefault(row["hops"], []).append(row["latency_ms"])
+    return {hops: (len(values), percentile(values, 0.5), percentile(values, 0.95))
+            for hops, values in sorted(latencies.items())}
 
 
 def throughput(rows):
@@ -122,4 +154,13 @@ def details(scenario, rows):
         fields["rekeys_at_s"] = rekey_times(rows)
     if scenario == LINK_PROXIMITY and (left := last(rows, "peer_left")):
         fields["peer_left_after_ms"] = left.get("after_ms")
+    if scenario in MESH_LINES:
+        line = first(rows, "line") or {}
+        fields["position"] = line.get("position")
+        fields["sent"] = sum(1 for row in rows if row.get("event") in ("send", "broadcast"))
+        fields["received"] = sum(1 for row in rows if row.get("event") == "received")
+    if scenario == MESH_LINE_CHURN:
+        drops = [row for row in rows if row.get("event") == "drop"]
+        if drops:
+            fields["relinked_after_ms"] = [row.get("relinked_after_ms") for row in drops]
     return " ".join(f"{key}={value}" for key, value in fields.items())

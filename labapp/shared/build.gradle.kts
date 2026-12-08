@@ -17,6 +17,10 @@ kotlin {
         implementation(project(":meshlink-vectors"))
         implementation(libs.kotlinx.coroutines.core)
     }
+    sourceSets.commonTest.dependencies {
+        implementation(project(":meshlink-testing"))
+        implementation(libs.kotlinx.coroutines.test)
+    }
     // The iOS lab app links LabKit, which embeds MeshLink; a static framework needs no embedding step.
     targets.withType<KotlinNativeTarget>().configureEach {
         binaries.framework {

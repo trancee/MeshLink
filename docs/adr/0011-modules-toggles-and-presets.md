@@ -1,6 +1,6 @@
 # 0011: Modules, feature toggles and presets
 
-Status: accepted (2026-11-03; ticket "How are modules cut, and how do feature toggles and presets work?"). Version: 15 (amended 2026-11-02, ADR 0013; 2026-11-03, ADRs 0014 and 0015; 2026-11-08, ADRs 0017 and 0019, and the stage F simulation; 2026-11-13, coordinates and names; 2026-11-13, toolchain decision; 2026-11-13, 0.1.0 scope; 2026-11-14, libsodium size; 2026-11-14, test-only edge; 2026-11-15, dependency-only internal artifacts; 2026-11-19, density classes built; 2026-11-25, presets and toggles built).
+Status: accepted (2026-11-03; ticket "How are modules cut, and how do feature toggles and presets work?"). Version: 16 (amended 2026-11-02, ADR 0013; 2026-11-03, ADRs 0014 and 0015; 2026-11-08, ADRs 0017 and 0019, and the stage F simulation; 2026-11-13, coordinates and names; 2026-11-13, toolchain decision; 2026-11-13, 0.1.0 scope; 2026-11-14, libsodium size; 2026-11-14, test-only edge; 2026-11-15, dependency-only internal artifacts; 2026-11-19, density classes built; 2026-11-25, presets and toggles built; 2026-12-08, lab test edge).
 
 ## Context
 
@@ -191,3 +191,7 @@ Consequence of the second source: a separate `meshlink-testing` Kotlin framework
 - **Toggles (decision 10):** the L2CAP CoC upgrade is the public `l2capUpgrade` setting, on by default and not a preset value; the internal `MeshLink.coc` switch is removed. The read receipt values are `readReceipts.requestByDefault` and `readReceipts.send`. Density is `Density.Automatic` or `Density.Pinned(DensityClass)`.
 - **Preset mechanism (decision 11):** `Preset.Custom(name, base) { … }` starts from `base`'s values, and its block sets them with the same `PresetSettings` properties as the `meshLinkConfig` block. `describe()` labels a value `default` only for settings that no preset sets (`meshKey`, `l2capUpgrade`).
 - **Generated reference (decision 12 and Consequences):** `ConfigReferenceTest` generates [`configuration.md`](../reference/configuration.md) and [`presets.md`](../reference/presets.md) from the Kotlin source and fails when they differ; `./gradlew updateReference` rewrites them. [`presets.md`](../reference/presets.md) replaces the draft table of decision 12, and the "Draft presets" risk is closed.
+
+2026-12-08, lab test edge (ticket 43):
+
+- **Dependency-direction check (decision 2):** test configurations of `:labapp-shared` may also depend on `:meshlink-testing`. Its tests run the `mesh-line-*` lab scenarios on a `VirtualMesh` before they run on phones. Nothing depends on the lab apps and test configurations never publish, so no consumer sees the edge.

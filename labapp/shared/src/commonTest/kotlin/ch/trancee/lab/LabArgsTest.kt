@@ -124,9 +124,40 @@ class LabArgsTest {
                 listOf("scenario=direct-message", "run=r", "profile=classical", "meshkey=0f"),
                 listOf("scenario=direct-message", "run=r", "profile=classical", "meshkey=${"zz".repeat(32)}"),
                 listOf("scenario=direct-message", "run=r", "profile=unsecured", "meshkey=${"0f".repeat(32)}"),
+                listOf("scenario=mesh-line-unicast", "run=r"),
+                listOf("scenario=direct-message", "run=r", "line=$FIRST_NODE-$SECOND_NODE", "position=0"),
+                listOf("scenario=mesh-line-unicast", "run=r", "line=$FIRST_NODE", "position=0"),
+                listOf(
+                    "scenario=mesh-line-unicast",
+                    "run=r",
+                    "line=$FIRST_NODE-${FIRST_NODE.uppercase()}",
+                    "position=0",
+                ),
+                listOf("scenario=mesh-line-unicast", "run=r", "line=$FIRST_NODE-${FIRST_NODE}0", "position=0"),
+                listOf("scenario=mesh-line-unicast", "run=r", "line=$FIRST_NODE-$FIRST_NODE", "position=0"),
+                listOf(
+                    "scenario=mesh-line-unicast",
+                    "run=r",
+                    "line=${List(9) { "$it".repeat(64) }.joinToString("-")}",
+                    "position=0",
+                ),
+                listOf("scenario=mesh-line-unicast", "run=r", "line=$FIRST_NODE-$SECOND_NODE"),
+                listOf("scenario=mesh-line-unicast", "run=r", "line=$FIRST_NODE-$SECOND_NODE", "position=2"),
+                listOf("scenario=mesh-line-unicast", "run=r", "line=$FIRST_NODE-$SECOND_NODE", "position=first"),
+                listOf("scenario=direct-message", "run=r", "position=0"),
             )
 
         invalid.forEach { tokens -> assertFailsWith<LabArgsException>(tokens.toString()) { LabArgs.parse(tokens) } }
+    }
+
+    @Test
+    fun aMeshLineReadsItsLineAndThisPhonesPosition() {
+        val line = "line=$FIRST_NODE-$SECOND_NODE-$THIRD_NODE"
+
+        val args = LabArgs.parse(listOf("scenario=mesh-line-churn", "run=r", line, "position=2"))
+
+        assertEquals(listOf(FIRST_NODE, SECOND_NODE, THIRD_NODE), args.line)
+        assertEquals(2, args.position)
     }
 
     @Test
@@ -135,3 +166,7 @@ class LabArgsTest {
         assertNull(LabArgs.runId(listOf("run=a/b")))
     }
 }
+
+private val FIRST_NODE = "a".repeat(64)
+private val SECOND_NODE = "b".repeat(64)
+private val THIRD_NODE = "0123456789abcdef".repeat(4)

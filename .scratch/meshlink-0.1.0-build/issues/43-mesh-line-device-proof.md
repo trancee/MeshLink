@@ -32,8 +32,8 @@ Four lab phones, alternating Android and iPhone, form a line of 3 hops. Routed u
 
 ## Acceptance criteria
 
-- [ ] AFK: the topology filter exists, is enabled only by `labapp/` launch arguments, and has a `VirtualAir` test showing it forces a 4-node line. The ABI dump gains only `LinkLab.nodeId()`, `restrictLinks(allowed)`, `nodeIdOf(hex)` and `dropLink(peer)`.
-- [ ] AFK: `tools/lab/` gains the line scenarios `mesh-line-unicast`, `mesh-line-broadcast` and `mesh-line-churn`, each with a timeout.
+- [x] AFK: the topology filter exists, is enabled only by `labapp/` launch arguments, and has a `VirtualAir` test showing it forces a 4-node line (`LinkLabTest`; `MeshLineTest` runs all three scenarios on a four-node `VirtualMesh`). The ABI dump gains only `LinkLab.nodeId()`, `restrictLinks(allowed)`, `nodeIdOf(hex)` and `dropLink(peer)`.
+- [x] AFK: `tools/lab/` gains the line scenarios `mesh-line-unicast`, `mesh-line-broadcast` and `mesh-line-churn`, each with a timeout.
 - [ ] Owner: the four phones run all three scenarios under `--profile unsecured`. The end phones never keep a link to each other: neither lists the other as a link peer, and the radio trace shows every connection between them closes right after its hello.
 - [ ] Every message in every run meets the pass criteria. Any miss is root-caused in the record, or the ticket stays open.
 - [ ] `python3 tools/lab/lab.py evidence --run <dir>` writes a T9 evidence record under `docs/evidence/` with every field, latency per hop count as the baseline and pseudonymized addresses.

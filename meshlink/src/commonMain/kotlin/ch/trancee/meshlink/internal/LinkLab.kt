@@ -86,9 +86,9 @@ public class LinkLab internal constructor(
      */
     public suspend fun dropLink(peer: NodeId): Boolean =
         withContext(dispatcher) {
-            val connection = links.value?.let { it.connections[peer] }
-            connection?.bearer?.disconnect()
-            connection != null
+            val connection = links.value?.let { it.connections[peer] } ?: return@withContext false
+            connection.bearer.disconnect()
+            true
         }
 
     /**

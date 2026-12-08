@@ -348,6 +348,20 @@ class LinkLabTest {
             assertFalse(dropped)
         }
 
+    @Test
+    fun droppingALinkBeforeStartReportsFalse() =
+        runTest {
+            // Arrange
+            val node = node(air().platform(StandardTestDispatcher(testScheduler)))
+            val stranger = node.linkLab.nodeIdOf("ab".repeat(32))
+
+            // Act
+            val dropped = node.linkLab.dropLink(stranger)
+
+            // Assert
+            assertFalse(dropped)
+        }
+
     /** A stopped `Classical` node of [MESH], gated with [meshKey] if set. */
     private fun securedNode(
         platform: PlatformPort,
