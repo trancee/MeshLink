@@ -159,6 +159,15 @@ class Lab:
         """The zone offset of an Android `device`'s clock from UTC, in seconds."""
         return utc_offset_seconds(self.adb(device, "shell", "date", "+%z", quiet=True).stdout)
 
+    def device_time(self, device):
+        """The phone's wall clock in seconds since the epoch; `None` for an iPhone driven by `devicectl`."""
+        if device["platform"] == "android":
+            return float(self.adb(device, "shell", "date", "+%s", quiet=True).stdout.strip())
+        if device["tool"] == "devicectl":
+            return None
+        return float(command(["ideviceinfo", "-u", device["udid"], "-k", "TimeIntervalSince1970"], timeout=60,
+                             quiet=True).stdout.strip())
+
     def api(self, device):
         """The Android API level of `device`, `None` for an iPhone."""
         if device["platform"] != "android":

@@ -19,6 +19,7 @@
 ```json
 {
   "adb_server": "tcp:<adb-host>:5037",
+  "wifi_network": "<saved Wi-Fi name>",
   "teams": {
     "apple-team-1": {"id": "<team id>", "bundle": "ch.trancee.lab.host"},
     "apple-team-2": {"id": "<team id>", "bundle": "ch.trancee.lab.host.b"}
@@ -32,6 +33,7 @@
 ```
 
 - `adb_server` is optional; when set, `lab.py` exports it as `ADB_SERVER_SOCKET`.
+- `wifi_network` is optional: the saved Wi-Fi network an Android phone rejoins when its clock is off; see [Clock check](#clock-check).
 - `tool` is `devicectl` for iOS 17 and later, `imd` (libimobiledevice) for iOS 15 and 16. Free personal teams can't share an App ID, so the second team signs `ch.trancee.lab.host.b`.
 - `"grant_attach": true` marks an iPhone whose UI-test runner can't launch the app; `lab.py grant` launches it and the runner attaches.
 
@@ -55,11 +57,20 @@ chmod 600 ~/.config/meshlink-lab/pseudonym.key
 | `python3 tools/lab/lab.py evidence --run build/lab/<run> [--run build/lab/<run> …] [--name <name>]` | Writes `docs/evidence/<date>-<name>/README.md` with every T9 field: per run and phone the role, result, connect time, send to `Sent` and link to received (each on the phone's own clock), and each phone's NodeId across relaunches. A `crypto-bench` run adds a table of median / p95 µs per phone beside the prior SE 2016 median, and each phone's vector result. A link scenario adds each phone's link details, such as the bearer, throughput, rekey times, credit counts or phase buckets. A mesh line adds each phone's position and traffic, the relink times in `mesh-line-churn`, and the unicast latency per hop count (count, median and p95 over every phone). Copies the raw files to `raw/<run>/`, gzipped above 64 KiB, with Bluetooth addresses pseudonymized. Several runs need `--name`. |
 | `python3 tools/lab/lab.py grant --devices ip15` | Runs the UI-test runner that accepts the iOS Bluetooth alert by exact button label. |
 | `python3 tools/lab/lab.py stop --devices pixel6,ip15` | Stops the lab app. |
+| `python3 tools/lab/lab.py clock --devices pixel6,se2016 [--no-repair]` | Checks each phone's clock against the host's and repairs an Android phone's; see [Clock check](#clock-check). Exit 0 when every clock is in time, 1 otherwise. |
 | `python3 -m unittest discover -s tools/lab/tests` | The lab tools' unit tests; CI runs them in the docs job. |
 
 `grant` needs the iPhone unlocked with Settings > Developer > Enable UI Automation on. It prints the grant steps and, on failure, xcodebuild's `Testing failed:` summary. A tapped "Don't Allow" survives reinstalling; uninstall the app (`xcrun devicectl device uninstall app --device <udid> <bundle>`) to see the alert again.
 
 `run` options: `--roles central,peripheral` restricts each phone's link role in order (default `any`), `--duration` sets the seconds each phone runs (5–7200; the default depends on the scenario, see [Link scenarios](#link-scenarios), and is 60 for the others), `--bearer gatt` turns the L2CAP CoC upgrade off in a link scenario, `--run-id` names the run, and `--no-build` reinstalls the apps already built in this worktree. `--gated`, `--mismatched-keys` and `--hci-snoop` are under [Mesh keys](#mesh-keys) and [HCI trace](#hci-trace).
+
+### Clock check
+
+Discovery accepts a peer's mesh tag only for its own 300 s epoch and the one on either side, so a phone whose wall clock is more than a few minutes off hears the other phones' adverts but never links. `run` therefore checks every phone's clock before it installs, and `clock` does it on its own, for onboarding a phone. A clock passes within 60 s of the host's.
+
+An Android phone that fails is repaired unless `--no-repair` is given: `lab.py` turns Wi-Fi on, and if the phone still has no IPv4 address on `wlan0` it opens Wi-Fi settings and taps the saved network named `wifi_network`. Then it turns automatic time off and on, which makes the phone fetch network time, and checks again for up to 30 s. A phone still off fails the check with its offset and what is left to fix. An Android phone off Wi-Fi gets no network time, and its clock can be far off: one lab phone was 42 days behind. Android can't turn off the Wi-Fi framework service: `DISABLED_BY_WIFI_MANAGER` in `dumpsys wifi` only means someone or something disconnected the saved network, and rejoining it clears it.
+
+`lab.py` reads an iPhone's clock only through libimobiledevice (`tool` `imd`). `devicectl` exposes no device clock, so those iPhones are not checked.
 
 ### Profiles
 

@@ -6,7 +6,8 @@
 `build/lab/<run>/` and prints a pass or fail summary. `evidence` turns a run folder into a T9 record under
 `docs/evidence/`. The `link-*` scenarios prove the link layer on two phones (ticket 33); `link-proximity`
 prints when to move the phones. The `mesh-line-*` scenarios force 2-8 phones into a line in `--devices` order
-and send across it (ticket 43); a `whoami` step first records every phone's NodeId. `grant` accepts the iOS Bluetooth alert through the UI-test runner; `stop` stops the app.
+and send across it (ticket 43); a `whoami` step first records every phone's NodeId. `grant` accepts the iOS Bluetooth alert through the UI-test runner; `stop` stops the app. `clock` checks
+each phone's clock against the host's and repairs an Android phone's; `run` does the same before it installs.
 
 Phones are named by lab alias only. Aliases resolve through the local, untracked file
 `~/.config/meshlink-lab/devices.json` (or `$MESHLINK_LAB_CONFIG/devices.json`); see `tools/lab/README.md`.
@@ -21,6 +22,7 @@ Usage (from a dedicated worktree with a clean tree):
   python3 tools/lab/lab.py evidence --run build/lab/<run>
   python3 tools/lab/lab.py grant --devices ip15
   python3 tools/lab/lab.py stop --devices pixel6,ip15
+  python3 tools/lab/lab.py clock --devices pixel6,se2016
 """
 
 import argparse
@@ -32,6 +34,7 @@ import time
 from pathlib import Path
 
 import hci_trace
+import lab_clock
 import link_trace
 from lab_config import ROOT, RESULTS, LabError, config_dir, load_config, load_key, log, resolve, split_list
 from lab_devices import Lab, command, require_worktree
@@ -144,6 +147,7 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
         raise LabError(f"{out_dir} or its whoami step exists; pick another --run-id")
     for device in traced:
         require_snoop_mode(device["alias"], lab.snoop_mode(device))
+    lab_clock.check(lab, devices)
     if build:
         lab.build(devices)
     for device in devices:
@@ -281,6 +285,10 @@ def parser():
     grant.add_argument("--devices", required=True, type=split_list)
     stop = subparsers.add_parser("stop", help="stop the lab app")
     stop.add_argument("--devices", required=True, type=split_list)
+    clock = subparsers.add_parser("clock", help="check each phone's clock against the host's and repair it")
+    clock.add_argument("--devices", required=True, type=split_list)
+    clock.add_argument("--no-repair", dest="repair", action="store_false",
+                       help="only report; leave Wi-Fi and automatic time alone")
     return root
 
 
@@ -300,6 +308,9 @@ def main(argv=None):
             return 0 if passed else 2
         if args.command == "grant":
             return 0 if all([grant(lab, device) for device in devices]) else 2
+        if args.command == "clock":
+            lab_clock.check(lab, devices, args.repair)
+            return 0
         for device in devices:
             lab.stop(device)
         return 0
