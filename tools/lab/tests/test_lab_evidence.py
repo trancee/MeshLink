@@ -26,6 +26,7 @@ def phone_records(peer_node, start=0):
         {"t_ms": start + 120, "event": "status", "status": "Held", "role": "central"},
         {"t_ms": start + 130, "event": "status", "status": "Sent", "role": "central"},
         {"t_ms": start + 180, "event": "received", "intact": True, "role": "central"},
+        {"t_ms": start + 250, "event": "status", "status": "Read", "role": "central"},
         {"t_ms": start + 900, "event": "done", "result": "pass", "failures": []},
     ]
 
@@ -36,14 +37,14 @@ class TimingTest(unittest.TestCase):
         timing = lab_results.timings(phone_records("b", start=5))
 
         # Assert
-        self.assertEqual({"connect_ms": 100, "send_to_sent_ms": 20, "link_to_received_ms": 80}, timing)
+        self.assertEqual({"connect_ms": 100, "send_to_sent_ms": 20, "send_to_read_ms": 140, "link_to_received_ms": 80}, timing)
 
     def test_a_missing_event_leaves_its_timing_empty(self):
         # Act
         timing = lab_results.timings([{"t_ms": 0, "event": "start"}, {"t_ms": 9, "event": "done"}])
 
         # Assert
-        self.assertEqual({"connect_ms": None, "send_to_sent_ms": None, "link_to_received_ms": None}, timing)
+        self.assertEqual({"connect_ms": None, "send_to_sent_ms": None, "send_to_read_ms": None, "link_to_received_ms": None}, timing)
 
 
 class IdentityTest(unittest.TestCase):
@@ -135,7 +136,7 @@ class EvidenceTest(unittest.TestCase):
                 record = lab_evidence.evidence(runs, "radio-tracer", KEY, "2026-11-20")
 
             readme = (record / "README.md").read_text()
-            for field in ("android-ios and ios-ios", "| `r-1` | `pixel6` | central | pass | 100 | 20 | 80 |",
+            for field in ("android-ios and ios-ios", "| `r-1` | `pixel6` | central | pass | 100 | 20 | 140 | 80 |",
                           "| `ip15` | `node-i` | same |", "| `se2016` | `node-s` | same |",
                           "raw/r-2/se2016.jsonl", "**Result:** pass"):
                 self.assertIn(field, readme)

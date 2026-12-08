@@ -3,6 +3,8 @@ package ch.trancee.lab
 import ch.trancee.meshlink.DeliveryStatus
 import ch.trancee.meshlink.MeshLink
 import ch.trancee.meshlink.NodeId
+import ch.trancee.meshlink.ReadReceiptRequest
+import ch.trancee.meshlink.SendOptions
 import ch.trancee.meshlink.SendResult
 import ch.trancee.meshlink.internal.LinkRole
 import kotlinx.coroutines.CoroutineScope
@@ -16,8 +18,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The `direct-message` scenario (ticket 16): starts [node], waits for its first peer, sends it one
- * message and listens for the peer's message until the run's duration ends. Records the link, the
- * send, every status change and every message received, each with the role this node linked in.
+ * message that asks for a read receipt, and listens for the peer's message until the run's duration
+ * ends, marking it read (ticket 62). Records the link, the send, every status change and every message
+ * received, each with the role this node linked in.
  */
 internal class DirectMessage(
     private val node: MeshLink,
@@ -27,6 +30,7 @@ internal class DirectMessage(
     private val failures = mutableListOf<String>()
     private val received = mutableListOf<Boolean>()
     private var sent = false
+    private var read = false
     private var role: LinkRole? = null
 
     /** Runs the scenario and returns why it failed; empty if it passed. */
@@ -51,6 +55,7 @@ internal class DirectMessage(
         }
         if (!linked) failures += "no peer linked"
         if (!sent) failures += "message never left this node"
+        if (sent && !read) failures += "message never reached Read"
         if (received.size != 1) failures += "received ${received.size} messages, expected 1"
         if (false in received) failures += "a received payload failed its hash check"
         return failures
@@ -68,7 +73,9 @@ internal class DirectMessage(
                 "bytes" to message.payload.size,
                 "sha256" to Payload.hex(sha256(message.payload)),
                 "intact" to intact,
+                "read_receipt" to message.readReceiptRequested,
             )
+            message.markRead()
         }
 
     private fun CoroutineScope.linked(peer: NodeId) {
@@ -76,7 +83,7 @@ internal class DirectMessage(
         record("link", "peer_node" to short(peer))
         if (args.role != null && role != args.role) failures += "linked as $role, not ${args.role}"
         val payload = Payload.create("meshlink-lab ${args.scenario} run=${args.run} to=${args.peer}")
-        when (val result = node.send(peer, payload)) {
+        when (val result = node.send(peer, payload, SendOptions(readReceipt = ReadReceiptRequest.Request))) {
             is SendResult.Accepted -> {
                 record(
                     "send",
@@ -99,6 +106,7 @@ internal class DirectMessage(
             .collect { status ->
                 record("status", "status" to status.toString())
                 if (status == DeliveryStatus.Sent) sent = true
+                if (status == DeliveryStatus.Read) read = true
             }
         val final = result.message.status.value
         record("status", "status" to final.toString())
