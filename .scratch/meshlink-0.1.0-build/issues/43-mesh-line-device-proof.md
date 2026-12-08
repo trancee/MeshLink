@@ -8,7 +8,7 @@ Blocked by: 33, 42
 
 Four lab phones, alternating Android and iPhone, form a line of 3 hops. Routed unicast and mesh broadcasts cross the whole line. The line is forced by an internal topology filter that only the lab app enables.
 
-- **Topology filter (AFK part of this ticket):** an internal allowlist of link peers that the lab app sets from its launch arguments. It is not public API: like the other lab hooks it needs the `InternalMeshLinkApi` opt-in and is hidden from Objective-C, and no config field exposes it. It adds two `LinkLab` members to the ABI dump (decision Q1).
+- **Topology filter (AFK part of this ticket):** an internal allowlist of link peers that the lab app sets from its launch arguments. It is not public API: like the other lab hooks it needs the `InternalMeshLinkApi` opt-in and is hidden from Objective-C, and no config field exposes it. It adds `LinkLab` members to the ABI dump (decisions Q1, Q4, Q6).
 - **Profile:** `unsecured` (the lab's `--profile` name for `Unsecured`, defined by ticket 16 after ADR 0007 decision 5). Secured routed unicast needs tickets 45 and 46. Signed broadcast (ticket 39a) and store-and-forward on the line are covered by the release run (ticket 62).
 - **Scenarios:** routed unicast end to end in both directions; a mesh broadcast from each end; link churn (one middle link drops and returns).
 - **Pass criteria:** every message is delivered within its lifetime, exactly once and intact; no crash or ANR. Latency is recorded as a baseline, not judged.
@@ -25,10 +25,14 @@ Four lab phones, alternating Android and iPhone, form a line of 3 hops. Routed u
 - Q1 A: no mechanism keeps the ABI dump unchanged short of a platform setting the library reads, so the filter is `LinkLab.restrictLinks(allowed: Set<NodeId>?)`, with the internal opt-in like every lab hook ([ADR 0007](../../../docs/adr/0007-public-api-shape.md) amendment "lab topology filter").
 - Q2 A: an unsecured advertisement carries no identity, so a link to a peer outside the allowlist closes as `RESOURCE_LIMIT` once its peer is known, and a central doesn't dial that address again while it stays a candidate. The end phones may connect briefly before the refusal; they never keep a link.
 - Q3 A: before each run `lab.py` launches a short `whoami` step on the four phones that records each NodeId (`LinkLab.nodeId()`), then passes each phone its neighbors' NodeIds.
+- Q4 A: `LinkLab.nodeIdOf(hex)` turns the launch arguments' hex NodeIds into `NodeId`s, since `NodeId` has no public factory. A public factory is a separate question (ticket 121, needs-triage).
+- Q5 A: the latency baseline is unicast send to `Delivered` (the receipt's round trip) per hop count 1 to 3, in both directions. Broadcasts are judged on delivery only, since they have no receipts.
+- Q6 A: `mesh-line-churn` drops a middle link with `LinkLab.dropLink(peer)`, which disconnects without a `CLOSE` as a lost radio link does. `nothing2` (position 2, Android) drops its link to `ip12mini` (position 3) at 300 s and 600 s, since an iOS peripheral can't end a central's connection.
+- Defaults (owner said proceed on the recommendations): `mesh-line-unicast` 600 s, every phone sends 5 numbered 256 B messages to each other phone; `mesh-line-broadcast` 600 s, each end sends 10 broadcasts; `mesh-line-churn` 900 s, unicast between the ends. A message passes when it is `Delivered` before the run ends (the `OfflineChat` lifetime is 30 min) and received exactly once, keyed by sender and sequence, and intact.
 
 ## Acceptance criteria
 
-- [ ] AFK: the topology filter exists, is enabled only by `labapp/` launch arguments, and has a `VirtualAir` test showing it forces a 4-node line. The ABI dump gains only `LinkLab.nodeId()` and `LinkLab.restrictLinks(allowed)`.
+- [ ] AFK: the topology filter exists, is enabled only by `labapp/` launch arguments, and has a `VirtualAir` test showing it forces a 4-node line. The ABI dump gains only `LinkLab.nodeId()`, `restrictLinks(allowed)`, `nodeIdOf(hex)` and `dropLink(peer)`.
 - [ ] AFK: `tools/lab/` gains the line scenarios `mesh-line-unicast`, `mesh-line-broadcast` and `mesh-line-churn`, each with a timeout.
 - [ ] Owner: the four phones run all three scenarios under `--profile unsecured`. The end phones never keep a link to each other: neither lists the other as a link peer, and the radio trace shows every connection between them closes right after its hello.
 - [ ] Every message in every run meets the pass criteria. Any miss is root-caused in the record, or the ticket stays open.
