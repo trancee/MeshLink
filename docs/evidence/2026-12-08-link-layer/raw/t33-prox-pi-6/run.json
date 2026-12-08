@@ -1,0 +1,42 @@
+{
+  "run": "t33-prox-pi-6",
+  "scenario": "link-proximity",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 320,
+  "commit": "b1ea6511959acfa33567c96031cd3d5d5282cace",
+  "date": "2026-12-08T10:50:50+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-proximity --devices pixel6,ip15 --profile classical --run-id t33-prox-pi-6 --no-build",
+  "xcode": "Xcode 16.4",
+  "devices": {
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=link-proximity",
+        "role=any",
+        "peer=ip15",
+        "mesh=lab-t33-prox-pi-6",
+        "profile=classical",
+        "run=t33-prox-pi-6",
+        "duration=320"
+      ]
+    },
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=link-proximity",
+        "role=any",
+        "peer=pixel6",
+        "mesh=lab-t33-prox-pi-6",
+        "profile=classical",
+        "run=t33-prox-pi-6",
+        "duration=320",
+        "leaves=1"
+      ]
+    }
+  }
+}

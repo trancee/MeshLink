@@ -84,6 +84,7 @@ Every document with its type, its authority and its status. When two documents d
 | [`docs/evidence/2026-11-sybil/README.md`](../evidence/2026-11-sybil/README.md) | Fake identities (Sybil) in open meshes: evidence | evidence | 6 | current |
 | [`docs/evidence/2026-12-06-crypto-bench/README.md`](../evidence/2026-12-06-crypto-bench/README.md) | Lab record `crypto-bench`: `crypto-bench` | evidence | 6 | current |
 | [`docs/evidence/2026-12-06-secured-profiles/README.md`](../evidence/2026-12-06-secured-profiles/README.md) | Lab record `secured-profiles`: `direct-message` | evidence | 6 | current |
+| [`docs/evidence/2026-12-08-link-layer/README.md`](../evidence/2026-12-08-link-layer/README.md) | Lab record `link-layer`: `link-rotation`, `link-fragments`, `link-rekey`, `link-coc`, `link-phy`, `link-credit`, `link-proximity` | evidence | 6 | current |
 | [`docs/evidence/2026-12-hot-path-profile/README.md`](../evidence/2026-12-hot-path-profile/README.md) | Hot-path allocation and CPU profile of a density run: evidence | evidence | 6 | current |
 | [`docs/explanation/background-iphone-discovery.md`](../explanation/background-iphone-discovery.md) | Finding iPhones in the background | explanation | 6 | current |
 | [`docs/explanation/threat-model.md`](../explanation/threat-model.md) | Threat model | explanation | 6 | current |

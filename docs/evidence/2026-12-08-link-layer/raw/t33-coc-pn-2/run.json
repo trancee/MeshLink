@@ -1,0 +1,57 @@
+{
+  "run": "t33-coc-pn-2",
+  "scenario": "link-coc",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 180,
+  "commit": "345a64a0157f79e8fae340062a3feedd12f0a98e",
+  "date": "2026-12-08T12:55:30+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc --devices pixel6,nothing2 --profile classical --roles central,peripheral --hci-snoop --run-id t33-coc-pn-2",
+  "xcode": null,
+  "devices": {
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=link-coc",
+        "role=central",
+        "peer=nothing2",
+        "mesh=lab-t33-coc-pn-2",
+        "profile=classical",
+        "run=t33-coc-pn-2",
+        "duration=180",
+        "expect=coc"
+      ]
+    },
+    "nothing2": {
+      "platform": "android",
+      "model": "A065",
+      "os": "Android 16 (API 36)",
+      "args": [
+        "scenario=link-coc",
+        "role=peripheral",
+        "peer=pixel6",
+        "mesh=lab-t33-coc-pn-2",
+        "profile=classical",
+        "run=t33-coc-pn-2",
+        "duration=180",
+        "expect=coc"
+      ]
+    }
+  },
+  "hci_snoop": {
+    "pixel6": {
+      "logs": 2,
+      "bytes": 86374,
+      "mode": "full",
+      "failure": null
+    },
+    "nothing2": {
+      "logs": 2,
+      "bytes": 327860,
+      "mode": "full",
+      "failure": null
+    }
+  }
+}

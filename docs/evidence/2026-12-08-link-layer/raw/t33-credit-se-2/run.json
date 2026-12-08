@@ -1,0 +1,43 @@
+{
+  "run": "t33-credit-se-2",
+  "scenario": "link-credit",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 180,
+  "commit": "811b774da230a1b3accca60e8720a4f032ea05b0",
+  "date": "2026-12-07T21:25:19+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-credit --devices se2016,pixel6 --profile classical --roles peripheral,central --run-id t33-credit-se-2",
+  "xcode": "Xcode 16.4",
+  "devices": {
+    "se2016": {
+      "platform": "ios",
+      "model": "iPhone8,4",
+      "os": "iOS 15.8.8",
+      "args": [
+        "scenario=link-credit",
+        "role=peripheral",
+        "peer=pixel6",
+        "mesh=lab-t33-credit-se-2",
+        "profile=classical",
+        "run=t33-credit-se-2",
+        "duration=180",
+        "bearer=gatt"
+      ]
+    },
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=link-credit",
+        "role=central",
+        "peer=se2016",
+        "mesh=lab-t33-credit-se-2",
+        "profile=classical",
+        "run=t33-credit-se-2",
+        "duration=180",
+        "bearer=gatt"
+      ]
+    }
+  }
+}

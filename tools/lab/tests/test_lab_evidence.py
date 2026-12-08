@@ -204,5 +204,21 @@ class LinkEvidenceTest(unittest.TestCase):
             self.assertIn("- `pixel6`: bearer=L2capCoc opened=2 switched=2", readme)
 
 
+    def test_a_record_of_several_scenarios_names_each_once_in_its_title(self):
+        with tempfile.TemporaryDirectory() as folder:
+            runs = []
+            for run_id, scenario in (("c-1", "link-rotation"), ("c-2", "link-coc"), ("c-3", "link-rotation")):
+                run_dir, meta = write_run(Path(folder), run_id, {"pixel6": PIXEL6, "ip15": IP15})
+                (run_dir / "run.json").write_text(json.dumps(dict(meta, scenario=scenario)))
+                for alias in ("pixel6", "ip15"):
+                    (run_dir / f"{alias}.jsonl").write_text('{"t_ms":9,"event":"done","result":"pass","failures":[]}\n')
+                runs.append(run_dir)
+
+            with mock.patch.object(lab_config, "EVIDENCE", Path(folder) / "evidence"):
+                record = lab_evidence.evidence(runs, "link-layer", KEY, "2026-12-08")
+
+            title = (record / "README.md").read_text().splitlines()[0]
+            self.assertEqual("# Lab record `link-layer`: `link-rotation`, `link-coc`", title)
+
 if __name__ == "__main__":
     unittest.main()

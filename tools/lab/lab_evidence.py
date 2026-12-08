@@ -92,7 +92,8 @@ Raw results:
                          for alias, ids in identities(runs).items())
     run_rows = "\n".join(rows)
     commits = ", ".join(sorted({f"`{meta['commit']}`" for meta in metas}))
-    readme = f"""# Lab record `{name or metas[0]['run']}`: `{metas[0]['scenario']}`
+    scenarios = ", ".join(f"`{scenario}`" for scenario in dict.fromkeys(meta["scenario"] for meta in metas))
+    readme = f"""# Lab record `{name or metas[0]['run']}`: {scenarios}
 
 - **Date:** {metas[0]['date']}
 - **Commit:** {commits}

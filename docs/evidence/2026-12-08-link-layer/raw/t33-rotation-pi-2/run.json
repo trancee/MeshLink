@@ -1,0 +1,41 @@
+{
+  "run": "t33-rotation-pi-2",
+  "scenario": "link-rotation",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 1500,
+  "commit": "469bd19b360f7f8be42b88b4b60ab6f67887ebba",
+  "date": "2026-12-07T12:51:07+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-rotation --devices pixel6,ip15 --profile classical --run-id t33-rotation-pi-2",
+  "xcode": "Xcode 16.4",
+  "devices": {
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=link-rotation",
+        "role=any",
+        "peer=ip15",
+        "mesh=lab-t33-rotation-pi-2",
+        "profile=classical",
+        "run=t33-rotation-pi-2",
+        "duration=1500"
+      ]
+    },
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=link-rotation",
+        "role=any",
+        "peer=pixel6",
+        "mesh=lab-t33-rotation-pi-2",
+        "profile=classical",
+        "run=t33-rotation-pi-2",
+        "duration=1500"
+      ]
+    }
+  }
+}

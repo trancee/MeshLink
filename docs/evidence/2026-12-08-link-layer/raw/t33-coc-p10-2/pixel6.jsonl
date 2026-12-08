@@ -1,0 +1,19 @@
+{"t_ms":1,"event":"start","scenario":"link-coc","run":"t33-coc-p10-2","role":"peripheral","peer":"p10lite","mesh":"lab-t33-coc-p10-2","profile":"classical","gated":false,"bearer":"any","duration_s":120}
+{"t_ms":48,"event":"peers","count":0}
+{"t_ms":77186,"event":"diagnostic","code":"ML3001","detail":"ML3001 LinkOpened(peer=peer-094bed58, role=Peripheral, mtu=517) x1"}
+{"t_ms":77189,"event":"peers","count":1}
+{"t_ms":77190,"event":"link","peer_node":"cc1195b2ac49c1b5","role":"peripheral"}
+{"t_ms":77220,"event":"peers","count":1}
+{"t_ms":77221,"event":"peers","count":1}
+{"t_ms":80018,"event":"peers","count":1}
+{"t_ms":89870,"event":"peers","count":1}
+{"t_ms":89958,"event":"peers","count":1}
+{"t_ms":99921,"event":"peers","count":1}
+{"t_ms":105239,"event":"bearer","bearer":"Gatt","opened":1,"switched":0,"role":"peripheral"}
+{"t_ms":109869,"event":"peers","count":1}
+{"t_ms":109966,"event":"peers","count":1}
+{"t_ms":110367,"event":"peers","count":1}
+{"t_ms":119719,"event":"peers","count":1}
+{"t_ms":119725,"event":"diagnostic","code":"ML3002","detail":"ML3002 LinkClosed(peer=peer-094bed58, reason=ShuttingDown, byPeer=true) x1"}
+{"t_ms":119728,"event":"peers","count":0}
+{"t_ms":120038,"event":"done","result":"pass","failures":[]}

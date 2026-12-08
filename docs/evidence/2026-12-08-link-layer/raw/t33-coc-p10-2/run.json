@@ -1,0 +1,57 @@
+{
+  "run": "t33-coc-p10-2",
+  "scenario": "link-coc",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 120,
+  "commit": "c71c57d2aa911cd9f3597ed9745d71d30ed0024e",
+  "date": "2026-12-07T18:18:16+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc --devices p10lite,pixel6 --profile classical --roles central,peripheral --hci-snoop --duration 120 --run-id t33-coc-p10-2",
+  "xcode": null,
+  "devices": {
+    "p10lite": {
+      "platform": "android",
+      "model": "WAS-LX1A",
+      "os": "Android 8.0.0 (API 26)",
+      "args": [
+        "scenario=link-coc",
+        "role=central",
+        "peer=pixel6",
+        "mesh=lab-t33-coc-p10-2",
+        "profile=classical",
+        "run=t33-coc-p10-2",
+        "duration=120",
+        "expect=gatt"
+      ]
+    },
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=link-coc",
+        "role=peripheral",
+        "peer=p10lite",
+        "mesh=lab-t33-coc-p10-2",
+        "profile=classical",
+        "run=t33-coc-p10-2",
+        "duration=120",
+        "expect=gatt"
+      ]
+    }
+  },
+  "hci_snoop": {
+    "p10lite": {
+      "logs": 1,
+      "bytes": 182069,
+      "mode": null,
+      "failure": null
+    },
+    "pixel6": {
+      "logs": 2,
+      "bytes": 5838,
+      "mode": "full",
+      "failure": null
+    }
+  }
+}
