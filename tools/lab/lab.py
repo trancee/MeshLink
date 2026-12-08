@@ -159,13 +159,15 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
         alias = device["alias"]
         bugreport = out_dir / f"{alias}-bugreport.zip"
         lab.bugreport(device, bugreport)
+        taken_us = int(time.time() * 1_000_000)
         if scenario == PAIRED:
             search = hci_trace.search(bugreport, hci_trace.needle(run_id))
             failure = hci_trace.failure(profile, search)
         else:
             start_us = int((started - TRACE_SLACK_S) * 1_000_000)
             end_us = int((ended + TRACE_SLACK_S) * 1_000_000)
-            packets, logs, mode, problem = link_trace.read(bugreport, start_us, end_us)
+            packets, logs, mode, problem = link_trace.read(bugreport, start_us, end_us, taken_us,
+                                                           lab.utc_offset(device))
             search = {"logs": logs, "bytes": sum(len(packet) for _, packet in packets), "mode": mode}
             failure = problem or (hci_trace.mode_problem(alias, mode) if not logs else None) or trace_failure(
                 scenario, apis[alias], expect, results[alias], packets)
