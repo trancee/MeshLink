@@ -16,6 +16,14 @@ The 0.1.0 build passes every pairwise and mesh scenario of ADR 0017's release am
 - [ADR 0009](../../../docs/adr/0009-ble-bearers-and-phy-policy.md#decision): L2CAP CoC only where both phones support it; Android 8 and 9 stay GATT only. [Lessons](../../../docs/agents/lessons.md#device-lab): never send PHY commands to `p10lite`.
 - Constitution T9 and P4 in [`CONSTITUTION.md`](../../../CONSTITUTION.md).
 
+## Decisions
+
+Owner, 2026-12-09:
+
+1. `direct-message` asks for a read receipt and the receiver calls `markRead()`; a phone passes only when its message reaches `Read`, under every profile. The record lists send to `Read` per phone.
+2. Store-and-forward runs as a new lab scenario `mesh-line-store` on 4 or more phones: a middle relay stops its node for 120 s while the ends keep sending, then restarts. Every message is delivered exactly once within its lifetime.
+3. `p10lite` is central in both runs of each of its pairs, and the record says why: Android 8 can't advertise ([ADR 0009](../../../docs/adr/0009-ble-bearers-and-phy-policy.md#decision), ticket 66).
+
 ## Acceptance criteria
 
 - [ ] An agent runs `tools/lab/` from a dedicated worktree at the release candidate commit on `main`, and records that commit. The owner is on call for physical faults.

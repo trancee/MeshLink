@@ -67,13 +67,14 @@ def last(rows, event):
 
 
 def timings(rows):
-    """Connect, send-to-Sent and link-to-received times in ms, each on this phone's own clock."""
+    """Connect, send-to-Sent, send-to-Read and link-to-received times in ms, each on this phone's own clock."""
     def between(start, end):
         return end["t_ms"] - start["t_ms"] if start and end else None
     link = first(rows, "link")
     return {
         "connect_ms": between(first(rows, "start"), link),
         "send_to_sent_ms": between(first(rows, "send"), first(rows, "status", status="Sent")),
+        "send_to_read_ms": between(first(rows, "send"), first(rows, "status", status="Read")),
         "link_to_received_ms": between(link, first(rows, "received")),
     }
 

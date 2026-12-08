@@ -129,11 +129,12 @@ the 2 address-type bits; the key stays on the lab Mac.
 ## Runs
 
 Times are in ms, each on the phone's own monotonic clock: connect is app start to first link, send to
-`Sent` is on the sender, link to received is on the receiver and includes the peer's own link and send.
-The phones' clocks are not synchronized, so one-way latency is not measured.
+`Sent` and send to `Read` are on the sender (send to `Read` is the round trip to the peer's read receipt),
+link to received is on the receiver and includes the peer's own link and send. The phones' clocks are not
+synchronized, so one-way latency is not measured.
 
-| Run | Phone | Role | Result | Connect | Send to `Sent` | Link to received |
-|---|---|---|---|---|---|---|
+| Run | Phone | Role | Result | Connect | Send to `Sent` | Send to `Read` | Link to received |
+|---|---|---|---|---|---|---|---|
 {run_rows}
 
 ## Identity across relaunches
