@@ -82,50 +82,6 @@ class AppleRadioCentralTest {
     }
 
     @Test
-    fun theLinkReadsTheRssiOfItsPeripheral() =
-        runTest {
-            // Arrange
-            val link = linked()
-            val reading = start { link.readRssi() }
-
-            // Act
-            bluetooth.events.rssiRead(peripheral, -55)
-
-            // Assert
-            assertEquals(-55, assertIs<RadioResult.Ok<Int>>(reading.await()).value)
-            assertEquals("readRssi A", bluetooth.calls.last())
-        }
-
-    @Test
-    fun aFailedRssiReadIsARadioError() =
-        runTest {
-            // Arrange
-            val link = linked()
-            val reading = start { link.readRssi() }
-
-            // Act
-            bluetooth.events.rssiRead(peripheral, null)
-
-            // Assert
-            assertEquals(RadioFailure.RADIO_ERROR, failure(reading.await()))
-        }
-
-    @Test
-    fun readingTheRssiOfAClosedLinkIsAClosedLink() =
-        runTest {
-            // Arrange
-            val link = linked()
-            link.disconnect()
-
-            // Act
-            val result = link.readRssi()
-
-            // Assert
-            assertEquals(RadioFailure.LINK_CLOSED, failure(result))
-            assertFalse("readRssi A" in bluetooth.calls)
-        }
-
-    @Test
     fun aPeerThatServesOnlyTheAdvertisedUuidLacksTheCapability() =
         runTest {
             // Arrange

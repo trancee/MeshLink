@@ -251,11 +251,12 @@ class LinkDetailTest(unittest.TestCase):
         self.assertEqual("granted=24 notifications=20", lab_results.details("link-credit", rows))
         self.assertEqual("", lab_results.details("direct-message", rows))
 
-    def test_proximity_reports_phase_buckets_and_when_the_peer_left(self):
-        rows = [{"t_ms": 1, "event": "phases", "buckets": ["Immediate", "Near", "Far"]},
+    def test_proximity_reports_phase_medians_buckets_and_when_the_peer_left(self):
+        rows = [{"t_ms": 1, "event": "phases", "rssi": ["-61.7", "-69.5", "-83.6"],
+                 "buckets": ["Near", "Near", "Far"]},
                 {"t_ms": 2, "event": "peer_left", "after_ms": 12_000}]
 
-        self.assertEqual("buckets=['Immediate', 'Near', 'Far'] peer_left_after_ms=12000",
+        self.assertEqual("rssi=['-61.7', '-69.5', '-83.6'] buckets=['Near', 'Near', 'Far'] peer_left_after_ms=12000",
                          lab_results.details("link-proximity", rows))
 
 

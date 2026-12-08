@@ -37,12 +37,16 @@ public class Proximity internal constructor(
     public val measuredAt: Instant?,
 )
 
-/** A coarse band of [Proximity.rssi]. */
+/**
+ * A coarse band of [Proximity.rssi], by fixed thresholds. Phone models read the same distance up to
+ * 26 dB apart, so a band orders one peer's signal over time but isn't a distance and ranks peers
+ * only roughly (ADR 0007 decision 10).
+ */
 public enum class ProximityBucket {
-    /** At least −55 dBm: within arm's reach, typically. */
+    /** At least −55 dBm: a strong signal. */
     Immediate,
 
-    /** From −75 dBm to below −55 dBm: in the same room, typically. */
+    /** From −75 dBm to below −55 dBm. */
     Near,
 
     /** Below −75 dBm. */

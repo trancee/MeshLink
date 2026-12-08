@@ -351,3 +351,9 @@ internal object CoreBluetoothAuthorization {
     const val DENIED: Long = 2
     const val ALLOWED_ALWAYS: Long = 3
 }
+
+/**
+ * The RSSI CoreBluetooth reports when it has no measurement: the HCI "RSSI is not available" value
+ * `0x7F` (Bluetooth Core Specification, LE Advertising Report event).
+ */
+internal const val RSSI_UNAVAILABLE = 127

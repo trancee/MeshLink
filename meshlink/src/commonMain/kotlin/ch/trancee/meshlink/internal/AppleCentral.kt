@@ -66,7 +66,8 @@ internal class AppleCentral(
      * The scan looks only for the MESH service, so every discovery while scanning is a [Sighting]. A
      * backgrounded iPhone carries the MESH UUID only in Apple's overflow area, which
      * `CBAdvertisementDataServiceUUIDsKey` leaves out, so its sighting has a null payload (ADR 0010
-     * decision 5).
+     * decision 5). A discovery without an RSSI ([RSSI_UNAVAILABLE]) is no sighting: the next one,
+     * moments later with duplicates reported, carries one.
      */
     override fun discovered(
         peripheral: CoreBluetoothPeripheral,
@@ -74,7 +75,9 @@ internal class AppleCentral(
         rssi: Int,
     ) {
         val payload = services.firstOrNull { it.size == RadioPort.ADVERTISEMENT_LENGTH && !it.isMesh() }
-        if (scanning) emit(RadioEvent.Sighted(Sighting(payload, ApplePeer(peripheral), rssi)))
+        if (scanning && rssi != RSSI_UNAVAILABLE) {
+            emit(RadioEvent.Sighted(Sighting(payload, ApplePeer(peripheral), rssi)))
+        }
     }
 
     override fun connected(peripheral: CoreBluetoothPeripheral) {
@@ -159,7 +162,11 @@ internal class AppleLinkEvents(
         rssi: Int?,
     ) {
         val requests = links[peripheral.id]?.requests
-        if (rssi != null) requests?.answer(AppleRequest.RSSI, rssi = rssi) else requests?.fail(AppleRequest.RSSI)
+        if (rssi != null && rssi != RSSI_UNAVAILABLE) {
+            requests?.answer(AppleRequest.RSSI, rssi = rssi)
+        } else {
+            requests?.fail(AppleRequest.RSSI)
+        }
     }
 
     /** `didModifyServices`: a link whose MeshLink service went away is over. */
