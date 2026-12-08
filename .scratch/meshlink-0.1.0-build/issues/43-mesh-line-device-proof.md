@@ -1,6 +1,6 @@
 # Prove a forced 3-hop line on real phones
 
-Status: ready-for-human
+Status: done
 Type: HITL
 Blocked by: 33, 42
 
@@ -32,13 +32,13 @@ Four lab phones, alternating Android and iPhone, form a line of 3 hops. Routed u
 
 ## Acceptance criteria
 
-- [x] AFK: the topology filter exists, is enabled only by `labapp/` launch arguments, and has a `VirtualAir` test showing it forces a 4-node line (`LinkLabTest`; `MeshLineTest` runs all three scenarios on a four-node `VirtualMesh`). The ABI dump gains only `LinkLab.nodeId()`, `restrictLinks(allowed)`, `nodeIdOf(hex)` and `dropLink(peer)`.
+- [x] AFK: the topology filter exists, is enabled only by `labapp/` launch arguments, and has a `VirtualAir` test showing it forces a 4-node line (`LinkLabTest`; `MeshLineTest` runs all three scenarios on a four-node `VirtualMesh`). The ABI dump gains only `LinkLab.nodeId()`, `restrictLinks(allowed)`, `nodeIdOf(hex)` and `dropLink(peer)`, plus `LinkCounts.refusals` and `LinkRefusals` for the refusal proof (ADR 0007 amendment "lab refusal counts", PR #222).
 - [x] AFK: `tools/lab/` gains the line scenarios `mesh-line-unicast`, `mesh-line-broadcast` and `mesh-line-churn`, each with a timeout.
-- [ ] Owner: the four phones run all three scenarios under `--profile unsecured`. The end phones never keep a link to each other: neither lists the other as a link peer, and the radio trace shows every connection between them closes right after its hello.
-- [ ] Every message in every run meets the pass criteria. Any miss is root-caused in the record, or the ticket stays open.
-- [ ] `python3 tools/lab/lab.py evidence --run <dir>` writes a T9 evidence record under `docs/evidence/` with every field, latency per hop count as the baseline and pseudonymized addresses.
-- [ ] `python3 tools/check_private.py` passes and the pre-push privacy gate is active.
-- [ ] `./gradlew check` and `./gradlew iosSimulatorArm64Test` pass with the filter in place.
+- [x] Owner: the four phones run all three scenarios under `--profile unsecured`. The end phones never keep a link to each other: neither lists the other as a link peer, and the radio trace shows every connection between them closes right after its hello. In [the mesh-line record](../../../docs/evidence/2026-12-08-mesh-line/README.md) the `peers` records show `pixel6` and `ip12mini` only ever listed their neighbor. Instead of a radio trace (owner decision A, PR #222) each phone counts the links it refused: in `t43-unicast-2` every non-neighbor link closed 60 to 68 ms after it came up (8 refusals), and the ends never connected at all.
+- [x] Every message in every run meets the pass criteria: 4 runs, every phone passes (unicast 60 of 60 twice, broadcast 20 of 20 at each middle and 10 at each end, churn 46 of 46 across two link drops). Any miss is root-caused in the record, or the ticket stays open.
+- [x] `python3 tools/lab/lab.py evidence --run <dir>` writes a T9 evidence record under `docs/evidence/` with every field, latency per hop count as the baseline and pseudonymized addresses. The mesh-line records carry no Bluetooth address.
+- [x] `python3 tools/check_private.py` passes and the pre-push privacy gate is active.
+- [x] `./gradlew check` and `./gradlew iosSimulatorArm64Test` pass with the filter in place.
 
 ## Proof commands
 

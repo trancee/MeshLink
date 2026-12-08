@@ -1,0 +1,77 @@
+{
+  "run": "t43-unicast-2",
+  "scenario": "mesh-line-unicast",
+  "profile": "unsecured",
+  "mesh": "open",
+  "duration_s": 600,
+  "commit": "1e40747bdbdb96dc2deb6fe3fb18253f2d5c80bc",
+  "date": "2026-12-08T19:40:40+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario mesh-line-unicast --devices pixel6,ip15,nothing2,ip12mini --profile unsecured --run-id t43-unicast-2",
+  "xcode": "Xcode 16.4",
+  "devices": {
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=mesh-line-unicast",
+        "role=any",
+        "peer=line",
+        "mesh=lab-t43-unicast-2",
+        "profile=unsecured",
+        "run=t43-unicast-2",
+        "duration=600",
+        "line=4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad",
+        "position=0"
+      ]
+    },
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=mesh-line-unicast",
+        "role=any",
+        "peer=line",
+        "mesh=lab-t43-unicast-2",
+        "profile=unsecured",
+        "run=t43-unicast-2",
+        "duration=600",
+        "line=4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad",
+        "position=1"
+      ]
+    },
+    "nothing2": {
+      "platform": "android",
+      "model": "A065",
+      "os": "Android 16 (API 36)",
+      "args": [
+        "scenario=mesh-line-unicast",
+        "role=any",
+        "peer=line",
+        "mesh=lab-t43-unicast-2",
+        "profile=unsecured",
+        "run=t43-unicast-2",
+        "duration=600",
+        "line=4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad",
+        "position=2"
+      ]
+    },
+    "ip12mini": {
+      "platform": "ios",
+      "model": "iPhone13,1",
+      "os": "iOS 27.2.1",
+      "args": [
+        "scenario=mesh-line-unicast",
+        "role=any",
+        "peer=line",
+        "mesh=lab-t43-unicast-2",
+        "profile=unsecured",
+        "run=t43-unicast-2",
+        "duration=600",
+        "line=4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad",
+        "position=3"
+      ]
+    }
+  }
+}
