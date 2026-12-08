@@ -984,6 +984,8 @@ public final class ch/trancee/meshlink/internal/LinkLab {
 	public final fun closeCocChannel (Lch/trancee/meshlink/NodeId;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun counts (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public final fun hastenResolvingKey (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun nodeId (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun restrictLinks (Ljava/util/Set;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 }
 
 public final class ch/trancee/meshlink/internal/LinkRole : java/lang/Enum {

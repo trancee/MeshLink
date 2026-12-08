@@ -4,8 +4,8 @@ import ch.trancee.meshlink.DiagnosticEvent
 
 /**
  * How a session's links open: by [policy]'s hellos, or by [handshakes] in a secured profile; with
- * [coc], a central moves each link it opens to a peer that offers a PSM to L2CAP CoC. They report to
- * [diagnostics].
+ * [coc], a central moves each link it opens to a peer that offers a PSM to L2CAP CoC; a link to a
+ * peer [allowlist] refuses closes once its peer is known. They report to [diagnostics].
  */
 internal class LinkAdmission(
     val policy: LinkPolicy,
@@ -13,6 +13,7 @@ internal class LinkAdmission(
     val coc: Boolean,
     /** The hub the session's links report diagnostics to. */
     val diagnostics: DiagnosticsHub,
+    val allowlist: LinkAllowlist,
 )
 
 // The version selected from [record], with the record; a record offering no version this node

@@ -438,6 +438,8 @@ final class ch.trancee.meshlink.internal/LinkLab { // ch.trancee.meshlink.intern
     final suspend fun closeCocChannel(ch.trancee.meshlink/NodeId): kotlin/Boolean // ch.trancee.meshlink.internal/LinkLab.closeCocChannel|closeCocChannel(ch.trancee.meshlink.NodeId){}[0]
     final suspend fun counts(): ch.trancee.meshlink.internal/LinkCounts // ch.trancee.meshlink.internal/LinkLab.counts|counts(){}[0]
     final suspend fun hastenResolvingKey(): kotlin/Boolean // ch.trancee.meshlink.internal/LinkLab.hastenResolvingKey|hastenResolvingKey(){}[0]
+    final suspend fun nodeId(): ch.trancee.meshlink/NodeId? // ch.trancee.meshlink.internal/LinkLab.nodeId|nodeId(){}[0]
+    final suspend fun restrictLinks(kotlin.collections/Set<ch.trancee.meshlink/NodeId>?) // ch.trancee.meshlink.internal/LinkLab.restrictLinks|restrictLinks(kotlin.collections.Set<ch.trancee.meshlink.NodeId>?){}[0]
 }
 
 final class ch.trancee.meshlink/DiagnosticCounters { // ch.trancee.meshlink/DiagnosticCounters|null[0]
