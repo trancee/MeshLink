@@ -5,7 +5,7 @@ import math
 
 from lab_config import LabError
 from lab_plan import (LINK_COC, LINK_CREDIT, LINK_FRAGMENTS, LINK_PHY, LINK_PROXIMITY, LINK_REKEY, LINK_ROTATION,
-                      MESH_LINE_CHURN, MESH_LINES)
+                      MESH_LINE_CHURN, MESH_LINE_STORE, MESH_LINES)
 
 # The record whose fields sum up a link scenario on one phone; the last one written counts.
 DETAIL_EVENTS = {
@@ -164,8 +164,8 @@ def details(scenario, rows):
         if refusals:
             fields["refused"] = ",".join(f"{row.get('position')}:{row.get('count')}/{row.get('slowest_ms')}ms"
                                          for row in refusals)
-    if scenario == MESH_LINE_CHURN:
-        drops = [row for row in rows if row.get("event") == "drop"]
-        if drops:
-            fields["relinked_after_ms"] = [row.get("relinked_after_ms") for row in drops]
+    if scenario in (MESH_LINE_CHURN, MESH_LINE_STORE):
+        relinks = [row for row in rows if row.get("event") in ("drop", "outage")]
+        if relinks:
+            fields["relinked_after_ms"] = [row.get("relinked_after_ms") for row in relinks]
     return " ".join(f"{key}={value}" for key, value in fields.items())

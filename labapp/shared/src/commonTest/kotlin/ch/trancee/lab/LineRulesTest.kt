@@ -37,5 +37,15 @@ class LineRulesTest {
         assertEquals(mapOf(3 to 0..9), LineRules.expected(LabArgs.MESH_LINE_BROADCAST, 4, 0, 600.seconds))
         assertEquals(mapOf(0 to 0..12), LineRules.expected(LabArgs.MESH_LINE_CHURN, 4, 3, 600.seconds))
         assertEquals(emptyMap(), LineRules.expected(LabArgs.MESH_LINE_CHURN, 4, 1, 600.seconds))
+        assertEquals(mapOf(3 to 0..22), LineRules.expected(LabArgs.MESH_LINE_STORE, 4, 0, 900.seconds))
+        assertEquals(emptyMap(), LineRules.expected(LabArgs.MESH_LINE_STORE, 4, 1, 900.seconds))
+    }
+
+    @Test
+    fun theRelayNextToTheFirstEndStopsForTwoMinutesFromThreeMinutesOn() {
+        assertEquals(1, LineRules.STOPPER)
+        assertEquals(180.seconds, LineRules.STOP_AT)
+        assertEquals(120.seconds, LineRules.OUTAGE)
+        assertEquals(4, LineRules.STORE_PHONES.first)
     }
 }

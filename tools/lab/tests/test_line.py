@@ -57,6 +57,15 @@ class LinePlanTest(unittest.TestCase):
         with self.assertRaises(lab_config.LabError):
             lab_plan.launch_args("direct-message", "any", "ip15", "m", "unsecured", "r", 60, line=LINE, position=0)
 
+    def test_a_store_line_needs_four_phones_and_runs_fifteen_minutes(self):
+        with self.assertRaisesRegex(lab_config.LabError, "4-8"):
+            lab_plan.plan(ALIASES[:3], None, "mesh-line-store", "classical", "r", 900, line=LINE[:3])
+
+        launches = lab_plan.plan(ALIASES, None, "mesh-line-store", "classical", "r", 900, line=LINE)
+
+        self.assertIn("scenario=mesh-line-store", launches["ip15"])
+        self.assertEqual(900, lab_plan.DEFAULT_DURATIONS_S["mesh-line-store"])
+
     def test_churn_needs_an_android_phone_second_to_last(self):
         self.assertIsNone(lab_plan.dropper_problem("mesh-line-churn", ["android", "ios", "android", "ios"]))
         self.assertIn("Android", lab_plan.dropper_problem("mesh-line-churn", ["android", "ios", "ios", "android"]))
@@ -120,6 +129,14 @@ class LineResultTest(unittest.TestCase):
 
         self.assertEqual("position=2 sent=2 received=1 relinked_after_ms=[4000, 6000]",
                          lab_results.details("mesh-line-churn", rows))
+
+    def test_the_stopped_relay_of_a_store_line_reports_when_it_relinked(self):
+        rows = [{"event": "line", "position": 1, "node_id": LINE[1]},
+                {"event": "outage", "stopped_ms": 120_000, "restarted": True, "relinked": True,
+                 "relinked_after_ms": 5_000}]
+
+        self.assertEqual("position=1 sent=0 received=0 relinked_after_ms=[5000]",
+                         lab_results.details("mesh-line-store", rows))
 
     def test_a_line_phone_reports_each_refused_position_with_its_count_and_slowest_close(self):
         rows = [{"event": "line", "position": 0, "node_id": LINE[0]},

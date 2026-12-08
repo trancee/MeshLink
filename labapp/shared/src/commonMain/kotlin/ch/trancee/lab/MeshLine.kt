@@ -1,6 +1,7 @@
 package ch.trancee.lab
 
 import ch.trancee.meshlink.MeshLink
+import ch.trancee.meshlink.MeshState
 import ch.trancee.meshlink.NodeId
 import ch.trancee.meshlink.Peer
 import ch.trancee.meshlink.Reachability
@@ -20,8 +21,8 @@ import kotlin.time.Duration.Companion.seconds
  * line ([MeshLink.linkLab]), waits until [LineRules.START], then sends as [LineRules] says. It
  * checks at [LinkRules.checkTime] and keeps relaying to the end of the run. Passes if every
  * unicast it sent was delivered, every message it expected arrived once and intact, it never
- * listed a phone outside its neighbors as direct, and in `mesh-line-churn` every link it dropped
- * returned.
+ * listed a phone outside its neighbors as direct, in `mesh-line-churn` every link it dropped
+ * returned, and in `mesh-line-store` the stopped relay restarted and relinked to its neighbors.
  */
 internal class MeshLine(
     private val node: MeshLink,
@@ -85,6 +86,11 @@ internal class MeshLine(
                 }
             }
 
+            LabArgs.MESH_LINE_STORE -> {
+                if (end) launch { churnSends() }
+                if (position == LineRules.STOPPER) launch { outage() }
+            }
+
             else -> {
                 if (end) launch { churnSends() }
                 if (position == LineRules.dropper(line.size)) launch { drops() }
@@ -121,6 +127,28 @@ internal class MeshLine(
                 left == null -> failures += "the link dropped at $at stayed listed for ${LineRules.DROP_LIMIT}"
                 back == null -> failures += "the link dropped at $at didn't return within ${LineRules.RELINK_LIMIT}"
             }
+        }
+    }
+
+    private suspend fun outage() {
+        delay(LineRules.STOP_AT - recorder.elapsed)
+        node.stop()
+        delay(LineRules.OUTAGE)
+        node.start()
+        val start = recorder.elapsed
+        val restarted = node.state.value is MeshState.Running
+        val back =
+            withTimeoutOrNull(LineRules.RELINK_LIMIT) { node.peers.first { direct(it).containsAll(neighbors) } }
+        recorder.record(
+            "outage",
+            "stopped_ms" to LineRules.OUTAGE.inWholeMilliseconds,
+            "restarted" to restarted,
+            "relinked" to (back != null),
+            "relinked_after_ms" to back?.let { (recorder.elapsed - start).inWholeMilliseconds },
+        )
+        when {
+            !restarted -> failures += "the node was ${node.state.value} after its restart, not Running"
+            back == null -> failures += "the restarted node didn't relink within ${LineRules.RELINK_LIMIT}"
         }
     }
 
