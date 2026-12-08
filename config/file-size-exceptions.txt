@@ -29,7 +29,7 @@ meshlink/src/androidHostTest/kotlin/ch/trancee/meshlink/internal/RadioShadows.kt
 # `DiagnosticEvent.X`; Kotlin keeps a sealed class's nested subclasses in its file. A new event
 # raises the count here.
 meshlink/src/commonMain/kotlin/ch/trancee/meshlink/DiagnosticEvent.kt 982
-meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/AppleRadioCentralTest.kt 575
+meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/AppleRadioCentralTest.kt 531
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/FloodsTest.kt 620
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/LookupsTest.kt 681
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/RouteDiscoveryTest.kt 509

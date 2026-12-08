@@ -26,6 +26,33 @@ class LinkRulesTest {
     }
 
     @Test
+    fun eachPhaseTakesTheMedianRssiOfItsLastThirtySeconds() {
+        val samples =
+            listOf(
+                10.seconds to -90.0,
+                62.seconds to -40.0,
+                64.seconds to -25.0,
+                66.seconds to -42.0,
+                150.seconds to -60.0,
+                90.seconds to -99.0,
+            )
+
+        val medians = LinkRules.phaseRssi(samples)
+
+        assertEquals(listOf(-40.0, -60.0, null), medians)
+    }
+
+    @Test
+    fun eachPhaseMustReadAtLeastFiveDecibelsBelowTheOneBefore() {
+        val failures = LinkRules.orderingFailures(listOf(-62.0, -69.5, -73.0))
+        val missing = LinkRules.orderingFailures(listOf(-40.0, null, -80.0))
+
+        assertEquals(listOf("the 8 m median -73.0 dBm is not 5 dB below the 2 m median -69.5 dBm"), failures)
+        assertEquals(listOf("no RSSI at 2 m"), missing)
+        assertEquals(emptyList(), LinkRules.orderingFailures(listOf(-61.7, -69.5, -83.6)))
+    }
+
+    @Test
     fun aLinkFailsOnlyWhenItCarriedMoreNotificationsThanItGrantedCredits() {
         val failures =
             LinkRules.creditFailures(

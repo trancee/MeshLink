@@ -1,6 +1,6 @@
 # 0007: Public API shape and error model
 
-Status: accepted (2026-11-01; ticket "What public API shape makes MeshLink easiest to use?"). Version: 24 (amended 2026-11-02, ADR 0013; 2026-11-03, ADR 0011, ticket "Are Swift interop and libsodium fast enough on the iPhone SE (2016; 2026-11-18, proximity)?" and ADR 0015; 2026-11-08, ADRs 0018 and 0020; 2026-11-14, lifecycle; 2026-11-14, peers; 2026-11-14, direct messages; 2026-11-15, iOS adapter; 2026-11-15, identity storage; 2026-11-15, lab link roles; 2026-11-19, routed unicast; 2026-11-20, broadcast; 2026-11-23, delivery receipts; 2026-11-25, central-only nodes; 2026-11-27, diagnostics snapshot and export; 2026-11-28, Swift overlay; 2026-11-28, Swift diagnostics export; 2026-11-28, Kotlin fake mesh; 2026-12-06, link lab hooks; 2026-12-06, link lab credit counts).
+Status: accepted (2026-11-01; ticket "What public API shape makes MeshLink easiest to use?"). Version: 25 (amended 2026-11-02, ADR 0013; 2026-11-03, ADR 0011, ticket "Are Swift interop and libsodium fast enough on the iPhone SE (2016; 2026-11-18, proximity)?" and ADR 0015; 2026-11-08, ADRs 0018 and 0020; 2026-11-14, lifecycle; 2026-11-14, peers; 2026-11-14, direct messages; 2026-11-15, iOS adapter; 2026-11-15, identity storage; 2026-11-15, lab link roles; 2026-11-19, routed unicast; 2026-11-20, broadcast; 2026-11-23, delivery receipts; 2026-11-25, central-only nodes; 2026-11-27, diagnostics snapshot and export; 2026-11-28, Swift overlay; 2026-11-28, Swift diagnostics export; 2026-11-28, Kotlin fake mesh; 2026-12-06, link lab hooks; 2026-12-06, link lab credit counts; 2026-12-08, proximity on phones).
 
 ## Context
 
@@ -274,3 +274,18 @@ Prototype: throwaway branch `prototype/public-api` (commits `105001d`, `f4ffd04`
 
 - **Credit counts (extends the link lab hook):** `LinkCounts` gains `creditsGranted` and `creditedNotifications`, each kept GATT link's notification credits granted and the notifications that took one, by peer, as its central or its peripheral counts them, until the link switches to CoC (spec "Flow control"). The central counts the credits it grants, the opening window included, and the notifications it receives; the peripheral counts the credits it accepts and the notifications it sends while the link isn't waived. The `link-credit` lab scenario passes only if, on each side, the notifications stay within the credits granted (owner decision Q2, A).
   - Rejected: inferring credit use from the Android HCI trace, where link frames are sealed and credits can't be told from data; and a public diagnostic event, which would put lab-only detail under the SemVer promise of ADR 0019.
+
+2026-12-08, proximity on phones (0.1.0 backlog ticket "Prove the link layer on lab phones", ticket 33):
+
+- **Buckets stay coarse (refines decision 10):** the thresholds, α and staleness are unchanged. Lab runs `t33-prox-pi-3` (`pixel6`↔`ip15`) and `t33-prox-pn` (`pixel6`↔`nothing2`) measured these median RSSIs at 0.3 m, 2 m and 8 m. Readings marked *central* are the 10 s reads of a central link; readings marked *advertisement* are the measuring phone's sightings of the other phone's advertising, which Android sends at `TX_POWER_MEDIUM` (−7 dBm).
+
+  | Measuring ← measured | Samples | 0.3 m | 2 m | 8 m |
+  |---|---|---|---|---|
+  | `pixel6` ← `ip15` | central | −37.5 | −58.6 | −75.6 |
+  | `ip15` ← `pixel6` | advertisement | −53.8 | −75.2 | −90.4 |
+  | `pixel6` ← `nothing2` | central | −61.7 | −69.5 | −83.6 |
+  | `nothing2` ← `pixel6` | advertisement | −63.4 | −78.0 | −92.5 |
+
+  The same distance reads up to 26 dB apart across pairs and directions, and the ranges overlap: `nothing2` reading `pixel6` at 0.3 m (−63.4) is weaker than `pixel6` reading `ip15` at 2 m (−58.6). No fixed thresholds put every direction in its distance's bucket. In every direction, though, the median falls with distance, by at least 7.8 dB per step. A bucket therefore orders one peer's signal over time and ranks peers seen by the same phone only roughly; it is not a distance. Ticket 33 proves that ordering: each phase's median RSSI must fall at least 5 dB below the phase before, in every direction (owner decision, A).
+  - Rejected: TX-power compensation (path loss = advertised TX power − RSSI), which covers only the advertisement samples, since neither OS reports the TX power of a connection, and doesn't explain why one receiver (`pixel6`) read its two peers 24 dB apart at 0.3 m; a per-model calibration table, which needs fleet measurements and upkeep (needs-triage ticket 120, after the fleet runs of tickets 62 and 63); removing the buckets, which breaks a documented API; and raising Android's advertising TX power to `TX_POWER_HIGH` now, which waits for fleet evidence (owner decision).
+- **Unavailable RSSI (iOS adapter):** CoreBluetooth reports 127, the HCI "RSSI is not available" value (`0x7F`), when it has no measurement. A discovery with it is no sighting, and a read returning it fails as a radio error, so it never enters the average. Run `t33-prox-pi-3` showed one: `ip15`'s smoothed RSSI jumped from −76 to −25 dBm.

@@ -110,6 +110,20 @@ class AppleRadioDiscoveryTest {
         }
 
     @Test
+    fun aDiscoveryWithoutAnRssiIsNoSighting() =
+        runTest {
+            // Arrange
+            val seen = events()
+            radio.startScanning()
+
+            // Act
+            bluetooth.events.discovered(FakePeripheral("A"), listOf(AppleGatt.MESH_SHORT, payload), rssi = 127)
+
+            // Assert
+            assertEquals(emptyList(), seen)
+        }
+
+    @Test
     fun theFullFormOfTheMeshServiceIsNotAPayload() =
         runTest {
             // Arrange
