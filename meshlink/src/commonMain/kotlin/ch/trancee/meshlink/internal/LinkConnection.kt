@@ -30,6 +30,9 @@ internal class LinkConnection(
     val central: Boolean get() = selected != null
     var peer: NodeId? = null
 
+    /** When the link came up. */
+    val created: Instant = clock.now()
+
     /** The handshake while it runs: until the peer is known, once the link is secured. */
     val pending: LinkHandshake? get() = secure?.takeIf { peer == null }
 

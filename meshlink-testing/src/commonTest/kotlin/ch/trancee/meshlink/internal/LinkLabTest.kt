@@ -175,7 +175,10 @@ class LinkLabTest {
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert
-            assertEquals(LinkCounts(emptyMap(), emptyMap(), emptyMap(), emptyMap(), counts.ownRotations, 0, 0), counts)
+            assertEquals(
+                LinkCounts(emptyMap(), emptyMap(), emptyMap(), emptyMap(), counts.ownRotations, 0, 0, emptyMap()),
+                counts,
+            )
             assertFalse(hastened)
             assertFalse(closed)
             assertEquals(0, nodes[0].linkLab.counts().resolvingKeysAnnounced)
@@ -256,6 +259,28 @@ class LinkLabTest {
             val rotations = nodes.sumOf { it.linkLab.counts().ownRotations } - before
             assertEquals(listOf(emptyList(), emptyList()), nodes.map { it.peers.value })
             assertEquals(List(2) { 2 + rotations }, platforms.map { platform -> platform.radio.ends.size })
+        }
+
+    @Test
+    fun eachNodeCountsTheLinksItRefusedRightAfterTheirHello() =
+        runTest(timeout = 5.minutes) {
+            // Arrange
+            val air = air()
+            val nodes = List(2) { node(air.platform(StandardTestDispatcher(testScheduler))) }
+            nodes.forEach { it.start() }
+            val ids = nodes.map { assertNotNull(it.linkLab.nodeId()) }
+            nodes.forEach { it.stop() }
+            nodes.forEach { it.linkLab.restrictLinks(emptySet()) }
+
+            // Act
+            nodes.forEach { it.start() }
+            advanceTimeBy(LINE_SETTLE_MILLIS)
+
+            // Assert
+            val refusals = nodes.map { it.linkLab.counts().refusals }
+            assertEquals(listOf(setOf(ids[1]), setOf(ids[0])), refusals.map { it.keys })
+            assertTrue(refusals.all { refused -> refused.values.all { it.count >= 1 } })
+            assertTrue(refusals.all { refused -> refused.values.all { it.slowestMillis < REFUSAL_LIMIT_MILLIS } })
         }
 
     @Test
@@ -381,6 +406,7 @@ class LinkLabTest {
         const val HOURS = 2
         const val LINE = 4
         const val LINE_SETTLE_MILLIS = 60_000L
+        const val REFUSAL_LIMIT_MILLIS = 5_000L
         val PAYLOAD = "across the line".encodeToByteArray()
         const val BURST_BYTES = 20_000
         const val CREDIT_WINDOW = 8

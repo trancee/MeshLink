@@ -369,7 +369,7 @@ internal class Links(
         id: NodeId,
     ) {
         // Refused by the lab's allowlist like a full peer (spec "Connect retries and link caps").
-        if (allowlist.refuses(id)) {
+        if (allowlist.refuses(id, clock.now() - connection.created)) {
             if (connection.central) limits.refusedBy(connection.link.peer)
             return connection.close(CloseReason.RESOURCE_LIMIT)
         }

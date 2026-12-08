@@ -135,8 +135,20 @@ internal class MeshLine(
             )
         }
 
-    private fun check() {
+    private suspend fun check() {
         if (strays.isNotEmpty()) failures += "listed positions ${strays.sorted()} as direct, not only its neighbors"
+        node.linkLab.counts().refusals.forEach { (peer, refused) ->
+            val at = line.indexOf(peer)
+            recorder.record(
+                "refusal",
+                "position" to at,
+                "count" to refused.count,
+                "slowest_ms" to refused.slowestMillis,
+            )
+            if (refused.slowestMillis > LineRules.REFUSAL_LIMIT.inWholeMilliseconds) {
+                failures += "a refused link to position $at stayed up ${refused.slowestMillis} ms"
+            }
+        }
         failures += traffic.failures(LineRules.expected(args.scenario, line.size, position, args.duration))
     }
 
