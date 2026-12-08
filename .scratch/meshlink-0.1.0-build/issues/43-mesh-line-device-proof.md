@@ -8,7 +8,7 @@ Blocked by: 33, 42
 
 Four lab phones, alternating Android and iPhone, form a line of 3 hops. Routed unicast and mesh broadcasts cross the whole line. The line is forced by an internal topology filter that only the lab app enables.
 
-- **Topology filter (AFK part of this ticket):** an internal allowlist of link peers that the lab app sets from its launch arguments. It is not public API: the ABI dump does not change, and no published type or config field exposes it. If the agent finds no mechanism that meets this, it stops and asks the owner.
+- **Topology filter (AFK part of this ticket):** an internal allowlist of link peers that the lab app sets from its launch arguments. It is not public API: like the other lab hooks it needs the `InternalMeshLinkApi` opt-in and is hidden from Objective-C, and no config field exposes it. It adds two `LinkLab` members to the ABI dump (decision Q1).
 - **Profile:** `unsecured` (the lab's `--profile` name for `Unsecured`, defined by ticket 16 after ADR 0007 decision 5). Secured routed unicast needs tickets 45 and 46. Signed broadcast (ticket 39a) and store-and-forward on the line are covered by the release run (ticket 62).
 - **Scenarios:** routed unicast end to end in both directions; a mesh broadcast from each end; link churn (one middle link drops and returns).
 - **Pass criteria:** every message is delivered within its lifetime, exactly once and intact; no crash or ANR. Latency is recorded as a baseline, not judged.
@@ -20,11 +20,17 @@ Four lab phones, alternating Android and iPhone, form a line of 3 hops. Routed u
 - [routing.md, Unicast forwarding](../../../docs/spec/routing.md#unicast-forwarding), [Flood forwarding](../../../docs/spec/routing.md#flood-forwarding) and [Plumtree](../../../docs/spec/routing.md#plumtree).
 - [Lessons, Device lab](../../../docs/agents/lessons.md#device-lab) (aliases resolved locally, pre-push privacy gate).
 
+## Owner decisions (2026-12-08)
+
+- Q1 A: no mechanism keeps the ABI dump unchanged short of a platform setting the library reads, so the filter is `LinkLab.restrictLinks(allowed: Set<NodeId>?)`, with the internal opt-in like every lab hook ([ADR 0007](../../../docs/adr/0007-public-api-shape.md) amendment "lab topology filter").
+- Q2 A: an unsecured advertisement carries no identity, so a link to a peer outside the allowlist closes as `RESOURCE_LIMIT` once its peer is known, and a central doesn't dial that address again while it stays a candidate. The end phones may connect briefly before the refusal; they never keep a link.
+- Q3 A: before each run `lab.py` launches a short `whoami` step on the four phones that records each NodeId (`LinkLab.nodeId()`), then passes each phone its neighbors' NodeIds.
+
 ## Acceptance criteria
 
-- [ ] AFK: the topology filter exists, is enabled only by `labapp/` launch arguments, and has a `VirtualAir` test showing it forces a 4-node line. The ABI dump is unchanged.
+- [ ] AFK: the topology filter exists, is enabled only by `labapp/` launch arguments, and has a `VirtualAir` test showing it forces a 4-node line. The ABI dump gains only `LinkLab.nodeId()` and `LinkLab.restrictLinks(allowed)`.
 - [ ] AFK: `tools/lab/` gains the line scenarios `mesh-line-unicast`, `mesh-line-broadcast` and `mesh-line-churn`, each with a timeout.
-- [ ] Owner: the four phones run all three scenarios under `--profile unsecured`. The radio trace shows the end phones never link directly.
+- [ ] Owner: the four phones run all three scenarios under `--profile unsecured`. The end phones never keep a link to each other: neither lists the other as a link peer, and the radio trace shows every connection between them closes right after its hello.
 - [ ] Every message in every run meets the pass criteria. Any miss is root-caused in the record, or the ticket stays open.
 - [ ] `python3 tools/lab/lab.py evidence --run <dir>` writes a T9 evidence record under `docs/evidence/` with every field, latency per hop count as the baseline and pseudonymized addresses.
 - [ ] `python3 tools/check_private.py` passes and the pre-push privacy gate is active.

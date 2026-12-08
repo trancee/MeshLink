@@ -1,8 +1,10 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.DiagnosticEvent.LinkOpened
 import ch.trancee.meshlink.LinkSnapshot
 import ch.trancee.meshlink.NodeId
 import ch.trancee.meshlink.Peer
+import ch.trancee.meshlink.PeerReference
 import ch.trancee.meshlink.Proximity
 import ch.trancee.meshlink.Reachability
 import kotlinx.coroutines.CompletableDeferred
@@ -246,10 +248,17 @@ internal fun Clock.now(): Instant = Instant.fromEpochMilliseconds(wallClockMilli
 // Stream ids are one byte and wrap (spec "Fragments").
 private const val STREAM_ID_MASK = 0xFF
 
-/** The snapshot form of a link's [phy]. */
-internal fun phy(phy: RadioPhy): LinkSnapshot.Phy =
-    when (phy) {
-        RadioPhy.LE_1M -> LinkSnapshot.Phy.Le1M
-        RadioPhy.LE_2M -> LinkSnapshot.Phy.Le2M
-        RadioPhy.LE_CODED -> LinkSnapshot.Phy.LeCoded
-    }
+/** This kept link as a diagnostics snapshot naming its [peer]. */
+internal fun LinkConnection.snapshot(peer: PeerReference): LinkSnapshot {
+    val bearer = if (bearer.channel == null) LinkSnapshot.Bearer.Gatt else LinkSnapshot.Bearer.L2capCoc
+    val role = if (central) LinkOpened.Role.Central else LinkOpened.Role.Peripheral
+    val phy =
+        link.phy?.let {
+            when (it) {
+                RadioPhy.LE_1M -> LinkSnapshot.Phy.Le1M
+                RadioPhy.LE_2M -> LinkSnapshot.Phy.Le2M
+                RadioPhy.LE_CODED -> LinkSnapshot.Phy.LeCoded
+            }
+        }
+    return LinkSnapshot(peer, bearer, phy, link.attMtu, role)
+}

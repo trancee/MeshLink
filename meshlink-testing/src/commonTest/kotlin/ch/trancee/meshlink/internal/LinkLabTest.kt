@@ -5,16 +5,24 @@ import ch.trancee.meshlink.MeshLink
 import ch.trancee.meshlink.MeshPlatform
 import ch.trancee.meshlink.NodeId
 import ch.trancee.meshlink.Preset
+import ch.trancee.meshlink.ReceivedMessage
 import ch.trancee.meshlink.SecurityProfile
+import ch.trancee.meshlink.SendResult
 import ch.trancee.meshlink.meshLinkConfig
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 /** The lab apps' link-layer counts and forced events (ticket 33). */
 @OptIn(ExperimentalCoroutinesApi::class, InternalMeshLinkApi::class)
@@ -198,6 +206,93 @@ class LinkLabTest {
             assertTrue(notified <= granted)
         }
 
+    @Test
+    fun allowlistsForceFourNodesInReachOfEachOtherIntoALineThatCarriesAMessageEndToEnd() =
+        runTest(timeout = 5.minutes) {
+            // Arrange
+            val air = air()
+            val nodes = List(LINE) { node(air.platform(StandardTestDispatcher(testScheduler))) }
+            nodes.forEach { it.start() }
+            val ids = nodes.map { assertNotNull(it.linkLab.nodeId()) }
+            nodes.forEach { it.stop() }
+            val received = mutableListOf<ReceivedMessage>()
+            backgroundScope.launch { nodes.last().messages.collect { received += it } }
+
+            // Act
+            nodes.forEachIndexed { index, node ->
+                node.linkLab.restrictLinks(setOfNotNull(ids.getOrNull(index - 1), ids.getOrNull(index + 1)))
+            }
+            nodes.forEach { it.start() }
+            advanceTimeBy(LINE_SETTLE_MILLIS)
+            val sent = nodes.first().send(ids.last(), PAYLOAD)
+            advanceTimeBy(LINE_SETTLE_MILLIS)
+
+            // Assert
+            assertEquals(
+                listOf(setOf(ids[1]), setOf(ids[0], ids[2]), setOf(ids[1], ids[3]), setOf(ids[2])),
+                nodes.map { it.linkRoles.keys },
+            )
+            assertIs<SendResult.Accepted>(sent)
+            assertEquals(listOf(PAYLOAD.toList()), received.map { it.payload.toList() })
+        }
+
+    @Test
+    fun nodesThatRefuseEachOtherDialEachOtherOnceWhileTheirAddressesStayCandidates() =
+        runTest(timeout = 5.minutes) {
+            // Arrange
+            val air = air()
+            val platforms = List(2) { air.platform(StandardTestDispatcher(testScheduler)) }
+            val nodes = platforms.map { node(it) }
+            nodes.forEach { it.linkLab.restrictLinks(emptySet()) }
+            val before = nodes.sumOf { it.linkLab.counts().ownRotations }
+
+            // Act
+            nodes.forEach { it.start() }
+            advanceTimeBy(LINE_SETTLE_MILLIS)
+
+            // Assert
+            // Each central dials once, and once more each time the other node rotates to a new address.
+            val rotations = nodes.sumOf { it.linkLab.counts().ownRotations } - before
+            assertEquals(listOf(emptyList(), emptyList()), nodes.map { it.peers.value })
+            assertEquals(List(2) { 2 + rotations }, platforms.map { platform -> platform.radio.ends.size })
+        }
+
+    @Test
+    fun nodesThatRefusedEachOtherLinkOnceTheRestrictionIsLifted() =
+        runTest(timeout = 5.minutes) {
+            // Arrange
+            val air = air()
+            val nodes = List(2) { node(air.platform(StandardTestDispatcher(testScheduler))) }
+            nodes.forEach { it.linkLab.restrictLinks(emptySet()) }
+            nodes.forEach { it.start() }
+            advanceTimeBy(LINE_SETTLE_MILLIS)
+            val refused = nodes.map { it.peers.value.size }
+
+            // Act
+            nodes.forEach { it.linkLab.restrictLinks(null) }
+            advanceTimeBy(LINE_SETTLE_MILLIS)
+
+            // Assert
+            assertEquals(listOf(0, 0), refused)
+            assertEquals(listOf(1, 1), nodes.map { it.peers.value.size })
+        }
+
+    @Test
+    fun aNodeKnowsItsNodeIdOnlyOnceItLoadedItsIdentity() =
+        runTest {
+            // Arrange
+            val platform = air().platform(StandardTestDispatcher(testScheduler))
+            val node = node(platform)
+            val before = node.linkLab.nodeId()
+
+            // Act
+            node.start()
+
+            // Assert
+            assertNull(before)
+            assertContentEquals(nodeId(platform), node.linkLab.nodeId()?.toByteArray())
+        }
+
     /** A stopped `Classical` node of [MESH], gated with [meshKey] if set. */
     private fun securedNode(
         platform: PlatformPort,
@@ -215,6 +310,9 @@ class LinkLabTest {
 
     private companion object {
         const val HOURS = 2
+        const val LINE = 4
+        const val LINE_SETTLE_MILLIS = 60_000L
+        val PAYLOAD = "across the line".encodeToByteArray()
         const val BURST_BYTES = 20_000
         const val CREDIT_WINDOW = 8
         const val EPOCHS = 4

@@ -20,6 +20,8 @@ public class LinkLab internal constructor(
     private val clock: Clock,
     private val links: StateFlow<Links?>,
     private val scanner: Scanner,
+    private val identity: () -> NodeId?,
+    private val allowlist: LinkAllowlist,
 ) {
     /** Wakes the node's resolving-key announcer after [hastenResolvingKey]. */
     internal val hastened = Channel<Unit>(Channel.CONFLATED)
@@ -51,6 +53,18 @@ public class LinkLab internal constructor(
             keys?.hasten(clock.wallClockMillis())
             hastened.trySend(Unit)
             keys != null
+        }
+
+    /** This node's NodeId, or `null` until its first start loaded the installation identity. */
+    public suspend fun nodeId(): NodeId? = withContext(dispatcher) { identity() }
+
+    /**
+     * Keeps links only to the peers in [allowed] from the next link on, or to any peer if `null`
+     * (ticket 43: the lab forces a line). It holds across restarts.
+     */
+    public suspend fun restrictLinks(allowed: Set<NodeId>?): Unit =
+        withContext(dispatcher) {
+            allowlist.allowed = allowed?.toSet()
         }
 
     /**

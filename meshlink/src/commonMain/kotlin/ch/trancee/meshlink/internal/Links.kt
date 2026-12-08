@@ -62,6 +62,7 @@ internal class Links(
     private val diagnostics = admission.diagnostics
     private val limits = LinkLimits(port.radio, diagnostics)
     private val coc = admission.coc
+    private val allowlist = admission.allowlist
 
     private val mutableRoles = MutableStateFlow<Map<NodeId, LinkRole>>(emptyMap())
 
@@ -182,13 +183,7 @@ internal class Links(
     /** The kept links, each past its hellos, for a diagnostics snapshot. */
     val snapshots: List<LinkSnapshot>
         get() =
-            table.map { (id, connection) ->
-                val bearer =
-                    if (connection.bearer.channel == null) LinkSnapshot.Bearer.Gatt else LinkSnapshot.Bearer.L2capCoc
-                val role = if (connection.central) LinkOpened.Role.Central else LinkOpened.Role.Peripheral
-                val link = connection.link
-                LinkSnapshot(diagnostics.peer(id), bearer, link.phy?.let(::phy), link.attMtu, role)
-            }
+            table.map { (id, connection) -> connection.snapshot(diagnostics.peer(id)) }
 
     /** Sends this node's [next] resolving key on every kept link (spec "Resolving key update"). */
     fun announce(next: ResolvingKey) {
@@ -373,6 +368,11 @@ internal class Links(
         connection: LinkConnection,
         id: NodeId,
     ) {
+        // Refused by the lab's allowlist like a full peer (spec "Connect retries and link caps").
+        if (allowlist.refuses(id)) {
+            if (connection.central) limits.refusedBy(connection.link.peer)
+            return connection.close(CloseReason.RESOURCE_LIMIT)
+        }
         connection.peer = id
         connection.lastSeen = clock.now()
         val role = if (connection.central) LinkOpened.Role.Central else LinkOpened.Role.Peripheral

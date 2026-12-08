@@ -10,6 +10,7 @@ import ch.trancee.meshlink.internal.Discovery
 import ch.trancee.meshlink.internal.Handshakes
 import ch.trancee.meshlink.internal.InstallationIdentity
 import ch.trancee.meshlink.internal.LinkAdmission
+import ch.trancee.meshlink.internal.LinkAllowlist
 import ch.trancee.meshlink.internal.LinkCredentials
 import ch.trancee.meshlink.internal.LinkLab
 import ch.trancee.meshlink.internal.LinkPolicy
@@ -73,6 +74,9 @@ public class MeshLink private constructor(
     // Set by each start that loads it, before the watcher runs; read only by sessions.
     private lateinit var identity: InstallationIdentity
 
+    // The NodeId of identity once a start loaded it; for the lab.
+    private var loadedNodeId: NodeId? = null
+
     private val meshId = config.meshId.encodeToByteArray()
     private val profile = config.securityProfile.wireProfile
     private val meshKey = config.meshKey
@@ -94,6 +98,7 @@ public class MeshLink private constructor(
             hub::report,
         )
     private val links = MutableStateFlow<Links?>(null)
+    private val allowlist = LinkAllowlist()
     private val post = Post(crypto, port.clock, scope, config, { scanner.density }, hub)
 
     /** The lifecycle state; it starts as [MeshState.Stopped]. */
@@ -154,6 +159,7 @@ public class MeshLink private constructor(
                         mutableState.compareAndSet(MeshState.Starting, IDENTITY_UNAVAILABLE)
                     } else {
                         identity = loaded
+                        loadedNodeId = NodeId(loaded.nodeId)
                         post.begin(loaded)
                         watcher = scope.launch { watch() }
                         mutableState.first { it != MeshState.Starting }
@@ -327,7 +333,15 @@ public class MeshLink private constructor(
     /** This node's link-layer counts and forced events; for the lab apps. */
     @InternalMeshLinkApi
     @HiddenFromObjC
-    public val linkLab: LinkLab = LinkLab(port.dispatcher, port.clock, links, scanner)
+    public val linkLab: LinkLab =
+        LinkLab(
+            port.dispatcher,
+            port.clock,
+            links,
+            scanner,
+            { loadedNodeId },
+            allowlist,
+        )
 
     /** Why the radio last refused to serve the capability record or scan, or `null`; for `meshlink-testing`. */
     @InternalMeshLinkApi
@@ -410,7 +424,7 @@ public class MeshLink private constructor(
                 }
             val handshakes = secured?.first
             val policy = LinkPolicy(digest, identity.nodeId)
-            val admission = LinkAdmission(policy, handshakes, config.l2capUpgrade, hub)
+            val admission = LinkAdmission(policy, handshakes, config.l2capUpgrade, hub, allowlist)
             val session = Links(port, admission, this, post.roster, post) { scanner.density.links }
             links.value = session
             try {
