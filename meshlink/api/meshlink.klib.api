@@ -435,8 +435,10 @@ final class ch.trancee.meshlink.internal/LinkCounts { // ch.trancee.meshlink.int
 }
 
 final class ch.trancee.meshlink.internal/LinkLab { // ch.trancee.meshlink.internal/LinkLab|null[0]
+    final fun nodeIdOf(kotlin/String): ch.trancee.meshlink/NodeId // ch.trancee.meshlink.internal/LinkLab.nodeIdOf|nodeIdOf(kotlin.String){}[0]
     final suspend fun closeCocChannel(ch.trancee.meshlink/NodeId): kotlin/Boolean // ch.trancee.meshlink.internal/LinkLab.closeCocChannel|closeCocChannel(ch.trancee.meshlink.NodeId){}[0]
     final suspend fun counts(): ch.trancee.meshlink.internal/LinkCounts // ch.trancee.meshlink.internal/LinkLab.counts|counts(){}[0]
+    final suspend fun dropLink(ch.trancee.meshlink/NodeId): kotlin/Boolean // ch.trancee.meshlink.internal/LinkLab.dropLink|dropLink(ch.trancee.meshlink.NodeId){}[0]
     final suspend fun hastenResolvingKey(): kotlin/Boolean // ch.trancee.meshlink.internal/LinkLab.hastenResolvingKey|hastenResolvingKey(){}[0]
     final suspend fun nodeId(): ch.trancee.meshlink/NodeId? // ch.trancee.meshlink.internal/LinkLab.nodeId|nodeId(){}[0]
     final suspend fun restrictLinks(kotlin.collections/Set<ch.trancee.meshlink/NodeId>?) // ch.trancee.meshlink.internal/LinkLab.restrictLinks|restrictLinks(kotlin.collections.Set<ch.trancee.meshlink.NodeId>?){}[0]

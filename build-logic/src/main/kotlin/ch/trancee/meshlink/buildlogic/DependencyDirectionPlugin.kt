@@ -57,12 +57,14 @@ class DependencyDirectionPlugin : Plugin<Project> {
         /**
          * Extra edges for test configurations only; they never publish. `:meshlink-testing` tests build
          * fake peers whose mesh digests, NodeIds and advertisements need the real crypto provider;
-         * `:meshlink-crypto-sodium` tests run the vectors.
+         * `:meshlink-crypto-sodium` tests run the vectors; `:labapp-shared` tests run lab scenarios on a
+         * `VirtualMesh`.
          */
         val TEST_ALLOWED: Map<String, Set<String>> =
             mapOf(
                 ":meshlink-testing" to setOf(":meshlink-crypto-sodium"),
                 ":meshlink-crypto-sodium" to setOf(":meshlink-vectors"),
+                ":labapp-shared" to setOf(":meshlink-testing"),
             )
 
         /** `testImplementation`, `commonTestImplementation`, `androidHostTestApi` and the like. */

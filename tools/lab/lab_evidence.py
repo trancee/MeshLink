@@ -7,10 +7,25 @@ import shutil
 import bench_evidence
 import lab_config
 from lab_config import LabError, pseudonymize
-from lab_plan import BENCH, LINK_SCENARIOS
-from lab_results import details, first, identities, outcome, summary, timings
+from lab_plan import BENCH, LINK_SCENARIOS, MESH_LINES
+from lab_results import details, first, hop_latencies, identities, outcome, summary, timings
 
 GZIP_ABOVE_BYTES = 64 * 1024
+
+
+def latency_table(results):
+    """Send-to-`Delivered` latency per hop count of a mesh line's unicasts, or nothing without one."""
+    latencies = hop_latencies(results)
+    if not latencies:
+        return ""
+    rows = "\n".join(f"| {hops} | {count} | {median} | {p95} |" for hops, (count, median, p95) in latencies.items())
+    return f"""
+Unicast send to `Delivered`, in ms on the sender's clock, over every phone:
+
+| Hops | Delivered | Median | p95 |
+|---|---|---|---|
+{rows}
+"""
 
 
 def evidence(run_dirs, name, key, today):
@@ -66,8 +81,9 @@ On-device vectors:
 
 {bench_evidence.vector_lines(results)}
 """
-        link_details = "" if meta["scenario"] not in LINK_SCENARIOS else "\nLink details:\n\n" + "\n".join(
+        link_details = "" if meta["scenario"] not in (*LINK_SCENARIOS, *MESH_LINES) else "\nLink details:\n\n" + "\n".join(
             f"- `{alias}`: {details(meta['scenario'], records_) or 'none'}" for alias, records_ in results.items()) + "\n"
+        link_details += latency_table(results)
         sections.append(f"""### `{meta['run']}`
 
 - **Date:** {meta['date']}
@@ -122,7 +138,8 @@ The phones' clocks are not synchronized, so one-way latency is not measured.
 
 ## Identity across relaunches
 
-Each run relaunches both apps. A phone's NodeId is the one its partner recorded on linking.
+Each run relaunches the apps. A phone's NodeId is the one its partner recorded on linking, or in a mesh line
+the one it recorded for itself.
 
 | Phone | NodeIds seen | Across runs |
 |---|---|---|

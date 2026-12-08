@@ -466,8 +466,10 @@ Declarations in `ch.trancee.meshlink.internal`: public only so MeshLink's own mo
 | val | `final val ch.trancee.meshlink.internal/LinkCounts.resolvingKeysAnnounced: kotlin/Int` |
 | val | `final val ch.trancee.meshlink.internal/LinkCounts.resolvingKeysLearned: kotlin/Int` |
 | class | `final class ch.trancee.meshlink.internal/LinkLab` |
+| fun | `final fun ch.trancee.meshlink.internal/LinkLab.nodeIdOf(kotlin/String): ch.trancee.meshlink/NodeId` |
 | fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.closeCocChannel(ch.trancee.meshlink/NodeId): kotlin/Boolean` |
 | fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.counts(): ch.trancee.meshlink.internal/LinkCounts` |
+| fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.dropLink(ch.trancee.meshlink/NodeId): kotlin/Boolean` |
 | fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.hastenResolvingKey(): kotlin/Boolean` |
 | fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.nodeId(): ch.trancee.meshlink/NodeId?` |
 | fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.restrictLinks(kotlin.collections/Set<ch.trancee.meshlink/NodeId>?)` |

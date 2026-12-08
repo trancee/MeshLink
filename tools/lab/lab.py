@@ -5,7 +5,8 @@
 `key=value` launch arguments, waits for every phone's `done` record, pulls the JSON Lines results into
 `build/lab/<run>/` and prints a pass or fail summary. `evidence` turns a run folder into a T9 record under
 `docs/evidence/`. The `link-*` scenarios prove the link layer on two phones (ticket 33); `link-proximity`
-prints when to move the phones. `grant` accepts the iOS Bluetooth alert through the UI-test runner; `stop` stops the app.
+prints when to move the phones. The `mesh-line-*` scenarios force 2-8 phones into a line in `--devices` order
+and send across it (ticket 43); a `whoami` step first records every phone's NodeId. `grant` accepts the iOS Bluetooth alert through the UI-test runner; `stop` stops the app.
 
 Phones are named by lab alias only. Aliases resolve through the local, untracked file
 `~/.config/meshlink-lab/devices.json` (or `$MESHLINK_LAB_CONFIG/devices.json`); see `tools/lab/README.md`.
@@ -16,6 +17,7 @@ Usage (from a dedicated worktree with a clean tree):
   python3 tools/lab/lab.py run --scenario link-coc --devices pixel6,ip15 --hci-snoop
   python3 tools/lab/lab.py run --scenario link-credit --devices pixel6,nothing2
   python3 tools/lab/lab.py run --scenario crypto-bench --devices p10lite,se2016 --duration 900
+  python3 tools/lab/lab.py run --scenario mesh-line-churn --devices pixel6,ip15,nothing2,ip12mini
   python3 tools/lab/lab.py evidence --run build/lab/<run>
   python3 tools/lab/lab.py grant --devices ip15
   python3 tools/lab/lab.py stop --devices pixel6,ip15
@@ -34,9 +36,10 @@ import link_trace
 from lab_config import ROOT, RESULTS, LabError, config_dir, load_config, load_key, log, resolve, split_list
 from lab_devices import Lab, command, require_worktree
 from lab_evidence import evidence
-from lab_plan import (BEARERS, DEFAULT_DURATIONS_S, DURATION_S, LINK_COC, LINK_PHY, PAIRED, PROFILES, SCENARIOS,
-                      cues, default_run_id, expected_bearer, hidden_keys, method, plan)
-from lab_results import first, last, outcome, records, summary
+from lab_plan import (BEARERS, DEFAULT_DURATIONS_S, DURATION_S, LINK_COC, LINK_PHY, MESH_LINES, PAIRED, PROFILES,
+                      SCENARIOS, WHOAMI, cues, default_run_id, dropper_problem, expected_bearer, hidden_keys, method,
+                      plan)
+from lab_results import first, last, node_ids, outcome, records, summary
 
 DONE_GRACE_S = 120
 POLL_S = 10
@@ -96,6 +99,25 @@ def traced_devices(scenario, devices, hci_snoop, results=None):
             if (first(results[device["alias"]], "link") or {}).get("role") == "central"]
 
 
+def identify(lab, devices, run_id, profile):
+    """The `whoami` step before a mesh line: launches every installed phone alone to record its NodeId into
+    `build/lab/<run_id>/`; returns the NodeIds in device order."""
+    aliases = [device["alias"] for device in devices]
+    duration_s = DEFAULT_DURATIONS_S[WHOAMI]
+    launches = plan(aliases, None, WHOAMI, profile, run_id, duration_s)
+    out_dir = RESULTS / run_id
+    out_dir.mkdir(parents=True)
+    started = time.time()
+    for device in devices:
+        lab.launch(device, launches[device["alias"]])
+    results = wait(lab, devices, run_id, out_dir, started + duration_s + DONE_GRACE_S, [], started)
+    for device in devices:
+        lab.stop(device)
+    ids = node_ids(results)
+    log(f"line: {' -> '.join(f'{alias} {ids[alias][:16]}' for alias in aliases)}")
+    return [ids[alias] for alias in aliases]
+
+
 def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh="open", hci_snoop=False,
         bearer=None):
     """Runs one scenario on `devices`; returns whether every phone passed. With `hci_snoop` each Android phone's
@@ -110,10 +132,16 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
         raise LabError(f"--hci-snoop needs one of {list(TRACED)} and at least one Android phone")
     apis = {device["alias"]: lab.api(device) for device in devices}
     expect = expected_bearer(apis.values()) if scenario == LINK_COC else None
-    launches = plan(aliases, roles, scenario, profile, run_id, duration_s, mesh, bearer=bearer, expect=expect)
+    if problem := dropper_problem(scenario, [device["platform"] for device in devices]):
+        raise LabError(problem)
+    # A mesh line learns its NodeIds after the install; this checks every other argument first.
+    line = [f"{index:064x}" for index in range(len(aliases))] if scenario in MESH_LINES else None
+    launches = plan(aliases, roles, scenario, profile, run_id, duration_s, mesh, bearer=bearer, expect=expect,
+                    line=line)
     out_dir = RESULTS / run_id
-    if out_dir.exists():
-        raise LabError(f"{out_dir} exists; pick another --run-id")
+    whoami_id = f"{run_id}-whoami"
+    if out_dir.exists() or (line and (RESULTS / whoami_id).exists()):
+        raise LabError(f"{out_dir} or its whoami step exists; pick another --run-id")
     for device in traced:
         require_snoop_mode(device["alias"], lab.snoop_mode(device))
     if build:
@@ -121,6 +149,9 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
     for device in devices:
         lab.install(device)
         lab.stop(device)
+    if line:
+        launches = plan(aliases, roles, scenario, profile, run_id, duration_s, mesh, bearer=bearer,
+                        line=identify(lab, devices, whoami_id, profile))
     meta = {
         "run": run_id,
         "scenario": scenario,
@@ -222,7 +253,8 @@ def parser():
     run = subparsers.add_parser("run", help="build, install, launch, wait and fetch one scenario")
     run.add_argument("--scenario", required=True, choices=SCENARIOS)
     run.add_argument("--devices", required=True, type=split_list,
-                     help="lab aliases, comma-separated: one or more for crypto-bench, two for every other scenario")
+                     help="lab aliases, comma-separated: one or more for crypto-bench, 2-8 in line order for whoami and"
+                     " mesh-line-*, two for every other scenario")
     run.add_argument("--profile", default="unsecured", choices=PROFILES)
     run.add_argument("--roles", type=split_list, help="one role per phone (any, central, peripheral), comma-separated")
     run.add_argument("--duration", type=int,

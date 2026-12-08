@@ -15,7 +15,12 @@ LINK_PHY = "link-phy"
 LINK_CREDIT = "link-credit"
 LINK_PROXIMITY = "link-proximity"
 LINK_SCENARIOS = (LINK_ROTATION, LINK_FRAGMENTS, LINK_REKEY, LINK_COC, LINK_PHY, LINK_CREDIT, LINK_PROXIMITY)
-SCENARIOS = (PAIRED, BENCH, *LINK_SCENARIOS)
+WHOAMI = "whoami"
+MESH_LINE_UNICAST = "mesh-line-unicast"
+MESH_LINE_BROADCAST = "mesh-line-broadcast"
+MESH_LINE_CHURN = "mesh-line-churn"
+MESH_LINES = (MESH_LINE_UNICAST, MESH_LINE_BROADCAST, MESH_LINE_CHURN)
+SCENARIOS = (PAIRED, BENCH, *LINK_SCENARIOS, WHOAMI, *MESH_LINES)
 # Seconds each phone runs unless --duration says otherwise (ticket 33 for the link scenarios).
 DEFAULT_DURATIONS_S = {
     PAIRED: 60,
@@ -27,7 +32,14 @@ DEFAULT_DURATIONS_S = {
     LINK_PHY: 120,
     LINK_CREDIT: 180,
     LINK_PROXIMITY: 320,
+    WHOAMI: 60,
+    MESH_LINE_UNICAST: 600,
+    MESH_LINE_BROADCAST: 600,
+    MESH_LINE_CHURN: 900,
 }
+# A mesh line (ticket 43) runs on 2-8 phones in the order given; each phone keeps links to its neighbors only.
+LINE_PHONES = range(2, 9)
+NODE_ID = re.compile(r"[0-9a-f]{64}")
 # open: no mesh key; gated: one random key on both phones; mismatched: a different random key on each.
 MESHES = ("open", "gated", "mismatched")
 # Lab profile names (ADR 0007 decision 5). The apps fail fast on a profile their build lacks.
@@ -46,7 +58,7 @@ CUE_WARNING_S = 10
 
 
 def launch_args(scenario, role, peer, mesh, profile, run_id, duration_s, mesh_key=None, *, bearer="any",
-                expect=None, leaves=False):
+                expect=None, leaves=False, line=None, position=None):
     """The `key=value` launch arguments the lab apps parse (`labapp/shared`, `LabArgs`)."""
     if scenario not in SCENARIOS:
         raise LabError(f"scenario must be one of {list(SCENARIOS)}, not {scenario}")
@@ -64,6 +76,12 @@ def launch_args(scenario, role, peer, mesh, profile, run_id, duration_s, mesh_ke
         raise LabError(f"duration must be {DURATION_S.start}-{DURATION_S.stop - 1} s, not {duration_s}")
     if mesh_key is not None and profile == "unsecured":
         raise LabError("a mesh key needs a secured profile (classical or post-quantum)")
+    if (scenario in MESH_LINES) != (line is not None):
+        raise LabError(f"a line goes with {list(MESH_LINES)} only")
+    if line is not None and (len(line) not in LINE_PHONES or not all(NODE_ID.fullmatch(node) for node in line)
+                             or len(set(line)) != len(line) or position not in range(len(line))):
+        raise LabError(f"a line names {LINE_PHONES.start}-{LINE_PHONES.stop - 1} distinct NodeIds of 64 lowercase"
+                       f" hex digits and this phone's position in it")
     return [
         f"scenario={scenario}",
         f"role={role}",
@@ -76,6 +94,7 @@ def launch_args(scenario, role, peer, mesh, profile, run_id, duration_s, mesh_ke
         *([f"bearer={bearer}"] if bearer != "any" else []),
         *([f"expect={expect}"] if expect is not None else []),
         *(["leaves=1"] if leaves else []),
+        *([f"line={'-'.join(line)}", f"position={position}"] if line is not None else []),
     ]
 
 
@@ -102,10 +121,11 @@ def expected_bearer(apis):
 
 
 def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", random_bytes=os.urandom, *,
-         bearer=None, expect=None):
+         bearer=None, expect=None, line=None):
     """Launch arguments per alias. A `crypto-bench` phone runs alone. In a paired run each phone's peer is
     the other phone and both share one mesh ID; `mesh` picks no key, one random key or two. In
-    `link-proximity` the second phone leaves after the last phase; `link-coc` needs the `expect`ed bearer."""
+    `link-proximity` the second phone leaves after the last phase; `link-coc` needs the `expect`ed bearer.
+    A `whoami` phone records its NodeId alone; a mesh line needs the phones' NodeIds in alias order (`line`)."""
     if mesh not in MESHES:
         raise LabError(f"mesh must be one of {list(MESHES)}, not {mesh}")
     if scenario == BENCH:
@@ -114,6 +134,8 @@ def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", ran
         if not aliases:
             raise LabError(f"{BENCH} needs at least one phone")
         return {alias: bench_args(run_id, duration_s) for alias in aliases}
+    if scenario == WHOAMI or scenario in MESH_LINES:
+        return line_plan(aliases, roles, scenario, profile, run_id, duration_s, mesh, bearer, line)
     if bearer is not None and scenario not in LINK_SCENARIOS:
         raise LabError(f"--bearer needs a link scenario, not {scenario}")
     bearer = bearer or default_bearer(scenario)
@@ -134,6 +156,31 @@ def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", ran
                            bearer=bearer, expect=expect, leaves=scenario == LINK_PROXIMITY and index == 1)
         for index, (alias, role) in enumerate(zip(aliases, roles))
     }
+
+
+def line_plan(aliases, roles, scenario, profile, run_id, duration_s, mesh, bearer, line):
+    """The launch arguments of a `whoami` step or a mesh line: one open mesh, no roles, any bearer."""
+    if roles or mesh != "open" or bearer is not None:
+        raise LabError(f"{scenario} takes no --roles, mesh key or --bearer")
+    if len(aliases) not in LINE_PHONES or len(set(aliases)) != len(aliases):
+        raise LabError(f"{scenario} needs {LINE_PHONES.start}-{LINE_PHONES.stop - 1} distinct phones, not {aliases}")
+    if scenario in MESH_LINES and (line is None or len(line) != len(aliases)):
+        raise LabError(f"{scenario} needs one NodeId per phone")
+    mesh_id = f"lab-{run_id}"[:64]
+    return {
+        alias: launch_args(scenario, "any", "line", mesh_id, profile, run_id, duration_s,
+                           line=line if scenario in MESH_LINES else None,
+                           position=index if scenario in MESH_LINES else None)
+        for index, alias in enumerate(aliases)
+    }
+
+
+def dropper_problem(scenario, platforms):
+    """Why `mesh-line-churn` can't run on phones of these `platforms` in line order, or `None`: the phone
+    before the last drops its link to the last, and an iOS peripheral can't end a central's connection."""
+    if scenario == MESH_LINE_CHURN and len(platforms) >= 2 and platforms[-2] != "android":
+        return f"{MESH_LINE_CHURN} needs an Android phone second to last in --devices; it drops the last link"
+    return None
 
 
 def cues(scenario, aliases):

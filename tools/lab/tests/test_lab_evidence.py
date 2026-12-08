@@ -220,5 +220,24 @@ class LinkEvidenceTest(unittest.TestCase):
             title = (record / "README.md").read_text().splitlines()[0]
             self.assertEqual("# Lab record `link-layer`: `link-rotation`, `link-coc`", title)
 
+    def test_a_mesh_line_record_lists_latency_per_hop_count_and_each_phones_node_id(self):
+        devices = {"pixel6": PIXEL6, "ip15": IP15, "nothing2": PIXEL6, "ip12mini": IP15}
+        with tempfile.TemporaryDirectory() as folder:
+            run_dir, meta = write_run(Path(folder), "l-1", devices)
+            (run_dir / "run.json").write_text(json.dumps(dict(meta, scenario="mesh-line-unicast")))
+            for position, alias in enumerate(devices):
+                rows = [{"t_ms": 1, "event": "line", "position": position, "node_id": f"node-{position}"},
+                        {"t_ms": 2, "event": "status", "status": "Delivered", "hops": 1, "latency_ms": 100 * (position + 1)},
+                        {"t_ms": 9, "event": "done", "result": "pass", "failures": []}]
+                (run_dir / f"{alias}.jsonl").write_text("\n".join(json.dumps(row) for row in rows) + "\n")
+
+            with mock.patch.object(lab_config, "EVIDENCE", Path(folder) / "evidence"):
+                record = lab_evidence.evidence([run_dir], None, KEY, "2026-12-09")
+
+            readme = (record / "README.md").read_text()
+            for field in ("| 1 | 4 | 200 | 400 |", "- `nothing2`: position=2 sent=0 received=0",
+                          "| `ip12mini` | `node-3` | same |", "android-android-ios-ios"):
+                self.assertIn(field, readme)
+
 if __name__ == "__main__":
     unittest.main()

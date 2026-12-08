@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
@@ -291,6 +292,74 @@ class LinkLabTest {
             // Assert
             assertNull(before)
             assertContentEquals(nodeId(platform), node.linkLab.nodeId()?.toByteArray())
+        }
+
+    @Test
+    fun aNodeIdReadsBackFromItsHexDigits() =
+        runTest {
+            // Arrange
+            val node = node(air().platform(StandardTestDispatcher(testScheduler)))
+            node.start()
+            val own = assertNotNull(node.linkLab.nodeId())
+
+            // Act
+            val parsed = node.linkLab.nodeIdOf(own.toString())
+
+            // Assert
+            assertEquals(own, parsed)
+            assertFailsWith<IllegalArgumentException> { node.linkLab.nodeIdOf("${own}0") }
+            assertFailsWith<IllegalArgumentException> { node.linkLab.nodeIdOf(own.toString().uppercase()) }
+        }
+
+    @Test
+    fun aDroppedLinkClosesAndTheNodesLinkAgain() =
+        runTest(timeout = 5.minutes) {
+            // Arrange
+            val air = air()
+            val platforms = List(2) { air.platform(StandardTestDispatcher(testScheduler)) }
+            val nodes = platforms.map { node(it) }
+            nodes.forEach { it.start() }
+            advanceTimeBy(LINE_SETTLE_MILLIS)
+            val first = platforms.map { platform -> platform.radio.ends.single { it.open } }
+
+            // Act
+            val dropped = nodes.first().linkLab.dropLink(nodes.first().peer())
+            advanceTimeBy(LINE_SETTLE_MILLIS)
+
+            // Assert
+            assertTrue(dropped)
+            assertTrue(first.none { it.open })
+            assertEquals(listOf(1, 1), nodes.map { it.peers.value.size })
+            assertEquals(listOf(1, 1), platforms.map { platform -> platform.radio.ends.count { it.open } })
+        }
+
+    @Test
+    fun droppingALinkThatIsNotKeptReportsFalse() =
+        runTest {
+            // Arrange
+            val node = node(air().platform(StandardTestDispatcher(testScheduler)))
+            node.start()
+            val own = assertNotNull(node.linkLab.nodeId())
+
+            // Act
+            val dropped = node.linkLab.dropLink(own)
+
+            // Assert
+            assertFalse(dropped)
+        }
+
+    @Test
+    fun droppingALinkBeforeStartReportsFalse() =
+        runTest {
+            // Arrange
+            val node = node(air().platform(StandardTestDispatcher(testScheduler)))
+            val stranger = node.linkLab.nodeIdOf("ab".repeat(32))
+
+            // Act
+            val dropped = node.linkLab.dropLink(stranger)
+
+            // Assert
+            assertFalse(dropped)
         }
 
     /** A stopped `Classical` node of [MESH], gated with [meshKey] if set. */

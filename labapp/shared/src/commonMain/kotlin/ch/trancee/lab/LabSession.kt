@@ -101,6 +101,8 @@ public class LabSession internal constructor(
             LabArgs.LINK_PHY -> LinkPhy(node, args, recorder).run()
             LabArgs.LINK_CREDIT -> LinkCredit(node, args, recorder).run()
             LabArgs.LINK_PROXIMITY -> LinkProximity(node, args, recorder).run()
+            LabArgs.WHOAMI -> whoami(node, args.duration, recorder)
+            in LabArgs.MESH_LINES -> MeshLine(node, args, recorder).run()
             else -> DirectMessage(node, args, recorder).run()
         }
 

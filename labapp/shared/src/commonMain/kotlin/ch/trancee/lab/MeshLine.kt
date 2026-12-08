@@ -1,0 +1,169 @@
+package ch.trancee.lab
+
+import ch.trancee.meshlink.MeshLink
+import ch.trancee.meshlink.NodeId
+import ch.trancee.meshlink.Peer
+import ch.trancee.meshlink.Reachability
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * The `mesh-line-*` scenarios (ticket 43): this phone keeps links only to its neighbors in the
+ * line ([MeshLink.linkLab]), waits until [LineRules.START], then sends as [LineRules] says. It
+ * checks at [LinkRules.checkTime] and keeps relaying to the end of the run. Passes if every
+ * unicast it sent was delivered, every message it expected arrived once and intact, it never
+ * listed a phone outside its neighbors as direct, and in `mesh-line-churn` every link it dropped
+ * returned.
+ */
+internal class MeshLine(
+    private val node: MeshLink,
+    private val args: LabArgs,
+    private val recorder: Recorder,
+) {
+    private val failures = mutableListOf<String>()
+    private val watch = LinkWatch(node, recorder)
+    private val line = args.line.map { node.linkLab.nodeIdOf(it) }
+    private val position = args.position
+    private val neighbors = LineRules.neighbors(line.size, position).map { line[it] }.toSet()
+    private val traffic = LineTraffic(node, line, recorder)
+    private val strays = mutableSetOf<Int>()
+
+    /** Runs the scenario and returns why it failed; empty if it passed. */
+    suspend fun run(): List<String> {
+        coroutineScope {
+            launch { watch.events() }
+            launch { peers() }
+            launch { traffic.inbox() }
+            node.linkLab.restrictLinks(neighbors)
+            node.start()
+            withTimeoutOrNull(LinkRules.checkTime(args.duration)) {
+                val linked =
+                    withTimeoutOrNull(LineRules.START) { node.peers.first { direct(it).containsAll(neighbors) } }
+                recorder.record(
+                    "line",
+                    "position" to position,
+                    "node_id" to args.line[position],
+                    "linked" to (linked != null),
+                )
+                if (linked == null) failures += "not linked to every neighbor within ${LineRules.START}"
+                delay(LineRules.START - recorder.elapsed)
+                exercise()
+                awaitCancellation()
+            }
+            check()
+            delay(args.duration - recorder.elapsed)
+            coroutineContext.cancelChildren()
+        }
+        return failures
+    }
+
+    private fun CoroutineScope.exercise() {
+        val end = LineRules.end(line.size, position)
+        when (args.scenario) {
+            LabArgs.MESH_LINE_UNICAST -> {
+                line.indices.filter { it != position }.forEach { to ->
+                    repeat(LineRules.UNICASTS) { traffic.send(this, position, to, it, LineRules.SIZE) }
+                }
+            }
+
+            LabArgs.MESH_LINE_BROADCAST -> {
+                if (end) {
+                    launch {
+                        repeat(LineRules.BROADCASTS) {
+                            traffic.broadcast(it, LineRules.SIZE)
+                            delay(LineRules.BROADCAST_GAP)
+                        }
+                    }
+                }
+            }
+
+            else -> {
+                if (end) launch { churnSends() }
+                if (position == LineRules.dropper(line.size)) launch { drops() }
+            }
+        }
+    }
+
+    private suspend fun CoroutineScope.churnSends() {
+        val to = line.size - 1 - position
+        LineRules.churnSends(args.duration).forEachIndexed { sequence, at ->
+            delay(at - recorder.elapsed)
+            traffic.send(this, position, to, sequence, LineRules.SIZE)
+        }
+    }
+
+    private suspend fun drops() {
+        val next = line[position + 1]
+        LineRules.drops(args.duration).forEach { at ->
+            delay(at - recorder.elapsed)
+            val dropped = node.linkLab.dropLink(next)
+            val start = recorder.elapsed
+            val left = withTimeoutOrNull(LineRules.DROP_LIMIT) { node.peers.first { next !in direct(it) } }
+            val leftAfter = recorder.elapsed - start
+            val back =
+                left?.let { withTimeoutOrNull(LineRules.RELINK_LIMIT) { node.peers.first { next in direct(it) } } }
+            recorder.record(
+                "drop",
+                "dropped" to dropped,
+                "left_after_ms" to left?.let { leftAfter.inWholeMilliseconds },
+                "relinked_after_ms" to back?.let { (recorder.elapsed - start).inWholeMilliseconds },
+            )
+            when {
+                !dropped -> failures += "no link to position ${position + 1} to drop at $at"
+                left == null -> failures += "the link dropped at $at stayed listed for ${LineRules.DROP_LIMIT}"
+                back == null -> failures += "the link dropped at $at didn't return within ${LineRules.RELINK_LIMIT}"
+            }
+        }
+    }
+
+    private suspend fun peers(): Nothing =
+        node.peers.collect { peers ->
+            val direct = direct(peers)
+            (direct - neighbors).map { line.indexOf(it) }.forEach { strays += it }
+            recorder.record(
+                "peers",
+                "direct" to direct.map { line.indexOf(it) }.sorted(),
+                "routed" to peers.count { it.reachability is Reachability.Routed },
+            )
+        }
+
+    private fun check() {
+        if (strays.isNotEmpty()) failures += "listed positions ${strays.sorted()} as direct, not only its neighbors"
+        failures += traffic.failures(LineRules.expected(args.scenario, line.size, position, args.duration))
+    }
+
+    private fun direct(peers: List<Peer>): Set<NodeId> {
+        val directPeers = peers.filter { it.reachability == Reachability.Direct }
+        return directPeers.map { it.nodeId }.toSet()
+    }
+}
+
+/** The `whoami` step of the line runs: starts the node and records its full NodeId, which the lab passes on. */
+internal suspend fun whoami(
+    node: MeshLink,
+    duration: Duration,
+    recorder: Recorder,
+): List<String> {
+    node.start()
+    val nodeId =
+        withTimeoutOrNull(duration) {
+            var known = node.linkLab.nodeId()
+            while (known == null) {
+                delay(WHOAMI_POLL)
+                known = node.linkLab.nodeId()
+            }
+            known
+        }
+    recorder.record("whoami", "node_id" to nodeId?.toString())
+    return if (nodeId == null) listOf("no NodeId within $duration") else emptyList()
+}
+
+private val WHOAMI_POLL = 1.seconds

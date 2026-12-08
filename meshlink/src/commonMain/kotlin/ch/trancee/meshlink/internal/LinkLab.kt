@@ -2,6 +2,7 @@
 
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.NODE_ID_BYTES
 import ch.trancee.meshlink.NodeId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
@@ -68,6 +69,29 @@ public class LinkLab internal constructor(
         }
 
     /**
+     * The NodeId that prints as [hex], for the lab's launch arguments (ticket 43).
+     *
+     * @throws IllegalArgumentException unless [hex] is 64 lowercase hex digits.
+     */
+    public fun nodeIdOf(hex: String): NodeId {
+        require(nodeIdHex.matches(hex)) { "A NodeId is ${NODE_ID_BYTES * 2} lowercase hex digits" }
+        return NodeId(hex.hexToByteArray())
+    }
+
+    /**
+     * Disconnects the kept link to [peer] without a `CLOSE`, as if the radio lost it, so the nodes
+     * link again (ticket 43). Returns `false` if there is no such link. CoreBluetooth gives an iOS
+     * peripheral no call to end a central's connection: it closes only its own end, so drop from the
+     * central or from an Android node.
+     */
+    public suspend fun dropLink(peer: NodeId): Boolean =
+        withContext(dispatcher) {
+            val connection = links.value?.let { it.connections[peer] } ?: return@withContext false
+            connection.bearer.disconnect()
+            true
+        }
+
+    /**
      * Disconnects the L2CAP CoC channel of the kept link to [peer], as if the radio lost it (spec
      * "Bearer switch"). Returns `false` if there is no such link or it doesn't run on a channel.
      */
@@ -98,3 +122,5 @@ public data class LinkCounts(
     public val resolvingKeysAnnounced: Int,
     public val resolvingKeysLearned: Int,
 )
+
+private val nodeIdHex = Regex("[0-9a-f]{${NODE_ID_BYTES * 2}}")

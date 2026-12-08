@@ -80,6 +80,31 @@ internal class LabArgs private constructor(
             flag == "1"
         }
 
+    /**
+     * The NodeIds of a `mesh-line-*` run's phones in line order, each 64 lowercase hex digits joined
+     * by `-` (Android receives every argument in one comma-separated extra); empty for every other
+     * scenario.
+     */
+    val line: List<String> =
+        values["line"]?.split(LINE_SEPARATOR).orEmpty().also { line ->
+            val needed = scenario in MESH_LINES
+            argument(line.isNotEmpty() == needed) { "line goes with $MESH_LINES only" }
+            argument(line.isEmpty() || line.size in LINE_PHONES) { "line must name $LINE_PHONES NodeIds" }
+            argument(line.all { it.length == NODE_ID_HEX_DIGITS && it.all { digit -> digit in HEX_DIGITS } }) {
+                "line must hold NodeIds of $NODE_ID_HEX_DIGITS lowercase hex digits"
+            }
+            argument(line.toSet().size == line.size) { "line names a NodeId twice" }
+        }
+
+    /** This phone's index in [line]. */
+    val position: Int =
+        values["position"].let { text ->
+            val index = text?.toIntOrNull()
+            argument((text == null) == line.isEmpty()) { "position goes with line" }
+            argument(text == null || (index != null && index in line.indices)) { "position must be in ${line.indices}" }
+            index ?: 0
+        }
+
     val duration: Duration =
         (values["duration"] ?: "$DEFAULT_DURATION_SECONDS").toIntOrNull().let { seconds ->
             argument(seconds != null && seconds in DURATION_SECONDS) { "duration must be seconds in $DURATION_SECONDS" }
@@ -96,6 +121,11 @@ internal class LabArgs private constructor(
         const val LINK_PHY = "link-phy"
         const val LINK_CREDIT = "link-credit"
         const val LINK_PROXIMITY = "link-proximity"
+        const val WHOAMI = "whoami"
+        const val MESH_LINE_UNICAST = "mesh-line-unicast"
+        const val MESH_LINE_BROADCAST = "mesh-line-broadcast"
+        const val MESH_LINE_CHURN = "mesh-line-churn"
+        val MESH_LINES = listOf(MESH_LINE_UNICAST, MESH_LINE_BROADCAST, MESH_LINE_CHURN)
         const val COC = "coc"
         const val GATT = "gatt"
         private val SCENARIOS =
@@ -109,7 +139,8 @@ internal class LabArgs private constructor(
                 LINK_PHY,
                 LINK_CREDIT,
                 LINK_PROXIMITY,
-            )
+                WHOAMI,
+            ) + MESH_LINES
         private val BEARERS = listOf("any", GATT)
         private val EXPECTED_BEARERS = listOf(COC, GATT)
         private val FLAGS = listOf("0", "1")
@@ -126,8 +157,13 @@ internal class LabArgs private constructor(
                 "bearer",
                 "expect",
                 "leaves",
+                "line",
+                "position",
             )
         private const val MESH_KEY_HEX_DIGITS = 64
+        private const val NODE_ID_HEX_DIGITS = 64
+        private val LINE_PHONES = 2..8
+        private const val LINE_SEPARATOR = "-"
         private const val HEX_DIGITS = "0123456789abcdef"
         private val RUN_ID = Regex("[A-Za-z0-9._-]{1,64}")
         private val ROLES = mapOf("any" to null, "central" to LinkRole.CENTRAL, "peripheral" to LinkRole.PERIPHERAL)

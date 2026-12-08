@@ -31,4 +31,4 @@ public class NodeId internal constructor(
     override fun toString(): String = bytes.toHexString()
 }
 
-private const val NODE_ID_BYTES = 32
+internal const val NODE_ID_BYTES = 32
