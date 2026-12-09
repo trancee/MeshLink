@@ -1,6 +1,6 @@
 # 0002: Noise suites and handshake patterns per security profile
 
-Status: accepted (2026-10-31; ticket "What handshake and crypto suite does each security profile use?"). Version: 7 (amended 2026-11-01, libp2p alignment; 2026-11-08, protocol spec; 2026-11-16, protocol names; 2026-11-25, large end-to-end messages; 2026-12-02, initiator certificate check; 2026-12-02, fixed session cache).
+Status: accepted (2026-10-31; ticket "What handshake and crypto suite does each security profile use?"). Version: 8 (amended 2026-11-01, libp2p alignment; 2026-11-08, protocol spec; 2026-11-16, protocol names; 2026-11-25, large end-to-end messages; 2026-12-02, initiator certificate check; 2026-12-02, fixed session cache; 2026-12-09, crossed-out sessions).
 
 Terminology note (2026-11-01, ADR 0007): the profile written `none` here is named `unsecured` everywhere else, because Swift's `.none` collides with `Optional.none`. Meaning unchanged.
 
@@ -83,3 +83,9 @@ None: greenfield. A suite change is a new protocol version with new vectors (C6,
 - **Context:** decision "Sessions" sized the end-to-end session cache per preset. Ticket 53 shipped the presets without a cache size, and the code has always used 64 sessions; the spec named no limit.
 - **Decision:** the cache holds `e2e-session-cache` (64) sessions in every preset, evicting the least recently used. The size stays local and never reaches the wire.
 - **Consequence:** no wire or public API change. A preset that needs another size can make it configurable later without a protocol change.
+
+2026-12-09, crossed-out sessions ([D-74](../spec/decisions.md#d-74-a-crossed-out-session-keeps-opening-for-a-message-lifetime), 0.1.0 ticket 127):
+
+- **Context:** of two crossed sessions, the one whose initiator has the lower NodeId stays. The node that lost the crossing dropped the other as soon as its own frames in it were answered, while the peer could still send in it; those frames waited for their second retry.
+- **Decision:** a session that loses a crossing to another initiator's session opens the peer's frames until `message-lifetime-max` plus `clock-skew` after the crossing, or longer while its own frames wait for receipts, unless evicted from the cache.
+- **Consequence:** no wire change; the losing session's keys are held up to about an hour longer.

@@ -132,6 +132,16 @@ private fun StepsBuilder.sessionWhens(scenario: SessionScenario) {
     }
 
     whenever(
+        "Alice and Eve each send {int} messages to the other, one every {int} milliseconds, " +
+            "starting at the same moment",
+    ) { count: Int, millis: Int ->
+        repeat(count) {
+            line.send(line.id(EVE), "To Eve ${it + 1}", settleMillis = 0)
+            line.send(line.id(ALICE), "To Alice ${it + 1}", from = EVE, settleMillis = millis.toLong())
+        }
+    }
+
+    whenever(
         "then Alice sends {string} to Eve and Eve sends {string} to Alice",
     ) { toEve: String, toAlice: String ->
         line.send(line.id(EVE), toEve, settleMillis = 0)
@@ -176,6 +186,16 @@ private fun StepsBuilder.sessionThens(scenario: SessionScenario) {
                 .toSet()
         assertEquals(1, tags.size)
         assertTrue(messages.first().none { it.header.destinationTag.toHexString() in tags })
+    }
+
+    then(
+        "within {int} seconds of the last send, all {int} messages were Delivered, and each was received once",
+    ) { seconds: Int, count: Int ->
+        line.settle(seconds * MILLIS_PER_SECOND)
+        assertEquals(count, line.history.size)
+        line.history.keys.forEach(scenario::delivered)
+        val received = (line.inboxes[ALICE] + line.inboxes[EVE]).map { it.payload.decodeToString() }
+        assertEquals(line.history.keys.sorted(), received.sorted())
     }
 
     then("Alice and Eve each sent a first message, and all four messages were Delivered") {

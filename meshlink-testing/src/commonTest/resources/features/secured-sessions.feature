@@ -32,6 +32,11 @@ Feature: Secured sessions
     Then Alice and Eve each sent a first message, and all four messages were Delivered
     And both later messages traveled in the session that the lower NodeId of Alice and Eve opened
 
+  Scenario: Messages sealed in the session that loses a crossing still open
+    Given Alice to Eve are running in a classical line with links only between neighbors
+    When Alice and Eve each send 10 messages to the other, one every 200 milliseconds, starting at the same moment
+    Then within 5 seconds of the last send, all 20 messages were Delivered, and each was received once
+
   Scenario: A session ends after 6 hours and the next message opens a new one
     Given Alice to Eve are running in a classical line with links only between neighbors
     And Alice's message "Hello" to Eve was Delivered

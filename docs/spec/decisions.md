@@ -608,6 +608,14 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Consequences:** a relink after a quick loss takes up to 2 s longer; the responder's bound is unchanged. A peripheral that changed its address in that window is a new address to the central, so its first message 1 may still be dropped by a responder keyed on the central's unchanged address. No wire change.
 - **Alternatives:** the responder exempts an address whose authenticated link just closed: no delay, but it weakens the bound and adds state. The responder replies `CLOSE` instead of dropping, and the initiator retries after the interval: a wire change, and a reply costs the responder work the bound exists to avoid.
 
+### D-74 A crossed-out session keeps opening for a message lifetime
+
+- **Question:** when two nodes send first messages to each other at once, two sessions open and both keep the one whose initiator has the lower NodeId. The node that answered the other's first message may already have sealed messages with the losing session. The other node dropped that session as soon as its own frames in it were answered, which for an initiator is at once, so the peer's frames could not be opened until their second retry resealed them in the kept session: about 15 s in VirtualAir, and in 0.1.0 ticket 62 large messages in the peripheral-to-central direction arrived late, out of order or not within the 240 s run. How long does the losing session open the peer's frames?
+- **Decision:** a session that loses a crossing to another initiator's session seals nothing more but opens the peer's frames until `message-lifetime-max` plus `clock-skew` after the crossing (3,630 s), or longer while its own frames wait for their receipts, unless the session cache evicts it first. A later session of the same initiator still replaces the earlier one at once. Owner decision 2026-12-09.
+- **Evidence:** `SessionsTest.aCrossedOutSessionKeepsOpeningThePeersFramesForTheLongestMessageLifetime`; scenario "Messages sealed in the session that loses a crossing still open" in `secured-sessions.feature` (10 messages each way, one every 200 ms) failed before the change with `To Alice 2` still `Sent` 5 s after the last send.
+- **Consequences:** the losing session's keys live up to about an hour longer and take a slot in `e2e-session-cache`; they are wiped when it is dropped (ADR 0023). No wire change.
+- **Alternatives:** a fixed grace shorter than a message lifetime: needs a measured value, and a frame later than the grace still waits for the second retry. No change: the second retry recovers, at the cost of 15 s or more per crossing.
+
 ## Conflicts resolved
 
 Each entry names the ADR text and the problem found while writing the specification, and how the owner resolved it on 2026-11-08.

@@ -9,8 +9,9 @@ import ch.trancee.meshlink.NodeId
  * sealed or opened, when a message sealed with it lapses, or when it loses a crossing: of two sessions
  * with one peer, the one whose initiator has the lower NodeId stays, or the later one if both have the
  * same initiator. An ended session seals nothing more but opens the peer's frames until each message
- * it sealed is answered or expires. Each session it drops goes to [removed], which wipes its keys once
- * nothing else holds it (ADR 0023).
+ * it sealed is answered or expires; a session that lost a crossing to another initiator's also until
+ * `message-lifetime-max` past the clock skew after it lost, since the peer may still send in it (D-74).
+ * Each session it drops goes to [removed], which wipes its keys once nothing else holds it (ADR 0023).
  *
  * Runs on the node's serial dispatcher.
  */
@@ -29,8 +30,10 @@ internal class Sessions(
         if (holds(conversation)) return
         val opened = Record(conversation, nowSeconds)
         records.firstOrNull { !it.ended && it.peer == opened.peer }?.let { current ->
-            val earlier = LinkPolicy.compareNodeIds(current.initiator, conversation.initiatorNodeId) < 0
-            (if (earlier) opened else current).ended = true
+            val order = LinkPolicy.compareNodeIds(current.initiator, conversation.initiatorNodeId)
+            val loser = if (order < 0) opened else current
+            loser.ended = true
+            if (order != 0) loser.keptUntilSeconds = nowSeconds + KEPT_SECONDS
         }
         records += opened
         if (records.size > capacity) removed(records.removeAt(0).conversation)
@@ -67,7 +70,7 @@ internal class Sessions(
         records.forEach { record ->
             record.outstanding.removeAll { draft -> messageIds.any { it.contentEquals(draft.messageId) } }
         }
-        drop { it.ended && it.outstanding.isEmpty() }
+        drop { it.ended && it.outstanding.isEmpty() && it.keptUntilSeconds == null }
     }
 
     /**
@@ -99,7 +102,7 @@ internal class Sessions(
             val worn = maxOf(conversation.sent, conversation.received) >= MAX_FRAMES
             if (worn || nowSeconds - record.openedSeconds >= MAX_AGE_SECONDS) record.ended = true
         }
-        drop { it.ended && it.outstanding.isEmpty() }
+        drop { it.ended && it.outstanding.isEmpty() && (it.keptUntilSeconds ?: 0L) < nowSeconds }
     }
 
     private fun drop(match: (Record) -> Boolean) {
@@ -116,6 +119,9 @@ internal class Sessions(
         val initiator = conversation.initiatorNodeId
         val outstanding = mutableListOf<Draft>()
         var ended = false
+
+        // The last Unix second a session that lost a crossing opens the peer's frames; null for others.
+        var keptUntilSeconds: Long? = null
     }
 
     companion object {
@@ -127,5 +133,9 @@ internal class Sessions(
 
         // e2e-session-max-messages.
         private const val MAX_FRAMES = 4_096
+
+        // D-74: the peer may still send in a crossed-out session for as long as a message lives.
+        private const val KEPT_SECONDS =
+            UnsecuredMessaging.LIFETIME_MAX_SECONDS.toLong() + Protocol.CLOCK_SKEW_SECONDS
     }
 }
