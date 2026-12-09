@@ -30,6 +30,7 @@ import datetime
 import json
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -74,6 +75,21 @@ def wait(lab, devices, run_id, out_dir, deadline, cue_list, started, clock=time.
     for device in devices:
         results[device["alias"]] = records(out_dir / f"{device['alias']}.jsonl")
     return results
+
+
+def stale_builds(devices, commit, stamp):
+    """The aliases whose app on disk was not built at `commit`; `stamp` gives the commit a phone's app was built
+    at, `None` if unknown. `--no-build` would otherwise install an app from an older commit."""
+    return [device["alias"] for device in devices if stamp(device) != commit]
+
+
+def held_results(lab, devices, run_ids):
+    """The aliases of the phones that already hold a results file for one of `run_ids`. An earlier attempt's
+    `done` record stays on the phone until the new app writes its first line, so `wait` would read it."""
+    with tempfile.TemporaryDirectory() as folder:
+        scratch = Path(folder) / "held.jsonl"
+        return [device["alias"] for device in devices
+                if any(lab.fetch(device, run_id, scratch) for run_id in run_ids)]
 
 
 def trace_failure(scenario, api, expect, rows, packets):
@@ -145,11 +161,15 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
     whoami_id = f"{run_id}-whoami"
     if out_dir.exists() or (line and (RESULTS / whoami_id).exists()):
         raise LabError(f"{out_dir} or its whoami step exists; pick another --run-id")
+    if held := held_results(lab, devices, [run_id, whoami_id]):
+        raise LabError(f"{', '.join(held)} already hold results for {run_id}; pick another --run-id")
     for device in traced:
         require_snoop_mode(device["alias"], lab.snoop_mode(device))
     lab_clock.check(lab, devices)
     if build:
-        lab.build(devices)
+        lab.build(devices, commit)
+    elif stale := stale_builds(devices, commit, lab.stamp):
+        raise LabError(f"the apps for {', '.join(stale)} were not built at {commit[:12]}; run without --no-build")
     for device in devices:
         lab.install(device)
         lab.stop(device)
@@ -276,7 +296,7 @@ def parser():
                      help="check each Android phone's HCI snoop log after the run: the message body"
                      " (direct-message), the PHY commands (link-phy) or the CoC requests (link-coc)")
     run.add_argument("--run-id", help="defaults to <scenario>-<date>-<time>")
-    run.add_argument("--no-build", action="store_true", help="install the apps already built in this worktree")
+    run.add_argument("--no-build", action="store_true", help="install the apps already built in this worktree at its commit")
     evidence = subparsers.add_parser("evidence", help="write a T9 record under docs/evidence/ from a run folder")
     evidence.add_argument("--run", required=True, type=Path, action="append",
                    help="build/lab/<run>; repeat it to cover several runs in one record")
