@@ -8,7 +8,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * The L2CAP CoC channels an [AppleCentralLink] opens to its [peripheral] (library rules R1 and
  * R2), one open at a time. CoreBluetooth never times out `openL2CAPChannel`, so [open] gives up
- * after [AppleCentralLink.CONNECT_TIMEOUT_MILLIS], and a channel that opens later, or as the link
+ * after [CONNECT_TIMEOUT_MILLIS], and a channel that opens later, or as the link
  * closes, is closed. [close] closes them all with the link. Each closed channel goes to [retired].
  */
 internal class AppleChannelOpener(
@@ -65,7 +65,7 @@ internal class AppleChannelOpener(
         pending = answer
         bluetooth.openChannel(peripheral, psm)
         return try {
-            withTimeoutOrNull(AppleCentralLink.CONNECT_TIMEOUT_MILLIS) { answer.await() }
+            withTimeoutOrNull(CONNECT_TIMEOUT_MILLIS) { answer.await() }
         } finally {
             pending = null
         }

@@ -140,11 +140,6 @@ internal class AppleCentralLink(
             else -> null
         }
     }
-
-    companion object {
-        /** How long [open] waits for `didConnect`, as Android's stack does (status 147 after about 30 s). */
-        const val CONNECT_TIMEOUT_MILLIS: Long = 30_000
-    }
 }
 
 /** The kind of CoreBluetooth request; only a callback of the same kind answers it. */
