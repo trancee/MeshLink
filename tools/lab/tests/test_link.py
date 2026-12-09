@@ -368,5 +368,15 @@ class HeldResultsTest(unittest.TestCase):
         self.assertEqual([], held)
 
 
+class StaleBuildsTest(unittest.TestCase):
+    def test_an_app_built_at_another_commit_or_never_stamped_is_named(self):
+        stamps = {"a": "c1", "b": "c0", "c": None}
+        devices = [{"alias": "a"}, {"alias": "b"}, {"alias": "c"}]
+
+        stale = lab.stale_builds(devices, "c1", lambda device: stamps[device["alias"]])
+
+        self.assertEqual(["b", "c"], stale)
+
+
 if __name__ == "__main__":
     unittest.main()

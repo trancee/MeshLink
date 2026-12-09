@@ -1,4 +1,4 @@
-# A lab run refuses a run id a phone already holds results for
+# A lab run refuses a reused run id and an app from another commit
 
 Status: done
 Type: AFK
@@ -9,9 +9,12 @@ Found in ticket 62. An attempt ran on a stale app, so its `build/lab/r62-*` fold
 
 Fix: before it builds or installs, `lab.py run` fetches each phone's results for the run id and its `whoami` step and refuses with `<aliases> already hold results for <run>; pick another --run-id` (`held_results`).
 
+The same block first ran on apps from an older commit: `--no-build` installs whatever the worktree's build folders hold, and `build` builds only for the platforms and teams of the run's phones, so the iPhones of later pairs got an app from before PR #226. Fix: `build` stamps each app with the commit (`lab-commit` beside the APK and in each team's products folder), and `--no-build` refuses a phone whose app is unstamped or stamped with another commit (`stale_builds`).
+
 ## Acceptance criteria
 
 - [x] `HeldResultsTest`: a phone holding the run id or its `whoami` id is named; red before the fix with an empty list.
+- [x] `StaleBuildsTest`: an app stamped with another commit or not stamped is named; red before the fix with an empty list.
 
 ## Proof commands
 

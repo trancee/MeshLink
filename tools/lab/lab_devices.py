@@ -57,7 +57,20 @@ class Lab:
     def products(device):
         return IOS_PROJECT / f"build/dd-{device['team']}/Build/Products"
 
-    def build(self, devices):
+    def stamp_file(self, device):
+        """Holds the commit the app for `device` was built at."""
+        if device["platform"] == "android":
+            return APK.with_name("lab-commit")
+        return self.products(device) / "lab-commit"
+
+    def stamp(self, device):
+        """The commit the app for `device` was built at; `None` if it never was by `build`."""
+        try:
+            return self.stamp_file(device).read_text().strip()
+        except OSError:
+            return None
+
+    def build(self, devices, commit):
         platforms = {device["platform"] for device in devices}
         gradle = [str(ROOT / "gradlew"), "-p", str(ROOT), "-q"]
         if "android" in platforms:
@@ -74,6 +87,8 @@ class Lab:
                     f"LAB_BUNDLE_ID={self.config['teams'][team]['bundle']}",
                     "-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration", "-quiet", "build-for-testing",
                 ], timeout=1800)
+        for device in devices:
+            self.stamp_file(device).write_text(commit + "\n")
 
     def install(self, device):
         if device["platform"] == "android":
