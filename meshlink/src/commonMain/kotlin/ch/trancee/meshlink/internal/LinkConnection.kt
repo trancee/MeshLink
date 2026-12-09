@@ -61,19 +61,27 @@ internal class LinkConnection(
     /** Completes with the peer's NodeId once this is the peer's kept link. */
     val chosen = CompletableDeferred<NodeId>()
 
-    /** The link's GATT notification credits (spec "Flow control"). */
-    val credits = Credits(peripheral = !central)
+    /** The link's GATT record credits (spec "Flow control"). */
+    val credits = Credits()
 
     /** Where the link's records travel: GATT, then L2CAP CoC once switched (spec "Bearer switch"). */
-    val bearer = Bearer(link, credits)
+    val bearer = Bearer(link)
 
     /** Whether the peer's kept link ended as its channel did, without a `CLOSE`. */
     var lost = false
 
-    // An open link's peripheral sends each frame but CLOSE as credited notifications.
-    private val crediting: Boolean get() = !central && peer != null
+    /**
+     * Whether this end's records take credits: from its link opening, or from its handshake completing
+     * for a frame sent just before the open, until this end waives them (spec "Flow control").
+     */
+    val crediting: Boolean get() = peer != null || cipher != null
 
-    // Keeps each record whole on the bearer: a message's records and a CLOSE never interleave.
+    // Keeps records in the order their frames were sent: a writer holds it while it waits for its
+    // record's credit, so one writer at a time waits. A CREDIT goes around it, so a reader's grant
+    // never waits behind a writer out of credits.
+    private val ordering = Mutex()
+
+    // Keeps each record whole on the bearer and its nonces in record order.
     private val writing = Mutex()
 
     // The stream being written, for a BUSY that answers it.
@@ -87,20 +95,15 @@ internal class LinkConnection(
      */
     suspend fun send(frame: LinkFrame) {
         val bytes = frame.encode()
-        val credited = crediting && frame !is LinkFrame.Close
-        writing.withLock {
-            // Nothing follows a CLOSE, not even a reply to a frame read while draining, and a
-            // CLOSE never follows a record cut short.
-            if (closing && (frame !is LinkFrame.Close || credits.torn)) return@withLock
-            val pieces =
-                if (bytes.size <= plainMax) {
-                    listOf(bytes)
-                } else {
-                    val dataMax = plainMax - LinkFrame.Fragment.HEADER
-                    LinkFrame.Fragment.split(stream(), bytes, dataMax).map { it.encode() }
-                }
-            for (piece in pieces) if (!put(piece, credited)) break
-            if (frame == LinkFrame.BearerSwitch) bearer.switched()
+        val pieces =
+            if (bytes.size <= plainMax) {
+                listOf(bytes)
+            } else {
+                val dataMax = plainMax - LinkFrame.Fragment.HEADER
+                LinkFrame.Fragment.split(stream(), bytes, dataMax).map { it.encode() }
+            }
+        for (piece in pieces) {
+            if (!record(piece, frame)) return
         }
     }
 
@@ -140,13 +143,10 @@ internal class LinkConnection(
      * cipher and writes nothing. Only the writer calls it, holding [writing], so nonces follow the
      * record order.
      */
-    private suspend fun put(
-        frame: ByteArray,
-        credited: Boolean,
-    ): Boolean {
+    private suspend fun put(frame: ByteArray): Boolean {
         val secured = cipher
         val record = if (secured == null) LinkRecord.encode(frame) else secured.seal(frame) ?: return false
-        return bearer.write(record, credited) is RadioResult.Ok
+        return bearer.write(record) is RadioResult.Ok
     }
 
     /**
@@ -172,24 +172,51 @@ internal class LinkConnection(
      */
     private suspend fun write(letter: Letter): Settled {
         val frame = letter.frame
-        if (frame.size <= plainMax) return record(frame)
+        if (frame.size <= plainMax) return if (record(frame)) Settled.SENT else Settled.FAILED
         val id = stream()
         val stream = OutgoingStream(id)
         outgoing = stream
         var written = Settled.SENT
         for (piece in LinkFrame.Fragment.split(id, frame, plainMax - LinkFrame.Fragment.HEADER)) {
-            written = if (stream.refused) Settled.BUSY else record(piece.encode())
+            written =
+                when {
+                    stream.refused -> Settled.BUSY
+                    record(piece.encode()) -> Settled.SENT
+                    else -> Settled.FAILED
+                }
             if (written != Settled.SENT) break
         }
         outgoing = null
         return written
     }
 
-    private suspend fun record(frame: ByteArray): Settled =
-        writing.withLock {
-            val written = !closing && put(frame, crediting)
-            if (written) Settled.SENT else Settled.FAILED
+    /**
+     * Writes [piece] as one record unless the link is closing, of control frame [control] if it
+     * is one; whether it was written. A record takes its credit first if it needs one, holding
+     * [ordering], so records keep their send order; a `CREDIT` goes around [ordering], so a
+     * grant never waits behind a writer out of credits. Nothing follows a `CLOSE`, not even a
+     * reply to a frame read while draining.
+     */
+    private suspend fun record(
+        piece: ByteArray,
+        control: LinkFrame? = null,
+    ): Boolean {
+        suspend fun putUnlessClosing(): Boolean =
+            writing.withLock {
+                if (closing && control !is LinkFrame.Close) return@withLock false
+                put(piece).also { written ->
+                    // This end wrote BEARER_SWITCH: its later records go on the channel, uncredited (D-49).
+                    if (written && control == LinkFrame.BearerSwitch) {
+                        bearer.switched()
+                        credits.waive()
+                    }
+                }
+            }
+        if (control is LinkFrame.Credit) return putUnlessClosing()
+        return ordering.withLock {
+            (!crediting || !Credits.credited(piece) || credits.take()) && putUnlessClosing()
         }
+    }
 
     /**
      * The peer refused stream [id] with `BUSY`: if it is still being written, it stops. One

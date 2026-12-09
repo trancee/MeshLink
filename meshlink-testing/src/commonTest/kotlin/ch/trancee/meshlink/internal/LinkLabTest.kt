@@ -186,28 +186,24 @@ class LinkLabTest {
         }
 
     @Test
-    fun theNotificationsOfAGattLinkStayWithinTheCreditsItsCentralGranted() =
+    fun theCreditedRecordsEachEndOfAGattLinkReceivesStayWithinTheCreditsItGranted() =
         runTest {
             // Arrange
             val air = air()
             val nodes = List(2) { node(air.platform(StandardTestDispatcher(testScheduler))) }
             nodes.forEach { it.start() }
             advanceTimeBy(SETTLE_MILLIS)
-            val (central, peripheral) = nodes.sortedBy { it.linkRoles.getValue(it.peer()) != LinkRole.CENTRAL }
 
             // Act
-            peripheral.send(peripheral.peer(), ByteArray(BURST_BYTES))
+            nodes.forEach { it.send(it.peer(), ByteArray(BURST_BYTES)) }
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert
-            val sent = peripheral.linkLab.counts()
-            val received = central.linkLab.counts()
-            val notified = sent.creditedNotifications.getValue(peripheral.peer())
-            val granted = received.creditsGranted.getValue(central.peer())
-            assertTrue(notified > CREDIT_WINDOW)
-            assertEquals(notified, received.creditedNotifications.getValue(central.peer()))
-            assertEquals(granted, sent.creditsGranted.getValue(peripheral.peer()))
-            assertTrue(notified <= granted)
+            val counts = nodes.map { it.linkLab.counts() }
+            val received = counts.map { it.creditedRecords.values.single() }
+            val granted = counts.map { it.creditsGranted.values.single() }
+            assertTrue(received.all { it > CREDIT_WINDOW })
+            assertTrue(received.zip(granted).all { (records, credits) -> records <= credits })
         }
 
     @Test

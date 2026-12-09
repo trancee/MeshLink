@@ -253,27 +253,20 @@ internal class SecuredLine(
         val end = platforms[index].radio.ends.last()
         val transport = scope.initiateGranting(fake, link, end)
         scope.testScheduler.advanceTimeBy(LINKED_MILLIS)
-        return Hostile(link, transport, end)
+        return Hostile(link, transport, fake)
     }
 
-    /** The [link] of a scripted peer, sealed with [transport], and the node's [end] of it. */
+    /** The [link] of a scripted peer, sealed with [transport], and the [fake] that reads the node's frames on it. */
     inner class Hostile(
         private val link: RadioLink,
         private val transport: NoiseTransport,
-        private val end: VirtualLinkEnd,
+        private val fake: FakePeer,
     ) {
-        private val cipher = LinkCipher(transport, TestClock(scope.testScheduler))
-        private val opened = mutableListOf<ByteArray>()
-
         /** Every delivery receipt the node wrote to this peer so far. */
-        fun receipts(): List<DeliveryReceipt> {
-            written(end, 1).second.drop(opened.size).forEach { record ->
-                opened += (cipher.open(record) as? LinkCipher.Opened.Frame)?.bytes ?: ByteArray(0)
-            }
-            return opened.reassembled().filter { it.firstOrNull() == DeliveryReceipt.TYPE.toByte() }.map {
+        fun receipts(): List<DeliveryReceipt> =
+            fake.opened.toList().reassembled().filter { it.firstOrNull() == DeliveryReceipt.TYPE.toByte() }.map {
                 assertIs<Decoded.Valid<DeliveryReceipt>>(DeliveryReceipt.decode(it)).value
             }
-        }
 
         /**
          * Writes [frame] to the node, then lets the reverse route the node learned to its source tag through this

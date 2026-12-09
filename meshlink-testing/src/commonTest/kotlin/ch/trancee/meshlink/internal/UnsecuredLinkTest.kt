@@ -277,12 +277,10 @@ class UnsecuredLinkTest {
             assertTrue(peer.lastSeen > linkedAt)
             val dropped = diagnostics.map { assertIs<DiagnosticEvent.UnknownLinkFrameDropped>(it).type }
             assertEquals(listOf(UNKNOWN_LINK_LOCAL), dropped)
-            assertTrue(
-                alice.radio.ends
-                    .single()
-                    .open,
-            )
-            assertEquals(listOf<LinkFrame>(), frames(alice.radio.ends.single()).drop(1))
+            val aliceEnd = alice.radio.ends.single()
+            assertTrue(aliceEnd.open)
+            // After the hello, only the opening credit grant (spec "Flow control").
+            assertEquals(listOf(), frames(aliceEnd).drop(1).filter { it !is LinkFrame.Credit })
         }
 
     @Test
@@ -585,7 +583,7 @@ class UnsecuredLinkTest {
             inbound.write(record(LinkFrame.Close(CloseReason.DUPLICATE_LINK)))
             advanceTimeBy(SETTLE_MILLIS)
 
-            val afterHello = frames(inboundEnd).drop(1)
+            val afterHello = frames(inboundEnd).drop(1).filter { it !is LinkFrame.Credit }
 
             // Assert
             assertEquals(listOf(CloseReason.DUPLICATE_LINK), afterHello.map { assertIs<LinkFrame.Close>(it).reason })
@@ -710,6 +708,7 @@ class UnsecuredLinkTest {
             val outbound = advertiseFake(air, versions = listOf(1))
             advanceTimeBy(SETTLE_MILLIS)
             outbound.ends.single().write(record(LinkFrame.PlainHello(1, digest(MESH), HIGH_ID)))
+            grantCredits(outbound.ends.single(), virtual.radio.ends[1])
             advanceTimeBy(PAYLOADS.size * SLOW_WRITE_MILLIS + SETTLE_MILLIS)
 
             // Assert

@@ -94,7 +94,7 @@ class MixedDensityTest {
             val fake = FakePeer(WireProfile.CLASSICAL, clock, MESH_KEY)
             val link = connectFake(air, bridge)
             val end = bridge.radio.ends.single()
-            val transport = initiateGranting(fake, link, end)
+            initiateGranting(fake, link, end)
 
             // Act
             advanceTimeBy(25.hours)
@@ -102,7 +102,7 @@ class MixedDensityTest {
             // Assert
             assertEquals(MEDIUM_OFF, lastGap(bridge))
             assertEquals(2, handshakeIn(clearFrames(end).first()).step)
-            val types = Sealed(transport, end, clock).all().map { it::class.simpleName }.toSet()
+            val types = Sealed(fake).all().map { it::class.simpleName }.toSet()
             assertContains(types, LinkFrame.Rekey::class.simpleName)
             assertContains(types, LinkFrame.ResolvingKeyUpdate::class.simpleName)
         }

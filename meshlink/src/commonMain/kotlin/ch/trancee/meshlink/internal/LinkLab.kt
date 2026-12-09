@@ -37,7 +37,7 @@ public class LinkLab internal constructor(
                 rekeysSent = ciphers.associate { (peer, cipher) -> peer to cipher.rekeysSent },
                 rekeysReceived = ciphers.associate { (peer, cipher) -> peer to cipher.rekeysReceived },
                 creditsGranted = connections.mapValues { (_, link) -> link.credits.creditsGranted },
-                creditedNotifications = connections.mapValues { (_, link) -> link.credits.notifications },
+                creditedRecords = connections.mapValues { (_, link) -> link.credits.recordsReceived },
                 ownRotations = scanner.rotated,
                 resolvingKeysAnnounced = session?.keys?.announcements ?: 0,
                 resolvingKeysLearned = session?.keys?.learned ?: 0,
@@ -107,9 +107,9 @@ public class LinkLab internal constructor(
 
 /**
  * A node's link-layer counts for the lab apps. [rekeysSent] and [rekeysReceived] hold each kept
- * link's `REKEY`s, by peer, since it opened; [creditsGranted] and [creditedNotifications] hold each
- * kept GATT link's notification credits granted and credited notifications, as its central or its
- * peripheral counts them, until it switches to CoC (spec "Flow control"); [ownRotations] counts
+ * link's `REKEY`s, by peer, since it opened; [creditsGranted] and [creditedRecords] hold each kept
+ * GATT link's record credits this node granted and the credited records it received, until it
+ * switches to CoC (spec "Flow control"); [ownRotations] counts
  * advertisement rotations since the node was created; the resolving-key counts are the current
  * run's next keys this node announced and the keys its peers sent, in handshakes and updates, that
  * it stored; [refusals] holds, by peer, the links [LinkLab.restrictLinks] made this node close right
@@ -119,7 +119,7 @@ public data class LinkCounts(
     public val rekeysSent: Map<NodeId, Int>,
     public val rekeysReceived: Map<NodeId, Int>,
     public val creditsGranted: Map<NodeId, Int>,
-    public val creditedNotifications: Map<NodeId, Int>,
+    public val creditedRecords: Map<NodeId, Int>,
     public val ownRotations: Int,
     public val resolvingKeysAnnounced: Int,
     public val resolvingKeysLearned: Int,

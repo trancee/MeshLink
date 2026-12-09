@@ -10,7 +10,6 @@ import ch.trancee.meshlink.SecurityProfile
 import ch.trancee.meshlink.crypto.sodium.SodiumCryptoProvider
 import ch.trancee.meshlink.meshLinkConfig
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.collectIndexed
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -99,9 +98,9 @@ internal suspend fun TestScope.connectFake(
 }
 
 /**
- * Makes [fake], a central linked to the node's open [end], grant credits as a MeshLink central does: the window
- * at once, then half of it after every half-window of chunks the node writes from now on. Consumes the fake's
- * incoming stream.
+ * Makes [fake], a cleartext peer linked to the node's open [end], grant credits as a MeshLink end does:
+ * the window at once, then half of it after every half-window of credited records the node writes from
+ * now on. Consumes the fake's incoming stream.
  */
 internal fun TestScope.grantCredits(
     fake: RadioLink,
@@ -110,11 +109,26 @@ internal fun TestScope.grantCredits(
     val before = end.chunks
     backgroundScope.launch {
         fake.write(record(LinkFrame.Credit(CREDIT_WINDOW)))
-        fake.incoming.drop(before).collectIndexed { index, _ ->
-            if ((index + 1) % CREDIT_HALF == 0) fake.write(record(LinkFrame.Credit(CREDIT_HALF)))
+        val reader = RecordReader()
+        var credited = 0
+        fake.incoming.drop(before).collect { chunk ->
+            val records = (reader.read(chunk) as Decoded.Valid).value
+            records.filter { it[0].toInt() !in UNCREDITED }.forEach { _ ->
+                credited++
+                if (credited % CREDIT_HALF == 0) fake.write(record(LinkFrame.Credit(CREDIT_HALF)))
+            }
         }
     }
 }
+
+/** The frame types a record carries without a credit (spec "Flow control"). */
+internal val UNCREDITED =
+    setOf(
+        LinkFrame.Credit(1).encode()[0].toInt(),
+        LinkFrame.Close(CloseReason.NORMAL).encode()[0].toInt(),
+        LinkFrame.BearerSwitch.encode()[0].toInt(),
+        LinkFrame.Rekey.encode()[0].toInt(),
+    )
 
 /** Every diagnostic with one of [codes] that [node] reports from now on. */
 @OptIn(ExperimentalCoroutinesApi::class)

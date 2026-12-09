@@ -53,14 +53,14 @@ class LinkRulesTest {
     }
 
     @Test
-    fun aLinkFailsOnlyWhenItCarriedMoreNotificationsThanItGrantedCredits() {
+    fun aLinkFailsOnlyWhenItCarriedMoreCreditedRecordsThanItGrantedCredits() {
         val failures =
             LinkRules.creditFailures(
                 granted = mapOf("kept" to 12, "overrun" to 8),
-                notifications = mapOf("kept" to 12, "overrun" to 9),
+                records = mapOf("kept" to 12, "overrun" to 9),
             )
 
-        assertEquals(listOf("link to overrun carried 9 notifications on 8 credits"), failures)
+        assertEquals(listOf("link to overrun carried 9 credited records on 8 credits"), failures)
     }
 
     @Test

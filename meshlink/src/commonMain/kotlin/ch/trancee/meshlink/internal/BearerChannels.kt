@@ -107,8 +107,8 @@ internal class BearerChannels(
         opened.value -= handle
     }
 
-    // A peripheral's switch: the central sent its last credit-counted notification, so this
-    // end's own notifications until its switch go uncredited (D-49).
+    // A peripheral's switch: the central wrote its BEARER_SWITCH and grants no more, so this
+    // end's own records until its switch go uncredited (D-49).
     private suspend fun claim(connection: LinkConnection): Boolean {
         connection.credits.waive()
         val handle = connection.link.peer

@@ -14,7 +14,6 @@ meshlink-crypto-sodium/src/commonTest/kotlin/ch/trancee/meshlink/crypto/sodium/N
 meshlink-vectors/src/commonMain/kotlin/ch/trancee/meshlink/vectors/CryptoHandlers.kt 775
 meshlink-testing/src/commonMain/kotlin/ch/trancee/meshlink/internal/VirtualAir.kt 697
 meshlink-testing/src/commonTest/kotlin/ch/trancee/meshlink/internal/DiscoveryTest.kt 503
-meshlink-testing/src/commonTest/kotlin/ch/trancee/meshlink/internal/LinkLimitsTest.kt 506
 meshlink-testing/src/commonTest/kotlin/ch/trancee/meshlink/internal/NeighborListTest.kt 679
 meshlink-testing/src/commonTest/kotlin/ch/trancee/meshlink/internal/SecuredLinkTest.kt 831
 meshlink-testing/src/commonTest/kotlin/ch/trancee/meshlink/internal/UnsecuredLinkTest.kt 898

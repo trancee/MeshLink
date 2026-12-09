@@ -2,15 +2,14 @@ package ch.trancee.lab
 
 import ch.trancee.meshlink.MeshLink
 import ch.trancee.meshlink.NodeId
-import ch.trancee.meshlink.internal.LinkRole
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 
 /**
- * The `link-credit` scenario, on GATT only: the peripheral sends a burst of messages, which reach
- * the central as notifications, and the link must stay up to the end. Passes if on each side the
- * notifications stayed within the credits the central granted, every message was delivered, and
- * the link never closed.
+ * The `link-credit` scenario, on GATT only: both ends send a burst of messages to each other at
+ * once, and the link must stay up to the end. Passes if on each side the credited records it
+ * received stayed within the credits it granted, every message was delivered, and the link never
+ * closed (D-75).
  */
 internal class LinkCredit(
     node: MeshLink,
@@ -19,7 +18,7 @@ internal class LinkCredit(
 ) : LinkScenario(node, args, recorder) {
     override suspend fun CoroutineScope.exercise(peer: NodeId) {
         if (!args.gattOnly) failures += "link-credit needs bearer=gatt"
-        if (role == LinkRole.PERIPHERAL) repeat(BURST) { sequence -> traffic.send(this, peer, sequence, SIZE) }
+        repeat(BURST) { sequence -> traffic.send(this, peer, sequence, SIZE) }
         awaitCancellation()
     }
 
@@ -28,12 +27,12 @@ internal class LinkCredit(
         record(
             "credits",
             "granted" to counts.creditsGranted.values.sum(),
-            "notifications" to counts.creditedNotifications.values.sum(),
+            "records" to counts.creditedRecords.values.sum(),
         )
-        if (counts.creditedNotifications.values.sum() == 0) failures += "no credited notification counted"
-        failures += LinkRules.creditFailures(counts.creditsGranted, counts.creditedNotifications)
+        if (counts.creditedRecords.values.sum() == 0) failures += "no credited record counted"
+        failures += LinkRules.creditFailures(counts.creditsGranted, counts.creditedRecords)
         if (watch.closed > 0) failures += "the link closed ${watch.closed} times"
-        failures += traffic.failures(expected = if (role == LinkRole.CENTRAL) BURST else 0)
+        failures += traffic.failures(expected = BURST)
     }
 
     private companion object {
