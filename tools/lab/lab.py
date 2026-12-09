@@ -30,6 +30,7 @@ import datetime
 import json
 import os
 import sys
+import tempfile
 import time
 from pathlib import Path
 
@@ -74,6 +75,15 @@ def wait(lab, devices, run_id, out_dir, deadline, cue_list, started, clock=time.
     for device in devices:
         results[device["alias"]] = records(out_dir / f"{device['alias']}.jsonl")
     return results
+
+
+def held_results(lab, devices, run_ids):
+    """The aliases of the phones that already hold a results file for one of `run_ids`. An earlier attempt's
+    `done` record stays on the phone until the new app writes its first line, so `wait` would read it."""
+    with tempfile.TemporaryDirectory() as folder:
+        scratch = Path(folder) / "held.jsonl"
+        return [device["alias"] for device in devices
+                if any(lab.fetch(device, run_id, scratch) for run_id in run_ids)]
 
 
 def trace_failure(scenario, api, expect, rows, packets):
@@ -145,6 +155,8 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
     whoami_id = f"{run_id}-whoami"
     if out_dir.exists() or (line and (RESULTS / whoami_id).exists()):
         raise LabError(f"{out_dir} or its whoami step exists; pick another --run-id")
+    if held := held_results(lab, devices, [run_id, whoami_id]):
+        raise LabError(f"{', '.join(held)} already hold results for {run_id}; pick another --run-id")
     for device in traced:
         require_snoop_mode(device["alias"], lab.snoop_mode(device))
     lab_clock.check(lab, devices)

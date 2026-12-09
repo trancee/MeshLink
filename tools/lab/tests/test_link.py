@@ -346,5 +346,27 @@ class WaitTest(unittest.TestCase):
         self.assertEqual(5, fake.polls["a"])
 
 
+class HeldResultsTest(unittest.TestCase):
+    class FakeLab:
+        def __init__(self, files):
+            self.files = files
+
+        def fetch(self, device, run_id, destination):
+            return (device["alias"], run_id) in self.files
+
+    def test_a_phone_holding_an_earlier_attempt_of_the_run_id_is_named(self):
+        fake = self.FakeLab({("b", "r-whoami")})
+        devices = [{"alias": "a"}, {"alias": "b"}]
+
+        held = lab.held_results(fake, devices, ["r", "r-whoami"])
+
+        self.assertEqual(["b"], held)
+
+    def test_phones_without_the_run_id_hold_nothing(self):
+        held = lab.held_results(self.FakeLab(set()), [{"alias": "a"}], ["r"])
+
+        self.assertEqual([], held)
+
+
 if __name__ == "__main__":
     unittest.main()
