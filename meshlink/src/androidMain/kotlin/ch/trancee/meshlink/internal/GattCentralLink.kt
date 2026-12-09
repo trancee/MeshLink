@@ -10,6 +10,7 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * This node's link to a peripheral, as GATT client (ADR 0010). [open] connects directly over LE,
@@ -20,8 +21,10 @@ import kotlinx.coroutines.CoroutineDispatcher
  * arrive on [incoming]. Every GATT request, and [readRssi]'s `readRemoteRssi`, waits for the
  * previous one's callback ([GattExchange]).
  *
- * Requests have no timeout of their own: the stack ends a connection attempt it cannot complete
- * (status 147 after about 30 s), and the core's handshake timer ends a stalled link. A connect the
+ * A connection attempt that gets no callback within [CONNECT_TIMEOUT_MILLIS] fails as
+ * [RadioFailure.TRANSIENT]: the stack itself ends one it cannot complete with status 147 after about
+ * 30 s, but a vendor stack can drop it without a callback. Other requests have no timeout of their
+ * own: the core's handshake timer ends a stalled link. A connect the
  * stack ends with a status worth retrying fails as [RadioFailure.TRANSIENT], and the stack closing
  * the open link with one is a transient [RadioEvent.Disconnected] ([AndroidGatt.losesTransiently]).
  * [openChannel] opens L2CAP CoC channels on [io] through [CocChannels]; they close with the link.
@@ -117,7 +120,17 @@ internal class GattCentralLink(
     }
 
     private suspend fun establish(): RadioFailure? {
-        val gatt = connect() ?: return RadioFailure.PEER_UNREACHABLE
+        val connected = withTimeoutOrNull(CONNECT_TIMEOUT_MILLIS) { connect() }
+        val gatt = gatt.takeIf { connected == true }
+        return when {
+            connected == null -> RadioFailure.TRANSIENT
+            gatt == null -> RadioFailure.PEER_UNREACHABLE
+            else -> negotiate(gatt)
+        }
+    }
+
+    /** Asks for 2M and the largest MTU on the connected [gatt], then discovers the MeshLink service. */
+    private suspend fun negotiate(gatt: BluetoothGatt): RadioFailure? {
         // HCI requests, not ATT: nothing waits for onPhyUpdate, and a refusal keeps the link on 1M. onPhyRead sets
         // phy whenever it comes and onPhyUpdate keeps it current. Without 2M support neither is sent (rule R6).
         if (le2M) {
@@ -129,18 +142,20 @@ internal class GattCentralLink(
         return discover(gatt)
     }
 
-    /** Connects; a callback that closed the link before `connectGatt` returned leaves its client to close here. */
-    private suspend fun connect(): BluetoothGatt? =
-        exchange
-            .request(GattOperation.CONNECT) {
-                val client = AndroidGatt.connect(context, device, callback)
-                gatt = client
-                when {
-                    client == null -> GattExchange.REFUSED
-                    isClosed -> GattExchange.STARTED.also { client.close() }
-                    else -> GattExchange.STARTED
-                }
-            }?.let { gatt }
+    /**
+     * Connects; whether the link came up. A callback that closed the link before `connectGatt` returned
+     * leaves its client to close here.
+     */
+    private suspend fun connect(): Boolean =
+        exchange.request(GattOperation.CONNECT) {
+            val client = AndroidGatt.connect(context, device, callback)
+            gatt = client
+            when {
+                client == null -> GattExchange.REFUSED
+                isClosed -> GattExchange.STARTED.also { client.close() }
+                else -> GattExchange.STARTED
+            }
+        } != null
 
     private suspend fun discover(gatt: BluetoothGatt): RadioFailure? {
         val answer = exchange.request(GattOperation.DISCOVER) { GattExchange.legacy(gatt.discoverServices()) }
