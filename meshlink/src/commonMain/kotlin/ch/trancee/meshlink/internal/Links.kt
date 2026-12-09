@@ -140,7 +140,7 @@ internal class Links(
             try {
                 views.dialed(handle, central(handle, vetting))
             } finally {
-                if (dialing === handle) dialing = null
+                if (dialing == handle) dialing = null
             }
         }
     }
@@ -373,7 +373,7 @@ internal class Links(
         connection.lastSeen = clock.now()
         val role = if (connection.central) LinkOpened.Role.Central else LinkOpened.Role.Peripheral
         diagnostics.report(DiagnosticEvent.LinkOpened(diagnostics.peer(id), role, connection.link.attMtu))
-        if (connection.central && dialing === connection.link.peer) {
+        if (connection.central && dialing == connection.link.peer) {
             dialing = null
             views.kept(connection.link.peer, id, busy.values.sum())
             scope.launch { connectTo(candidates, vet) }

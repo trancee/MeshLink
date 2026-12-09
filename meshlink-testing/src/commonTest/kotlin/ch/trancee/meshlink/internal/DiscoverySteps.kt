@@ -36,12 +36,13 @@ internal fun StepsBuilder.discoverySteps() {
     suspend fun createNodes(
         differentMesh: Boolean,
         differentProfile: Boolean = false,
+        count: Int = 2,
     ) {
         val dispatcher = currentCoroutineContext()[ContinuationInterceptor] as TestDispatcher
         scope = TestScope(dispatcher)
         scopeInitialized = true
         val air = scope.air()
-        repeat(2) { index ->
+        repeat(count) { index ->
             val platform = air.platform(StandardTestDispatcher(scope.testScheduler))
             platforms += platform
             nodes +=
@@ -63,6 +64,10 @@ internal fun StepsBuilder.discoverySteps() {
 
     given("Alice and Bob are configured for the same mesh") {
         createNodes(differentMesh = false)
+    }
+
+    given("four nodes are configured for the same mesh") {
+        createNodes(differentMesh = false, count = 4)
     }
 
     given("Alice and Bob are configured for different meshes") {
@@ -133,6 +138,19 @@ internal fun StepsBuilder.discoverySteps() {
             val peer = node.peers.value.single()
             assertContentEquals(nodeId(platforms[1 - index]), peer.nodeId.toByteArray())
             assertEquals(Reachability.Direct, peer.reachability)
+        }
+    }
+
+    then("each of the four nodes lists the other three as direct peers") {
+        nodes.forEachIndexed { index, node ->
+            val expected = platforms.filterIndexed { other, _ -> other != index }.map { nodeId(it).toList() }.toSet()
+            assertEquals(
+                expected,
+                node.peers.value
+                    .map { it.nodeId.toByteArray().toList() }
+                    .toSet(),
+            )
+            assertTrue(node.peers.value.all { it.reachability == Reachability.Direct })
         }
     }
 

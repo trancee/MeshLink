@@ -368,7 +368,7 @@ class LinkLimitsTest {
                 object : RadioPort by slow.radio {
                     override suspend fun connect(peer: PeerHandle): RadioResult<CentralLink> {
                         val result = slow.radio.connect(peer)
-                        val toHub = result is RadioResult.Ok && peer === hub.radio.handle
+                        val toHub = result is RadioResult.Ok && peer == hub.radio.handle
                         return if (toHub) RadioResult.Ok(SlowReader(result.value, consumed)) else result
                     }
                 }
@@ -380,7 +380,7 @@ class LinkLimitsTest {
             backgroundScope.launch { nodes[2].messages.collect { fastReceived++ } }
             repeat(MESSAGES) { sendTo(hubNode, slow, LARGE_PAYLOAD) }
             val toFast = List(MESSAGES) { sendTo(hubNode, fast, LARGE_PAYLOAD) }
-            val slowEnd = hub.radio.ends.single { it.open && it.peer === slow.radio.handle }
+            val slowEnd = hub.radio.ends.single { it.open && it.peer == slow.radio.handle }
             var outstanding = 0
 
             // Act

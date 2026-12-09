@@ -186,7 +186,7 @@ internal class VirtualAir(
         central: VirtualRadio,
         peer: PeerHandle,
     ): RadioResult<CentralLink> {
-        val peripheral = radios.firstOrNull { it.handle === peer && it !== central && it.advertisement != null }
+        val peripheral = radios.firstOrNull { it.handle == peer && it !== central && it.advertisement != null }
         if (peripheral == null || !reach.test(central, peripheral)) {
             return RadioResult.Failed(RadioFailure.PEER_UNREACHABLE)
         }
@@ -202,7 +202,7 @@ internal class VirtualAir(
         payload: ByteArray,
     ) {
         val sighted = payload.takeUnless { advertiser.background }
-        val sighting = Sighting(sighted, advertiser.handle, rssi(scanner, advertiser))
+        val sighting = Sighting(sighted, advertiser.handle.copy(), rssi(scanner, advertiser))
         val delayMillis = latency()
         scope.launch {
             delay(delayMillis)
@@ -253,8 +253,20 @@ internal class VirtualAir(
     }
 }
 
-/** A radio's address on the [VirtualAir]; compared by reference. */
-internal class VirtualPeer : PeerHandle
+/**
+ * A radio's address on the [VirtualAir], equal by its [address]. Each sighting and link end holds its
+ * own [copy], as each platform scan result and link wraps the remote device anew.
+ */
+internal class VirtualPeer(
+    private val address: Any = Any(),
+) : PeerHandle {
+    /** A distinct handle equal to this one. */
+    fun copy(): VirtualPeer = VirtualPeer(address)
+
+    override fun equals(other: Any?): Boolean = other is VirtualPeer && other.address === address
+
+    override fun hashCode(): Int = address.hashCode()
+}
 
 /** Which pairs of radios hear each other: those at most [range] apart and not set out of reach. */
 internal class AirReach(
@@ -441,8 +453,8 @@ internal class VirtualConnection(
     dialed: PeerHandle,
 ) {
     val attMtu: Int = min(central.maxAttMtu, peripheral.maxAttMtu)
-    val centralEnd: VirtualCentralEnd = VirtualCentralEnd(air, this, central, peripheral, dialed)
-    val peripheralEnd: VirtualLinkEnd = VirtualLinkEnd(air, this, peripheral, central, central.handle)
+    val centralEnd: VirtualCentralEnd = VirtualCentralEnd(air, this, central, peripheral, (dialed as? VirtualPeer)?.copy() ?: dialed)
+    val peripheralEnd: VirtualLinkEnd = VirtualLinkEnd(air, this, peripheral, central, central.handle.copy())
 
     fun oppositeOf(end: VirtualLinkEnd): VirtualLinkEnd = if (end === centralEnd) peripheralEnd else centralEnd
 }

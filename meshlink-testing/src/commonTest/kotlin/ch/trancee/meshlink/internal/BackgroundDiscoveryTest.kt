@@ -167,7 +167,7 @@ class BackgroundDiscoveryTest {
         var count = 0
 
         override suspend fun connect(peer: PeerHandle): RadioResult<CentralLink> {
-            if (peer === target.handle) count++
+            if (peer == target.handle) count++
             return if (peer !== target.handle || connects) {
                 radio.connect(peer)
             } else {
