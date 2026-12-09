@@ -346,6 +346,7 @@ private class Origins(
             lanes.put(entry.to, parcel(1))
             entry.sentMillis = clock.monotonicMillis()
             entry.hops = 1
+            entry.placed = true
         } else {
             val destination = end.destination(sealed)
             val hops = router.originate(destination, end.origin(sealed), reach, search, parcel)
@@ -362,6 +363,7 @@ private class Origins(
     ) {
         entry.sentMillis = clock.monotonicMillis()
         entry.hops = hops
+        entry.placed = true
         if (entry.resent) return
         entry.resent = true
         outbox.after(entry, RESEND_BASE_MILLIS + RESEND_PER_HOP_MILLIS * hops + entry.transitMillis) { resend() }
@@ -374,6 +376,7 @@ private class Origins(
         destination: ByteArray,
         reach: Reach,
     ) {
+        entry.placed = false
         if (reach != Reach.ROUTE) entry.sentMillis = clock.monotonicMillis()
         if (reach == Reach.FLOOD) return
         outbox.after(entry, FLOODED_RESEND_MILLIS) {
@@ -438,12 +441,13 @@ private class Releases(
     private val destination: (Draft) -> ByteArray,
 ) {
     // A found route takes the messages waiting for its destination at once; in the low class, which
-    // floods small messages, only the large ones.
+    // floods small messages, only the large ones. One already placed on a route or link is not sent
+    // again: a second route reply would otherwise duplicate a message still crossing (D-61).
     fun found(tag: ByteArray) {
         routed.update()
         val low = density() == DensityClass.Low
         outbox.found(FLUSH_GAP_MILLIS) { entry ->
-            (entry.large || !low) && entry.draft?.let { destination(it).contentEquals(tag) } == true
+            !entry.placed && (entry.large || !low) && entry.draft?.let { destination(it).contentEquals(tag) } == true
         }
     }
 

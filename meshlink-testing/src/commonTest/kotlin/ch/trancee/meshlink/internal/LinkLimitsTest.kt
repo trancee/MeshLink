@@ -275,7 +275,7 @@ class LinkLimitsTest {
         }
 
     @Test
-    fun thePeripheralNotifiesNoMoreChunksThanItWasGranted() =
+    fun aNodeWritesNoMoreCreditedRecordsThanItWasGranted() =
         runTest {
             // Arrange
             val air = air()
@@ -285,24 +285,24 @@ class LinkLimitsTest {
             fake.write(record(LinkFrame.PlainHello(1, digest(MESH), FAKE_ID)))
             advanceTimeBy(SETTLE_MILLIS)
             val end = virtual.radio.ends.single()
-            val hello = end.chunks
+            // The hello goes out before the link opens, uncredited.
+            val hello = creditedRecords(end.written)
             val status = sendTo(node, LARGE_PAYLOAD)
 
             // Act
             fake.write(record(LinkFrame.Credit(2)))
             advanceTimeBy(SETTLE_MILLIS)
-            val granted = end.chunks - hello
+            val granted = creditedRecords(end.written) - hello
             fake.write(record(LinkFrame.Credit(CREDIT_WINDOW - 2)))
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert
             assertEquals(2, granted)
-            assertEquals(CREDIT_WINDOW, end.chunks - hello)
-            assertEquals(DeliveryStatus.Queued, status.value)
+            assertEquals(DeliveryStatus.Sent, status.value)
         }
 
     @Test
-    fun aGrantAboveTheWindowAndACreditFromAPeripheralCloseWithProtocolError() =
+    fun aGrantAboveTheWindowClosesTheLinkWithProtocolErrorAtEitherEnd() =
         runTest {
             // Arrange
             val air = air()
@@ -317,7 +317,7 @@ class LinkLimitsTest {
 
             // Act
             central.write(record(LinkFrame.Credit(CREDIT_WINDOW)) + record(LinkFrame.Credit(1)))
-            peripheral.ends.single().write(record(LinkFrame.Credit(1)))
+            peripheral.ends.single().write(record(LinkFrame.Credit(CREDIT_WINDOW)) + record(LinkFrame.Credit(1)))
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert
@@ -327,55 +327,31 @@ class LinkLimitsTest {
         }
 
     @Test
-    fun closeNeedsNoCreditButARecordCutShortForCreditsEndsWithoutOne() =
+    fun closeNeedsNoCreditSoALinkOutOfCreditsStillClosesWithClose() =
         runTest {
             // Arrange
             val air = air()
-            val idle = air.platform(StandardTestDispatcher(testScheduler))
             val starved = air.platform(StandardTestDispatcher(testScheduler))
-            val nodes = listOf(idle, starved).map { node(platformWith(it, NeverDials(it.radio))) }.onEach { it.start() }
-            val idleFake = connectFake(air, idle, SMALL_MTU)
-            val starvedFake = connectFake(air, starved, SMALL_MTU)
-            listOf(idleFake, starvedFake).forEach { it.write(record(LinkFrame.PlainHello(1, digest(MESH), FAKE_ID))) }
-            advanceTimeBy(SETTLE_MILLIS)
-            sendTo(nodes[1], LARGE_PAYLOAD)
-            // One credit each for the catch-up's and the neighbor list's chunk, one for the message
-            // record's first chunk.
-            starvedFake.write(record(LinkFrame.Credit(3)))
-            advanceTimeBy(SETTLE_MILLIS)
-            val starvedEnd = starved.radio.ends.single()
-            val written = starvedEnd.written.size
-
-            // Act
-            nodes.forEach { it.stop() }
-            advanceTimeBy(SETTLE_MILLIS)
-
-            // Assert
-            assertEquals(listOf(CloseReason.SHUTTING_DOWN), closes(idle.radio.ends.single()))
-            assertEquals(written, starvedEnd.written.size)
-            assertFalse(starvedEnd.open)
-        }
-
-    @Test
-    fun aRecordStillWaitingForItsFirstCreditIsNotCutShortSoTheLinkClosesWithClose() =
-        runTest {
-            // Arrange
-            val air = air()
-            val waiting = air.platform(StandardTestDispatcher(testScheduler))
-            val node = node(platformWith(waiting, NeverDials(waiting.radio))).also { it.start() }
-            val fake = connectFake(air, waiting, SMALL_MTU)
+            val node = node(platformWith(starved, NeverDials(starved.radio))).also { it.start() }
+            val fake = connectFake(air, starved, SMALL_MTU)
             fake.write(record(LinkFrame.PlainHello(1, digest(MESH), FAKE_ID)))
             advanceTimeBy(SETTLE_MILLIS)
+            val end = starved.radio.ends.single()
+            // The hello goes out before the link opens, uncredited.
+            val hello = creditedRecords(end.written)
             sendTo(node, LARGE_PAYLOAD)
+            fake.write(record(LinkFrame.Credit(1)))
             advanceTimeBy(SETTLE_MILLIS)
-            val end = waiting.radio.ends.single()
+            val written = creditedRecords(end.written) - hello
 
             // Act
             node.stop()
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert
+            assertEquals(1, written)
             assertEquals(listOf(CloseReason.SHUTTING_DOWN), closes(end))
+            assertEquals(written, creditedRecords(end.written) - hello)
             assertFalse(end.open)
         }
 
@@ -387,13 +363,13 @@ class LinkLimitsTest {
             val hub = air.platform(StandardTestDispatcher(testScheduler))
             val slow = air.platform(StandardTestDispatcher(testScheduler))
             val fast = air.platform(StandardTestDispatcher(testScheduler))
-            var consumed = 0
+            val consumed = RecordCounter()
             val slowRadio =
                 object : RadioPort by slow.radio {
                     override suspend fun connect(peer: PeerHandle): RadioResult<CentralLink> {
                         val result = slow.radio.connect(peer)
                         val toHub = result is RadioResult.Ok && peer === hub.radio.handle
-                        return if (toHub) RadioResult.Ok(SlowReader(result.value) { consumed++ }) else result
+                        return if (toHub) RadioResult.Ok(SlowReader(result.value, consumed)) else result
                     }
                 }
             val hubNode = node(platformWith(hub, NeverDials(hub.radio)))
@@ -410,7 +386,7 @@ class LinkLimitsTest {
             // Act
             repeat(SAMPLES) {
                 advanceTimeBy(SAMPLE_MILLIS)
-                outstanding = maxOf(outstanding, slowEnd.chunks - consumed)
+                outstanding = maxOf(outstanding, creditedRecords(slowEnd.written) - consumed.records)
             }
 
             // Assert
@@ -427,17 +403,32 @@ class LinkLimitsTest {
         override suspend fun connect(peer: PeerHandle): RadioResult<CentralLink> = RadioResult.Failed(PEER_UNREACHABLE)
     }
 
-    /** [link], whose node takes [SLOW_CHUNK_MILLIS] to read each chunk and counts it in [consumed]. */
+    /** [link], whose node takes [SLOW_CHUNK_MILLIS] to read each chunk and counts its records in [consumed]. */
     private class SlowReader(
         link: CentralLink,
-        consumed: () -> Unit,
+        consumed: RecordCounter,
     ) : CentralLink by link {
         override val incoming: Flow<ByteArray> =
             link.incoming.onEach {
                 delay(SLOW_CHUNK_MILLIS)
-                consumed()
+                consumed.read(it)
             }
     }
+
+    /** Counts the credited records in the chunks it reads (spec "Flow control"). */
+    private class RecordCounter {
+        private val reader = RecordReader()
+        var records = 0
+            private set
+
+        fun read(chunk: ByteArray) {
+            val bodies = assertIs<Decoded.Valid<List<ByteArray>>>(reader.read(chunk)).value
+            records += bodies.count { it[0].toInt() !in UNCREDITED }
+        }
+    }
+
+    /** The credited records whole in [written] (spec "Flow control"). */
+    private fun creditedRecords(written: ByteArray): Int = RecordCounter().also { it.read(written) }.records
 
     private fun sendTo(
         node: MeshLink,

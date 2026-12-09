@@ -970,7 +970,7 @@ public final class ch/trancee/meshlink/internal/LinkCounts {
 	public final fun copy (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;IIILjava/util/Map;)Lch/trancee/meshlink/internal/LinkCounts;
 	public static synthetic fun copy$default (Lch/trancee/meshlink/internal/LinkCounts;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;IIILjava/util/Map;ILjava/lang/Object;)Lch/trancee/meshlink/internal/LinkCounts;
 	public fun equals (Ljava/lang/Object;)Z
-	public final fun getCreditedNotifications ()Ljava/util/Map;
+	public final fun getCreditedRecords ()Ljava/util/Map;
 	public final fun getCreditsGranted ()Ljava/util/Map;
 	public final fun getOwnRotations ()I
 	public final fun getRefusals ()Ljava/util/Map;

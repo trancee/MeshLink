@@ -81,15 +81,15 @@ internal object LinkRules {
     const val STEP_DB: Int = 5
 
     /**
-     * Why the links break GATT flow control: each link, by peer, that carried more [notifications]
-     * than its central [granted] credits.
+     * Why the links break GATT flow control: each link, by peer, on which this node received more
+     * credited [records] than it [granted] credits.
      */
     fun <Peer> creditFailures(
         granted: Map<Peer, Int>,
-        notifications: Map<Peer, Int>,
+        records: Map<Peer, Int>,
     ): List<String> =
-        notifications.mapNotNull { (peer, carried) ->
+        records.mapNotNull { (peer, carried) ->
             val credits = granted[peer] ?: 0
-            if (carried > credits) "link to $peer carried $carried notifications on $credits credits" else null
+            if (carried > credits) "link to $peer carried $carried credited records on $credits credits" else null
         }
 }

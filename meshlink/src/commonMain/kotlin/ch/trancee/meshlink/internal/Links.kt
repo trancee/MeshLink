@@ -301,11 +301,7 @@ internal class Links(
             val reader = RecordReader()
             // Reads GATT until the link closes or the peer's BEARER_SWITCH moves it to CoC.
             link.incoming.firstOrNull { chunk ->
-                // An open link's central counts each notification and grants credits back until it
-                // switches (spec "Flow control").
-                val counted = connection.peer != null && connection.bearer.channel == null
                 inbound.read(connection, reader, chunk, onChannel = false)
-                connection.credits.notified(counted)?.let { connection.send(LinkFrame.Credit(it)) }
                 if (connection.peer != null) timer.cancelIfActive()
                 !connection.reading || connection.bearer.moved
             }
@@ -408,8 +404,8 @@ internal class Links(
                 it.close(null)
             }
         }
-        // A closing link sends no grant, so only a kept central link grants the window.
-        if (connection.central) connection.send(LinkFrame.Credit(connection.credits.opening()))
+        // Each end of a kept link grants the window; a closing link sends no grant (spec "Flow control").
+        if (connection.chosen.isCompleted) connection.send(LinkFrame.Credit(connection.credits.opening()))
     }
 
     private fun release(connection: LinkConnection) {

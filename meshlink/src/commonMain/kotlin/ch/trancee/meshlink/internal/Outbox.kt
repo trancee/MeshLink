@@ -255,6 +255,9 @@ internal class Outbox(
         /** The hop count of the route this message last went on, 1 on a direct link; 0 before its first send. */
         var hops = 0
 
+        /** This message's latest send went on a route or its destination's link, not by flood or search. */
+        var placed = false
+
         /**
          * How long a large message is assumed to take to cross its [hops] (D-65): `large-transit-margin` ×
          * its size ÷ `large-transit-rate` per hop; 0 for a small message.

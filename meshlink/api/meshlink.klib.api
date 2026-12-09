@@ -406,8 +406,8 @@ final class ch.trancee.meshlink.internal/InMemoryIdentityStore : ch.trancee.mesh
 final class ch.trancee.meshlink.internal/LinkCounts { // ch.trancee.meshlink.internal/LinkCounts|null[0]
     constructor <init>(kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin/Int, kotlin/Int, kotlin/Int, kotlin.collections/Map<ch.trancee.meshlink/NodeId, ch.trancee.meshlink.internal/LinkRefusals>) // ch.trancee.meshlink.internal/LinkCounts.<init>|<init>(kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.collections.Map<ch.trancee.meshlink.NodeId,kotlin.Int>;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.collections.Map<ch.trancee.meshlink.NodeId,ch.trancee.meshlink.internal.LinkRefusals>){}[0]
 
-    final val creditedNotifications // ch.trancee.meshlink.internal/LinkCounts.creditedNotifications|{}creditedNotifications[0]
-        final fun <get-creditedNotifications>(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> // ch.trancee.meshlink.internal/LinkCounts.creditedNotifications.<get-creditedNotifications>|<get-creditedNotifications>(){}[0]
+    final val creditedRecords // ch.trancee.meshlink.internal/LinkCounts.creditedRecords|{}creditedRecords[0]
+        final fun <get-creditedRecords>(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> // ch.trancee.meshlink.internal/LinkCounts.creditedRecords.<get-creditedRecords>|<get-creditedRecords>(){}[0]
     final val creditsGranted // ch.trancee.meshlink.internal/LinkCounts.creditsGranted|{}creditsGranted[0]
         final fun <get-creditsGranted>(): kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int> // ch.trancee.meshlink.internal/LinkCounts.creditsGranted.<get-creditsGranted>|<get-creditsGranted>(){}[0]
     final val ownRotations // ch.trancee.meshlink.internal/LinkCounts.ownRotations|{}ownRotations[0]

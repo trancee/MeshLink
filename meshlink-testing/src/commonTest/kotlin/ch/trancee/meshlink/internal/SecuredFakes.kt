@@ -2,7 +2,6 @@ package ch.trancee.meshlink.internal
 
 import ch.trancee.meshlink.crypto.sodium.SodiumCryptoProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.collectIndexed
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -55,6 +54,9 @@ internal class FakePeer(
 
     /** How many chunks the node had written when [initiate] granted it the credit window. */
     var grantedAtChunk: Int = 0
+
+    /** The frames the node wrote to this peer after [initiateGranting] linked it, opened as they arrived. */
+    val opened: MutableList<ByteArray> = mutableListOf()
 
     /** The first message [frame] opened with this peer's keys at [nowSeconds], or null if it fails. */
     fun opened(
@@ -114,7 +116,10 @@ internal suspend fun TestScope.initiate(
     return transport
 }
 
-/** [initiate], then [keepGranting]: for a fake that reads the node's records for longer than one credit window. */
+/**
+ * [initiate], then [keepGranting]: for a fake that reads the node's records for longer than one credit window. The
+ * fake reads the node's records itself, into [FakePeer.opened]; nothing else can open them.
+ */
 internal suspend fun TestScope.initiateGranting(
     fake: FakePeer,
     link: RadioLink,
@@ -122,8 +127,9 @@ internal suspend fun TestScope.initiateGranting(
 ): NoiseTransport = initiate(fake, link, end).also { keepGranting(fake, link, it) }
 
 /**
- * Makes [fake], linked to a node by [initiate] on [link], keep granting credits as a MeshLink central
- * does: half the window again after every half-window of chunks the node writes. Consumes [link]'s incoming stream.
+ * Makes [fake], linked to a node by [initiate] on [link], keep granting credits as a MeshLink end does: half the
+ * window again after every half-window of credited records the node writes (D-75). Opens each record across rekeys,
+ * as only an opened record shows whether it was credited, into [FakePeer.opened]. Consumes [link]'s incoming stream.
  */
 private fun TestScope.keepGranting(
     fake: FakePeer,
@@ -131,9 +137,18 @@ private fun TestScope.keepGranting(
     transport: NoiseTransport,
 ) {
     val from = fake.grantedAtChunk
+    val cipher = LinkCipher(transport, TestClock(testScheduler))
     backgroundScope.launch {
-        link.incoming.drop(from).collectIndexed { index, _ ->
-            if ((index + 1) % CREDIT_HALF == 0) link.write(seal(transport, LinkFrame.Credit(CREDIT_HALF).encode()))
+        val reader = RecordReader()
+        var credited = 0
+        link.incoming.drop(from).collect { chunk ->
+            assertIs<Decoded.Valid<List<ByteArray>>>(reader.read(chunk)).value.forEach { record ->
+                val frame = (cipher.open(record) as? LinkCipher.Opened.Frame)?.bytes?.copyOf() ?: return@forEach
+                fake.opened += frame
+                if (frame[0].toInt() !in UNCREDITED && ++credited % CREDIT_HALF == 0) {
+                    link.write(seal(transport, LinkFrame.Credit(CREDIT_HALF).encode()))
+                }
+            }
         }
     }
 }
@@ -194,12 +209,12 @@ internal fun handshake(
 }
 
 /**
- * [this] frames without those a node sends on each link unasked: its neighbor lists (spec "Neighbor list") and the
- * `CATCH_UP` that opens it (spec "Catch-up").
+ * [this] frames without those a node sends on each link unasked: its neighbor lists (spec "Neighbor list"), the
+ * `CATCH_UP` that opens it (spec "Catch-up") and its credit grants (spec "Flow control").
  */
 internal fun List<ByteArray>.withoutUpkeep(): List<ByteArray> =
     filter {
-        it[0] != NEIGHBOR_LIST_TYPE && it[0] != CATCH_UP_TYPE
+        it[0] != NEIGHBOR_LIST_TYPE && it[0] != CATCH_UP_TYPE && it[0] != CREDIT_TYPE
     }
 
 /** The frames [end] wrote after its handshake, opened with [transport], without neighbor lists. */
@@ -236,30 +251,45 @@ internal fun <T> ok(result: NoiseResult<T>): T = assertIs<NoiseResult.Ok<T>>(res
 
 private const val NEIGHBOR_LIST_TYPE: Byte = 0x07
 private const val CATCH_UP_TYPE: Byte = 0x0A
+private val CREDIT_TYPE: Byte = LinkFrame.Credit(1).encode()[0]
 
-/** Reads the frames [end] writes after its cleartext message 2, decrypted with [transport] across its rekeys. */
-internal class Sealed(
-    transport: NoiseTransport,
-    private val end: VirtualLinkEnd,
-    clock: Clock,
+/**
+ * The frames a node wrote to a fake after its cleartext message 2: those [read] returns, opened in order. A fake that
+ * [keepGranting] reads opened them itself; for any other, [Sealed] opens the node's records across its rekeys.
+ */
+internal class Sealed private constructor(
+    private val read: () -> List<ByteArray>,
 ) {
-    private val cipher = LinkCipher(transport, clock)
-    private val all = mutableListOf<LinkFrame>()
-    private var opened = 0
+    constructor(transport: NoiseTransport, end: VirtualLinkEnd, clock: Clock) : this(opener(transport, end, clock))
 
-    /** Every frame [end] wrote so far. */
-    fun all(): List<LinkFrame> {
-        written(end, 1).second.drop(opened).forEach { record ->
-            val frame = assertIs<LinkCipher.Opened.Frame>(cipher.open(record)).bytes
-            all += assertIs<Decoded.Valid<LinkFrame>>(LinkFrame.decode(frame)).value
-            opened++
-        }
-        return all.toList()
-    }
+    constructor(fake: FakePeer) : this({ fake.opened.toList() })
 
-    /** [all] but `REKEY`, `NEIGHBOR_LIST` and `CATCH_UP`. */
+    /** Every frame the node wrote so far. */
+    fun all(): List<LinkFrame> = read().map { assertIs<Decoded.Valid<LinkFrame>>(LinkFrame.decode(it)).value }
+
+    /** [all] but `REKEY`, `CREDIT`, `NEIGHBOR_LIST` and `CATCH_UP`. */
     fun frames(): List<LinkFrame> =
         all().filter {
-            it != LinkFrame.Rekey && it !is LinkFrame.NeighborList && it !is LinkFrame.CatchUp
+            it != LinkFrame.Rekey &&
+                it !is LinkFrame.Credit &&
+                it !is LinkFrame.NeighborList &&
+                it !is LinkFrame.CatchUp
         }
+
+    private companion object {
+        fun opener(
+            transport: NoiseTransport,
+            end: VirtualLinkEnd,
+            clock: Clock,
+        ): () -> List<ByteArray> {
+            val cipher = LinkCipher(transport, clock)
+            val opened = mutableListOf<ByteArray>()
+            return {
+                written(end, 1).second.drop(opened.size).forEach { record ->
+                    opened += assertIs<LinkCipher.Opened.Frame>(cipher.open(record)).bytes.copyOf()
+                }
+                opened.toList()
+            }
+        }
+    }
 }

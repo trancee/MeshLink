@@ -671,7 +671,7 @@ class NeighborListTest {
         const val FULL_MILLIS = 30_000L
 
         // A seed whose node frees its link to the advertising peer, not one of the fakes' links.
-        const val ROTATION_SEED = 41L
+        const val ROTATION_SEED = 4L
         val OTHER_ID = ByteArray(32) { 0x7E }
         val GONE_ID = ByteArray(32) { 0x7D }
         val CANDIDATE_ID = ByteArray(32) { 0x10 }

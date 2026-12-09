@@ -142,7 +142,7 @@ abstract class SecuredLinkTest(
 
             // Assert
             assertEquals(listOf(true), secured)
-            assertEquals(emptyList(), written(end, 1).second)
+            assertEquals(emptyList(), sealedFrames(end, transport))
             assertFalse(end.open)
             assertEquals(emptyList(), node.peers.value)
         }
@@ -195,8 +195,8 @@ abstract class SecuredLinkTest(
             assertEquals(DeliveryStatus.Sent, assertIs<SendResult.Accepted>(result).message.status.value)
             assertEquals(emptyList(), received)
             val nowSeconds = TestClock(testScheduler).wallClockMillis() / 1_000
-            val sealed = sealedFrames(end, transport).reassembled().single()
-            val opened = assertNotNull(fake.opened(sealed, nowSeconds))
+            val sealed = fake.opened.withoutUpkeep().reassembled()
+            val opened = assertNotNull(fake.opened(sealed.single(), nowSeconds))
             assertContentEquals("hello".encodeToByteArray(), opened.message.payload)
             assertTrue(end.open)
         }
@@ -560,8 +560,8 @@ abstract class SecuredLinkTest(
             val diagnostics = diagnostics(node, "ML3007")
             val link = connectFake(air, alice)
             val end = alice.radio.ends.single()
-            val transport = initiateGranting(FakePeer(wire, TestClock(testScheduler)), link, end)
-            val fake = LinkCipher(transport, TestClock(testScheduler))
+            val peer = FakePeer(wire, TestClock(testScheduler))
+            val fake = LinkCipher(initiateGranting(peer, link, end), TestClock(testScheduler))
             val linkedAt = testScheduler.currentTime
             val writtenByNode = mutableListOf<Int>()
 
@@ -569,15 +569,15 @@ abstract class SecuredLinkTest(
             (1..HOURS).forEach { hour ->
                 val due = linkedAt + hour * LinkCipher.REKEY_INTERVAL_MILLIS
                 advanceTimeBy(due - SETTLE_MILLIS - 1 - testScheduler.currentTime)
-                writtenByNode += written(end, 1).second.size
+                writtenByNode += peer.opened.size
                 advanceTimeBy(SETTLE_MILLIS + 2)
-                writtenByNode += written(end, 1).second.size
+                writtenByNode += peer.opened.size
                 link.write(assertNotNull(fake.seal(LinkFrame.Rekey.encode())) + assertNotNull(fake.seal(UNKNOWN_FRAME)))
             }
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert
-            val opened = written(end, 1).second.map { assertIs<LinkCipher.Opened.Frame>(fake.open(it)).bytes.copyOf() }
+            val opened = peer.opened.toList()
             val frames = opened.withoutUpkeep().map { it.toList() }
             assertEquals(List(HOURS) { LinkFrame.Rekey.encode().toList() }, frames)
             assertEquals(listOf(0, 1, 1, 2, 2, 3), writtenByNode.map { opened.take(it).withoutUpkeep().size })
@@ -797,7 +797,7 @@ class ClassicalLinkTest : SecuredLinkTest(SecurityProfile.Classical, WireProfile
                 val fake = FakePeer(wire, TestClock(testScheduler))
                 val link = connectFake(air, alice)
                 val end = alice.radio.ends.single()
-                val transport = initiateGranting(fake, link, end)
+                initiateGranting(fake, link, end)
 
                 // Act
                 node.send(
@@ -809,7 +809,7 @@ class ClassicalLinkTest : SecuredLinkTest(SecurityProfile.Classical, WireProfile
                 advanceTimeBy(SETTLE_MILLIS)
 
                 // Assert
-                val frames = sealedFrames(end, transport)
+                val frames = fake.opened.withoutUpkeep()
                 val fragments = frames.count { (LinkFrame.decode(it) as? Decoded.Valid)?.value is LinkFrame.Fragment }
                 val sealed = frames.reassembled().single()
                 assertEquals(size, sealed.size)

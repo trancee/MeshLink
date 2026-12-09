@@ -458,7 +458,7 @@ Declarations in `ch.trancee.meshlink.internal`: public only so MeshLink's own mo
 | fun | `final fun ch.trancee.meshlink.internal/InMemoryIdentityStore.loadOrCreate(ch.trancee.meshlink.internal/CryptoProvider): ch.trancee.meshlink.internal/Ed25519KeyPair` |
 | class | `final class ch.trancee.meshlink.internal/LinkCounts` |
 | constructor | `constructor ch.trancee.meshlink.internal/LinkCounts(kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin/Int, kotlin/Int, kotlin/Int, kotlin.collections/Map<ch.trancee.meshlink/NodeId, ch.trancee.meshlink.internal/LinkRefusals>)` |
-| val | `final val ch.trancee.meshlink.internal/LinkCounts.creditedNotifications: kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>` |
+| val | `final val ch.trancee.meshlink.internal/LinkCounts.creditedRecords: kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>` |
 | val | `final val ch.trancee.meshlink.internal/LinkCounts.creditsGranted: kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>` |
 | val | `final val ch.trancee.meshlink.internal/LinkCounts.ownRotations: kotlin/Int` |
 | val | `final val ch.trancee.meshlink.internal/LinkCounts.refusals: kotlin.collections/Map<ch.trancee.meshlink/NodeId, ch.trancee.meshlink.internal/LinkRefusals>` |

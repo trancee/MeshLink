@@ -38,7 +38,7 @@ class LargeMessageTest {
 
             // Act
             val status = statuses(nodes[0].send(nodeCId, LARGEST))
-            advanceTimeBy(SETTLE_MILLIS)
+            advanceTimeBy(HOP_MILLIS)
 
             // Assert
             assertEquals(listOf(LARGEST.toList()), inbox.map { it.toList() })
@@ -173,6 +173,34 @@ class LargeMessageTest {
             assertEquals(List(BURST) { DeliveryStatus.Delivered }, statuses.map { it.last() })
         }
 
+    /**
+     * Two peers send each other their largest message at once on a slow GATT link. The central's
+     * writes queue below it, as an Android stack's do, so a credit it grants waits behind its own
+     * message unless the peripheral credits those writes too (device run d62pe, D-75).
+     */
+    @Test
+    fun peersSendingLargestMessagesToEachOtherAtOnceBothDeliver() =
+        runTest(timeout = 5.minutes) {
+            // Arrange
+            val air = air(airtimeBytesPerSecond = SLOW_AIRTIME)
+            val platforms = List(2) { air.platform(StandardTestDispatcher(testScheduler)) }
+            val nodes = platforms.map { securedNode(it) }.onEach { it.start() }
+            advanceTimeBy(SETTLE_MILLIS)
+            val inboxes = nodes.map { inbox(it) }
+
+            // Act
+            val statuses =
+                listOf(
+                    statuses(nodes[0].send(nodes[0].peerOn(platforms[1]), LARGEST)),
+                    statuses(nodes[1].send(nodes[1].peerOn(platforms[0]), LARGEST)),
+                )
+            advanceTimeBy(CROSSING_MILLIS)
+
+            // Assert
+            assertEquals(List(2) { DeliveryStatus.Delivered }, statuses.map { it.lastOrNull() })
+            assertEquals(List(2) { listOf(LARGEST.toList()) }, inboxes.map { inbox -> inbox.map { it.toList() } })
+        }
+
     @OptIn(InternalMeshLinkApi::class)
     private fun securedNode(platform: VirtualPlatform): MeshLink =
         MeshLink.create(
@@ -253,6 +281,12 @@ class LargeMessageTest {
         /** `resend-base` + `resend-per-hop` × `u6-flood-radius` (D-55). */
         const val SEARCH_MILLIS = 1_600L
 
+        /**
+         * Long enough for the largest message and its receipt to cross one link: its 129 records take
+         * about 0.8 s, paced by one credit grant per 4 records (D-75).
+         */
+        const val HOP_MILLIS = 5_000L
+
         /** Long enough for every copy of the largest message to cross a 2-hop line. */
         const val LINE_MILLIS = 15_000L
 
@@ -268,6 +302,9 @@ class LargeMessageTest {
         /** The device run's burst: messages of [BURST_SIZE] bytes. */
         const val BURST = 20
         const val BURST_SIZE = 8_192
+
+        /** Long enough for two largest messages to cross at [SLOW_AIRTIME], one each way. */
+        const val CROSSING_MILLIS = 60_000L
 
         /** Long enough for the burst and its resent copies to cross at [SLOW_AIRTIME]. */
         const val BURST_MILLIS = 180_000L

@@ -48,7 +48,8 @@ internal class LinkInbound(
 
     /**
      * Handles one record [body]: a fatal one, or one that fails to decrypt, closes the bearer; a
-     * peer overdue its rekey is closed with `PROTOCOL_ERROR`.
+     * peer overdue its rekey is closed with `PROTOCOL_ERROR`. A credited record on GATT counts
+     * toward this end's next grant until this end writes `BEARER_SWITCH` (spec "Flow control").
      */
     suspend fun receive(
         connection: LinkConnection,
@@ -57,9 +58,21 @@ internal class LinkInbound(
         val opened = connection.cipher.let { if (it == null) LinkCipher.Opened.Frame(body) else it.open(body) }
         connection.peer?.let { connection.lastSeen = clock.now() }
         when (opened) {
-            is LinkCipher.Opened.Frame -> dispatch(connection, opened.bytes)
-            LinkCipher.Opened.Failed -> connection.close(null, CloseReason.PROTOCOL_ERROR)
-            LinkCipher.Opened.Overdue -> connection.close(CloseReason.PROTOCOL_ERROR)
+            is LinkCipher.Opened.Frame -> {
+                val counted = connection.crediting && connection.bearer.channel == null
+                if (counted && Credits.credited(opened.bytes)) {
+                    connection.credits.received()?.let { connection.send(LinkFrame.Credit(it)) }
+                }
+                dispatch(connection, opened.bytes)
+            }
+
+            LinkCipher.Opened.Failed -> {
+                connection.close(null, CloseReason.PROTOCOL_ERROR)
+            }
+
+            LinkCipher.Opened.Overdue -> {
+                connection.close(CloseReason.PROTOCOL_ERROR)
+            }
         }
         if (host.isKept(connection)) host.publish()
     }
@@ -157,7 +170,7 @@ internal class LinkInbound(
                 connection.refused(frame.streamId)
             }
 
-            // Only a central grants credits, and never above the window (spec "Flow control").
+            // Either end grants credits, never above the window (spec "Flow control").
             frame is LinkFrame.Credit -> {
                 if (!connection.credits.grant(frame.credits)) connection.close(CloseReason.PROTOCOL_ERROR)
             }

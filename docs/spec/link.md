@@ -428,11 +428,11 @@ Maximum: 7,127 B, so `CATCH_UP` is always a small frame.
 
 Total: 37 B. Gated meshes only, on encrypted links.
 
-A node sends its next resolving key on every link at least `resolving-key-lead` before it starts using it, and, once it has one, to each new link as the first encrypted frame after the handshake. A receiver stores it with its `not_after` and starts precomputing its tags ([discovery.md](discovery.md#resolvable-tag)). A receiver drops the frame without storing anything on a cleartext link, in an open mesh, when `not_after` has passed, or when `not_after` is later than two `resolving-key-lifetime` and 30 s from now ([D-70]). An honest next key expires at most two lifetimes after it is sent, so a later one would only push the sender's other keys out of the two the receiver holds. A frame of the wrong length closes the link with `PROTOCOL_ERROR`, like any malformed frame.
+A node sends its next resolving key on every link at least `resolving-key-lead` before it starts using it, and, once it has one, to each new link as the first encrypted frame after the handshake other than a `CREDIT`. A receiver stores it with its `not_after` and starts precomputing its tags ([discovery.md](discovery.md#resolvable-tag)). A receiver drops the frame without storing anything on a cleartext link, in an open mesh, when `not_after` has passed, or when `not_after` is later than two `resolving-key-lifetime` and 30 s from now ([D-70]). An honest next key expires at most two lifetimes after it is sent, so a later one would only push the sender's other keys out of the two the receiver holds. A frame of the wrong length closes the link with `PROTOCOL_ERROR`, like any malformed frame.
 
 ## Flow control
 
-(ADR 0009 decision 7; [D-47].)
+(ADR 0009 decision 7; [D-47], [D-75].)
 
 | Offset | Size | Name | Encoding | Notes |
 |---|---|---|---|---|
@@ -441,15 +441,15 @@ A node sends its next resolving key on every link at least `resolving-key-lead` 
 
 Total: 3 B.
 
-On a GATT link the central grants the peripheral notification credits; one credit allows one GATT notification, which carries up to ATT MTU − 3 bytes of the peripheral's stream, at most `attribute-value-max`. Platform requests such as an iOS GAP name read then still get through the stack's queue (library rule R14).
+On a GATT link each end grants the other record credits ([D-75]); one credit allows one record, whole, however many GATT writes or notifications it takes. Bounding records in flight in both directions keeps the platform's own requests, such as an iOS GAP name read, getting through the stack's queue (library rule R14), and keeps an Android central's queued writes from holding back its own grants.
 
-- The central sends `CREDIT` granting `gatt-credit-window` as soon as the link opens: after the peer's `PLAIN_HELLO` in `unsecured`, after its handshake completes otherwise. Each time it has received half the window in notifications since its last grant, it grants that many again, restoring the peripheral's outstanding credits to the full window.
-- From the moment its link opens, the peripheral never has more notifications sent than credits granted. With none left it queues, never drops, and keeps reading the central's frames, so a grant behind a waiting reply such as `BUSY` still arrives. Grants add to its outstanding credits.
-- `CLOSE` needs no credit: a peripheral with none left still sends it as one notification, then disconnects.
-- A grant that raises the outstanding credits above `gatt-credit-window`, and a `CREDIT` from a peripheral, are protocol errors: the receiver closes with `PROTOCOL_ERROR`.
-- The central's writes, the handshake before the link opens, and every frame on an L2CAP CoC bearer are not credited.
+- Each end sends `CREDIT` granting `gatt-credit-window` as soon as the link opens: after the peer's `PLAIN_HELLO` in `unsecured`, after its handshake completes otherwise. Each time it has received half the window in credited records since its last grant, it grants that many again, restoring the peer's outstanding credits to the full window.
+- From the moment its link opens, an end never starts more credited records than it was granted. It takes a credit before a record's first chunk, so a record it starts is always written whole. With none left it queues, never drops, keeps records in the order it sent them, and keeps reading the peer's frames, so a grant behind a waiting reply such as `BUSY` still arrives. Grants add to its outstanding credits.
+- `CREDIT`, `CLOSE`, `BEARER_SWITCH` and `REKEY` need no credit and aren't counted. A `CREDIT` never waits behind a record waiting for credit. An end with none left still sends `CLOSE`, then disconnects.
+- A grant that raises the outstanding credits above `gatt-credit-window` is a protocol error: the receiver closes with `PROTOCOL_ERROR`.
+- The handshake before the link opens and every frame on an L2CAP CoC bearer are not credited.
 - A receiver holds at most `unread-chunk-bound` chunks it has not read yet: GATT writes or notifications, or platform reads of a CoC channel. One more means the peer outran it and the stream lost bytes, so it closes the link with `PROTOCOL_ERROR` after the held chunks, without sending `CLOSE`. A MeshLink peer stays far below the bound: VirtualAir's deepest queue was 32 chunks (ADR 0009 amendment of 2026-12-04).
-- `BEARER_SWITCH` needs no credit. Once the central has written its `BEARER_SWITCH` it grants no more; the peripheral, from receiving it until its own `BEARER_SWITCH`, sends its notifications uncredited, finishing any record in progress first ([D-49](decisions.md#d-49-bearer-switch-timing-and-credits)).
+- `BEARER_SWITCH` ends crediting. The central takes no more credits and counts no more records once it has written its `BEARER_SWITCH`. The peripheral takes none from receiving the central's `BEARER_SWITCH`, so its records on GATT until its own go uncredited, and counts none once it has written its own ([D-49](decisions.md#d-49-bearer-switch-timing-and-credits)).
 
 <!-- data: limits.json -->
 

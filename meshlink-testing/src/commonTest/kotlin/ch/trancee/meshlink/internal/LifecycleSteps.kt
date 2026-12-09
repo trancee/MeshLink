@@ -36,6 +36,7 @@ internal val acceptanceSteps =
         meshDeliverySteps()
         certificateLookupSteps()
         securedMessagingSteps()
+        largeMessageSteps()
         securedLinkSteps()
         securedCatchUpSteps()
         versionSteps()

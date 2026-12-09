@@ -82,8 +82,8 @@ class RotationTest {
             val early = FakePeer(WireProfile.CLASSICAL, clock, MESH_KEY)
             val earlyEnd = alice.radio.ends.size
             val earlyLink = connectFake(air, alice)
-            val earlyTransport = initiateGranting(early, earlyLink, alice.radio.ends[earlyEnd])
-            val earlyFrames = Sealed(earlyTransport, alice.radio.ends[earlyEnd], clock)
+            initiateGranting(early, earlyLink, alice.radio.ends[earlyEnd])
+            val earlyFrames = Sealed(early)
             val current = assertNotNull(decodePayload(early.received).resolvingKey)
 
             // Act
@@ -101,8 +101,9 @@ class RotationTest {
             // Assert
             val next = assertIs<LinkFrame.ResolvingKeyUpdate>(announced.single()).next
             assertEquals(current.notAfter + DAY_SECONDS, next.notAfter)
-            // The first encrypted frame on a new link (spec "RESOLVING_KEY_UPDATE").
-            val lateFrames = Sealed(lateTransport, alice.radio.ends[lateEnd], clock).all()
+            // The first encrypted frame on a new link but the credit grant (spec "RESOLVING_KEY_UPDATE").
+            val lateSealed = Sealed(lateTransport, alice.radio.ends[lateEnd], clock)
+            val lateFrames = lateSealed.all().filter { it !is LinkFrame.Credit }
             val sentLater = assertIs<LinkFrame.ResolvingKeyUpdate>(lateFrames.first(), "$lateFrames")
             assertContentEquals(next.key, sentLater.next.key)
             assertContentEquals(current.key, decodePayload(late.received).resolvingKey?.key)

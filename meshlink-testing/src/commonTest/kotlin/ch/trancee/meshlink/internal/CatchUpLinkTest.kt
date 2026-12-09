@@ -47,6 +47,7 @@ class CatchUpLinkTest {
 
             // Act
             outbound.ends.single().write(record(LinkFrame.PlainHello(1, digest(MESH), HIGH_ID)))
+            grantCredits(outbound.ends.single(), alice.radio.ends[1])
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert

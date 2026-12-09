@@ -1,13 +1,12 @@
 package ch.trancee.meshlink.internal
 
 /**
- * Where one link's records travel (spec "Bearer switch"): on GATT, as [credits] allow, until this
- * end has written `BEARER_SWITCH`, then on the L2CAP CoC channel it [offer]ed. Not thread-safe: the
- * link writes through it holding its write lock.
+ * Where one link's records travel (spec "Bearer switch"): on GATT until this end has written
+ * `BEARER_SWITCH`, then on the L2CAP CoC channel it [offer]ed. Not thread-safe: the link writes
+ * through it holding its write lock.
  */
 internal class Bearer(
     private val gatt: RadioLink,
-    private val credits: Credits,
 ) {
     private var next: RadioStream? = null
 
@@ -31,14 +30,8 @@ internal class Bearer(
         channel = next
     }
 
-    /** Writes [bytes] on the channel once switched, else on GATT, [credited] if so. */
-    suspend fun write(
-        bytes: ByteArray,
-        credited: Boolean,
-    ): RadioResult<Unit> {
-        val switched = channel
-        return if (switched != null) switched.write(bytes) else credits.write(gatt, bytes, credited)
-    }
+    /** Writes [bytes] on the channel once switched, else on GATT. */
+    suspend fun write(bytes: ByteArray): RadioResult<Unit> = (channel ?: gatt).write(bytes)
 
     /** Disconnects GATT and any offered channel. */
     fun disconnect() {

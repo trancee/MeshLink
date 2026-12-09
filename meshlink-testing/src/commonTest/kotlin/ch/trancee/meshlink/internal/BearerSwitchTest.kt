@@ -239,6 +239,7 @@ class BearerSwitchTest {
             advanceTimeBy(SETTLE_MILLIS)
             val toAlice = peripheral.ends.single()
             toAlice.write(record(LinkFrame.PlainHello(1, digest(MESH), HIGH_ID)))
+            grantCredits(toAlice, alice.radio.ends.single())
             advanceTimeBy(SETTLE_MILLIS)
             val coc = toAlice.channels.single()
             toAlice.write(record(LinkFrame.BearerSwitch))
