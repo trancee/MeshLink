@@ -616,6 +616,8 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Consequences:** the losing session's keys live up to about an hour longer and take a slot in `e2e-session-cache`; they are wiped when it is dropped (ADR 0023). No wire change.
 - **Alternatives:** a fixed grace shorter than a message lifetime: needs a measured value, and a frame later than the grace still waits for the second retry. No change: the second retry recovers, at the cost of 15 s or more per crossing.
 
+## Conflicts resolved
+
 Each entry names the ADR text and the problem found while writing the specification, and how the owner resolved it on 2026-11-08.
 
 ### C-01
