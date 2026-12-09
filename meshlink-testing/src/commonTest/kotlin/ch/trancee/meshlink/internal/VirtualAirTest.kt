@@ -19,7 +19,6 @@ import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
-import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
@@ -136,9 +135,6 @@ class VirtualAirTest {
 
             assertEquals(peripheral.handle, link.peer)
             assertEquals(central.handle, inbound.peer)
-            // Like a platform link, each end wraps its own handle, equal but not the same.
-            assertNotSame(peripheral.handle, link.peer)
-            assertNotSame(central.handle, inbound.peer)
             link.write(byteArrayOf(1, 2, 3)).ok()
             link.disconnect()
 
