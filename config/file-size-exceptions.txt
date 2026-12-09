@@ -34,7 +34,7 @@ meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/FloodsTest.kt 620
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/LookupsTest.kt 681
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/RouteDiscoveryTest.kt 509
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/RouterTest.kt 884
-meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/SecuredEndTest.kt 719
+meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/SecuredEndTest.kt 665
 meshlink/src/commonTest/kotlin/ch/trancee/meshlink/internal/ViewsTest.kt 504
 tools/reference/src/vectors.rs 2060
 tools/spec/check_spec.py 775

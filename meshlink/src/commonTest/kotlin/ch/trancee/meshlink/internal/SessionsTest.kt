@@ -72,47 +72,47 @@ class SessionsTest {
         // Assert
         assertSame(ours, first.current(BOB, NOW))
         assertSame(ours, second.current(BOB, NOW))
-        assertNull(first.owner(theirs.source(epoch), NOW))
     }
 
     @Test
-    fun aDroppedSessionKeepsOpeningUntilItsSealedMessagesAreAnswered() {
+    fun aCrossedOutSessionKeepsOpeningThePeersFramesForTheLongestMessageLifetime() {
         // Arrange
         val sessions = Sessions()
         val loser = ends(BOB, ALICE).responder
         sessions.open(loser, NOW)
-        val (one, two) = loser.sealed() to loser.sealed()
-        sessions.sealed(loser, one)
-        sessions.sealed(loser, two)
-        sessions.open(ends(ALICE, BOB).initiator, NOW)
-
-        // Act
-        sessions.answered(listOf(one.messageId))
-        val halfAnswered = sessions.owner(loser.source(epoch), NOW)
-        sessions.answered(listOf(two.messageId))
-        val answered = sessions.owner(loser.source(epoch), NOW)
-
-        // Assert
-        assertSame(loser, halfAnswered)
-        assertNull(answered)
-    }
-
-    @Test
-    fun aDroppedSessionKeepsOpeningUntilItsSealedMessagesExpirePastTheClockSkew() {
-        // Arrange
-        val sessions = Sessions()
-        val loser = ends(BOB, ALICE).responder
-        sessions.open(loser, NOW)
-        sessions.sealed(loser, loser.sealed())
-        sessions.open(ends(ALICE, BOB).initiator, NOW)
-        val lastSecond = EXPIRY.toLong() + Protocol.CLOCK_SKEW_SECONDS
+        val sealed = loser.sealed()
+        sessions.sealed(loser, sealed)
+        val winner = ends(ALICE, BOB).initiator
+        sessions.open(winner, NOW)
+        sessions.answered(listOf(sealed.messageId))
+        val lastSecond = NOW + UnsecuredMessaging.LIFETIME_MAX_SECONDS + Protocol.CLOCK_SKEW_SECONDS
 
         // Act
         val atLast = sessions.owner(loser.source(epoch), lastSecond)
         val past = sessions.owner(loser.source(epoch), lastSecond + 1)
 
         // Assert
+        assertSame(winner, sessions.current(BOB, NOW))
         assertSame(loser, atLast)
+        assertNull(past)
+    }
+
+    @Test
+    fun anEndedSessionKeepsOpeningUntilItsSealedMessagesExpirePastTheClockSkew() {
+        // Arrange
+        val sessions = Sessions()
+        val ended = ends(ALICE, BOB).initiator
+        sessions.open(ended, NOW)
+        sessions.sealed(ended, ended.sealed())
+        sessions.lapsed(ended)
+        val lastSecond = EXPIRY.toLong() + Protocol.CLOCK_SKEW_SECONDS
+
+        // Act
+        val atLast = sessions.owner(ended.source(epoch), lastSecond)
+        val past = sessions.owner(ended.source(epoch), lastSecond + 1)
+
+        // Assert
+        assertSame(ended, atLast)
         assertNull(past)
     }
 
