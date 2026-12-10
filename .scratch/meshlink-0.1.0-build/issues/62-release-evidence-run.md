@@ -24,6 +24,10 @@ Owner, 2026-12-09:
 2. Store-and-forward runs as a new lab scenario `mesh-line-store` on 4 or more phones: a middle relay stops its node for 120 s while the ends keep sending, then restarts. Every message is delivered exactly once within its lifetime.
 3. `p10lite` is central in both runs of each of its pairs, and the record says why: Android 8 can't advertise ([ADR 0009](../../../docs/adr/0009-ble-bearers-and-phy-policy.md#decision), ticket 66).
 
+Owner, 2026-12-10:
+
+1. A mesh line gets 180 s, not 60 s, to link every phone to its neighbors; sending starts then, and `mesh-line-store`'s relay stops at 300 s. In 8-phone `mesh-line-unicast` runs every message arrived, yet 2 to 4 phones linked in 63 to 159 s. A dial probe showed where the time went: each phone dials its non-neighbors one at a time, and each such dial connects and handshakes (about 5 s) before the lab's line filter refuses it (`ip15` 7 dials in 44 s); single 30 s unreachable dials and runs of GATT 133/147 retries added the rest. The filter can't skip non-neighbors before dialing, because their tag resolves only after the handshake. Three phones linked within 37 s, so the cost grows with the number of phones in reach, a lab artifact rather than a product bug.
+
 ## Acceptance criteria
 
 - [ ] An agent runs `tools/lab/` from a dedicated worktree at the release candidate commit on `main`, and records that commit. The owner is on call for physical faults.

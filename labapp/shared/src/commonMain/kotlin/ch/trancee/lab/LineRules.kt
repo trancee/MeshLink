@@ -8,8 +8,12 @@ import kotlin.time.Duration.Companion.seconds
  * their position in the line; the ends are the first and the last.
  */
 internal object LineRules {
-    /** When, after its launch, a phone starts sending: the phones launch a few seconds apart. */
-    val START: Duration = 60.seconds
+    /**
+     * How long after its launch a phone may take to link to its neighbors, and when it starts
+     * sending: the phones launch a few seconds apart. On 8 phones in one room each phone first dials
+     * and refuses its 5 non-neighbors, about 5 s each, so lines took up to 159 s to link (ticket 62).
+     */
+    val START: Duration = 180.seconds
 
     /** The size of every line message. */
     const val SIZE: Int = 256
@@ -40,7 +44,7 @@ internal object LineRules {
      * the other end's (spec routing.md "Holding"). The run needs [STORE_PHONES] phones.
      */
     const val STOPPER: Int = 1
-    val STOP_AT: Duration = 180.seconds
+    val STOP_AT: Duration = 300.seconds
     val OUTAGE: Duration = 120.seconds
     val STORE_PHONES: IntRange = 4..8
 
