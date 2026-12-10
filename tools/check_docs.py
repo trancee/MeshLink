@@ -141,10 +141,23 @@ def missing_tool(tool: str) -> str | None:
     return None
 
 
+def step_environment() -> dict:
+    """This process's environment without the repository variables a git hook sets.
+
+    A pre-commit hook exports `GIT_DIR` and `GIT_INDEX_FILE`; a step that runs git
+    in another repository (a test's temporary one) would act on the hooked one.
+    """
+    local = subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True).stdout.split()
+    return {name: value for name, value in os.environ.items() if name not in local}
+
+
 def changes() -> str:
     """The work tree's changes, to detect a command that rewrites files."""
-    status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all"], cwd=ROOT, capture_output=True)
-    diff = subprocess.run(["git", "diff", "--binary"], cwd=ROOT, capture_output=True)
+    environment = step_environment()
+    status = subprocess.run(
+        ["git", "status", "--porcelain", "--untracked-files=all"], cwd=ROOT, capture_output=True, env=environment
+    )
+    diff = subprocess.run(["git", "diff", "--binary"], cwd=ROOT, capture_output=True, env=environment)
     return (status.stdout + diff.stdout).decode(errors="replace")
 
 
@@ -158,7 +171,7 @@ def run_command(command: str) -> tuple:
     regenerates = command.endswith(DIFF_CHECK)
     before = changes() if regenerates else ""
     shell = command.removesuffix(DIFF_CHECK) if regenerates else command
-    result = subprocess.run(["bash", "-c", shell], cwd=ROOT, capture_output=True, text=True)
+    result = subprocess.run(["bash", "-c", shell], cwd=ROOT, capture_output=True, text=True, env=step_environment())
     output = result.stdout + result.stderr
     if result.returncode == 0 and regenerates and changes() != before:
         return 1, output + f"`{shell}` changed files; commit the regenerated files.\n"
