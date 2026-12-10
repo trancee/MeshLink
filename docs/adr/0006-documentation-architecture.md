@@ -1,6 +1,6 @@
 # 0006: Documentation architecture for humans and agents
 
-Status: accepted (2026-11-01; ticket "What documentation architecture serves humans and AI agents?"). Version: 7 (amended 2026-11-09, ADR headers and pre-push privacy gate; 2026-11-13, docs site for 0.1.0; 2026-11-28, region markers; 2026-12-03, audit lessons; 2026-12-04, ticket-reference check; 2026-12-04, limit restatement check).
+Status: accepted (2026-11-01; ticket "What documentation architecture serves humans and AI agents?"). Version: 8 (amended 2026-11-09, ADR headers and pre-push privacy gate; 2026-11-13, docs site for 0.1.0; 2026-11-28, region markers; 2026-12-03, audit lessons; 2026-12-04, ticket-reference check; 2026-12-04, limit restatement check; 2026-12-11, pre-commit docs gate).
 
 ## Context
 
@@ -137,3 +137,8 @@ Facts verified 2026-11-01 from primary sources (release pages, project docs):
 
 - **The check (decision 3):** `tools/spec/check_spec.py` fails when a spec prose line names a registered limit together with its value, in any rendering (`30 s`, `30,000 ms`, `512 KiB`), outside the section whose table lists the limit. Table rows and fenced code aren't prose, and the decision log is exempt, since it records each value with its rationale. `tools/spec/tests/test_one_definition.py` covers each case. Its first run found one restatement, `not_after + 30 s` beside `clock-skew` in `identity.md` "Validation", which now names `clock-skew`.
 - **Not gated:** a rule restated in words without its value, as tickets 87 and 89 found, can't be told apart from a legitimate reference: `not_after` appears 14 times outside `identity.md`, nearly all as references. Rule wording stays an audit rule in the PR template's Constitution Check. A list of forbidden phrasings per rule was rejected for its upkeep and false positives.
+
+2026-12-11, pre-commit docs gate (user request after PR #234's docs job failed on a list number):
+
+- **The gate (Risks):** the tracked hook `.githooks/pre-commit` runs `tools/check_docs.py`, which reads the `lint`, `spec` and `links` jobs from `docs.yml` and runs the same checks locally in parallel: markdownlint, typos, the ADR check, the tool unit tests, the spec vectors and check, and lychee offline. Each `uses:` action maps to its local tool at the dependency register's version, and an action without a local equivalent fails the run, so a new CI step can't be silently skipped. It takes about 16 s. The `git config core.hooksPath .githooks` that enables the pre-push privacy gate enables it too.
+- **Limits:** it checks the work tree, not only the staged files, and runs every step instead of selecting by changed path, since some tool tests read workflow files. `git commit --no-verify` skips it; CI stays the authority.
