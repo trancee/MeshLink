@@ -381,7 +381,6 @@ internal class Links(
         }
         opening--
         kept.remove(id)
-        val catchUp = mail.linked(id)
         val other = table[id]
         // Both ends keep the link whose central has the lower NodeId; same direction keeps the first.
         val ownCentral = policy.keepsOwnCentral(id.toByteArray())
@@ -392,6 +391,7 @@ internal class Links(
             connection.chosen.complete(id)
             neighbors.changed()
             // Each kept link opens with one CATCH_UP; a link closed as duplicate sends none (spec "Catch-up").
+            val catchUp = mail.linked(id)
             scope.launch { connection.send(catchUp) }
         }
         // The loser's CLOSE may wait for a message write; closing it apart keeps this link reading.

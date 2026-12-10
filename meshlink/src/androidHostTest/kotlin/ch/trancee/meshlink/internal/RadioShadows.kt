@@ -550,10 +550,10 @@ class ShadowMeshGatt : ShadowBluetoothGatt() {
         value: ByteArray,
     ): Int {
         val result = writeResults.removeFirstOrNull() ?: GattExchange.STARTED
-        if (result == GattExchange.STARTED) {
-            written += value.copyOf()
-            gattCallback.onCharacteristicWrite(gatt, characteristic, writeStatuses.removeFirstOrNull() ?: 0)
-        }
+        if (result != GattExchange.STARTED) return result
+        written += value.copyOf()
+        val status = if (writeStatuses.isEmpty()) BluetoothGatt.GATT_SUCCESS else writeStatuses.removeFirst()
+        status?.let { gattCallback.onCharacteristicWrite(gatt, characteristic, it) }
         return result
     }
 
@@ -587,8 +587,8 @@ class ShadowMeshGatt : ShadowBluetoothGatt() {
         /** The results of the next write calls; [GattExchange.STARTED] once used up. */
         val writeResults = ArrayDeque<Int>()
 
-        /** The `onCharacteristicWrite` status for each started write; success once used up. */
-        val writeStatuses = ArrayDeque<Int>()
+        /** Each started write's `onCharacteristicWrite` status, null for none (lost, D-81); success once used up. */
+        val writeStatuses = ArrayDeque<Int?>()
 
         fun clear() {
             grantedMtu = null

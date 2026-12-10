@@ -38,20 +38,51 @@ public object LinkRecord {
  * [DecodeError.OUT_OF_RANGE], and the node closes the bearer.
  */
 public class RecordReader {
-    private var pending = ByteArray(0)
+    private var buffer = ByteArray(0)
+    private var head = 0
+    private var tail = 0
     private var failed = false
 
     /** Adds [chunk] to the stream and returns the bodies it completed, in order. */
     public fun read(chunk: ByteArray): Decoded<List<ByteArray>> {
-        pending += chunk
+        if (failed) return Decoded.Invalid(DecodeError.OUT_OF_RANGE)
+        append(chunk)
         val bodies = mutableListOf<ByteArray>()
-        while (!failed && pending.size >= LinkRecord.LENGTH_BYTES) {
-            val end = LinkRecord.LENGTH_BYTES + pending.u16(0)
-            failed = end - LinkRecord.LENGTH_BYTES !in LinkRecord.BODY_MIN..LinkRecord.BODY_MAX
-            if (failed || pending.size < end) break
-            bodies += pending.copyOfRange(LinkRecord.LENGTH_BYTES, end)
-            pending = pending.copyOfRange(end, pending.size)
+        while (tail - head >= LinkRecord.LENGTH_BYTES) {
+            val length = buffer.u16(head)
+            failed = length !in LinkRecord.BODY_MIN..LinkRecord.BODY_MAX
+            val end = head + LinkRecord.LENGTH_BYTES + length
+            if (failed || tail < end) break
+            bodies += buffer.copyOfRange(head + LinkRecord.LENGTH_BYTES, end)
+            head = end
+        }
+        if (failed) {
+            buffer = ByteArray(0)
+            head = 0
+            tail = 0
+        } else if (head == tail) {
+            head = 0
+            tail = 0
         }
         return if (failed) Decoded.Invalid(DecodeError.OUT_OF_RANGE) else Decoded.Valid(bodies)
+    }
+
+    private fun append(chunk: ByteArray) {
+        if (chunk.isEmpty()) return
+        val remaining = tail - head
+        val needed = remaining + chunk.size
+        if (needed > buffer.size) {
+            val grown = ByteArray(maxOf(needed, buffer.size * 2))
+            buffer.copyInto(grown, 0, head, tail)
+            buffer = grown
+            head = 0
+            tail = remaining
+        } else if (tail + chunk.size > buffer.size) {
+            buffer.copyInto(buffer, 0, head, tail)
+            head = 0
+            tail = remaining
+        }
+        chunk.copyInto(buffer, tail)
+        tail += chunk.size
     }
 }

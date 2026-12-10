@@ -5,6 +5,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** The kind of GATT request; only a callback of the same kind answers it. */
 internal enum class GattOperation { CONNECT, MTU, DISCOVER, READ, RSSI, WRITE, DESCRIPTOR_WRITE, NOTIFY }
@@ -35,11 +36,13 @@ internal class GattExchange(
     /**
      * Issues the request [start] and returns the callback's answer; null if the request never
      * started, the exchange closed or [owner] abandoned it. [start] returns [STARTED], [BUSY], or
-     * anything else for a refusal.
+     * anything else for a refusal. With [stalled], a started request still unanswered after
+     * [ANSWER_TIMEOUT_MILLIS] calls it and returns null, so a lost callback cannot hold the exchange.
      */
     suspend fun request(
         operation: GattOperation,
         owner: Any? = null,
+        stalled: (() -> Unit)? = null,
         start: () -> Int,
     ): GattAnswer? =
         mutex.withLock {
@@ -48,6 +51,10 @@ internal class GattExchange(
             try {
                 if (closed) request.reply.complete(null)
                 if (!request.reply.isCompleted && !begin(request, start)) request.reply.complete(null)
+                if (stalled != null && withTimeoutOrNull(ANSWER_TIMEOUT_MILLIS) { request.reply.join() } == null) {
+                    request.reply.complete(null)
+                    stalled()
+                }
                 request.reply.await()
             } finally {
                 pending = null
@@ -113,6 +120,14 @@ internal class GattExchange(
 
         /** How often a busy request is tried before it fails: one second in all. */
         const val BUSY_RETRIES: Int = 100
+
+        /**
+         * How long a request on an open link waits for its callback before its link closes (D-81): the
+         * ATT transaction timeout (Core 6.0 Vol 3 Part F 3.3.3). The stack ends a link whose peer
+         * never answers, but Android 8 can deliver an answered request's callback under the device's
+         * previous address, which `BluetoothGatt` drops, and nothing else would end the wait.
+         */
+        const val ANSWER_TIMEOUT_MILLIS: Long = 30_000
 
         /** A request that was refused before it reached the stack, for example on a closed link. */
         const val REFUSED: Int = -1
