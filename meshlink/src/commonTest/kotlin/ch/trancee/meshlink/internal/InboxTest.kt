@@ -107,6 +107,20 @@ class InboxTest {
             assertEquals(listOf(0), taken)
         }
 
+    @Test
+    fun offeringAfterCloseReturnsFalseWithoutGrowingWaitingCount() {
+        // Arrange
+        val inbox = Inbox()
+        inbox.close()
+
+        // Act
+        val accepted = inbox.offer(message(senderId = 0, size = 16))
+
+        // Assert
+        assertEquals(false, accepted)
+        assertEquals(0, inbox.waiting)
+    }
+
     private fun message(
         senderId: Int,
         size: Int,

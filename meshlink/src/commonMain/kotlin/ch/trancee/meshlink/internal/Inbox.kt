@@ -55,8 +55,13 @@ internal class Inbox(
         taken: () -> Unit = {},
     ): Boolean {
         val crossed = usage.getAndUpdate { if (it.crossed(message) == null) it + message else it }.crossed(message)
-        if (crossed == null) channel.trySend(Waiting(message, taken)) else diagnose(DiagnosticEvent.InboxFull(crossed))
-        return crossed == null
+        if (crossed != null) {
+            diagnose(DiagnosticEvent.InboxFull(crossed))
+            return false
+        }
+        val accepted = channel.trySend(Waiting(message, taken)).isSuccess
+        if (!accepted) usage.update { it - message }
+        return accepted
     }
 
     /** Ends [messages] once the waiting messages are taken. */

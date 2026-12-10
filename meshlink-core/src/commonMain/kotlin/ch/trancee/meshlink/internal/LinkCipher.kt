@@ -69,8 +69,11 @@ public class LinkCipher(
     private fun records(frames: List<ByteArray>): ByteArray? =
         frames.fold(ByteArray(0)) { sealed, frame -> sealed + (record(frame) ?: return null) }
 
-    private fun record(frame: ByteArray): ByteArray? =
-        when (val sealed = transport.encrypt(frame)) {
+    private fun record(frame: ByteArray): ByteArray? {
+        require(frame.size in LinkRecord.BODY_MIN..(LinkRecord.BODY_MAX - TAG_LENGTH)) {
+            "A sealed link frame is 1 to ${LinkRecord.BODY_MAX - TAG_LENGTH} bytes, not ${frame.size}"
+        }
+        return when (val sealed = transport.encrypt(frame)) {
             is NoiseResult.Ok -> {
                 sent++
                 if (frame.contentEquals(REKEY)) rekey()
@@ -81,6 +84,7 @@ public class LinkCipher(
                 null
             }
         }
+    }
 
     private fun rekey() {
         transport.rekeySending()

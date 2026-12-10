@@ -153,6 +153,7 @@ public class MeshLink private constructor(
         ensureOpen(closed)
         withContext(port.dispatcher) {
             lifecycle.withLock {
+                ensureOpen(closed)
                 if (watcher == null) {
                     if (mutableState.value == MeshState.Stopped) hub.begin(config.securityProfile, config.preset)
                     mutableState.value = MeshState.Starting
@@ -164,7 +165,8 @@ public class MeshLink private constructor(
                         loadedNodeId = NodeId(loaded.nodeId)
                         post.begin(loaded)
                         watcher = scope.launch { watch() }
-                        mutableState.first { it != MeshState.Starting }
+                        mutableState.first { it != MeshState.Starting || closed.value }
+                        ensureOpen(closed)
                     }
                 }
             }
@@ -218,6 +220,7 @@ public class MeshLink private constructor(
     override fun close() {
         if (closed.compareAndSet(expect = false, update = true)) {
             scope.cancel()
+            post.capacity.close()
             post.securedEnd.end(wipeKeys = true)
             meshKey?.fill(0)
             post.inbox.close()
