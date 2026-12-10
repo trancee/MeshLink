@@ -113,10 +113,21 @@ internal class FakeAndroidKeyStore : java.security.Provider("AndroidKeyStore", 1
         ): Unit = throw UnsupportedOperationException()
 
         override fun engineGenerateKey(): SecretKey {
-            if (generationFails) throw ProviderException("key generation failed")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && spec.isStrongBoxBacked && !hasStrongBox) {
-                throw StrongBoxUnavailableException()
-            }
+            val failure =
+                when {
+                    generationFails -> {
+                        ProviderException("key generation failed")
+                    }
+
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && spec.isStrongBoxBacked -> {
+                        strongBoxFailure ?: if (!hasStrongBox) StrongBoxUnavailableException() else null
+                    }
+
+                    else -> {
+                        null
+                    }
+                }
+            if (failure != null) throw failure
             val key = SecretKeySpec(ByteArray(spec.keySize / Byte.SIZE_BITS).also(SecureRandom()::nextBytes), "AES")
             keys[spec.keystoreAlias] = key
             return key
@@ -133,6 +144,9 @@ internal class FakeAndroidKeyStore : java.security.Provider("AndroidKeyStore", 1
         /** Whether the device has StrongBox; without it a StrongBox key fails to generate. */
         var hasStrongBox = true
 
+        /** An exception StrongBox key generation throws, if set. */
+        var strongBoxFailure: Throwable? = null
+
         /** Whether loading the key store fails, as while the Keystore daemon is unreachable. */
         var unavailable = false
 
@@ -147,6 +161,7 @@ internal class FakeAndroidKeyStore : java.security.Provider("AndroidKeyStore", 1
             keys.clear()
             specs.clear()
             hasStrongBox = true
+            strongBoxFailure = null
             unavailable = false
             generationFails = false
             deleteFails = false
