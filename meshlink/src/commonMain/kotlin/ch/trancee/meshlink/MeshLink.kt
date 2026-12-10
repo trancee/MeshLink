@@ -153,6 +153,7 @@ public class MeshLink private constructor(
         ensureOpen(closed)
         withContext(port.dispatcher) {
             lifecycle.withLock {
+                ensureOpen(closed)
                 if (watcher == null) {
                     if (mutableState.value == MeshState.Stopped) hub.begin(config.securityProfile, config.preset)
                     mutableState.value = MeshState.Starting
@@ -164,7 +165,8 @@ public class MeshLink private constructor(
                         loadedNodeId = NodeId(loaded.nodeId)
                         post.begin(loaded)
                         watcher = scope.launch { watch() }
-                        mutableState.first { it != MeshState.Starting }
+                        mutableState.first { it != MeshState.Starting || closed.value }
+                        ensureOpen(closed)
                     }
                 }
             }
@@ -217,6 +219,7 @@ public class MeshLink private constructor(
     override fun close() {
         if (closed.compareAndSet(expect = false, update = true)) {
             scope.cancel()
+            post.capacity.close()
             post.inbox.close()
             hub.close()
             RadioRegistry.release(port, this)
@@ -484,17 +487,12 @@ private fun CoroutineScope.watchLifecycle(
     hub: DiagnosticsHub,
 ): Job =
     launch {
-        launch {
-            port.background
-                .distinctUntilChanged()
-                .filter { it }
-                .collect { hub.report(DiagnosticEvent.BackgroundDiscoveryDegraded()) }
-        }
-        launch {
-            port.doze
-                .distinctUntilChanged()
-                .filter { it }
-                .collect { hub.report(DiagnosticEvent.DozeActive()) }
-        }
+        onRise(port.background) { hub.report(DiagnosticEvent.BackgroundDiscoveryDegraded()) }
+        onRise(port.doze) { hub.report(DiagnosticEvent.DozeActive()) }
         port.suspensions.collect { hub.report(DiagnosticEvent.AppSuspendedByOs(it)) }
     }
+
+private fun CoroutineScope.onRise(
+    flag: Flow<Boolean>,
+    report: () -> Unit,
+) = launch { flag.distinctUntilChanged().filter { it }.collect { report() } }

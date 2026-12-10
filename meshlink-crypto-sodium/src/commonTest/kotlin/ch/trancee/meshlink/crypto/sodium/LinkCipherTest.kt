@@ -195,6 +195,23 @@ class LinkCipherTest {
         // Assert
         frames.forEach { assertIs<Opened.Frame>(it) }
     }
+
+    @Test
+    fun sealingAnEmptyOrOversizedFrameThrowsWithoutAdvancingTheNonce() {
+        // Arrange
+        val initiator = initiator()
+        val responder = responder()
+        val oversized = ByteArray(LinkRecord.BODY_MAX - LinkCipher.TAG_LENGTH + 1)
+
+        // Act
+        kotlin.test.assertFailsWith<IllegalArgumentException> { initiator.seal(ByteArray(0)) }
+        kotlin.test.assertFailsWith<IllegalArgumentException> { initiator.seal(oversized) }
+        val valid = initiator.seal(frame)
+
+        // Assert: the sending nonce stayed aligned, so the next valid frame opens cleanly.
+        val opened = responder.open(bodies(valid!!).single())
+        assertIs<Opened.Frame>(opened)
+    }
 }
 
 /** A [Clock] whose monotonic clock reads [millis]. */

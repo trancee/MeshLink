@@ -72,7 +72,12 @@ internal class Broadcasts(
         // A node that closes before the broadcast reaches its run cancels this before it runs.
         scope
             .launch { run.launch(start = CoroutineStart.UNDISPATCHED) { live(bytes, hopLimit, expiry, status) } }
-            .invokeOnCompletion { if (it != null) status.value = DeliveryStatus.Failed(FailureReason.Stopped) }
+            .invokeOnCompletion {
+                if (it != null) {
+                    capacity.release(bytes.size)
+                    status.value = DeliveryStatus.Failed(FailureReason.Stopped)
+                }
+            }
         return SendResult.Accepted(OutgoingMessage(null, status.asStateFlow()))
     }
 

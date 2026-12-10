@@ -183,6 +183,17 @@ class DiscoveryTest {
         assertNull(node.accept(payload, EPOCH))
     }
 
+    @Test
+    fun epochZeroAndMaxEpochClampWithoutWrapping() {
+        // Act & Assert: recognized clamps [0, 1] at 0 and [max-12, max] at UInt.MAX_VALUE.
+        assertEquals(listOf(0u, 1u), Derivations.recognized(0u))
+        assertEquals(UInt.MAX_VALUE, Derivations.recognized(UInt.MAX_VALUE).last())
+        assertNotNull(node.accept(member.advertisement(0u), 0u))
+        assertNull(node.accept(member.advertisement(UInt.MAX_VALUE), 0u))
+        assertNotNull(node.accept(member.advertisement(UInt.MAX_VALUE), UInt.MAX_VALUE))
+        assertNull(node.accept(member.advertisement(0u), UInt.MAX_VALUE))
+    }
+
     private companion object {
         val EPOCH: UInt = Derivations.epoch(1_767_225_600)
         const val RANDOMLESS_LENGTH = 13
