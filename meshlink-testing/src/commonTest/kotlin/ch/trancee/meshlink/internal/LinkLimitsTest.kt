@@ -224,30 +224,6 @@ class LinkLimitsTest {
         }
 
     @Test
-    fun aCentralRefusedForTheCapDoesNotDialThatAddressAgain() =
-        runTest {
-            // Arrange
-            val air = air()
-            val virtual = air.platform(StandardTestDispatcher(testScheduler))
-            val full = advertiseFake(air, versions = listOf(1))
-            backgroundScope.launch {
-                full.events.collect { event ->
-                    if (event is RadioEvent.Connected) event.link.write(record(LinkFrame.Close(RESOURCE_LIMIT)))
-                }
-            }
-            node(virtual).start()
-            advanceTimeBy(SETTLE_MILLIS)
-
-            // Act
-            advertiseFake(air, versions = listOf(1))
-            advanceTimeBy(SETTLE_MILLIS)
-
-            // Assert
-            assertEquals(1, full.ends.size)
-            assertEquals(2, virtual.radio.ends.size)
-        }
-
-    @Test
     fun theCentralGrantsTheWindowWhenTheLinkOpensAndHalfAgainPerHalfReceived() =
         runTest {
             // Arrange

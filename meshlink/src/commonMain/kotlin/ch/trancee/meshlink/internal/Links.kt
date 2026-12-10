@@ -130,7 +130,7 @@ internal class Links(
         // A node over its budget since its density class went down frees a link like a full one.
         views.held(busy.values.sum(), scope)
         if (dialing != null) return
-        val dialable = limits.dialable(candidates.keys).filter { it !in busy }
+        val dialable = limits.dialable(candidates).filter { it !in busy }
         val handle = views.dial(dialable, candidates, busy.values.sum()) ?: return
         dialing = handle
         val identified = candidates.getValue(handle).advertisement != null

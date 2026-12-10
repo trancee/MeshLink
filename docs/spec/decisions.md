@@ -624,6 +624,14 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Consequences:** a 131,072 B message now takes about 0.8 s per hop in VirtualAir, paced by the receiver's grants. A window of 8 records allows up to 8 × 1,024 B in flight, about 48 notifications at ATT MTU 185 and more at smaller MTUs, against 8 under [D-47]; library rule R14 must be rechecked on devices with an iOS central and an Android peripheral. The `CREDIT` frame is unchanged.
 - **Alternatives:** A, a write barrier that holds the central's next large message until its pending grants are out (fixes this case only; the central's own stream stays unpaced); C, a longer reassembly idle purge (hides the starvation and holds memory longer); notification credits for the central's writes too (a 1,024 B record at ATT MTU 23 is 52 writes, so the window would stall one record).
 
+### D-76 A refusal is remembered by the advertisement identifier
+
+- **Question:** a central refused with `RESOURCE_LIMIT` did not dial that address again while it stayed a link candidate. On the 8-phone `mesh-line-unicast` runs of 0.1.0 ticket 62, an XCover 4 (Android 9) appeared under a new address after nearly every connection, so each refusal was forgotten at once: in run `l62-unicast-dbg6` peers dialed it again under 12 to 15 addresses, and in `dbg2` to `dbg4` some peers were refused by it 13 to 26 times against 1 to 5 for other pairs. Every redial costs a connection, a capability read and the airtime of a dense room. How does a central recognize the same refusing peer?
+- **Decision:** the central remembers a refusal by the candidate's advertisement identifier (its resolvable tag) and skips every address advertising it while the identifier stays among the link candidates; a candidate without an advertisement is remembered by its address as before. Owner decision 2026-12-11.
+- **Evidence:** VirtualAir `LinkRefusalTest.aCentralRefusedForTheCapDoesNotDialThatPeerAgainUnderANewAddress` dialed the refusing peer again under its new address before the change and not after it. `aCentralRefusedByAPeerWithoutAnAdvertisementIdentifierDoesNotDialThatAddressAgain` keeps the address rule for a backgrounded iPhone. Both, and the earlier address test, fail when the central forgets refusals.
+- **Consequences:** the identifier rotates every epoch (300 s), so a refusal is remembered for at most one epoch, then the central may dial once more. The lab allowlist's refusals follow the same rule. No wire change.
+- **Alternatives:** remember by NodeId: the refusal comes before the handshake, so the central does not know it. A fixed hold-off per refusal: needs a measured value and still redials a peer that stays full.
+
 ## Conflicts resolved
 
 Each entry names the ADR text and the problem found while writing the specification, and how the owner resolved it on 2026-11-08.
