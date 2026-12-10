@@ -220,7 +220,7 @@ class ViewsTest {
         // Act
         dialAt(NOW, bridges[0])
         val failing = listOf(node.views.accepts(LINKS), node.views.accepts(LINKS + 1))
-        node.views.dialed(bridges[0], kept = false)
+        node.views.dialed(bridges[0], DialOutcome.FAILED)
         val failed = node.views.accepts(LINKS)
         dialAt(NOW + BRIDGE_MILLIS, bridges[1])
         val keeping = node.views.accepts(LINKS)
@@ -246,7 +246,7 @@ class ViewsTest {
 
         // Act
         val failed = dialAt(NOW, bridges[0])
-        node.views.dialed(bridges[0], kept = false)
+        node.views.dialed(bridges[0], DialOutcome.FAILED)
         node.views.kept(bridges[0], nodeId(NEW), used = LINKS)
         val below = dialAt(NOW + BRIDGE_MILLIS, bridges[1])
         node.views.kept(bridges[1], nodeId(NEW), used = LINKS - 1)
@@ -326,18 +326,18 @@ class ViewsTest {
         }
 
         // Act
-        views.dialed(peer, kept = false)
+        views.dialed(peer, DialOutcome.FAILED)
         val first = listOf(dialAt(FIRST_MILLIS - 1), dialAt(FIRST_MILLIS))
-        views.dialed(peer, kept = false)
+        views.dialed(peer, DialOutcome.FAILED)
         val repeated = listOf(dialAt(FIRST_MILLIS + REPEATED_MILLIS - 1), dialAt(FIRST_MILLIS + REPEATED_MILLIS))
-        views.dialed(peer, kept = true)
-        views.dialed(peer, kept = false)
+        views.dialed(peer, DialOutcome.KEPT)
+        views.dialed(peer, DialOutcome.FAILED)
         val keptAt = 2 * FIRST_MILLIS + REPEATED_MILLIS
         val afterKept = listOf(dialAt(keptAt - 1), dialAt(keptAt))
-        views.dialed(peer, kept = false)
+        views.dialed(peer, DialOutcome.FAILED)
         node.clock.now += REPEATED_MILLIS
         views.dial(emptyList(), emptyMap(), used = 0)
-        views.dialed(peer, kept = false)
+        views.dialed(peer, DialOutcome.FAILED)
         val afterLeaving = dialAt(node.clock.now + FIRST_MILLIS)
 
         // Assert
@@ -359,7 +359,7 @@ class ViewsTest {
 
         // Act
         node.views.backoff.coolDown(peer)
-        node.views.dialed(peer, kept = true)
+        node.views.dialed(peer, DialOutcome.KEPT)
         val dials = listOf(dialAt(COOL_DOWN_MILLIS - 1), dialAt(COOL_DOWN_MILLIS))
 
         // Assert

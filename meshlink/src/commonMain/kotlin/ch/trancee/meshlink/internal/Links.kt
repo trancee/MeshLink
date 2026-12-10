@@ -225,17 +225,18 @@ internal class Links(
 
     /**
      * Links as central to [handle] once [vet], if any, accepts the advertisement in its capability
-     * record. Returns whether the link was kept.
+     * record. Returns how the dial ended.
      */
     private suspend fun central(
         handle: PeerHandle,
         vet: ((ByteArray?) -> Boolean)? = null,
-    ): Boolean {
+    ): DialOutcome {
         handshakes?.let { it.neighbors.pace(handle) }
-        val link = limits.connect(handle)
+        val connected = limits.connect(handle)
+        val link = (connected as? RadioResult.Ok)?.value
         if (link == null) {
             vet?.invoke(null)
-            return false
+            return DialOutcome.failed(connected)
         }
         // The selected version and the record, whose versions a secured handshake binds.
         var selection: Pair<Int, CapabilityRecord>? = null
@@ -259,7 +260,7 @@ internal class Links(
         }
         // A kept link whose channel was lost links again, like a transient loss (spec "Bearer switch").
         if (connection?.lost == true) track(handle) { central(handle) }
-        return connection?.peer != null
+        return if (connection?.peer != null) DialOutcome.KEPT else DialOutcome.FAILED
     }
 
     /**
