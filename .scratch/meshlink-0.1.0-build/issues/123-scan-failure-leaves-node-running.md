@@ -21,7 +21,7 @@ Seen again in ticket 62 (run `l62-unicast-fix-1`): `xcover4` scan failed with co
 
 ## Follow-up (owner, 2026-12-11)
 
-3. A: a scan failure keeps the session. The device rerun `l62-unicast-retry-1` split the line at `xcover4`: Android 9 reported scan error 2 seven times in 10 min (its 2 s scanner registration timeout; the registration completed 0.1–4.6 s later), and each session restart closed every link. Now a scan failure reports `ML2002` and only skips that scan window; only a GATT service failure restarts the session. ADR 0010 amendment of 2026-12-11.
+1. A: a scan failure keeps the session. The device rerun `l62-unicast-retry-1` split the line at `xcover4`: Android 9 reported scan error 2 seven times in 10 min (its 2 s scanner registration timeout; the registration completed 0.1–4.6 s later), and each session restart closed every link. Now a scan failure reports `ML2002` and only skips that scan window; only a GATT service failure restarts the session. ADR 0010 amendment of 2026-12-11.
 
 ## Root cause and fix
 
