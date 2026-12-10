@@ -1,6 +1,6 @@
 # 0010: Discovery, advertising and identifier rotation
 
-Status: accepted (2026-11-02; ticket "How do nodes discover each other, and what goes in the advertisement?"). Version: 16 (amended 2026-11-02, ADR 0012; 2026-11-08, energy measurements; 2026-11-08, protocol spec; 2026-11-09, iOS Power Profiler; 2026-11-13, 0.1.0 scope; 2026-11-14, random fill source; 2026-11-15, radio tracer device proof; 2026-11-15, single advertising instance; 2026-11-18, core scanning and background iPhones; 2026-11-18, Android manufacturer data; 2026-11-18, iOS scanning; 2026-11-23, overflow bit anywhere; 2026-11-25, central-only nodes; 2026-12-10, radio failure retry; 2026-12-11, scan failure keeps the session).
+Status: accepted (2026-11-02; ticket "How do nodes discover each other, and what goes in the advertisement?"). Version: 17 (amended 2026-11-02, ADR 0012; 2026-11-08, energy measurements; 2026-11-08, protocol spec; 2026-11-09, iOS Power Profiler; 2026-11-13, 0.1.0 scope; 2026-11-14, random fill source; 2026-11-15, radio tracer device proof; 2026-11-15, single advertising instance; 2026-11-18, core scanning and background iPhones; 2026-11-18, Android manufacturer data; 2026-11-18, iOS scanning; 2026-11-23, overflow bit anywhere; 2026-11-25, central-only nodes; 2026-12-10, radio failure retry; 2026-12-11, scan failure keeps the session; 2026-12-11, newest address per identifier).
 
 ## Context
 
@@ -177,3 +177,8 @@ Measured:
 - **Why:** on the 8-phone line run `l62-unicast-retry-1` the `xcover4` (Android 9, Exynos 7570) reported code 2 seven times in 10 min. Each was Android 9's 2 s scanner registration timeout (`REGISTRATION_CALLBACK_TIMEOUT_MILLIS = 2000` in AOSP pie `BluetoothLeScanner`), with `onScannerRegistered status=0` arriving 0.1–4.6 s later, so no registration leaked. Every session restart closed all of the node's links (`ShuttingDown`), and with sessions rarely lasting 60 s the backoff climbed to 60 s, so the line split. Links don't need scanning, so a scan failure is no reason to close them.
 - **Rejected:** keeping the session restart with a shorter backoff (still closes every link per failure); stopping scanning for the rest of the session (no recovery from a transient failure).
 - **Android scan limit:** after a failure the scan starts again only with the next window, so starts stay within 5 in any 30 s.
+
+2026-12-11, newest address per identifier (ticket 62; found by the HCI trace of the 8-phone run `l62-unicast-snooz-1`, owner decision A; [D-77](../spec/decisions.md#d-77-the-newest-address-of-an-identifier-is-the-only-candidate)):
+
+- **Finding:** a peer advertised the same payload under 7 addresses in 4 minutes. The HUAWEI P10 lite kept dialing an address 34 to 96 s after a new one replaced it, and each dead dial held its only connection attempt for 30 s.
+- **Rule (decision 6):** a sighting whose identifier another candidate address carries replaces that address's candidate and keeps when it was first heard. A candidate without an identifier keeps its own address rule.
