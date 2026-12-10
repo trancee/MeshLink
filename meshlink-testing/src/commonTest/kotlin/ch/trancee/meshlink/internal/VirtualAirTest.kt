@@ -39,9 +39,9 @@ class VirtualAirTest {
             val seenByA = radioA.events.next<RadioEvent.Sighted>().sighting
             val seenByB = radioB.events.next<RadioEvent.Sighted>().sighting
             assertContentEquals(PAYLOAD_B, seenByA.payload)
-            assertSame(radioB.handle, seenByA.peer)
+            assertEquals(radioB.handle, seenByA.peer)
             assertContentEquals(PAYLOAD_A, seenByB.payload)
-            assertSame(radioA.handle, seenByB.peer)
+            assertEquals(radioA.handle, seenByB.peer)
             assertTrue(seenByA.rssi in VirtualAir.RSSI_MIN..VirtualAir.RSSI_MAX)
         }
 
@@ -86,8 +86,8 @@ class VirtualAirTest {
                     .sighting.peer
 
             assertNotEquals(first, second)
-            assertSame(second, radioB.handle)
-            assertSame(first, link.peer)
+            assertEquals(second, radioB.handle)
+            assertEquals(first, link.peer)
             assertEquals(RadioFailure.PEER_UNREACHABLE, radioA.connect(first).failure())
             radioA.connect(second).ok()
             assertEquals(2, radioB.advertisements.size)
@@ -133,8 +133,8 @@ class VirtualAirTest {
             val link = pair.link
             val inbound = pair.inbound
 
-            assertSame(peripheral.handle, link.peer)
-            assertSame(central.handle, inbound.peer)
+            assertEquals(peripheral.handle, link.peer)
+            assertEquals(central.handle, inbound.peer)
             link.write(byteArrayOf(1, 2, 3)).ok()
             link.disconnect()
 
@@ -228,8 +228,8 @@ class VirtualAirTest {
             accepted.write(PAYLOAD_B).ok()
 
             assertEquals(psm, peripheral.listenForChannels().ok())
-            assertSame(inbound.peer, accepted.peer)
-            assertSame(peripheral.handle, channel.peer)
+            assertEquals(inbound.peer, accepted.peer)
+            assertEquals(peripheral.handle, channel.peer)
             assertEquals(
                 listOf(big.toList(), PAYLOAD_A.toList()),
                 accepted.incoming
@@ -348,7 +348,7 @@ class VirtualAirTest {
 
             // Assert
             assertNotEquals(dialed, peripheral.handle)
-            assertSame(dialed, link.peer)
+            assertEquals(dialed, link.peer)
         }
 
     @Test
@@ -411,11 +411,11 @@ class VirtualAirTest {
                     .sighting.peer
 
             // Assert
-            assertSame(near.handle, sighted)
+            assertEquals(near.handle, sighted)
             assertEquals(RadioFailure.PEER_UNREACHABLE, unreachable)
             assertEquals(listOf(link, accepted), dropped.map { it.link })
             assertTrue(dropped.all { it.transient })
-            assertSame(far.handle, inRange)
+            assertEquals(far.handle, inRange)
             assertNull(withTimeoutOrNull(QUIET_MILLIS) { scanner.events.first() })
         }
 
@@ -435,7 +435,7 @@ class VirtualAirTest {
 
             val sighting = scanner.events.next<RadioEvent.Sighted>().sighting
             assertNull(sighting.payload)
-            assertSame(address, sighting.peer)
+            assertEquals(address, sighting.peer)
             assertSame(address, background.handle)
         }
 
