@@ -15,7 +15,7 @@ If `meshLink.state` is `MeshState.Blocked`, the node waits for each `Requirement
 
 If the state is `Running` with `Limitation.CentralOnly`, this phone can't advertise. It still finds peers that advertise, but other phones can't find it, and two central-only phones never link.
 
-If you see [`ML2002`](../reference/diagnostics.md#ml2002) (scan failed), [`ML2005`](../reference/diagnostics.md#ml2005) (advertising failed) or [`ML2008`](../reference/diagnostics.md#ml2008) (GATT service failed), the platform stopped that part of discovery. After `ML2002` or `ML2008` the node stays `Running` and starts discovery again after 5 s, 15 s, then every 60 s, so a single one needs nothing. If they repeat, turn Bluetooth off and on. After `ML2005`, close other Bluetooth apps, then call `stop()` and `start()`.
+If you see [`ML2002`](../reference/diagnostics.md#ml2002) (scan failed), [`ML2005`](../reference/diagnostics.md#ml2005) (advertising failed) or [`ML2008`](../reference/diagnostics.md#ml2008) (GATT service failed), the platform stopped that part of discovery. After `ML2002` the node keeps its links and scans again in the next window. After `ML2008` it stays `Running` and starts discovery again after 5 s, 15 s, then every 60 s. So an occasional one needs nothing. If `ML2002` repeats every window or `ML2008` repeats, turn Bluetooth off and on. After `ML2005`, close other Bluetooth apps, then call `stop()` and `start()`.
 
 ## Clear leaked scanner registrations on Android
 
@@ -51,7 +51,7 @@ In a dense mesh, [`ML3004`](../reference/diagnostics.md#ml3004) (link cap reache
 
 | Code | Event | Severity | Cause |
 |---|---|---|---|
-| [ML2002](../reference/diagnostics.md#ml2002) | `ScanFailed` | `Warning` | Bluetooth turned off, the app lacks scan permission, or the platform ran out of scanners; Android error 2 also reports `ML8001`. |
+| [ML2002](../reference/diagnostics.md#ml2002) | `ScanFailed` | `Warning` | Bluetooth turned off, the app lacks scan permission, or the platform ran out of scanners or took too long to register one; Android error 2 also reports `ML8001`. |
 | [ML2004](../reference/diagnostics.md#ml2004) | `BackgroundDiscoveryDegraded` | `Warning` | The user left the app or locked the phone. |
 | [ML2006](../reference/diagnostics.md#ml2006) | `StaleAddressMarked` | `Debug` | A phone of another mesh or app nearby, or a MeshLink peer that moved out of range during the dial. |
 | [ML2005](../reference/diagnostics.md#ml2005) | `AdvertisingFailed` | `Warning` | The platform ran out of advertisers, or another app holds them; Android error 1 means the advertisement is too large, a MeshLink defect. |

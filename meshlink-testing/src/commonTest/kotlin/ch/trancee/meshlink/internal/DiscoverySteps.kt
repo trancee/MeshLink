@@ -1,5 +1,6 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.DiagnosticEvent
 import ch.trancee.meshlink.InternalMeshLinkApi
 import ch.trancee.meshlink.MeshLink
 import ch.trancee.meshlink.MeshLinkConfig
@@ -31,6 +32,7 @@ private class DiscoveryNodes {
     var scopeInitialized = false
     val platforms = mutableListOf<VirtualPlatform>()
     val nodes = mutableListOf<MeshLink>()
+    var closed: List<DiagnosticEvent> = emptyList()
 
     /**
      * Creates one node per entry of [configs]; a `null` entry is an unsecured node of [MESH]. The
@@ -100,25 +102,7 @@ internal fun StepsBuilder.discoverySteps() {
 
     given("four nodes are configured for the same mesh") { world.create(List(4) { null }) }
 
-    given("Alice and Bob are configured for different meshes") {
-        world.create(listOf(null, config(SecurityProfile.Unsecured, meshId = "Elsewhere")))
-    }
-
-    given("Alice uses the unsecured profile and Bob uses the classical profile in the same mesh") {
-        world.create(listOf(null, config(SecurityProfile.Classical)))
-    }
-
-    given("Alice uses the classical profile and Bob uses the post-quantum profile in the same mesh") {
-        world.create(listOf(config(SecurityProfile.Classical), config(SecurityProfile.PostQuantum)))
-    }
-
-    given("Alice and Bob use the same key for the same classical gated mesh") {
-        world.create(listOf<Byte>(1, 1).map { config(SecurityProfile.Classical, meshKey = ByteArray(32) { _ -> it }) })
-    }
-
-    given("Alice and Bob use different keys for the same classical gated mesh") {
-        world.create(listOf<Byte>(1, 2).map { config(SecurityProfile.Classical, meshKey = ByteArray(32) { _ -> it }) })
-    }
+    meshConfigurationSteps(world)
 
     whenever("the discovery nodes start") {
         nodes.forEach { it.start() }
@@ -129,6 +113,14 @@ internal fun StepsBuilder.discoverySteps() {
         nodes.forEach { it.start() }
         world.scope.testScheduler.advanceTimeBy(seconds * MILLIS_PER_SECOND)
     }
+
+    whenever("Alice's radio reports a failed scan and {int} seconds pass") { seconds: Int ->
+        world.closed = world.scope.diagnostics(nodes[0], "ML3002")
+        platforms[0].radio.emit(RadioEvent.ScanFailed(RadioFailure.RADIO_ERROR, platformCode = 2))
+        world.scope.testScheduler.advanceTimeBy(seconds * MILLIS_PER_SECOND)
+    }
+
+    then("Alice closed no link") { assertEquals(emptyList(), world.closed) }
 
     then("Alice and Bob list each other as direct peers") {
         nodes.forEachIndexed { index, node ->
@@ -157,6 +149,29 @@ internal fun StepsBuilder.discoverySteps() {
                     .secured,
             )
         }
+    }
+}
+
+/** The steps that configure [world]'s nodes with different meshes, profiles or keys. */
+private fun StepsBuilder.meshConfigurationSteps(world: DiscoveryNodes) {
+    given("Alice and Bob are configured for different meshes") {
+        world.create(listOf(null, config(SecurityProfile.Unsecured, meshId = "Elsewhere")))
+    }
+
+    given("Alice uses the unsecured profile and Bob uses the classical profile in the same mesh") {
+        world.create(listOf(null, config(SecurityProfile.Classical)))
+    }
+
+    given("Alice uses the classical profile and Bob uses the post-quantum profile in the same mesh") {
+        world.create(listOf(config(SecurityProfile.Classical), config(SecurityProfile.PostQuantum)))
+    }
+
+    given("Alice and Bob use the same key for the same classical gated mesh") {
+        world.create(listOf<Byte>(1, 1).map { config(SecurityProfile.Classical, meshKey = ByteArray(32) { _ -> it }) })
+    }
+
+    given("Alice and Bob use different keys for the same classical gated mesh") {
+        world.create(listOf<Byte>(1, 2).map { config(SecurityProfile.Classical, meshKey = ByteArray(32) { _ -> it }) })
     }
 }
 

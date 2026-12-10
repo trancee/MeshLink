@@ -185,7 +185,7 @@ class DiscoveryTest {
         }
 
     @Test
-    fun failureToScanStopsDiscoveryAndIsRecorded() =
+    fun failureToScanKeepsDiscoveryRunning() =
         runTest {
             // Arrange
             val virtual = air().platform(StandardTestDispatcher(testScheduler))
@@ -200,12 +200,12 @@ class DiscoveryTest {
             runCurrent()
 
             // Assert
-            assertEquals(RadioFailure.UNSUPPORTED, node.radioFailure)
-            assertNull(virtual.radio.advertisement)
+            assertNull(node.radioFailure)
+            assertNotNull(virtual.radio.advertisement)
         }
 
     @Test
-    fun lateScanOrServeFailureStopsDiscoveryAndIsRecorded() =
+    fun lateScanFailureKeepsDiscoveryRunningAndLateServeFailureStopsIt() =
         runTest {
             // Arrange
             val failures =
@@ -223,12 +223,11 @@ class DiscoveryTest {
                     runCurrent()
                     platform.radio.emit(failure)
                     runCurrent()
-                    Triple(node.radioFailure, platform.radio.advertisement, platform.radio.scanning)
+                    node.radioFailure to (platform.radio.advertisement != null)
                 }
 
             // Assert
-            val expected = listOf(RadioFailure.RADIO_ERROR, RadioFailure.UNSUPPORTED).map { Triple(it, null, false) }
-            assertEquals(expected, ended)
+            assertEquals(listOf(null to true, RadioFailure.UNSUPPORTED to false), ended)
         }
 
     @Test
@@ -418,7 +417,7 @@ class DiscoveryTest {
         }
 
     @Test
-    fun refusedScanWindowStopsDiscoveryAndIsRecorded() =
+    fun refusedScanWindowsAreEachTriedAgainOnScheduleWhileDiscoveryRuns() =
         runTest {
             // Arrange
             val virtual = air().platform(StandardTestDispatcher(testScheduler))
@@ -436,12 +435,13 @@ class DiscoveryTest {
             node.start()
             runCurrent()
 
-            // Act
-            advanceTimeBy(8_001)
+            // Act: the windows start at 0 s, 8 s and 16 s.
+            advanceTimeBy(16_001)
 
             // Assert
-            assertEquals(RadioFailure.RADIO_ERROR, node.radioFailure)
-            assertNull(virtual.radio.advertisement)
+            assertEquals(3, scans)
+            assertNull(node.radioFailure)
+            assertNotNull(virtual.radio.advertisement)
         }
 
     @Test
