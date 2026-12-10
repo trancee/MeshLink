@@ -1,7 +1,9 @@
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -73,6 +75,25 @@ class CheckDocsTest(unittest.TestCase):
             # Assert
             self.assertEqual(0, unchanged[0])
             self.assertEqual(1, rewritten[0])
+
+    def test_steps_ignore_the_repository_a_git_hook_points_to(self):
+        with tempfile.TemporaryDirectory() as checkout, tempfile.TemporaryDirectory() as hooked:
+            # Arrange
+            subprocess.run(["git", "init", "-q", checkout], check=True)
+            subprocess.run(["git", "init", "-q", hooked], check=True)
+            original = check_docs.ROOT
+            check_docs.ROOT = checkout
+            hook = {"GIT_DIR": str(Path(hooked, ".git")), "GIT_INDEX_FILE": str(Path(hooked, ".git", "index"))}
+            try:
+                with unittest.mock.patch.dict(os.environ, hook):
+                    # Act
+                    code, output = check_docs.run_command("git rev-parse --absolute-git-dir")
+            finally:
+                check_docs.ROOT = original
+
+            # Assert
+            self.assertEqual(0, code)
+            self.assertEqual(str(Path(checkout, ".git").resolve()), str(Path(output.strip()).resolve()))
 
 
 if __name__ == "__main__":
