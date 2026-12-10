@@ -806,6 +806,13 @@
       "unit": "ms",
       "decision": "D-78",
       "source": "ADR 0009 amendment 2026-12-11"
+    },
+    {
+      "name": "negotiate-timeout",
+      "value": 30000,
+      "unit": "ms",
+      "decision": "D-80",
+      "source": "ADR 0009 amendment 2026-12-11"
     }
   ]
 }
