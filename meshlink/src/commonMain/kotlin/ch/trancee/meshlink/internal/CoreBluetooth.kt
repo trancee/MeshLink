@@ -63,12 +63,12 @@ internal interface PeripheralCalls {
         characteristic: ByteArray,
     )
 
-    /** Writes [value] without response to the discovered [characteristic] of [peripheral]. */
+    /** Writes [value] without response to the discovered [characteristic] of [peripheral]; false if missing. */
     fun write(
         peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
         value: ByteArray,
-    )
+    ): Boolean
 
     /** `CBPeripheral.canSendWriteWithoutResponse` of [peripheral]. */
     fun canWrite(peripheral: CoreBluetoothPeripheral): Boolean
