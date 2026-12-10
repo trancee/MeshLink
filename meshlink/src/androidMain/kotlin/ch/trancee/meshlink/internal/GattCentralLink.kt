@@ -10,6 +10,13 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
@@ -21,10 +28,14 @@ import kotlinx.coroutines.withTimeoutOrNull
  * arrive on [incoming]. Every GATT request, and [readRssi]'s `readRemoteRssi`, waits for the
  * previous one's callback ([GattExchange]).
  *
- * A connection attempt that gets no callback within [CONNECT_TIMEOUT_MILLIS] fails as
- * [RadioFailure.TRANSIENT]: the stack itself ends one it cannot complete with status 147 after about
- * 30 s, but a vendor stack can drop it without a callback. Other requests have no timeout of their
- * own: the core's handshake timer ends a stalled link. A connect the
+ * A connection attempt still pending when [heard] reports its peer advertising
+ * [CONNECT_HEARD_GRACE_MILLIS] or more after it began is abandoned as [RadioFailure.TRANSIENT]: the
+ * controller hears the peer but has stopped initiating, and a new attempt connects (D-78). One that
+ * gets no callback within [CONNECT_TIMEOUT_MILLIS] fails as [RadioFailure.PEER_UNREACHABLE]: the
+ * peer went unheard since the grace, so a retry would wait on a silent address. The stack itself ends
+ * an attempt it cannot complete with status 147 after about 30 s, but a vendor stack can drop it
+ * without a callback. Other requests have no timeout of their own: the core's handshake timer ends a
+ * stalled link. A connect the
  * stack ends with a status worth retrying fails as [RadioFailure.TRANSIENT], and the stack closing
  * the open link with one is a transient [RadioEvent.Disconnected] ([AndroidGatt.losesTransiently]).
  * [openChannel] opens L2CAP CoC channels on [io] through [CocChannels]; they close with the link.
@@ -34,6 +45,7 @@ internal class GattCentralLink(
     private val device: BluetoothDevice,
     private val le2M: Boolean,
     io: CoroutineDispatcher,
+    private val heard: Flow<PeerHandle>,
     private val emit: (RadioEvent) -> Unit,
 ) : StreamLink(AndroidPeer(device)),
     CentralLink {
@@ -120,10 +132,10 @@ internal class GattCentralLink(
     }
 
     private suspend fun establish(): RadioFailure? {
-        val connected = withTimeoutOrNull(CONNECT_TIMEOUT_MILLIS) { connect() }
-        val gatt = gatt.takeIf { connected == true }
+        val attempt = withTimeoutOrNull(CONNECT_TIMEOUT_MILLIS) { attempt(peer, heard, ::connect) }
+        val gatt = gatt.takeIf { attempt == ConnectOutcome.CONNECTED }
         return when {
-            connected == null -> RadioFailure.TRANSIENT
+            attempt == ConnectOutcome.ABANDONED -> RadioFailure.TRANSIENT
             gatt == null -> RadioFailure.PEER_UNREACHABLE
             else -> negotiate(gatt)
         }
@@ -302,3 +314,24 @@ internal class GattCentralLink(
 }
 
 private const val NO_PREFERRED = BluetoothDevice.PHY_OPTION_NO_PREFERRED
+
+private enum class ConnectOutcome { CONNECTED, FAILED, ABANDONED }
+
+/** Runs [connect], unless [heard] reports [peer] advertising after the grace first (D-78). */
+private suspend fun attempt(
+    peer: PeerHandle,
+    heard: Flow<PeerHandle>,
+    connect: suspend () -> Boolean,
+): ConnectOutcome =
+    coroutineScope {
+        val connecting = async { connect() }
+        val heardAgain =
+            async {
+                delay(CONNECT_HEARD_GRACE_MILLIS)
+                heard.first { it == peer }
+            }
+        select {
+            connecting.onAwait { if (it) ConnectOutcome.CONNECTED else ConnectOutcome.FAILED }
+            heardAgain.onAwait { ConnectOutcome.ABANDONED }
+        }.also { coroutineContext.cancelChildren() }
+    }

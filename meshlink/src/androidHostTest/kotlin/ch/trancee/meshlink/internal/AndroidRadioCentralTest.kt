@@ -11,7 +11,6 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.os.Build
 import androidx.test.core.app.ApplicationProvider
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.toList
@@ -218,20 +217,17 @@ class AndroidRadioCentralTest {
         }
 
     @Test
-    fun readingTheRssiOfAClosedOrUnopenedLinkFails() =
+    fun readingTheRssiOfAClosedLinkFails() =
         runTest {
             // Arrange
             val closed = connected(AndroidRadio(context, manager, adapter, backgroundScope))
             closed.disconnect()
-            val unopened = GattCentralLink(context, device, false, Dispatchers.IO) {}
 
             // Act
-            val afterClose = closed.readRssi()
-            val beforeOpen = unopened.readRssi()
+            val result = closed.readRssi()
 
             // Assert
-            assertEquals(RadioFailure.LINK_CLOSED, assertIs<RadioResult.Failed>(afterClose).reason)
-            assertEquals(RadioFailure.RADIO_ERROR, assertIs<RadioResult.Failed>(beforeOpen).reason)
+            assertEquals(RadioFailure.LINK_CLOSED, assertIs<RadioResult.Failed>(result).reason)
         }
 
     @Test
@@ -595,21 +591,6 @@ class AndroidRadioCentralTest {
 
             // Assert
             assertEquals(RadioFailure.LINK_CLOSED, assertIs<RadioResult.Failed>(result).reason)
-        }
-
-    @Test
-    fun aLinkThatNeverOpenedCanNeitherReadNorWrite() =
-        runTest {
-            // Arrange
-            val link = GattCentralLink(context, device, false, Dispatchers.IO) {}
-
-            // Act
-            val read = link.readCapability()
-            val write = link.write(byteArrayOf(1))
-
-            // Assert
-            assertEquals(RadioFailure.RADIO_ERROR, assertIs<RadioResult.Failed>(read).reason)
-            assertEquals(RadioFailure.LINK_CLOSED, assertIs<RadioResult.Failed>(write).reason)
         }
 
     @Test

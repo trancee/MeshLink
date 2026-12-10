@@ -1,6 +1,9 @@
 package ch.trancee.meshlink.internal
 
+import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -14,6 +17,7 @@ import org.junit.Test
 import org.junit.rules.Timeout
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadow.api.Shadow
 import kotlin.test.assertEquals
@@ -21,7 +25,10 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** The Android central's own bound on a connection attempt the stack never answers (ticket 125). */
+/**
+ * The Android central's own bounds on a connection attempt the stack never answers (ticket 125): the
+ * timeout, and abandoning the attempt once its peer is heard advertising again (D-78).
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(
@@ -50,7 +57,7 @@ class AndroidRadioConnectTimeoutTest {
     }
 
     @Test
-    fun aConnectionTheStackNeverAnswersFailsTransientlyAfterTheTimeoutAndClosesTheClient() =
+    fun aConnectionTheStackNeverAnswersToASilentPeerFailsAsUnreachableAfterTheTimeoutAndClosesTheClient() =
         runTest {
             // Arrange
             val radio = AndroidRadio(context, manager, adapter, backgroundScope)
@@ -67,8 +74,61 @@ class AndroidRadioConnectTimeoutTest {
             // Assert
             assertTrue(result.isCompleted)
             val failed = assertIs<RadioResult.Failed>(result.await())
-            assertEquals(RadioFailure.TRANSIENT to null, failed.reason to failed.platformCode)
+            assertEquals(RadioFailure.PEER_UNREACHABLE to null, failed.reason to failed.platformCode)
             assertTrue(Shadow.extract<ShadowMeshGatt>(ShadowMeshDevice.gatts.last()).isClosed)
             assertTrue(events.isEmpty())
         }
+
+    @Test
+    fun aConnectionStillPendingWhenItsPeerIsHeardAfterTheGraceIsAbandonedAsTransient() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            collect(radio)
+            radio.startScanning()
+            val result = async { radio.connect(peer) }
+            advanceTimeBy(CONNECT_HEARD_GRACE_MILLIS)
+            runCurrent()
+
+            // Act
+            heard(peer)
+            runCurrent()
+
+            // Assert
+            assertTrue(result.isCompleted)
+            assertEquals(RadioFailure.TRANSIENT, assertIs<RadioResult.Failed>(result.await()).reason)
+            assertTrue(Shadow.extract<ShadowMeshGatt>(ShadowMeshDevice.gatts.last()).isClosed)
+        }
+
+    @Test
+    fun aConnectionStaysPendingWhenItsPeerIsHeardWithinTheGraceOrAnotherPeerAfterIt() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            collect(radio)
+            radio.startScanning()
+            val result = async { radio.connect(peer) }
+            advanceTimeBy(CONNECT_HEARD_GRACE_MILLIS - 1)
+            runCurrent()
+            heard(peer)
+            runCurrent()
+
+            // Act
+            advanceTimeBy(1)
+            runCurrent()
+            heard(AndroidPeer(adapter.getRemoteDevice("66:77:88:99:00:11")))
+            runCurrent()
+
+            // Assert
+            assertFalse(result.isCompleted)
+            result.cancel()
+        }
+
+    /** The scanner hears [heard] advertising MESH with a payload. */
+    private fun heard(heard: AndroidPeer) {
+        val callback = shadowOf(adapter.bluetoothLeScanner).scanCallbacks.single()
+        val record = advertisement(ByteArray(RadioPort.ADVERTISEMENT_LENGTH) { 1 })
+        val result = ScanResult(heard.device, 1, BluetoothDevice.PHY_LE_1M, 0, 0xFF, 127, -60, 0, record, 0L)
+        callback.onScanResult(ScanSettings.CALLBACK_TYPE_ALL_MATCHES, result)
+    }
 }

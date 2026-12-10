@@ -799,6 +799,13 @@
       "unit": "ms",
       "decision": "-",
       "source": "ADR 0009 decision 4"
+    },
+    {
+      "name": "connect-heard-grace",
+      "value": 5000,
+      "unit": "ms",
+      "decision": "D-78",
+      "source": "ADR 0009 amendment 2026-12-11"
     }
   ]
 }

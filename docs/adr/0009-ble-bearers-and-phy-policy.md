@@ -1,6 +1,6 @@
 # 0009: BLE bearers, PHY policy and link rules
 
-Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 18 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues; 2026-12-06, chunk size; 2026-12-07, closed iOS CoC channels; 2026-12-07, Android peripheral link hold; 2026-12-09, Android connect timeout; 2026-12-09, record credits; 2026-12-11, refusals by identifier).
+Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 19 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues; 2026-12-06, chunk size; 2026-12-07, closed iOS CoC channels; 2026-12-07, Android peripheral link hold; 2026-12-09, Android connect timeout; 2026-12-09, record credits; 2026-12-11, refusals by identifier; 2026-12-11, abandoned connection attempts).
 
 ## Context
 
@@ -218,3 +218,9 @@ Measured, medians unless noted:
 
 - **Finding:** a refused central skipped only the refusing address, and an XCover 4 (Android 9) appeared under a new address after nearly every connection, so its peers dialed it again 12 to 15 times per run.
 - **Rule (decision 6):** a central remembers a `RESOURCE_LIMIT` refusal by the candidate's advertisement identifier while that identifier stays a link candidate, and by the address only for a candidate without an advertisement. The identifier rotates each epoch, so the refusal lasts at most 300 s.
+
+2026-12-11, abandoned connection attempts (ticket 62; found by the 8-phone `mesh-line-unicast` run `l62-unicast-newaddr-2`, owner decision A and R; [D-78](../spec/decisions.md#d-78-a-connection-attempt-is-abandoned-once-its-peer-is-heard-again)):
+
+- **Finding:** a HUAWEI P10 lite held 13 connection attempts for the full 30 s. In 7 its controller kept hearing the target's connectable advertisements without initiating; 6 retried an address no longer heard. Successful attempts connected within 2.6 s (156 measured).
+- **Rule (replaces the transient timeout of the 2026-12-09 Android connect timeout amendment):** the Android central abandons an attempt still pending when its scanner hears the peer `connect-heard-grace` (5 s) or more after the attempt began, as `RadioFailure.TRANSIENT`, so the core retries it. An attempt that reaches the 30 s timeout fails as `RadioFailure.PEER_UNREACHABLE`, as on iOS, and is not retried.
+- **Cost:** a genuine attempt slower than 5 s to a peer that keeps advertising restarts after a backoff.
