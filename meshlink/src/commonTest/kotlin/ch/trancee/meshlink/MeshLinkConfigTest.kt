@@ -377,6 +377,19 @@ class MeshLinkConfigTest {
         assertEquals("meshKey", failure.setting)
     }
 
+    @Test
+    fun redactedHidesEveryLineOfAMultilineMeshId() {
+        // Arrange
+        val config = configWith("corp\nsecret-group")
+
+        // Act
+        val lines = config.redacted()
+
+        // Assert
+        assertEquals("meshId = <redacted> (override)", lines.first { it.startsWith("meshId = ") })
+        assertEquals(emptyList(), lines.filter { it.contains("secret-group") || it.contains("corp") })
+    }
+
     private fun configWithLifetime(seconds: Int): MeshLinkConfig =
         meshLinkConfig(Preset.OfflineChat, UNSECURED) {
             meshId = "m"

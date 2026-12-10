@@ -207,6 +207,7 @@ public class MeshLink private constructor(
                     throw MeshLinkException.InvalidState(current)
                 }
                 halt(DiagnosticEvent.Stopped.Reason.IdentityReset)
+                post.securedEnd.end(wipeKeys = true)
                 port.identityStore.delete()
             }
         }
@@ -220,6 +221,8 @@ public class MeshLink private constructor(
         if (closed.compareAndSet(expect = false, update = true)) {
             scope.cancel()
             post.capacity.close()
+            post.securedEnd.end(wipeKeys = true)
+            meshKey?.fill(0)
             post.inbox.close()
             hub.close()
             RadioRegistry.release(port, this)
@@ -481,7 +484,6 @@ private fun ensureOpen(closed: StateFlow<Boolean>) {
     if (closed.value) throw MeshLinkException.Closed()
 }
 
-/** Reports each move to the background or to Doze, at once if already there, and each suspension. */
 private fun CoroutineScope.watchLifecycle(
     port: PlatformPort,
     hub: DiagnosticsHub,

@@ -376,10 +376,12 @@ internal class SecuredEnd(
     }
 
     /** Ends the run: wipes every outstanding first message, forgets every opened message and wipes every session. */
-    fun end() {
+    fun end(wipeKeys: Boolean = false) {
         firsts.clear()
         acknowledger.clear()
         sessions.clear()
+        conversations.clear()
+        if (wipeKeys) keys.clear()
     }
 
     private companion object {
@@ -418,6 +420,13 @@ internal class Conversations(
             windowEpoch = epoch
         }
         return window.any { it.contentEquals(tag) }
+    }
+
+    /** Forgets every open conversation's reply-to tags. */
+    fun clear() {
+        open.clear()
+        windowEpoch = null
+        window = emptyList()
     }
 }
 

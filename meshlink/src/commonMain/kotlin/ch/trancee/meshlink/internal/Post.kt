@@ -128,7 +128,7 @@ internal class Post(
         ) {
             it is Reply.First
         }
-    private val securedEnd: SecuredEnd =
+    internal val securedEnd: SecuredEnd =
         SecuredEnd(
             crypto,
             clock,

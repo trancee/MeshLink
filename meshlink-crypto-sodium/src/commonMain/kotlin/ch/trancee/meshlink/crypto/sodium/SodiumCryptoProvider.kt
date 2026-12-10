@@ -34,7 +34,11 @@ internal inline fun <T> withRandomSeed(
     use: (ByteArray) -> T,
 ): T {
     val seed = SodiumRandom.randomBytes(length)
-    return use(seed).also { seed.fill(0) }
+    return try {
+        use(seed)
+    } finally {
+        seed.fill(0)
+    }
 }
 
 /** Throws [IllegalArgumentException] unless [bytes], named [name] in the message, is [length] bytes. */
