@@ -152,13 +152,14 @@ public sealed class DiagnosticEvent(
     }
 
     /**
-     * `ML2002`: the platform refused or stopped a scan, so the node stopped discovery;
-     * [platformCode] is Android's scan error or iOS's `CBError` code, if the platform gave one.
+     * `ML2002`: the platform refused or stopped a scan, so the node stopped discovery and starts it
+     * again after 5 s, 15 s, then every 60 s while it stays running; [platformCode] is Android's scan
+     * error or iOS's `CBError` code, if the platform gave one.
      *
      * - Cause: Bluetooth turned off, the app lacks scan permission, or the platform ran out of
      *   scanners; Android error 2 also reports `ML8001`.
-     * - Fix: check that Bluetooth is on and the app holds its permissions, then call
-     *   [MeshLink.start] again.
+     * - Fix: none if it appears once. If it repeats, check that Bluetooth is on and the app holds
+     *   its permissions, then turn Bluetooth off and on.
      * - Related: [MeshLink.radioFailure].
      * - Symptom: peers not found.
      */
@@ -242,11 +243,12 @@ public sealed class DiagnosticEvent(
 
     /**
      * `ML2008`: the platform failed to publish the GATT service that serves the capability record,
-     * so the node stopped discovery; [platformCode] is Android's GATT status or iOS's `CBError`
-     * code, if the platform gave one.
+     * so the node stopped discovery and starts it again after 5 s, 15 s, then every 60 s while it
+     * stays running; [platformCode] is Android's GATT status or iOS's `CBError` code, if the
+     * platform gave one.
      *
      * - Cause: Bluetooth turned off, or the platform's GATT server failed.
-     * - Fix: turn Bluetooth off and on, then call [MeshLink.start] again.
+     * - Fix: none if it appears once. If it repeats, turn Bluetooth off and on.
      * - Related: [MeshLink.radioFailure].
      * - Symptom: peers not found.
      */

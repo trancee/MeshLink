@@ -14,3 +14,9 @@ Feature: Peer discovery
     Given Alice and Bob are configured for different meshes
     When the discovery nodes start
     Then neither node lists a peer
+
+  Scenario: A node whose first scan fails finds its peer once it scans again
+    Given Alice's radio refuses her first scan and Bob is in the same mesh
+    When the discovery nodes run for 30 seconds
+    Then Alice and Bob list each other as direct peers
+    And both discovery nodes are running

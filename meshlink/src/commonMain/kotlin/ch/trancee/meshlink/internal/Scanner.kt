@@ -78,7 +78,8 @@ internal class Scanner(
 
     /**
      * Why the radio last refused or failed to serve the capability record or scan, or `null`. A
-     * failure ends discovery until the next run and is reported as a diagnostic (ADR 0020 decision 7).
+     * failure ends the run and is reported as a diagnostic (ADR 0020 decision 7); [RadioRetry] starts
+     * the next run.
      */
     var failure: RadioFailure? = null
         private set

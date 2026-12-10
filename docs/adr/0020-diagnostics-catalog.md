@@ -166,7 +166,7 @@ Status: accepted (2026-11-08; ticket "What is the diagnostics code catalog?"). V
 - **Context:** the Android and iOS radio adapters report their failures. Decision 7 left `platformCode` and `phy` open, and decision 6 named the platform log without fixing its format.
 - **Decision:**
   - **`platformCode`** is Android's raw status or error code, or on iOS the code of an `NSError` in `CBErrorDomain`; any other iOS error domain gives `null`. It is `null` whenever the platform gave none.
-  - **Scan and service failures are separate:** `ML2002 ScanFailed` covers scanning only, and the new `ML2008 GattServiceFailed(platformCode)`, severity Warning, covers a GATT service the platform failed to publish. Both stop discovery.
+  - **Scan and service failures are separate:** `ML2002 ScanFailed` covers scanning only, and the new `ML2008 GattServiceFailed(platformCode)`, severity Warning, covers a GATT service the platform failed to publish. Both stop discovery until the retry of ADR 0010's amendment of 2026-12-10.
   - **`ML8001`** is emitted beside `ML2002` when Android refuses a scan with error 2, `SCAN_FAILED_APPLICATION_REGISTRATION_FAILED`.
   - **`ML3006 GattOperationRetried`** is emitted once per Android GATT request that found the stack busy, with `platformCode` 201 (`ERROR_GATT_WRITE_REQUEST_BUSY`) on Android 13 and later, and `null` before, where the busy result is a `false` return. iOS queues requests itself and never emits it.
   - **`LinkClosed.platformCode`** is set only for reason `ConnectionLost`: it is the status of the first platform disconnect, such as 8 for a supervision timeout. A close MeshLink starts records none. **`ConnectFailed.platformCode`** is the connect status, such as 133 or 147, or the `CBError` of `didFailToConnect`.
