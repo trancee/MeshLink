@@ -22,6 +22,7 @@ internal class BleAdvertiser(
     @Volatile private var current: Callback? = null
 
     /** Advertises [payload] instead of any earlier payload. */
+    @Synchronized
     fun start(payload: ByteArray): RadioResult<Unit> {
         if (payload.size != RadioPort.ADVERTISEMENT_LENGTH) return RadioResult.Failed(RadioFailure.INVALID_ARGUMENT)
         stop()
@@ -51,8 +52,9 @@ internal class BleAdvertiser(
     }
 
     /** Stops advertising; does nothing if it is not advertising. */
+    @Synchronized
     fun stop() {
-        current?.let { it.advertiser.stopAdvertisingSet(it) }
+        current?.let { ignoringBluetoothOff { it.advertiser.stopAdvertisingSet(it) } }
         current = null
     }
 

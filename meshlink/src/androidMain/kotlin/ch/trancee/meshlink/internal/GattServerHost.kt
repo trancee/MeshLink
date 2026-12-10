@@ -109,6 +109,19 @@ internal class GattServerHost(
         if (phy == null) phys.remove(device) else phys[device] = phy
     }
 
+    private fun subscribe(device: BluetoothDevice) {
+        served?.takeIf { !links.containsKey(device) }?.let { current ->
+            val link = PeripheralLink(device, current)
+            links[device] = link
+            // The stack disconnects a link seconds after its last holder app lets go, such as another app's GATT
+            // client (ADR 0009); a direct server connect makes this server a holder until cancelConnection.
+            current.server.connect(device, false)
+            // Without 2M support a PHY command can abort the stack (rule R6); onPhyUpdate still reports the PHY.
+            if (le2M()) current.server.readPhy(device)
+            emit(RadioEvent.Connected(link))
+        }
+    }
+
     private fun respond(
         device: BluetoothDevice,
         requestId: Int,
@@ -163,7 +176,10 @@ internal class GattServerHost(
             status: Int,
             service: BluetoothGattService,
         ) {
-            if (status != BluetoothGatt.GATT_SUCCESS) emit(RadioEvent.ServeFailed(RadioFailure.RADIO_ERROR, status))
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                close()
+                emit(RadioEvent.ServeFailed(RadioFailure.RADIO_ERROR, status))
+            }
         }
 
         override fun onConnectionStateChange(
@@ -210,11 +226,19 @@ internal class GattServerHost(
             characteristic: BluetoothGattCharacteristic,
         ) {
             val value = record
-            if (characteristic.uuid == MeshGatt.CAPABILITY && offset <= value.size) {
+            if (characteristic.uuid == MeshGatt.CAPABILITY && offset in 0..value.size) {
                 respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value.copyOfRange(offset, value.size))
             } else {
                 respond(device, requestId, BluetoothGatt.GATT_INVALID_OFFSET, offset, null)
             }
+        }
+
+        override fun onExecuteWrite(
+            device: BluetoothDevice,
+            requestId: Int,
+            execute: Boolean,
+        ) {
+            respond(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
         }
 
         override fun onCharacteristicWriteRequest(
@@ -261,19 +285,6 @@ internal class GattServerHost(
                 }
             }
             if (responseNeeded) respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, null)
-        }
-
-        private fun subscribe(device: BluetoothDevice) {
-            served?.takeIf { !links.containsKey(device) }?.let { current ->
-                val link = PeripheralLink(device, current)
-                links[device] = link
-                // The stack disconnects a link seconds after its last holder app lets go, such as another app's GATT
-                // client (ADR 0009); a direct server connect makes this server a holder until cancelConnection.
-                current.server.connect(device, false)
-                // Without 2M support a PHY command can abort the stack (rule R6); onPhyUpdate still reports the PHY.
-                if (le2M()) current.server.readPhy(device)
-                emit(RadioEvent.Connected(link))
-            }
         }
 
         override fun onNotificationSent(

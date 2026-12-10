@@ -32,14 +32,17 @@ internal class CocChannel(
 
     override val incoming: Flow<ByteArray> =
         flow {
-            val input = socket.inputStream
-            val buffer = ByteArray(RadioStream.READ_BUFFER_BYTES)
-            var count = blocking { read(input, buffer) }
-            while (count >= 0) {
-                emit(buffer.copyOf(count))
-                count = blocking { read(input, buffer) }
+            try {
+                val input = socket.inputStream
+                val buffer = ByteArray(RadioStream.READ_BUFFER_BYTES)
+                var count = blocking { read(input, buffer) }
+                while (count >= 0) {
+                    emit(buffer.copyOf(count))
+                    count = blocking { read(input, buffer) }
+                }
+            } finally {
+                disconnect()
             }
-            disconnect()
         }
 
     /** Connects the socket as a client; false if it failed. */
