@@ -438,7 +438,8 @@ internal class VirtualConnection(
     dialed: PeerHandle,
 ) {
     val attMtu: Int = min(central.maxAttMtu, peripheral.maxAttMtu)
-    val centralEnd: VirtualCentralEnd = VirtualCentralEnd(air, this, central, peripheral, (dialed as? VirtualPeer)?.copy() ?: dialed)
+    private val dialedCopy = (dialed as? VirtualPeer)?.copy() ?: dialed
+    val centralEnd: VirtualCentralEnd = VirtualCentralEnd(air, this, central, peripheral, dialedCopy)
     val peripheralEnd: VirtualLinkEnd = VirtualLinkEnd(air, this, peripheral, central, central.handle.copy())
 
     fun oppositeOf(end: VirtualLinkEnd): VirtualLinkEnd = if (end === centralEnd) peripheralEnd else centralEnd
