@@ -61,7 +61,7 @@ Failure => incomplete: fix cause + rerun. External prerequisite => finish reacha
 - X discard unrelated work/rewrite history/force-push/destructive cleanup without explicit approval.
 - Approved commit => repo format else Conventional Commits; AI co-author trailer if repo requires.
 - R repo-preferred issue/PR/CI integration tool.
-- Commit/push => R hooks active: `git config core.hooksPath .githooks` once per clone; pre-commit runs `docs.yml` checks (`tools/check_docs.py`), pre-push the privacy gate (`docs/agents/lessons.md`, "Device lab").
+- Commit/push => R hooks active: `git config core.hooksPath .githooks` once per clone; pre-commit runs `docs.yml` + Gradle docs checks (`tools/check_docs.py`), pre-push the privacy gate (`docs/agents/lessons.md`, "Device lab").
 
 ## DONE
 

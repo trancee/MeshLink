@@ -121,7 +121,7 @@ Docs tools verified locally on 2026-11-01 (macOS, Homebrew lychee 0.24.2 and typ
 | Check that every marked code block in the docs equals its test region (part of `check`) | `./gradlew checkDocumentationRegions` |
 | Rewrite the marked code blocks from their test regions after changing a region | `./gradlew updateDocumentationRegions` |
 | Regenerate the reference pages, `docs/agents/diagnostics.json`, the troubleshooting code tables, the agent docs index, contract reference and ADR index after a config, preset, diagnostic KDoc, ABI or docs change | `./gradlew updateReference` |
-| Every required check of `docs.yml` (markdownlint, typos, ADR versions, tool unit tests, spec vectors, offline links); the pre-commit hook runs it | `python3 tools/check_docs.py` |
+| Every required check of `docs.yml` (markdownlint, typos, ADR versions, tool unit tests, spec vectors, offline links) and the docs and names gates of `check` (generated pages, ADR index, dependency register, doc regions, ticket references); the pre-commit hook runs it | `python3 tools/check_docs.py` |
 | Dependency freshness report (not in `check`; needs the network; set `GITHUB_TOKEN` to avoid GitHub's rate limit; exits 1 when anything has a newer stable release) | `python3 tools/check_freshness.py` |
 | API reference (HTML in `build/dokka/html/`) | `./gradlew dokkaGenerate` |
 | Markdown lint | `npx -y markdownlint-cli2@0.24.2` |

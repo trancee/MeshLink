@@ -11,6 +11,11 @@ It reads the steps from `docs.yml` itself, so the local run can't drift from CI:
   (`docs/reference/dependencies.md`) lists, and the `links` job runs lychee offline,
   as on a pull request. An action without a local equivalent fails the run.
 
+It also runs the Gradle tasks of `build.yml`'s `check` that verify docs and
+Python sources (`GRADLE_DOCS_STEP`): generated pages, ADR index, dependency
+register, doc code regions, ticket references and names. They need a few
+seconds once compiled.
+
 It checks the work tree, not only the staged files. Exits non-zero if any step
 fails or a tool is missing or at another version.
 """
@@ -32,6 +37,14 @@ JOBS = ("lint", "spec", "links")
 SEQUENTIAL_JOBS = ("spec",)
 DIFF_CHECK = " && git diff --exit-code"
 SKIPPED_ACTIONS = ("actions/checkout",)
+GRADLE_DOCS_TASKS = (
+    "checkAgentDocs",
+    "checkDependencyRegister",
+    "checkDocumentationRegions",
+    "checkTicketReferences",
+    "checkNames",
+    ":meshlink:testAndroidHostTest --tests '*ReferenceTest'",
+)
 
 
 @dataclass
@@ -135,6 +148,11 @@ def changes() -> str:
     return (status.stdout + diff.stdout).decode(errors="replace")
 
 
+def gradle_docs_step() -> Step:
+    """The Gradle docs and names checks that `./gradlew check` runs in `build.yml`."""
+    return Step("Gradle docs checks (build.yml)", [f"./gradlew -q {' '.join(GRADLE_DOCS_TASKS)}"])
+
+
 def run_command(command: str) -> tuple:
     """Runs [command] from the repository root; returns its exit code and output."""
     regenerates = command.endswith(DIFF_CHECK)
@@ -166,7 +184,7 @@ def main() -> int:
         workflow = file.read()
     with open(REGISTER, encoding="utf-8") as file:
         register = file.read()
-    steps = workflow_steps(workflow, register)
+    steps = [*workflow_steps(workflow, register), gradle_docs_step()]
     with ThreadPoolExecutor(max_workers=len(steps)) as pool:
         results = list(pool.map(run_step, steps))
     failed = 0
@@ -176,7 +194,7 @@ def main() -> int:
             failed += 1
             print("     " + output.strip().replace("\n", "\n     "))
     if failed:
-        print(f"{failed} docs check(s) failed, as docs.yml would; skip once with `git commit --no-verify`.")
+        print(f"{failed} docs check(s) failed, as CI would; skip once with `git commit --no-verify`.")
     return 1 if failed else 0
 
 
