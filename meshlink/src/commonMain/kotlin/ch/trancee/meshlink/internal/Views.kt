@@ -172,13 +172,13 @@ internal class Views<T>(
         mostRedundant(current.keys - peer, least = 0)?.let { free(current.getValue(it)) }
     }
 
-    /** A dial to [handle] ended, its link [kept] or not: ends its reservation and updates its [backoff]. */
+    /** A dial to [handle] ended with [outcome]: ends its reservation and updates its [backoff]. */
     fun dialed(
         handle: PeerHandle,
-        kept: Boolean,
+        outcome: DialOutcome,
     ) {
         if (handle == reserved) reserved = null
-        backoff.dialed(handle, kept)
+        backoff.dialed(handle, outcome)
     }
 
     /**

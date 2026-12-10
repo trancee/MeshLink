@@ -113,6 +113,29 @@ class LinkLimitsTest {
         }
 
     @Test
+    fun aDialWhoseConnectsAllFailTransientlyIsRepeatedAfterTheShortBackoffEveryTime() =
+        runTest {
+            // Arrange: three dials lose every connect attempt in the air, then one gets through.
+            val air = air()
+            val alice = air.platform(StandardTestDispatcher(testScheduler))
+            val bob = air.platform(StandardTestDispatcher(testScheduler))
+            var failures = TRANSIENT_FAILURES
+            val lossy =
+                object : RadioPort by alice.radio {
+                    override suspend fun connect(peer: PeerHandle): RadioResult<CentralLink> =
+                        if (failures-- > 0) RadioResult.Failed(RadioFailure.TRANSIENT) else alice.radio.connect(peer)
+                }
+            val nodes = listOf(node(platformWith(alice, lossy)), node(platformWith(bob, NeverDials(bob.radio))))
+
+            // Act
+            nodes.forEach { it.start() }
+            advanceTimeBy(TRANSIENT_DIALS_MILLIS)
+
+            // Assert
+            assertEquals(1, nodes[0].peers.value.size)
+        }
+
+    @Test
     fun aCentralReconnectsAfterATransientLossAndNotAfterAnOrdinaryClose() =
         runTest {
             // Arrange
@@ -457,6 +480,10 @@ class LinkLimitsTest {
         const val SMALL_MTU = 23
         const val RETRIES_MILLIS = 5_000L
         const val COALESCING_MILLIS = 10_000L
+
+        // Three dials of 1 + `connect-retries` attempts, 3 s each plus the 3 s backoff: well below 60 s.
+        const val TRANSIENT_FAILURES = 3 * 4
+        const val TRANSIENT_DIALS_MILLIS = 30_000L
 
         // One dial at a time: the mesh completes in the second 8 s scan window.
         const val MESH_SETTLE_MILLIS = 10_000L

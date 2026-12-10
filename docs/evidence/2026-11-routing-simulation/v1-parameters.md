@@ -22,7 +22,7 @@ Density classes are written low / medium / high. "Class" means the phone's own e
 | Diversity replacement | every 30 s, replace the most redundant link if a candidate overlaps ≥ 2 fewer peers in the 1–2-hop set | A | – | assumed |
 | Former neighbor list reuse | 120 s | A | – | assumed |
 | RSSI floor for dialing | −85 dBm (radio sensitivity −88 dBm) | A | – | assumed |
-| Dial backoff to one peer | 3 s after the first failure, 60 s after repeated failures; 120 s cool-down after a rotation or a remote close | A | – | assumed |
+| Dial backoff to one peer | 3 s after the first failure, 60 s after repeated failures, 3 s after every dial whose connects all failed transiently ([D-79](../../spec/decisions.md#d-79-a-dial-that-fails-only-transiently-is-not-counted-as-a-failure)); 120 s cool-down after a rotation or a remote close | A | – | assumed |
 | Connect retries inside one dial | up to 3, backoff 500 ms × n | D (recheck only) | bake-off measurement | device-derived |
 
 ## Bridge rule
