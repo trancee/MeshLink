@@ -20,9 +20,9 @@ class LineRulesTest {
     fun theChurnEndsSendEveryThirtySecondsUntilThreeMinutesBeforeTheEnd() {
         val sends = LineRules.churnSends(900.seconds)
 
-        assertEquals(60.seconds, sends.first())
+        assertEquals(180.seconds, sends.first())
         assertEquals(720.seconds, sends.last())
-        assertEquals(23, sends.size)
+        assertEquals(19, sends.size)
         assertEquals(listOf(300.seconds, 600.seconds), LineRules.drops(900.seconds))
         assertEquals(2, LineRules.dropper(4))
     }
@@ -35,16 +35,16 @@ class LineRulesTest {
         )
         assertEquals(mapOf(0 to 0..9, 3 to 0..9), LineRules.expected(LabArgs.MESH_LINE_BROADCAST, 4, 1, 600.seconds))
         assertEquals(mapOf(3 to 0..9), LineRules.expected(LabArgs.MESH_LINE_BROADCAST, 4, 0, 600.seconds))
-        assertEquals(mapOf(0 to 0..12), LineRules.expected(LabArgs.MESH_LINE_CHURN, 4, 3, 600.seconds))
+        assertEquals(mapOf(0 to 0..8), LineRules.expected(LabArgs.MESH_LINE_CHURN, 4, 3, 600.seconds))
         assertEquals(emptyMap(), LineRules.expected(LabArgs.MESH_LINE_CHURN, 4, 1, 600.seconds))
-        assertEquals(mapOf(3 to 0..22), LineRules.expected(LabArgs.MESH_LINE_STORE, 4, 0, 900.seconds))
+        assertEquals(mapOf(3 to 0..18), LineRules.expected(LabArgs.MESH_LINE_STORE, 4, 0, 900.seconds))
         assertEquals(emptyMap(), LineRules.expected(LabArgs.MESH_LINE_STORE, 4, 1, 900.seconds))
     }
 
     @Test
-    fun theRelayNextToTheFirstEndStopsForTwoMinutesFromThreeMinutesOn() {
+    fun theRelayNextToTheFirstEndStopsForTwoMinutesFromFiveMinutesOn() {
         assertEquals(1, LineRules.STOPPER)
-        assertEquals(180.seconds, LineRules.STOP_AT)
+        assertEquals(300.seconds, LineRules.STOP_AT)
         assertEquals(120.seconds, LineRules.OUTAGE)
         assertEquals(4, LineRules.STORE_PHONES.first)
     }

@@ -7,6 +7,8 @@ import ch.trancee.meshlink.meshLinkConfig
 import ch.trancee.meshlink.testing.VirtualMesh
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -21,7 +23,7 @@ class MeshLineTest {
     @Test
     fun everyPhoneOfALineDeliversItsUnicastsToEveryOtherOverItsNeighbors() =
         runTest(timeout = TIMEOUT) {
-            val records = line(LabArgs.MESH_LINE_UNICAST, 120.seconds)
+            val records = line(LabArgs.MESH_LINE_UNICAST, 300.seconds)
 
             assertEquals(List(PHONES) { "pass" }, records.map { it.result() })
             assertTrue(
@@ -35,9 +37,17 @@ class MeshLineTest {
         }
 
     @Test
+    fun aLineWhoseLastNeighborsComeIntoReachAfterNinetySecondsStillLinksUpInTime() =
+        runTest(timeout = TIMEOUT) {
+            val records = line(LabArgs.MESH_LINE_UNICAST, 300.seconds, lateNeighbors = 2 to 3)
+
+            assertEquals(List(PHONES) { "pass" }, records.map { it.result() })
+        }
+
+    @Test
     fun everyPhoneOfALineReceivesTheBroadcastsOfBothEnds() =
         runTest(timeout = TIMEOUT) {
-            val records = line(LabArgs.MESH_LINE_BROADCAST, 120.seconds)
+            val records = line(LabArgs.MESH_LINE_BROADCAST, 300.seconds)
 
             assertEquals(List(PHONES) { "pass" }, records.map { it.result() })
         }
@@ -68,15 +78,28 @@ class MeshLineTest {
             }
         }
 
-    /** Runs [scenario] for [duration] on four nodes in one reach, each recording like a phone; returns the records. */
+    /**
+     * Runs [scenario] for [duration] on four nodes in one reach, each recording like a phone, and
+     * returns the records. The [lateNeighbors] come into reach of each other only after [LATE] of it.
+     */
     private suspend fun TestScope.line(
         scenario: String,
         duration: Duration,
+        lateNeighbors: Pair<Int, Int>? = null,
     ): List<List<String>> {
         val mesh = VirtualMesh(this)
         val nodes = List(PHONES) { mesh.node(config()) }
-        nodes.forEachIndexed { index, node -> nodes.drop(index + 1).forEach { mesh.connect(node, it) } }
+        val late = lateNeighbors?.let { (first, second) -> nodes[first] to nodes[second] }
+        nodes.forEachIndexed { index, node ->
+            nodes.drop(index + 1).filter { node to it != late }.forEach { mesh.connect(node, it) }
+        }
         val ids = nodes.map { node -> whoamiOf(node) }
+        late?.let { (first, second) ->
+            launch {
+                delay(LATE)
+                mesh.connect(first, second)
+            }
+        }
         val records = List(PHONES) { mutableListOf<String>() }
         val failures =
             nodes
@@ -126,5 +149,6 @@ class MeshLineTest {
     private companion object {
         const val PHONES = 4
         val TIMEOUT = 5.minutes
+        val LATE = 90.seconds
     }
 }
