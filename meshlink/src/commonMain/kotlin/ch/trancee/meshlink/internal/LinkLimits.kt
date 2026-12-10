@@ -7,8 +7,8 @@ import kotlinx.coroutines.delay
  * A node's connect retries and peripheral link cap (spec "Connect retries and link caps"; ADR 0009
  * decisions 4 and 6): retries a transient connect failure, counts the bearers held as peripheral
  * against [RadioPort.peripheralLinkCap], remembers the candidates that refused this node for their
- * cap, and names the central links to reconnect after a transient loss. Not thread-safe: [Links]
- * calls it on the node's serial dispatcher.
+ * cap (by advertisement identifier, D-76), and names the central links to reconnect after a
+ * transient loss. Not thread-safe: [Links] calls it on the node's serial dispatcher.
  */
 internal class LinkLimits(
     private val radio: RadioPort,
@@ -19,16 +19,23 @@ internal class LinkLimits(
 
     private var held = 0
 
-    // Candidates that closed this node's bearer with RESOURCE_LIMIT before its link opened.
-    private val refused = mutableSetOf<PeerHandle>()
+    // Candidates that closed this node's bearer with RESOURCE_LIMIT before its link opened, by refusalKey.
+    private val refused = mutableSetOf<Any>()
+
+    // Each candidate of the latest dial and its refusal key; a handle no longer among them is its own key.
+    private var keys: Map<PeerHandle, Any> = emptyMap<PeerHandle, Any>().withDefault { it }
 
     // This node's open central links and the address each was opened to, until their disconnect.
     private val centrals = mutableMapOf<RadioLink, PeerHandle>()
 
     /** The [candidates] to dial; forgets the refusals of candidates no longer among them. */
-    fun dialable(candidates: Set<PeerHandle>): List<PeerHandle> {
-        refused.retainAll(candidates)
-        return candidates.filter { it !in refused }
+    fun dialable(candidates: Map<PeerHandle, Candidate>): List<PeerHandle> {
+        keys =
+            candidates
+                .mapValues { (handle, candidate) -> refusalKey(handle, candidate.advertisement) }
+                .withDefault { it }
+        refused.retainAll(keys.values.toSet())
+        return candidates.keys.filter { keys.getValue(it) !in refused }
     }
 
     /**
@@ -81,10 +88,20 @@ internal class LinkLimits(
         }
     }
 
-    /** [handle] refused this node's bearer for its cap; this node won't dial it while it stays a candidate. */
+    /**
+     * [handle] refused this node's bearer for its cap; this node won't dial that peer while it stays a
+     * candidate, even under a new address.
+     */
     fun refusedBy(handle: PeerHandle) {
-        refused += handle
+        refused += keys.getValue(handle)
     }
+
+    // A peer keeps its advertisement identifier for the epoch while its address may change after each
+    // connection, so a refusal is remembered by the identifier, and by the address only without one.
+    private fun refusalKey(
+        handle: PeerHandle,
+        advertisement: Advertisement?,
+    ): Any = if (advertisement == null) handle else advertisement.resolvableTag.toList()
 
     /** The address to reconnect to after [event], if it closed one of this node's central links transiently. */
     fun lost(event: RadioEvent.Disconnected): PeerHandle? = centrals.remove(event.link)?.takeIf { event.transient }

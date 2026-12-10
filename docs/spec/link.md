@@ -198,7 +198,7 @@ The losing link drains: after its `CLOSE` it writes nothing more, but keeps read
 
 - A central whose connect fails with a transient cause (Android GATT status 133 or 147) retries it up to `connect-retries` times, waiting `connect-retry-backoff` × n before retry n. A link that closes with no error about 30 s after it opened (an unanswered ATT request; library rule R8) is a transient loss: its central reconnects through the same retries. Other failures are not retried.
 - A node whose platform caps its peripheral-role links (every iPhone: 3) holds at most that many bearers as peripheral, counting those still opening. It answers a bearer beyond the cap with `CLOSE` `RESOURCE_LIMIT` before any other frame, keeps advertising, and links to further peers as central.
-- A central whose bearer is closed with `RESOURCE_LIMIT` before the link opens does not connect to that address again while it stays a link candidate; the capped peer connects to it instead.
+- A central whose bearer is closed with `RESOURCE_LIMIT` before the link opens does not connect to that peer again while it stays a link candidate; the capped peer connects to it instead. The central remembers the refusal by the peer's advertisement identifier, so a new address with the same identifier is not dialed either, and by the address only for a candidate without an advertisement ([D-76]).
 
 <!-- data: limits.json -->
 
