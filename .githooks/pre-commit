@@ -1,0 +1,6 @@
+#!/bin/sh
+# Docs gate before every commit: runs the required checks of
+# .github/workflows/docs.yml locally (tools/check_docs.py). Enable once per
+# clone: git config core.hooksPath .githooks
+set -eu
+exec python3 tools/check_docs.py
