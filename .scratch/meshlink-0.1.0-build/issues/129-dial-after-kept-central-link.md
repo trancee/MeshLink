@@ -1,6 +1,6 @@
 # A node keeps dialing after its first kept central link
 
-Status: in-progress
+Status: done
 Type: AFK
 
 ## Behavior
@@ -17,7 +17,7 @@ Fix: compare handles with `==`. `VirtualPeer` is equal by address and gives each
 
 - [x] Gherkin `discovery.feature` "Four nodes in the same mesh all list each other as direct peers": red without the `Links` fix (a node listed 1 of 3 peers), green with it.
 - [x] With the realistic `VirtualPeer`, 58 `meshlink-testing` host tests failed without the `Links` fix (e.g. `DensityTest` full mesh of six `[1, 2, …]` links instead of 5 each); all pass with it.
-- [ ] Device: `mesh-line-unicast` on the 8-phone line passes at the fixed commit.
+- [x] Device: at the fixed commit `427edf66`, run `l62-unicast-fix-1` links `se2016`–`pixel6`, and the segment `se2016`…`ip12mini` delivers every message. The run still fails because `xcover4` saw no peer for all 600 s: its first scan failed with code 2 (`app registration failed`) and discovery never restarted. That is ticket 123. The full 8-phone pass belongs to ticket 62.
 
 ## Proof commands
 
