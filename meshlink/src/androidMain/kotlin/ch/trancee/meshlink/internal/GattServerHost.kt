@@ -26,7 +26,9 @@ import java.util.concurrent.ConcurrentHashMap
  * enables notifications on the peripheral-to-central characteristic, which it does after reading the
  * capability record, and ends when it disables them or disconnects, as on iOS. A CCCD read answers
  * whether the central has a link. Notifications are serialized across the server: each waits for
- * `onNotificationSent` from its own central (library rule R14). Opening the server retries (rule R13).
+ * `onNotificationSent` from its own central (library rule R14); one that has not come within
+ * [GattExchange.ANSWER_TIMEOUT_MILLIS] closes that central's link and frees the others (D-81). Opening
+ * the server retries (rule R13).
  */
 internal class GattServerHost(
     private val context: Context,
@@ -141,7 +143,7 @@ internal class GattServerHost(
 
         override suspend fun send(chunk: ByteArray): Boolean {
             val answer =
-                served.notifications.request(GattOperation.NOTIFY, owner = this) {
+                served.notifications.request(GattOperation.NOTIFY, owner = this, stalled = ::disconnect) {
                     if (isClosed) GattExchange.REFUSED else AndroidGatt.notify(served.server, device, toCentral, chunk)
                 }
             return answer?.status == BluetoothGatt.GATT_SUCCESS
