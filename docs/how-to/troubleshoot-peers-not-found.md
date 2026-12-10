@@ -15,7 +15,7 @@ If `meshLink.state` is `MeshState.Blocked`, the node waits for each `Requirement
 
 If the state is `Running` with `Limitation.CentralOnly`, this phone can't advertise. It still finds peers that advertise, but other phones can't find it, and two central-only phones never link.
 
-If you see [`ML2002`](../reference/diagnostics.md#ml2002) (scan failed), [`ML2005`](../reference/diagnostics.md#ml2005) (advertising failed) or [`ML2008`](../reference/diagnostics.md#ml2008) (GATT service failed), the platform stopped that part of discovery. Turn Bluetooth off and on, close other Bluetooth apps, then call `start()` again.
+If you see [`ML2002`](../reference/diagnostics.md#ml2002) (scan failed), [`ML2005`](../reference/diagnostics.md#ml2005) (advertising failed) or [`ML2008`](../reference/diagnostics.md#ml2008) (GATT service failed), the platform stopped that part of discovery. After `ML2002` or `ML2008` the node stays `Running` and starts discovery again after 5 s, 15 s, then every 60 s, so a single one needs nothing. If they repeat, turn Bluetooth off and on. After `ML2005`, close other Bluetooth apps, then call `stop()` and `start()`.
 
 ## Clear leaked scanner registrations on Android
 

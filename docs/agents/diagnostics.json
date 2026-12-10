@@ -141,9 +141,9 @@
       "name": "ScanFailed",
       "severity": "Warning",
       "reference": "docs/reference/diagnostics.md#ml2002",
-      "meaning": "The platform refused or stopped a scan, so the node stopped discovery; `platformCode` is Android's scan error or iOS's `CBError` code, if the platform gave one.",
+      "meaning": "The platform refused or stopped a scan, so the node stopped discovery and starts it again after 5 s, 15 s, then every 60 s while it stays running; `platformCode` is Android's scan error or iOS's `CBError` code, if the platform gave one.",
       "cause": "Bluetooth turned off, the app lacks scan permission, or the platform ran out of scanners; Android error 2 also reports `ML8001`.",
-      "fix": "check that Bluetooth is on and the app holds its permissions, then call `MeshLink.start` again.",
+      "fix": "none if it appears once. If it repeats, check that Bluetooth is on and the app holds its permissions, then turn Bluetooth off and on.",
       "related": "`MeshLink.radioFailure`.",
       "symptom": "peers not found.",
       "fields": [
@@ -229,9 +229,9 @@
       "name": "GattServiceFailed",
       "severity": "Warning",
       "reference": "docs/reference/diagnostics.md#ml2008",
-      "meaning": "The platform failed to publish the GATT service that serves the capability record, so the node stopped discovery; `platformCode` is Android's GATT status or iOS's `CBError` code, if the platform gave one.",
+      "meaning": "The platform failed to publish the GATT service that serves the capability record, so the node stopped discovery and starts it again after 5 s, 15 s, then every 60 s while it stays running; `platformCode` is Android's GATT status or iOS's `CBError` code, if the platform gave one.",
       "cause": "Bluetooth turned off, or the platform's GATT server failed.",
-      "fix": "turn Bluetooth off and on, then call `MeshLink.start` again.",
+      "fix": "none if it appears once. If it repeats, turn Bluetooth off and on.",
       "related": "`MeshLink.radioFailure`.",
       "symptom": "peers not found.",
       "fields": [

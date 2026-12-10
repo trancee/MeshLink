@@ -21,6 +21,7 @@ import ch.trancee.meshlink.internal.PlatformPort
 import ch.trancee.meshlink.internal.Post
 import ch.trancee.meshlink.internal.RadioFailure
 import ch.trancee.meshlink.internal.RadioRegistry
+import ch.trancee.meshlink.internal.RadioRetry
 import ch.trancee.meshlink.internal.Recognition
 import ch.trancee.meshlink.internal.Router
 import ch.trancee.meshlink.internal.ScanSchedule
@@ -31,6 +32,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -388,7 +390,10 @@ public class MeshLink private constructor(
                 written = next
                 if (running) limitations else null
             }.distinctUntilChanged()
-                .collectLatest { limitations -> if (limitations != null) session(limitations) }
+                .collectLatest { limitations ->
+                    // A radio failure ends the session; the node stays running and starts a new one.
+                    if (limitations != null) RadioRetry(port.clock).repeat { session(limitations) }
+                }
         } finally {
             RadioRegistry.release(port, this)
         }
@@ -396,10 +401,11 @@ public class MeshLink private constructor(
 
     /**
      * Discovers peers and links to them until cancelled or the radio refuses discovery; only as
-     * central if [limitations] say so, which overrides [restrictedLinkRole].
+     * central if [limitations] say so, which overrides [restrictedLinkRole]. Returns the radio
+     * failure that ended discovery, if any.
      */
     @OptIn(InternalMeshLinkApi::class)
-    private suspend fun session(limitations: Set<Limitation>) =
+    private suspend fun session(limitations: Set<Limitation>): RadioFailure? =
         coroutineScope {
             val digest = Derivations(crypto).meshIdDigest(meshId, profile)
             val identity = identity
@@ -428,33 +434,31 @@ public class MeshLink private constructor(
             val session = Links(port, admission, this, post.roster, post) { scanner.density.links }
             links.value = session
             try {
-                val linking = launch { scanner.candidates.collect { session.connectTo(it, scanner::vet) } }
-                val lifecycle = watchLifecycle(port, hub)
+                launch { scanner.candidates.collect { session.connectTo(it, scanner::vet) } }
+                watchLifecycle(port, hub)
                 val keys = handshakes?.keys
                 // Announces each next resolving key a lead before use (spec "Resolving key update"), or
                 // at once when the lab hastens it.
-                val announcing =
-                    launch {
-                        while (keys != null) {
-                            val wait = keys.nextAnnouncementMillis() - port.clock.wallClockMillis()
-                            withTimeoutOrNull(wait) { linkLab.hastened.receive() }
-                            val now = port.clock.wallClockMillis()
-                            if (keys.nextAnnouncementMillis() <= now) session.announce(keys.announce(now))
-                        }
+                launch {
+                    while (keys != null) {
+                        val wait = keys.nextAnnouncementMillis() - port.clock.wallClockMillis()
+                        withTimeoutOrNull(wait) { linkLab.hastened.receive() }
+                        val now = port.clock.wallClockMillis()
+                        if (keys.nextAnnouncementMillis() <= now) session.announce(keys.announce(now))
                     }
+                }
                 // Rotates the static keys every 12 h (spec "Static-key rotation").
-                val rotating = launch { secured?.let { (_, rotation) -> rotation() } }
+                launch { secured?.let { (_, rotation) -> rotation() } }
                 val recognition = Recognition(keys, session.neighbors) { session.handles }
                 val centralOnly = limitations.any { it is Limitation.CentralOnly }
                 val role = if (centralOnly) LinkRole.CENTRAL else restrictedLinkRole
                 scanner.run(role, recognition, config.l2capUpgrade, session::accept, session.proximities::sighted)
-                linking.cancel()
-                lifecycle.cancel()
-                announcing.cancel()
-                rotating.cancel()
+                // Ends the links' loops and links too, so the session returns.
+                coroutineContext.cancelChildren()
             } finally {
                 links.value = null
             }
+            scanner.failure
         }
 
     /** Creates nodes. */

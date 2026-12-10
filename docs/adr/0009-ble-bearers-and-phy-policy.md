@@ -123,7 +123,7 @@ Measured, medians unless noted:
 2026-11-14, Android adapter (0.1.0 backlog ticket "Scan, advertise and carry links over GATT on Android"):
 
 - **Busy retries (decision 8):** a GATT request the stack reports busy retries every 10 ms, up to 100 attempts (1 s), then fails. On API 26 to 32 a notify or write returns only a Boolean, so a refused request can't be told from a busy one and also retries.
-- **Server open retries (decision 8):** `openGattServer` is retried after 250 ms, 500 ms, 1 s and 2 s. If every attempt returns null, the radio reports `RadioEvent.Failed(RADIO_ERROR)`, which ends discovery until the next start.
+- **Server open retries (decision 8):** `openGattServer` is retried after 250 ms, 500 ms, 1 s and 2 s. If every attempt returns null, the radio reports `RadioEvent.Failed(RADIO_ERROR)`, which ends discovery until the next start. (Amended by ADR 0010, 2026-12-10: the node starts discovery again after a backoff.)
 - **Link start and order (decision 1):** the central connects, asks for an ATT MTU of 517, discovers the service, reads the capability record and then enables notifications. A refused or failed MTU exchange keeps the default MTU of 23. On the peripheral, a link begins when the central enables notifications, not when it connects.
 - **Notifications (decision 7):** one notification at a time across the server, each waiting for `onNotificationSent`. Pacing beyond that (credits, CoC preference) is still open.
 - **Late radio failures:** a scan or advertising set that fails after it started reports `RadioEvent.Failed(RADIO_ERROR)` through `RadioPort.events`, and discovery ends as for a refusal. Retries and diagnostics stay with tickets 32 and 54.

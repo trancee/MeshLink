@@ -1,7 +1,9 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.InternalMeshLinkApi
 import ch.trancee.meshlink.MeshLink
 import ch.trancee.meshlink.MeshLinkConfig
+import ch.trancee.meshlink.MeshPlatform
 import ch.trancee.meshlink.MeshState
 import ch.trancee.meshlink.Preset
 import ch.trancee.meshlink.Reachability
@@ -23,15 +25,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /** The nodes of one discovery scenario, on one [VirtualAir]. */
-@OptIn(ExperimentalCoroutinesApi::class)
+@OptIn(ExperimentalCoroutinesApi::class, InternalMeshLinkApi::class)
 private class DiscoveryNodes {
     lateinit var scope: TestScope
     var scopeInitialized = false
     val platforms = mutableListOf<VirtualPlatform>()
     val nodes = mutableListOf<MeshLink>()
 
-    /** Creates one node per entry of [configs]; a `null` entry is an unsecured node of [MESH]. */
-    suspend fun create(configs: List<MeshLinkConfig?>) {
+    /**
+     * Creates one node per entry of [configs]; a `null` entry is an unsecured node of [MESH]. The
+     * first node's radio refuses its first scan if [refuseFirstScan].
+     */
+    suspend fun create(
+        configs: List<MeshLinkConfig?>,
+        refuseFirstScan: Boolean = false,
+    ) {
         val dispatcher = currentCoroutineContext()[ContinuationInterceptor] as TestDispatcher
         scope = TestScope(dispatcher)
         scopeInitialized = true
@@ -39,7 +47,8 @@ private class DiscoveryNodes {
         configs.forEach { config ->
             val platform = air.platform(StandardTestDispatcher(scope.testScheduler))
             platforms += platform
-            nodes += config?.let { MeshLink.create(it, platform.meshPlatform) } ?: node(platform)
+            val port = if (refuseFirstScan && nodes.isEmpty()) refusingFirstScan(platform) else platform
+            nodes += config?.let { MeshLink.create(it, MeshPlatform.of(port)) } ?: node(port)
         }
     }
 
@@ -47,6 +56,22 @@ private class DiscoveryNodes {
         nodes.forEach { it.close() }
         if (scopeInitialized) scope.backgroundScope.cancel()
     }
+}
+
+/** [virtual] with a radio that refuses its first scan start. */
+private fun refusingFirstScan(virtual: VirtualPlatform): PlatformPort {
+    var refused = false
+    val radio =
+        object : RadioPort by virtual.radio {
+            override fun startScanning(): RadioResult<Unit> =
+                if (refused) {
+                    virtual.radio.startScanning()
+                } else {
+                    refused = true
+                    RadioResult.Failed(RadioFailure.RADIO_ERROR)
+                }
+        }
+    return platformWith(virtual, radio)
 }
 
 private fun config(
@@ -68,6 +93,10 @@ internal fun StepsBuilder.discoverySteps() {
     after { world.close() }
 
     given("Alice and Bob are configured for the same mesh") { world.create(listOf(null, null)) }
+
+    given("Alice's radio refuses her first scan and Bob is in the same mesh") {
+        world.create(listOf(null, null), refuseFirstScan = true)
+    }
 
     given("four nodes are configured for the same mesh") { world.create(List(4) { null }) }
 
@@ -94,6 +123,11 @@ internal fun StepsBuilder.discoverySteps() {
     whenever("the discovery nodes start") {
         nodes.forEach { it.start() }
         world.scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
+    }
+
+    whenever("the discovery nodes run for {int} seconds") { seconds: Int ->
+        nodes.forEach { it.start() }
+        world.scope.testScheduler.advanceTimeBy(seconds * MILLIS_PER_SECOND)
     }
 
     then("Alice and Bob list each other as direct peers") {
@@ -143,3 +177,5 @@ private fun assertEachListsTheOthers(world: DiscoveryNodes) {
         assertTrue(node.peers.value.all { it.reachability == Reachability.Direct })
     }
 }
+
+private const val MILLIS_PER_SECOND = 1_000L
