@@ -632,6 +632,14 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Consequences:** the identifier rotates every epoch (300 s), so a refusal is remembered for at most one epoch, then the central may dial once more. The lab allowlist's refusals follow the same rule. No wire change.
 - **Alternatives:** remember by NodeId: the refusal comes before the handshake, so the central does not know it. A fixed hold-off per refusal: needs a measured value and still redials a peer that stays full.
 
+### D-77 The newest address of an identifier is the only candidate
+
+- **Question:** a candidate with an advertisement stayed dialable while its identifier was current, up to minutes, however long ago its address was heard. On the 8-phone `mesh-line-unicast` run `l62-unicast-snooz-1` of 0.1.0 ticket 62, one peer advertised the same payload under 7 addresses in 4 minutes, each heard for 8 to 30 s. The HUAWEI P10 lite's HCI trace shows it dialed one of those addresses 34, 65 and 96 s after a new address had replaced it. Each dial got no connection and held the phone's only connection attempt for the full 30 s connect timeout, while its line neighbor waited until 179 s. How does a central stop dialing an address its peer left?
+- **Decision:** a sighting whose advertisement identifier (resolvable tag) another candidate address carries replaces that address's candidate. The new candidate keeps when the old one was first heard and its smoothed signal, as a sighting of the same address does. A candidate without an advertisement is unaffected. Owner decision 2026-12-11.
+- **Evidence:** `ScannerCandidateTest.aNewAddressCarryingACandidatesIdentifierReplacesTheOldAddressAndKeepsWhenItWasFirstHeard` kept both addresses before the change and only the new one after it. Two-phone runs `l62-pair-se2016-pixel6` and `l62-pair-ip15-p10lite` linked in 4 to 5 s, so the slow pairs of the 8-phone runs are not pair faults.
+- **Consequences:** a peer that advertises one payload from two addresses at once leaves one candidate, the last heard. Two peers with the same 8-byte identifier would hide each other; the chance is negligible. No wire change.
+- **Alternatives:** B, forget a candidate unheard for a fixed time (needs a value above the longest scan rest, unmeasured); C, a shorter connect timeout than 30 s (cuts every dead dial's cost but fails slow genuine connects; ADR 0009 decision 4).
+
 ## Conflicts resolved
 
 Each entry names the ADR text and the problem found while writing the specification, and how the owner resolved it on 2026-11-08.

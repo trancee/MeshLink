@@ -41,8 +41,10 @@ internal class ScanSchedule(
  *
  * A sighting whose identifier names a peer this node has a link to is no candidate: in a gated mesh
  * its resolvable tag resolves to the peer (spec "Resolvable tag"), and in any mesh the peer's
- * neighbor list announced it. In a gated mesh a run's [Recognition] also puts the node's own
- * resolvable tag in each payload.
+ * neighbor list announced it. A sighting whose identifier another address carries replaces that
+ * address's candidate and keeps when it was first heard: the peer advertises again under a new
+ * address and no longer answers at the old one [D-77]. In a gated mesh a run's [Recognition] also
+ * puts the node's own resolvable tag in each payload.
  *
  * A sighting without a payload, as a backgrounded iPhone advertises (ADR 0010 decision 5), makes
  * its address an identifier-less candidate, which the links dial to read the advertisement from the
@@ -302,9 +304,11 @@ internal class Scanner(
                 }
             when {
                 sighted != null || anonymous -> {
-                    val candidate = candidate(current[sighting.peer], sighted, heard, id, sighting.rssi)
+                    val moved = moved(current, sighting.peer, sighted)
+                    val prior = current[sighting.peer] ?: moved.values.lastOrNull()
+                    val candidate = candidate(prior, sighted, heard, id, sighting.rssi)
                     // Kept in the order last heard, so the first is the least recently heard.
-                    val updated = current - sighting.peer + (sighting.peer to candidate)
+                    val updated = current - moved.keys - sighting.peer + (sighting.peer to candidate)
                     if (updated.size > CANDIDATES_MAX) updated - updated.keys.first() else updated
                 }
 
@@ -470,3 +474,20 @@ private fun reportFailure(
             null
         }
     }
+
+/**
+ * The [candidates] at addresses other than [peer] that carry [advertisement]'s identifier. A peer
+ * that advertises again under a new address no longer answers at its old one, so the newest
+ * address carrying an identifier is its only candidate [D-77].
+ */
+private fun moved(
+    candidates: Map<PeerHandle, Candidate>,
+    peer: PeerHandle,
+    advertisement: Advertisement?,
+): Map<PeerHandle, Candidate> {
+    if (advertisement == null) return emptyMap()
+    val tag = advertisement.resolvableTag
+    return candidates.filter { (handle, candidate) ->
+        handle != peer && candidate.advertisement?.resolvableTag.contentEquals(tag)
+    }
+}

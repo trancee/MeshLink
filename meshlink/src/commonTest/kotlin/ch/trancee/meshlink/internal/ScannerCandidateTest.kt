@@ -96,6 +96,47 @@ class ScannerCandidateTest {
         }
 
     @Test
+    fun aNewAddressCarryingACandidatesIdentifierReplacesTheOldAddressAndKeepsWhenItWasFirstHeard() =
+        runTest {
+            // Arrange
+            val scanner = scanner(null)
+            val moved = FakePeripheral("B")
+            val payload = peers.advertisement(EPOCH)
+            advanceTimeBy(FIRST)
+            bluetooth.events.discovered(peripheral, listOf(payload), rssi = RSSI)
+            runCurrent()
+
+            // Act
+            advanceTimeBy(1)
+            bluetooth.events.discovered(moved, listOf(payload), rssi = RSSI)
+            runCurrent()
+
+            // Assert
+            val candidates = scanner.candidates.value
+            assertEquals(setOf(ApplePeer(moved)), candidates.keys)
+            assertEquals(FIRST, candidates.getValue(ApplePeer(moved)).since)
+        }
+
+    @Test
+    fun aSightingWithAnIdentifierKeepsACandidateWithoutOne() =
+        runTest {
+            // Arrange
+            val scanner = scanner(null)
+            val identified = FakePeripheral("B")
+            advanceTimeBy(FIRST)
+            bluetooth.events.discovered(peripheral, emptyList(), rssi = RSSI)
+            runCurrent()
+
+            // Act
+            advanceTimeBy(1)
+            bluetooth.events.discovered(identified, listOf(peers.advertisement(EPOCH)), rssi = RSSI)
+            runCurrent()
+
+            // Assert
+            assertEquals(setOf(ApplePeer(peripheral), ApplePeer(identified)), scanner.candidates.value.keys)
+        }
+
+    @Test
     fun aCandidateWhoseResolvableTagResolvesIsKnownAndAStrangerIsNot() =
         runTest {
             // Arrange
