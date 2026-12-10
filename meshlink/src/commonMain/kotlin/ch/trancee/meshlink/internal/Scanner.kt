@@ -77,9 +77,9 @@ internal class Scanner(
     private val stale = mutableMapOf<PeerHandle, Long>()
 
     /**
-     * Why the radio last refused or failed to serve the capability record or scan, or `null`. A
-     * failure ends the run and is reported as a diagnostic (ADR 0020 decision 7); [RadioRetry] starts
-     * the next run.
+     * Why the radio last refused or failed to serve the capability record, or `null`. A failure ends
+     * the run and is reported as a diagnostic (ADR 0020 decision 7); [RadioRetry] starts the next run.
+     * A refused or failed scan is only reported: the next scan window starts on schedule.
      */
     var failure: RadioFailure? = null
         private set
@@ -105,9 +105,9 @@ internal class Scanner(
     /**
      * Serves the capability record, advertises and scans until cancelled, then stops advertising and
      * scanning and forgets the candidates. Passes every link event to [onLinkEvent]. Returns early,
-     * recording [failure], if the radio refuses to serve or scan, or reports a [RadioEvent.ScanFailed]
-     * or [RadioEvent.ServeFailed]; a
-     * refused or failed advertisement sets [advertisingLost] instead.
+     * recording [failure], if the radio refuses to serve the capability record or reports a
+     * [RadioEvent.ServeFailed]; a refused or failed scan only skips that window, and a refused or
+     * failed advertisement sets [advertisingLost].
      * Restricted to [role], it neither serves nor advertises as [LinkRole.CENTRAL] and doesn't scan as
      * [LinkRole.PERIPHERAL]. Recognizes peers by [recognition]. With [coc], a peripheral listens
      * for L2CAP CoC channels and, if the radio can, offers the PSM in its capability record and sets
@@ -130,12 +130,10 @@ internal class Scanner(
             val listened = if (peripheral && coc) radio.listenForChannels() else null
             psm = (listened as? RadioResult.Ok<Int>)?.value
             if (peripheral) phase = random.nextInt(0, EPOCH_MILLIS.toInt())
-            val refused =
-                (if (peripheral) advertise(recognition, null) else null)
-                    ?: (if (central) radio.startScanning() as? RadioResult.Failed else null)?.scanFailed()
+            val refused = if (peripheral) advertise(recognition, null) else null
             failure = refused?.let(failed)
             if (refused == null) {
-                if (central) diagnose(DiagnosticEvent.ScanWindow(DiagnosticEvent.ScanWindow.Phase.Started))
+                if (central) radio.startWindow(diagnose, failed)
                 failure =
                     events(peripheral, central, recognition)
                         .map { dispatch(it, recognition, onLinkEvent, onSighting) }
@@ -199,7 +197,7 @@ internal class Scanner(
     ): Flow<RadioEvent> =
         channelFlow {
             val rotating = launch { if (peripheral) rotations(recognition).collect { send(it) } }
-            val windowing = launch { if (central) windows(recognition).collect { send(it) } }
+            val windowing = launch { if (central) windows(recognition) }
             radio.events.collect { send(it) }
             rotating.cancel()
             windowing.cancel()
@@ -207,29 +205,26 @@ internal class Scanner(
 
     /**
      * Ends the scan window [run] started after [Scanner.ON_MILLIS], classifies the node's density,
-     * rests as long as [policy] sets for its class and scans again for as long, and so on; emits a
-     * [RadioEvent.ScanFailed] if the radio refuses a start. Counts the links [recognition] knows.
+     * rests as long as [policy] sets for its class and scans again for as long, and so on. Stops
+     * before each start, so a window after a failed scan starts afresh. Counts the links
+     * [recognition] knows.
      */
-    private fun windows(recognition: Recognition): Flow<RadioEvent> =
-        flow {
-            while (true) {
-                delay(Scanner.ON_MILLIS)
-                radio.stopScanning()
-                diagnose(DiagnosticEvent.ScanWindow(DiagnosticEvent.ScanWindow.Phase.Stopped))
-                val estimate =
-                    estimator.estimate(recognition.links()) { identifier, epoch ->
-                        recognition.recognize(identifier, epoch, clock.wallClockMillis())
-                    }
-                val before = classifier.current
-                val density = classifier.classify(estimate)
-                if (density != before) diagnose(DiagnosticEvent.DensityClassChanged(before, density))
-                delay(policy.offMillis(density))
-                when (val started = radio.startScanning()) {
-                    is RadioResult.Failed -> emit(started.scanFailed())
-                    is RadioResult.Ok -> diagnose(DiagnosticEvent.ScanWindow(DiagnosticEvent.ScanWindow.Phase.Started))
+    private suspend fun windows(recognition: Recognition): Nothing {
+        while (true) {
+            delay(Scanner.ON_MILLIS)
+            radio.stopScanning()
+            diagnose(DiagnosticEvent.ScanWindow(DiagnosticEvent.ScanWindow.Phase.Stopped))
+            val estimate =
+                estimator.estimate(recognition.links()) { identifier, epoch ->
+                    recognition.recognize(identifier, epoch, clock.wallClockMillis())
                 }
-            }
+            val before = classifier.current
+            val density = classifier.classify(estimate)
+            if (density != before) diagnose(DiagnosticEvent.DensityClassChanged(before, density))
+            delay(policy.offMillis(density))
+            radio.startWindow(diagnose, failed)
         }
+    }
 
     /**
      * Re-advertises at this run's phase in every epoch with the identifier drawn ahead, and sends the
@@ -429,13 +424,28 @@ private fun RadioPort.lose(lost: MutableStateFlow<Boolean>) {
     lost.value = true
 }
 
+/**
+ * Starts a scan window, reporting it through [diagnose], or reports the radio's refusal through
+ * [failed]; the next window tries again.
+ */
+private fun RadioPort.startWindow(
+    diagnose: (DiagnosticEvent) -> Unit,
+    failed: (RadioEvent.Failure) -> RadioFailure?,
+) {
+    when (val started = startScanning()) {
+        is RadioResult.Failed -> failed(started.scanFailed())
+        is RadioResult.Ok -> diagnose(DiagnosticEvent.ScanWindow(DiagnosticEvent.ScanWindow.Phase.Started))
+    }
+}
+
 private fun RadioResult.Failed.scanFailed() = RadioEvent.ScanFailed(reason, platformCode)
 
 private fun RadioResult.Failed.serveFailed() = RadioEvent.ServeFailed(reason, platformCode)
 
 /**
- * Reports the radio failure [event] through [diagnose] (ADR 0020 decision 7) and returns its reason.
- * A lost advertisement calls [loseAdvertising], for the rest of the run, and returns `null`.
+ * Reports the radio failure [event] through [diagnose] (ADR 0020 decision 7) and returns its reason
+ * if it ends the run. A failed scan returns `null`, as the next window scans again; a lost
+ * advertisement calls [loseAdvertising], for the rest of the run, and returns `null`.
  */
 private fun reportFailure(
     event: RadioEvent.Failure,
@@ -446,7 +456,7 @@ private fun reportFailure(
         is RadioEvent.ScanFailed -> {
             diagnose(DiagnosticEvent.ScanFailed(event.platformCode))
             if (event.registrationFailed) diagnose(DiagnosticEvent.ScannerRegistrationFailed())
-            event.reason
+            null
         }
 
         is RadioEvent.ServeFailed -> {

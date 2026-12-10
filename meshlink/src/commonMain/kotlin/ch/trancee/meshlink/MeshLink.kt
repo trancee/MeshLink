@@ -345,7 +345,7 @@ public class MeshLink private constructor(
             allowlist,
         )
 
-    /** Why the radio last refused to serve the capability record or scan, or `null`; for `meshlink-testing`. */
+    /** Why the radio last refused to serve the capability record, or `null`; for `meshlink-testing`. */
     @InternalMeshLinkApi
     @HiddenFromObjC
     public val radioFailure: RadioFailure? get() = scanner.failure

@@ -20,3 +20,11 @@ Feature: Peer discovery
     When the discovery nodes run for 30 seconds
     Then Alice and Bob list each other as direct peers
     And both discovery nodes are running
+
+  Scenario: A linked node keeps its link when a scan fails
+    Given Alice and Bob are configured for the same mesh
+    And the discovery nodes run for 20 seconds
+    When Alice's radio reports a failed scan and 10 seconds pass
+    Then Alice closed no link
+    And Alice and Bob list each other as direct peers
+    And both discovery nodes are running

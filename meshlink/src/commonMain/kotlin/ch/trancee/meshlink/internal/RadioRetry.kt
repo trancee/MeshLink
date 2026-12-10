@@ -4,10 +4,11 @@ import kotlinx.coroutines.delay
 import kotlin.math.min
 
 /**
- * Restarts discovery after a radio failure (ticket 123). A refused or failed scan or GATT service
- * ends a run; the node stays running and starts the next run after [BACKOFF_MILLIS]: 5 s, 15 s,
- * then every 60 s. The first wait stays above Android's limit of 5 scan starts in 30 s, given the
- * scan windows. A run that lasted [RESET_MILLIS] starts the backoff over.
+ * Restarts discovery after a radio failure (ticket 123). A refused or failed GATT service ends a
+ * run; the node stays running and starts the next run after [BACKOFF_MILLIS]: 5 s, 15 s, then
+ * every 60 s. The first wait stays above Android's limit of 5 scan starts in 30 s, given the scan
+ * windows. A run that lasted [RESET_MILLIS] starts the backoff over. A scan failure only skips its
+ * scan window (ADR 0010 amendment of 2026-12-11).
  */
 internal class RadioRetry(
     private val clock: Clock,
