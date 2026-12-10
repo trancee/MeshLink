@@ -191,7 +191,7 @@ internal class VirtualAir(
             return RadioResult.Failed(RadioFailure.PEER_UNREACHABLE)
         }
         delay(latency())
-        val connection = VirtualConnection(this, central, peripheral, peer)
+        val connection = VirtualConnection(this, central, peripheral, peer as VirtualPeer)
         peripheral.emit(RadioEvent.Connected(connection.peripheralEnd))
         return RadioResult.Ok(connection.centralEnd)
     }
@@ -435,11 +435,10 @@ internal class VirtualConnection(
     air: VirtualAir,
     central: VirtualRadio,
     peripheral: VirtualRadio,
-    dialed: PeerHandle,
+    dialed: VirtualPeer,
 ) {
     val attMtu: Int = min(central.maxAttMtu, peripheral.maxAttMtu)
-    private val dialedCopy = (dialed as? VirtualPeer)?.copy() ?: dialed
-    val centralEnd: VirtualCentralEnd = VirtualCentralEnd(air, this, central, peripheral, dialedCopy)
+    val centralEnd: VirtualCentralEnd = VirtualCentralEnd(air, this, central, peripheral, dialed.copy())
     val peripheralEnd: VirtualLinkEnd = VirtualLinkEnd(air, this, peripheral, central, central.handle.copy())
 
     fun oppositeOf(end: VirtualLinkEnd): VirtualLinkEnd = if (end === centralEnd) peripheralEnd else centralEnd

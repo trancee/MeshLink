@@ -168,7 +168,7 @@ class BackgroundDiscoveryTest {
 
         override suspend fun connect(peer: PeerHandle): RadioResult<CentralLink> {
             if (peer == target.handle) count++
-            return if (peer !== target.handle || connects) {
+            return if (peer != target.handle || connects) {
                 radio.connect(peer)
             } else {
                 RadioResult.Failed(RadioFailure.PEER_UNREACHABLE)
