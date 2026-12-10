@@ -205,6 +205,7 @@ public class MeshLink private constructor(
                     throw MeshLinkException.InvalidState(current)
                 }
                 halt(DiagnosticEvent.Stopped.Reason.IdentityReset)
+                post.securedEnd.end(wipeKeys = true)
                 port.identityStore.delete()
             }
         }
@@ -217,6 +218,8 @@ public class MeshLink private constructor(
     override fun close() {
         if (closed.compareAndSet(expect = false, update = true)) {
             scope.cancel()
+            post.securedEnd.end(wipeKeys = true)
+            meshKey?.fill(0)
             post.inbox.close()
             hub.close()
             RadioRegistry.release(port, this)
@@ -478,23 +481,17 @@ private fun ensureOpen(closed: StateFlow<Boolean>) {
     if (closed.value) throw MeshLinkException.Closed()
 }
 
-/** Reports each move to the background or to Doze, at once if already there, and each suspension. */
 private fun CoroutineScope.watchLifecycle(
     port: PlatformPort,
     hub: DiagnosticsHub,
 ): Job =
     launch {
-        launch {
-            port.background
-                .distinctUntilChanged()
-                .filter { it }
-                .collect { hub.report(DiagnosticEvent.BackgroundDiscoveryDegraded()) }
-        }
-        launch {
-            port.doze
-                .distinctUntilChanged()
-                .filter { it }
-                .collect { hub.report(DiagnosticEvent.DozeActive()) }
-        }
+        onRise(port.background) { hub.report(DiagnosticEvent.BackgroundDiscoveryDegraded()) }
+        onRise(port.doze) { hub.report(DiagnosticEvent.DozeActive()) }
         port.suspensions.collect { hub.report(DiagnosticEvent.AppSuspendedByOs(it)) }
     }
+
+private fun CoroutineScope.onRise(
+    flag: Flow<Boolean>,
+    report: () -> Unit,
+) = launch { flag.distinctUntilChanged().filter { it }.collect { report() } }

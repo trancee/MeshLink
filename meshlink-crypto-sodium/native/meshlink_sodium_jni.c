@@ -44,6 +44,7 @@ typedef struct {
 } borrowed;
 
 static int borrow(JNIEnv *env, jbyteArray array, borrowed *out) {
+    if (array == NULL) { throw_argument(env, "null array"); return 0; }
     out->array = array;
     out->copy = JNI_FALSE;
     out->length = (*env)->GetArrayLength(env, array);
@@ -127,16 +128,13 @@ static jbyteArray sha256(JNIEnv *env, jobject self, jbyteArray input) {
     (void) self;
     unsigned char out[crypto_hash_sha256_BYTES];
     borrowed in;
-    if (!borrow(env, input, &in)) {
-        return NULL;
-    }
+    if (!borrow(env, input, &in)) return NULL;
     int status = crypto_hash_sha256(out, BYTES(in), (unsigned long long) in.length);
     give_back(env, &in);
-    if (status != 0) {
-        throw_state(env, "crypto_hash_sha256 failed");
-        return NULL;
-    }
-    return new_array(env, out, crypto_hash_sha256_BYTES);
+    jbyteArray result = status == 0 ? new_array(env, out, crypto_hash_sha256_BYTES) : NULL;
+    if (status != 0) throw_state(env, "crypto_hash_sha256 failed");
+    sodium_memzero(out, sizeof out);
+    return result;
 }
 
 static jbyteArray hkdf_sha256_extract(JNIEnv *env, jobject self, jbyteArray salt, jbyteArray ikm) {
