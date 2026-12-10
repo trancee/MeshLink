@@ -548,17 +548,6 @@ class AndroidRadioDiscoveryTest {
         record: ScanRecord?,
     ) = ScanResult(device, 1, BluetoothDevice.PHY_LE_1M, 0, 0xFF, 127, RSSI, 0, record, 0L)
 
-    /** An advertisement with the MESH UUID unless not [mesh] and [payload] as a 128-bit UUID if any. */
-    private fun advertisement(
-        payload: ByteArray?,
-        mesh: Boolean = true,
-    ): ScanRecord {
-        val flags = byteArrayOf(2, 1, 6)
-        val meshUuid = if (mesh) byteArrayOf(5, 5, 0x48, 0x53, 0x45, 0x4D) else ByteArray(0)
-        val payloadUuid = payload?.let { byteArrayOf(17, 7) + it.reversedArray() } ?: ByteArray(0)
-        return record(flags + meshUuid + payloadUuid)
-    }
-
     /** Apple's overflow area: manufacturer data of type 1 with a 16-byte bitmap, MESH being the last byte's `0x08`. */
     private fun overflowArea(meshBit: Boolean): ByteArray {
         val area = ByteArray(OVERFLOW_SIZE + 4)
@@ -569,13 +558,6 @@ class AndroidRadioDiscoveryTest {
         area[area.size - 1] = if (meshBit) 0x0A else 0x02
         return area
     }
-
-    private fun record(bytes: ByteArray): ScanRecord =
-        ReflectionHelpers.callStaticMethod(
-            ScanRecord::class.java,
-            "parseFromBytes",
-            ClassParameter.from(ByteArray::class.java, bytes),
-        )
 
     private fun TestScope.idle(millis: Long) {
         advanceTimeBy(millis)
@@ -600,3 +582,21 @@ internal fun TestScope.collect(radio: RadioPort): List<RadioEvent> {
     backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { radio.events.collect { events += it } }
     return events
 }
+
+/** An advertisement with the MESH UUID unless not [mesh] and [payload] as a 128-bit UUID if any. */
+internal fun advertisement(
+    payload: ByteArray?,
+    mesh: Boolean = true,
+): ScanRecord {
+    val flags = byteArrayOf(2, 1, 6)
+    val meshUuid = if (mesh) byteArrayOf(5, 5, 0x48, 0x53, 0x45, 0x4D) else ByteArray(0)
+    val payloadUuid = payload?.let { byteArrayOf(17, 7) + it.reversedArray() } ?: ByteArray(0)
+    return record(flags + meshUuid + payloadUuid)
+}
+
+internal fun record(bytes: ByteArray): ScanRecord =
+    ReflectionHelpers.callStaticMethod(
+        ScanRecord::class.java,
+        "parseFromBytes",
+        ClassParameter.from(ByteArray::class.java, bytes),
+    )

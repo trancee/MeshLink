@@ -7,7 +7,9 @@ import android.os.Build
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlin.time.TimeSource
 
 /**
@@ -29,7 +31,15 @@ internal class AndroidRadio(
     private val app = context.applicationContext
     private val inbox = RadioEvents()
     private val advertiser = BleAdvertiser(adapter, inbox::emit)
-    private val scanner = BleScanner(adapter, scope, time, inbox::emit)
+
+    /** Every peer the scanner hears, for connection attempts that wait on their peer (D-78). */
+    private val heard =
+        MutableSharedFlow<PeerHandle>(extraBufferCapacity = HEARD_CAPACITY, onBufferOverflow = DROP_OLDEST)
+    private val scanner =
+        BleScanner(adapter, scope, time) { event ->
+            if (event is RadioEvent.Sighted) heard.tryEmit(event.sighting.peer)
+            inbox.emit(event)
+        }
     private val server = GattServerHost(app, manager, scope, { supportsLe2MPhy }, inbox::emit)
     private val listener = CocListener(adapter, scope, io, inbox::emit)
 
@@ -61,7 +71,7 @@ internal class AndroidRadio(
 
     override suspend fun connect(peer: PeerHandle): RadioResult<CentralLink> =
         when (peer) {
-            is AndroidPeer -> GattCentralLink(app, peer.device, supportsLe2MPhy, io, inbox::emit).open()
+            is AndroidPeer -> GattCentralLink(app, peer.device, supportsLe2MPhy, io, heard, inbox::emit).open()
             else -> RadioResult.Failed(RadioFailure.INVALID_ARGUMENT)
         }
 
@@ -74,3 +84,6 @@ internal class AndroidRadio(
         listener.close()
     }
 }
+
+/** Sightings kept for connection attempts that fall behind; older ones are dropped (Q15). */
+private const val HEARD_CAPACITY = 16
