@@ -142,15 +142,19 @@ def swift_release(version: str, work: Path, errors: list[str]) -> list[str]:
     if hashlib.sha256(archive).hexdigest() != checksum:
         errors.append("MeshLinkKit ZIP sha256 does not match the Package.swift checksum")
     release = command(["gh", "api", f"repos/{REPOSITORY}/releases/tags/v{version}"])
-    digest = release_asset_digest(json.loads(release.stdout or "{}"), ZIP)
-    if digest != checksum:
-        errors.append(f"GitHub Release v{version} {ZIP} digest does not match Package.swift")
+    if release.returncode != 0:
+        errors.append(f"gh api failed for release v{version}: {release.stderr.strip()}")
+    else:
+        digest = release_asset_digest(json.loads(release.stdout or "{}"), ZIP)
+        if digest != checksum:
+            errors.append(f"GitHub Release v{version} {ZIP} digest does not match Package.swift")
     zip_path = work / ZIP
     zip_path.parent.mkdir(parents=True, exist_ok=True)
     zip_path.write_bytes(archive)
     attestation = command(
         ["gh", "attestation", "verify", str(zip_path), "--repo", REPOSITORY,
-         "--signer-workflow", f"{REPOSITORY}/.github/workflows/release.yml"]
+         "--signer-workflow", f"{REPOSITORY}/.github/workflows/release.yml",
+         "--source-ref", f"refs/tags/v{version}"]
     )
     if attestation.returncode != 0:
         errors.append(f"gh attestation verify failed for {ZIP}: {attestation.stderr.strip()}")
@@ -222,8 +226,10 @@ class Verifier:
             sidecar = fetch(f"{self.base}/{location}.sha1")
             if sidecar is None:
                 self.errors.append(f"{location}.sha1 is missing")
-            elif sidecar.decode().split()[0] != hashlib.sha1(data).hexdigest():
-                self.errors.append(f"{location}.sha1 does not match")
+            else:
+                tokens = sidecar.decode().split()
+                if not tokens or tokens[0] != hashlib.sha1(data).hexdigest():
+                    self.errors.append(f"{location}.sha1 does not match")
         signature = fetch(f"{self.base}/{location}.asc")
         if signature is None:
             self.errors.append(f"{location}.asc is missing")
@@ -268,14 +274,17 @@ def main(argv: list[str]) -> int:
     fingerprint = fingerprint.upper()
 
     with tempfile.TemporaryDirectory() as home:
-        Path(home).chmod(0o700)
-        key = args.key.read_bytes() if args.key else public_key(fingerprint, fetch)
-        if key is None or gpg(Path(home), "--import", input_file(home, key)).returncode != 0:
-            print(f"::error::cannot import the public key {fingerprint}")
-            return 1
-        verifier = Verifier(args.repo, fingerprint, Path(home), args.checksums)
-        for artifact in args.artifact or ARTIFACTS:
-            verifier.verify_module(f"{artifact}/{args.version}/{artifact}-{args.version}.module")
+        try:
+            Path(home).chmod(0o700)
+            key = args.key.read_bytes() if args.key else public_key(fingerprint, fetch)
+            if key is None or gpg(Path(home), "--import", input_file(home, key)).returncode != 0:
+                print(f"::error::cannot import the public key {fingerprint}")
+                return 1
+            verifier = Verifier(args.repo, fingerprint, Path(home), args.checksums)
+            for artifact in args.artifact or ARTIFACTS:
+                verifier.verify_module(f"{artifact}/{args.version}/{artifact}-{args.version}.module")
+        finally:
+            subprocess.run(["gpgconf", "--homedir", home, "--kill", "gpg-agent"], capture_output=True)
     errors = verifier.errors
 
     if args.package_swift is not None:

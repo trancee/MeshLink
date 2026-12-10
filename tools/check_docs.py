@@ -198,8 +198,14 @@ def main() -> int:
     with open(REGISTER, encoding="utf-8") as file:
         register = file.read()
     steps = [*workflow_steps(workflow, register), gradle_docs_step()]
-    with ThreadPoolExecutor(max_workers=len(steps)) as pool:
-        results = list(pool.map(run_step, steps))
+    serial = [step for step in steps if any(command.endswith(DIFF_CHECK) for command in step.commands)]
+    parallel = [step for step in steps if step not in serial]
+    outcome = {step.name: run_step(step) for step in serial}
+    if parallel:
+        with ThreadPoolExecutor(max_workers=len(parallel)) as pool:
+            for step, result in zip(parallel, pool.map(run_step, parallel)):
+                outcome[step.name] = result
+    results = [outcome[step.name] for step in steps]
     failed = 0
     for step, (code, output) in zip(steps, results):
         print(f"{'ok  ' if code == 0 else 'FAIL'} {step.name}")

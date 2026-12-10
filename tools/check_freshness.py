@@ -136,8 +136,10 @@ def catalog(root, fetch, report):
             candidates, source = maven(fetch, sources[key][1])
         elif key in sources:
             plugin = sources[key][1]
-            text = fetch(f"{PORTAL}{plugin.replace('.', '/')}/{plugin}.gradle.plugin/maven-metadata.xml")
-            candidates, source = re.findall(r"<version>([^<]+)</version>", text), f"Gradle Plugin Portal `{plugin}`"
+            metadata = fetch(f"{PORTAL}{plugin.replace('.', '/')}/{plugin}.gradle.plugin/maven-metadata.xml")
+            if metadata is None:
+                raise ValueError(f"Gradle Plugin Portal returned 404 for `{plugin}`")
+            candidates, source = re.findall(r"<version>([^<]+)</version>", metadata), f"Gradle Plugin Portal `{plugin}`"
         else:
             raise ValueError(f"{key} has no release source: add it to tools/check_freshness.py")
         latest = newest(current, candidates)
@@ -165,10 +167,12 @@ def check(root, fetch):
         for repository, version in USES.findall(workflow.read_text()):
             actions.setdefault(repository, version)
     for repository, version in sorted(actions.items()):
-        latest = newest(version, [tag(fetch(f"https://api.github.com/repos/{repository}/releases/latest"))])
+        payload = fetch(f"https://api.github.com/repos/{repository}/releases/latest")
+        if payload is None:
+            continue
+        latest = newest(version, [tag(payload)])
         if latest:
             report.add(Finding(repository, version, latest, f"GitHub releases `{repository}`"))
-
     register = (root / "docs/reference/dependencies.md").read_text()
     for name, kind, project in TOOLS:
         current = re.search(r"^\| " + re.escape(name) + r" \| ([^|]+?) \|", register, re.MULTILINE).group(1)

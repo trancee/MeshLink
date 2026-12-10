@@ -16,9 +16,11 @@ Usage (from the repository root; stdlib only):
 """
 import argparse
 import gzip
+import io
 import re
 import subprocess
 import sys
+import tarfile
 import zlib
 
 CHECKS = [
@@ -47,11 +49,12 @@ ALLOWED_TOKENS = {"23053RN02A", "G390FXXU6CTG3", "CBL2CAPPSM", "MJWSD06MMC", "SH
 def load_inventory(path):
     """Serials from a local device inventory: first cell of Markdown table rows, or one per line."""
     serials = set()
-    for line in open(path, encoding="utf-8"):
-        cell = line.split("|")[1] if line.lstrip().startswith("|") else line
-        cell = cell.strip().strip("`")
-        if re.fullmatch(r"[A-Za-z0-9]{6,}", cell) and re.search(r"\d", cell):
-            serials.add(cell)
+    with open(path, encoding="utf-8") as file:
+        for line in file:
+            cell = line.split("|")[1] if line.lstrip().startswith("|") else line
+            cell = cell.strip().strip("`")
+            if re.fullmatch(r"[A-Za-z0-9]{6,}", cell) and re.search(r"\d", cell):
+                serials.add(cell)
     if not serials:
         return None
     return re.compile(r"(?<![A-Za-z0-9])(?:" + "|".join(map(re.escape, sorted(serials))) + r")(?![A-Za-z0-9])")
@@ -62,6 +65,17 @@ def scan(name, path, data, inventory, problems):
         try:
             data = gzip.decompress(data)
         except (OSError, EOFError, zlib.error):
+            return
+        if path.endswith(".tar.gz"):
+            try:
+                with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+                    for member in archive.getmembers():
+                        if member.isfile():
+                            extracted = archive.extractfile(member)
+                            if extracted is not None:
+                                scan(f"{name}:{member.name}", member.name, extracted.read(), inventory, problems)
+            except tarfile.TarError:
+                return
             return
     if b"\0" in data:
         return
@@ -85,7 +99,8 @@ def scan(name, path, data, inventory, problems):
 def tracked():
     for path in filter(None, subprocess.check_output(["git", "ls-files", "-z"]).decode().split("\0")):
         try:
-            yield path, path, open(path, "rb").read()
+            with open(path, "rb") as file:
+                yield path, path, file.read()
         except OSError:
             continue
 
@@ -105,7 +120,10 @@ def blobs(entries):
     for sha, path in entries:
         cat.stdin.write(sha.encode() + b"\n")
         cat.stdin.flush()
-        kind, size = cat.stdout.readline().split()[1:3]
+        parts = cat.stdout.readline().split()
+        if len(parts) < 3 or parts[1] == b"missing":
+            continue
+        kind, size = parts[1], parts[2]
         data = cat.stdout.read(int(size))
         cat.stdout.read(1)
         if kind == b"blob":

@@ -35,7 +35,8 @@ jobs:
           fetch-depth: 2
       - id: diff
         run: |
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || git diff --name-only HEAD^1 HEAD | grep -qv '\.md$'; then
+          changed=$(git diff --name-only HEAD^1 HEAD)
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || printf '%s\n' "$changed" | grep -qv '\.md$' || printf '%s\n' "$changed" | grep -qE '(^|/)Module\.md$|^docs/(reference|agents|adr|how-to/troubleshoot-)'; then
             echo code=true
           else
             echo code=false
@@ -74,6 +75,8 @@ jobs:
       - name: Install the pinned NDK
         run: |
           ndk=$(sed -n 's/^android-ndk = "\(.*\)"$/\1/p' gradle/libs.versions.toml)
+          exec 9> "$ANDROID_HOME/.compile-sdk-install.lock"
+          flock 9
           test -f "$ANDROID_HOME/ndk/$ndk/source.properties" ||
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null
           test -f "$ANDROID_HOME/ndk/$ndk/source.properties" || { echo "::error::NDK $ndk is missing"; exit 1; }
