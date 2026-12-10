@@ -34,10 +34,11 @@ import kotlinx.coroutines.withTimeoutOrNull
  * gets no callback within [CONNECT_TIMEOUT_MILLIS] fails as [RadioFailure.PEER_UNREACHABLE]: the
  * peer went unheard since the grace, so a retry would wait on a silent address. The stack itself ends
  * an attempt it cannot complete with status 147 after about 30 s, but a vendor stack can drop it
- * without a callback. Other requests have no timeout of their own: the core's handshake timer ends a
- * stalled link. A connect the
- * stack ends with a status worth retrying fails as [RadioFailure.TRANSIENT], and the stack closing
- * the open link with one is a transient [RadioEvent.Disconnected] ([AndroidGatt.losesTransiently]).
+ * without a callback. A connected link that has not exchanged its MTU and discovered the service
+ * within [NEGOTIATE_TIMEOUT_MILLIS] fails as [RadioFailure.TRANSIENT] (D-80). Later requests have no
+ * timeout of their own: the core's handshake timer ends a stalled open link. A connect the stack
+ * ends with a status worth retrying fails as [RadioFailure.TRANSIENT], and the stack closing the open
+ * link with one is a transient [RadioEvent.Disconnected] ([AndroidGatt.losesTransiently]).
  * [openChannel] opens L2CAP CoC channels on [io] through [CocChannels]; they close with the link.
  */
 internal class GattCentralLink(
@@ -141,7 +142,10 @@ internal class GattCentralLink(
         }
     }
 
-    /** Asks for 2M and the largest MTU on the connected [gatt], then discovers the MeshLink service. */
+    /**
+     * Asks for 2M and the largest MTU on the connected [gatt], then discovers the MeshLink service; a
+     * negotiation not done within [NEGOTIATE_TIMEOUT_MILLIS] fails as [RadioFailure.TRANSIENT] (D-80).
+     */
     private suspend fun negotiate(gatt: BluetoothGatt): RadioFailure? {
         // HCI requests, not ATT: nothing waits for onPhyUpdate, and a refusal keeps the link on 1M. onPhyRead sets
         // phy whenever it comes and onPhyUpdate keeps it current. Without 2M support neither is sent (rule R6).
@@ -149,9 +153,20 @@ internal class GattCentralLink(
             gatt.setPreferredPhy(BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_LE_2M_MASK, NO_PREFERRED)
             gatt.readPhy()
         }
-        // Asks for the largest MTU; a refused or failed exchange keeps the default, and a closed link fails discovery.
-        exchange.request(GattOperation.MTU) { GattExchange.legacy(gatt.requestMtu(MeshGatt.REQUESTED_ATT_MTU)) }
-        return discover(gatt)
+        // A refused or failed MTU exchange keeps the default; a closed link fails discovery.
+        val discovered =
+            withTimeoutOrNull(NEGOTIATE_TIMEOUT_MILLIS) {
+                exchange.request(GattOperation.MTU) { GattExchange.legacy(gatt.requestMtu(MeshGatt.REQUESTED_ATT_MTU)) }
+                exchange.request(GattOperation.DISCOVER) { GattExchange.legacy(gatt.discoverServices()) }
+                    ?: GattAnswer(BluetoothGatt.GATT_FAILURE)
+            }
+        ready = gatt.getService(MeshGatt.SERVICE)?.let { Ready.of(gatt, it) }
+        return when {
+            discovered == null -> RadioFailure.TRANSIENT
+            discovered.status != BluetoothGatt.GATT_SUCCESS -> RadioFailure.LINK_CLOSED
+            ready == null -> RadioFailure.CAPABILITY_MISSING
+            else -> null
+        }
     }
 
     /**
@@ -168,16 +183,6 @@ internal class GattCentralLink(
                 else -> GattExchange.STARTED
             }
         } != null
-
-    private suspend fun discover(gatt: BluetoothGatt): RadioFailure? {
-        val answer = exchange.request(GattOperation.DISCOVER) { GattExchange.legacy(gatt.discoverServices()) }
-        ready = gatt.getService(MeshGatt.SERVICE)?.let { Ready.of(gatt, it) }
-        return when {
-            answer?.status != BluetoothGatt.GATT_SUCCESS -> RadioFailure.LINK_CLOSED
-            ready == null -> RadioFailure.CAPABILITY_MISSING
-            else -> null
-        }
-    }
 
     /** The discovered MeshLink service's attributes on [gatt]. */
     private class Ready(
@@ -314,6 +319,14 @@ internal class GattCentralLink(
 }
 
 private const val NO_PREFERRED = BluetoothDevice.PHY_OPTION_NO_PREFERRED
+
+/**
+ * How long a connected link may take to exchange its MTU and discover the MeshLink service (D-80),
+ * the ATT transaction timeout. Android 8 can report these callbacks under the peer's previous
+ * address, which `BluetoothGatt` drops, so the requests would otherwise wait forever on a link the
+ * stack keeps open. A HUAWEI P10 lite's MTU exchanges took up to 15 s.
+ */
+internal const val NEGOTIATE_TIMEOUT_MILLIS: Long = 30_000
 
 private enum class ConnectOutcome { CONNECTED, FAILED, ABANDONED }
 

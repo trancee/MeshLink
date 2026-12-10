@@ -6,8 +6,10 @@ import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -27,7 +29,8 @@ import kotlin.test.assertTrue
 
 /**
  * The Android central's own bounds on a connection attempt the stack never answers (ticket 125): the
- * timeout, and abandoning the attempt once its peer is heard advertising again (D-78).
+ * timeout, and abandoning the attempt once its peer is heard advertising again (D-78); and on the
+ * MTU exchange and service discovery after it (D-80).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -123,6 +126,52 @@ class AndroidRadioConnectTimeoutTest {
             assertFalse(result.isCompleted)
             result.cancel()
         }
+
+    @Test
+    fun aConnectedLinkWhoseMtuExchangeIsNeverAnsweredFailsAsTransientAfterTheNegotiationTimeout() =
+        runTest {
+            // Arrange
+            ShadowMeshDevice.connectOnRequest = true
+            ShadowMeshGatt.answerMtu = false
+            val result = connectAndWaitJustShortOfTheNegotiationTimeout()
+
+            // Act
+            advanceTimeBy(1)
+            runCurrent()
+
+            // Assert
+            assertNegotiationTimedOut(result)
+        }
+
+    @Test
+    fun aConnectedLinkWhoseServiceDiscoveryIsNeverAnsweredFailsAsTransientAfterTheNegotiationTimeout() =
+        runTest {
+            // Arrange
+            ShadowMeshDevice.connectOnRequest = true
+            ShadowMeshGatt.answerDiscovery = false
+            val result = connectAndWaitJustShortOfTheNegotiationTimeout()
+
+            // Act
+            advanceTimeBy(1)
+            runCurrent()
+
+            // Assert
+            assertNegotiationTimedOut(result)
+        }
+
+    private fun TestScope.connectAndWaitJustShortOfTheNegotiationTimeout() =
+        async { AndroidRadio(context, manager, adapter, backgroundScope).connect(peer) }.also { result ->
+            advanceTimeBy(NEGOTIATE_TIMEOUT_MILLIS - 1)
+            runCurrent()
+            assertFalse(result.isCompleted)
+        }
+
+    private suspend fun assertNegotiationTimedOut(result: Deferred<RadioResult<CentralLink>>) {
+        assertTrue(result.isCompleted)
+        val failed = assertIs<RadioResult.Failed>(result.await())
+        assertEquals(RadioFailure.TRANSIENT to null, failed.reason to failed.platformCode)
+        assertTrue(Shadow.extract<ShadowMeshGatt>(ShadowMeshDevice.gatts.last()).isClosed)
+    }
 
     /** The scanner hears [heard] advertising MESH with a payload. */
     private fun heard(heard: AndroidPeer) {
