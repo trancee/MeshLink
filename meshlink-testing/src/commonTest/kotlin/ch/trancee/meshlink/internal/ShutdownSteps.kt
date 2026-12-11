@@ -24,26 +24,7 @@ internal fun StepsBuilder.shutdownSteps(world: LifecycleNodes) {
     after { stalled?.resumeWrites() }
 
     given("a node linked to a peer") {
-        val node =
-            world.create { radio ->
-                object : RadioPort by radio {
-                    override val events =
-                        radio.events.map { event ->
-                            if (event !is RadioEvent.Connected) return@map event
-                            RadioEvent.Connected(StalledLink(event.link).also { stalled = it })
-                        }
-                }
-            }
-        node.start()
-        val peer = world.scope.connectFake(world.air, world.platform)
-        peer.write(record(LinkFrame.PlainHello(1, digest(MESH), FAKE_ID)))
-        world.scope.grantCredits(
-            peer,
-            world.platform.radio.ends
-                .single(),
-        )
-        world.scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
-        assertEquals(1, node.peers.value.size)
+        linkPeer(world) { stalled = it }
     }
 
     given("the bearer has stopped accepting writes") {
@@ -96,6 +77,33 @@ internal fun StepsBuilder.shutdownSteps(world: LifecycleNodes) {
         world.node.start()
         assertEquals(MeshState.Running(emptySet()), world.node.state.value)
     }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun linkPeer(
+    world: LifecycleNodes,
+    capture: (StalledLink) -> Unit,
+) {
+    val node =
+        world.create { radio ->
+            object : RadioPort by radio {
+                override val events =
+                    radio.events.map { event ->
+                        if (event !is RadioEvent.Connected) return@map event
+                        RadioEvent.Connected(StalledLink(event.link).also(capture))
+                    }
+            }
+        }
+    node.start()
+    val peer = world.scope.connectFake(world.air, world.platform)
+    peer.write(record(LinkFrame.PlainHello(1, digest(MESH), FAKE_ID)))
+    world.scope.grantCredits(
+        peer,
+        world.platform.radio.ends
+            .single(),
+    )
+    world.scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
+    assertEquals(1, node.peers.value.size)
 }
 
 /** A bearer that only resumes a stalled write when it is writable again or is disconnected. */
