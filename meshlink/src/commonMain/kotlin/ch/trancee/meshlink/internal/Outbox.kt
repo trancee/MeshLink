@@ -151,7 +151,7 @@ internal class Outbox(
                 retries.cancel()
             }
             // Past its expiry nothing sends it again, but a late receipt still delivers it.
-            quiet(entry)
+            entry.retireCopies(withdraw)
             delay(entry.deadlineMillis - clock.wallClockMillis())
             finish(entry, DeliveryStatus.Expired)
         } finally {
@@ -181,17 +181,11 @@ internal class Outbox(
     ) {
         if (entry.done) return
         entry.done = true
-        quiet(entry)
+        entry.retireCopies(withdraw)
         entry.status.value = entry.status.value.then(status)
         entries -= entry
         capacity.release(entry.size)
         entry.life?.cancel()
-    }
-
-    private fun quiet(entry: Entry) {
-        if (entry.quiet) return
-        entry.quiet = true
-        entry.tombstone?.let { withdraw(it.messageId) }
     }
 
     /**
@@ -249,6 +243,14 @@ internal class Outbox(
 
         /** Whether nothing sends this message again: it expired or finished. */
         var quiet = false
+            private set
+
+        /** Stops this message from being sent again and withdraws its lane copies. */
+        fun retireCopies(withdraw: (messageId: ByteArray) -> Unit) {
+            if (quiet) return
+            quiet = true
+            tombstone?.let { withdraw(it.messageId) }
+        }
 
         /** Whether this message was sent once more by a new search (spec "Origin behavior"). */
         var resent = false

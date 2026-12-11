@@ -107,8 +107,8 @@ internal class Lanes(
         val lane = byPeer[peer] ?: return
         if (lane.claim !== claim) return
         lane.claim = null
-        val parcel = claim.parcel
-        if (result == Settled.FAILED && parcel != null && parcel.wanted() && lane.waiting.none { it.parcel.matches(parcel) }) {
+        val parcel = claim.parcel?.takeIf { result == Settled.FAILED && it.wanted() }
+        if (parcel != null && lane.waiting.none { it.parcel.matches(parcel) }) {
             lane.waiting.addFirst(Slot(parcel, claim.overtaken))
         }
         if (lane.waiting.isNotEmpty()) changes.value++
@@ -179,7 +179,10 @@ internal class Parcel(
 
     fun reserves(id: ByteArray): Boolean = reserved && messageId.contentEquals(id)
 
-    fun writable(clock: Clock): Boolean = wanted() && (validUntil == Long.MAX_VALUE || clock.wallClockMillis() < validUntil)
+    fun writable(clock: Clock): Boolean {
+        if (!wanted()) return false
+        return validUntil == Long.MAX_VALUE || clock.wallClockMillis() < validUntil
+    }
 
     /** What a lane's broadcast priority sees of a frame. */
     enum class Kind {

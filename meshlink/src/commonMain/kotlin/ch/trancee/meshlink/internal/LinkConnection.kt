@@ -119,7 +119,7 @@ internal class LinkConnection(
                 LinkFrame.Fragment.split(stream(), bytes, dataMax).map { it.encode() }
             }
         for (piece in pieces) {
-            if (record(piece, frame) != Settled.SENT) return
+            if (record(Credits.credited(piece), frame) { piece } != Settled.SENT) return
         }
     }
 
@@ -154,17 +154,23 @@ internal class LinkConnection(
     }
 
     /**
-     * Writes [frame] as one record, encrypted once secured, and then after a `REKEY` record when
-     * the sending key has one record left; whether it was written. A released link destroyed its
-     * cipher and writes nothing. Only the writer calls it, holding [writing], so nonces follow the
-     * record order.
+     * Writes and accounts for one record, sealed once secured. Only the writer calls this with
+     * [writing] held, so nonces and a [control] frame's effects follow the write order.
      */
-    private suspend fun put(frame: ByteArray): Boolean {
+    private suspend fun put(
+        frame: ByteArray,
+        control: LinkFrame?,
+    ): Settled {
         val secured = cipher
-        val record = if (secured == null) LinkRecord.encode(frame) else secured.seal(frame) ?: return false
-        val written = bearer.write(record) is RadioResult.Ok
-        if (written) bytesWritten += record.size
-        return written
+        val record = if (secured == null) LinkRecord.encode(frame) else secured.seal(frame)
+        if (record == null || bearer.write(record) !is RadioResult.Ok) return Settled.FAILED
+        bytesWritten += record.size
+        // This end wrote BEARER_SWITCH: its later records go on the channel, uncredited (D-49).
+        if (control == LinkFrame.BearerSwitch) {
+            bearer.switched()
+            credits.waive()
+        }
+        return Settled.SENT
     }
 
     /**
@@ -206,7 +212,12 @@ internal class LinkConnection(
         // Once begun, finish the stream even if its message expires during the write.
         for (index in 1 until fragments.size) {
             if (written != Settled.SENT) break
-            written = if (outgoing?.refused == true) Settled.BUSY else record(fragments[index].encode())
+            written =
+                if (outgoing?.refused == true) {
+                    Settled.BUSY
+                } else {
+                    record(takesCredit = true) { fragments[index].encode() }
+                }
         }
         outgoing = null
         return written
@@ -217,11 +228,6 @@ internal class LinkConnection(
      * A record waits for credit holding [ordering], so records keep their send order. A `CREDIT`
      * goes around [ordering], never waiting behind a writer out of credits. Nothing follows a `CLOSE`.
      */
-    private suspend fun record(
-        piece: ByteArray,
-        control: LinkFrame? = null,
-    ): Settled = record(Credits.credited(piece), control) { piece }
-
     private suspend fun record(
         takesCredit: Boolean,
         control: LinkFrame? = null,
@@ -241,13 +247,7 @@ internal class LinkConnection(
 
                     else -> {
                         if (credited) credits.spend()
-                        if (!put(piece())) return@withLock Settled.FAILED
-                        // This end wrote BEARER_SWITCH: its later records go on the channel, uncredited (D-49).
-                        if (control == LinkFrame.BearerSwitch) {
-                            bearer.switched()
-                            credits.waive()
-                        }
-                        Settled.SENT
+                        put(piece(), control)
                     }
                 }
             }

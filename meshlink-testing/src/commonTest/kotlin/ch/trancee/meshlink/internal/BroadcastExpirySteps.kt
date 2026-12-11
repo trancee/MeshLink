@@ -54,7 +54,8 @@ internal fun StepsBuilder.broadcastExpirySteps() {
         expired = assertIs<SendResult.Accepted>(alice.broadcast("Old".encodeToByteArray())).message
         scope.testScheduler.runCurrent()
         assertEquals(DeliveryStatus.Queued, expired.status.value)
-        scope.testScheduler.advanceTimeBy((alice.config.messageLifetimeSeconds + Protocol.CLOCK_SKEW_SECONDS + 1) * 1_000L)
+        val expiredAfter = alice.config.messageLifetimeSeconds + Protocol.CLOCK_SKEW_SECONDS + 1
+        scope.testScheduler.advanceTimeBy(expiredAfter * 1_000L)
     }
 
     whenever("the peer grants credits and Alice broadcasts a fresh message") {

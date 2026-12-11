@@ -193,7 +193,9 @@ class LanesTest {
         runTest {
             var live = true
             lanes.open(peer)
-            lanes.put(peer, Parcel(messageId(1), relayed = false, { byteArrayOf(1) }, wanted = { live }, reserved = true) {})
+            val parcel =
+                Parcel(messageId(1), relayed = false, { byteArrayOf(1) }, wanted = { live }, reserved = true) {}
+            lanes.put(peer, parcel)
             val claim = lanes.next(peer)
 
             live = false

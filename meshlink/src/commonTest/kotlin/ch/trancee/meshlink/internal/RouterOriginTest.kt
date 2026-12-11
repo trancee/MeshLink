@@ -139,7 +139,8 @@ class RouterOriginTest {
 
             router.handOver.caughtUp(alice, listOf(held))
 
-            assertEquals(listOf(LinkFrame.Graft(held.messageId).encode().toList()), lanes.drain(alice).map { it.render().toList() })
+            val graft = LinkFrame.Graft(held.messageId).encode().toList()
+            assertEquals(listOf(graft), lanes.drain(alice).map { it.render().toList() })
         }
 
     @Test
