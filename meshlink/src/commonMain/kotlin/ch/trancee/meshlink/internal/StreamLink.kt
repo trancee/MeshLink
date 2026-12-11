@@ -1,7 +1,9 @@
 package ch.trancee.meshlink.internal
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlin.concurrent.Volatile
 
 /**
  * A GATT link's ordered byte stream, either end: [write] cuts the bytes into chunks of at most
@@ -34,10 +36,9 @@ internal abstract class StreamLink(
         size: Int,
     ): List<ByteArray> = (bytes.indices step size).map { bytes.copyOfRange(it, minOf(it + size, bytes.size)) }
 
-    override fun disconnect() {
-        if (!isClosed) release()
-        close()
-    }
+    override fun disconnect() = disconnect(LinkTermination.NORMAL)
+
+    protected fun disconnect(termination: LinkTermination) = end(null, termination, local = true)
 
     /**
      * Queues the peer's next [chunk] on [incoming]; dropped once the link has closed. A chunk past
@@ -48,23 +49,58 @@ internal abstract class StreamLink(
     }
 
     /**
-     * Closes the link at this end, once: records [platformCode], the platform's status if the
-     * platform ended the connection, then completes [incoming] and calls [closed].
+     * Closes the link at this end, once. Captures the winning reason and platform status before
+     * completing [incoming]; a later platform callback cannot reclassify a local disconnect.
      */
-    fun close(platformCode: Int? = null) {
-        if (closing.compareAndSet(false, true)) {
-            this.platformCode = platformCode
+    fun close(platformCode: Int? = null) = close(platformCode, LinkTermination.NORMAL)
+
+    protected fun close(
+        platformCode: Int?,
+        termination: LinkTermination,
+    ) = end(platformCode, termination, local = false)
+
+    private fun end(
+        platformCode: Int?,
+        termination: LinkTermination,
+        local: Boolean,
+    ) {
+        if (!closing.compareAndSet(false, true)) return
+        this.platformCode = platformCode
+        try {
+            if (local) release()
+        } finally {
             inbox.close()
             closed()
+            terminated(termination)
         }
     }
 
     /** Sends one [chunk] and waits until the stack took it; false if it did not. */
     protected abstract suspend fun send(chunk: ByteArray): Boolean
 
-    /** Asks the stack to end the connection; [disconnect] calls it before [close]. */
+    /** Asks the stack to end the connection on a local disconnect. */
     protected abstract fun release()
 
     /** Called once when the link closes, whichever side closed it. */
     protected abstract fun closed()
+
+    /** Delivers the outcome once platform cleanup is finished. */
+    protected open fun terminated(termination: LinkTermination) = Unit
+}
+
+/** One completion per owned central link; the optional close observation is still best-effort. */
+internal abstract class CentralStreamLink(
+    peer: PeerHandle,
+    private val emit: (RadioEvent) -> Unit,
+) : StreamLink(peer), TerminatingCentralLink {
+    private val termination = CompletableDeferred<LinkTermination>()
+
+    @Volatile protected var opened = false
+
+    final override suspend fun awaitTermination(): LinkTermination = termination.await()
+
+    final override fun terminated(termination: LinkTermination) {
+        this.termination.complete(termination)
+        if (opened) emit(RadioEvent.Disconnected(this, termination == LinkTermination.TRANSIENT))
+    }
 }

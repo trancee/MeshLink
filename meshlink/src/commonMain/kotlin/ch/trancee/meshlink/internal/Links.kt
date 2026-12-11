@@ -147,9 +147,8 @@ internal class Links(
 
     /**
      * Accepts the link a peer opened in [event] unless the node holds its link budget ([Views.accepts])
-     * or the radio its peripheral link cap, and
-     * the L2CAP CoC channel a peer opened to switch to; reconnects as central after a transient loss of
-     * a central link. Other events need nothing.
+     * or the radio its peripheral link cap, and the L2CAP CoC channel a peer opened to switch to.
+     * Close observations need nothing; the coroutine that owns the link handles its termination.
      */
     fun accept(event: RadioEvent.LinkEvent) {
         when (event) {
@@ -170,9 +169,7 @@ internal class Links(
                 }
             }
 
-            is RadioEvent.Disconnected -> {
-                limits.lost(event)?.let { handle -> slots.redial(handle) { central(handle) } }
-            }
+            is RadioEvent.Disconnected -> Unit
 
             is RadioEvent.ChannelOpened -> {
                 channels.accept(event.channel)
@@ -238,8 +235,11 @@ internal class Links(
             limits.refusedBy(handle)
         }
         if (connection?.peer == null) slots.redialed(handle)
-        // A kept link whose channel was lost links again, like a transient loss (spec "Bearer switch").
-        if (connection?.lost == true) slots.redial(handle) { central(handle) }
+        val termination = (link as? TerminatingCentralLink)?.awaitTermination()
+        // GATT and CoC can both report the same loss. Only the owner schedules the replacement.
+        if (connection?.lost == true || termination == LinkTermination.TRANSIENT) {
+            slots.redial(handle) { central(handle) }
+        }
         return if (connection?.peer != null) DialOutcome.KEPT else DialOutcome.FAILED
     }
 

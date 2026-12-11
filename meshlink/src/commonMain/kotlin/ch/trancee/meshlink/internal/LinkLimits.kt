@@ -6,9 +6,9 @@ import kotlinx.coroutines.delay
 /**
  * A node's connect retries and peripheral link cap (spec "Connect retries and link caps"; ADR 0009
  * decisions 4 and 6): retries a transient connect failure, counts the bearers held as peripheral
- * against [RadioPort.peripheralLinkCap], remembers the candidates that refused this node for their
- * cap (by advertisement identifier, D-76), and names the central links to reconnect after a
- * transient loss. Not thread-safe: [Links] calls it on the node's serial dispatcher.
+ * against [RadioPort.peripheralLinkCap], and remembers the candidates that refused this node for
+ * their cap (by advertisement identifier, D-76). Not thread-safe: [Links] calls it on the node's
+ * serial dispatcher.
  */
 internal class LinkLimits(
     private val radio: RadioPort,
@@ -24,9 +24,6 @@ internal class LinkLimits(
 
     // Each candidate of the latest dial and its refusal key; a handle no longer among them is its own key.
     private var keys: Map<PeerHandle, Any> = emptyMap<PeerHandle, Any>().withDefault { it }
-
-    // This node's open central links and the address each was opened to, until their disconnect.
-    private val centrals = mutableMapOf<RadioLink, PeerHandle>()
 
     /** The [candidates] to dial; forgets the refusals of candidates no longer among them. */
     fun dialable(candidates: Map<PeerHandle, Candidate>): List<PeerHandle> {
@@ -48,10 +45,7 @@ internal class LinkLimits(
         var attempt = 1
         while (true) {
             when (val connected = radio.connect(handle)) {
-                is RadioResult.Ok -> {
-                    centrals[connected.value] = handle
-                    return connected
-                }
+                is RadioResult.Ok -> return connected
 
                 is RadioResult.Failed -> {
                     val reason = connected.reason.connectReason()
@@ -103,9 +97,6 @@ internal class LinkLimits(
         handle: PeerHandle,
         advertisement: Advertisement?,
     ): Any = if (advertisement == null) handle else advertisement.resolvableTag.toList()
-
-    /** The address to reconnect to after [event], if it closed one of this node's central links transiently. */
-    fun lost(event: RadioEvent.Disconnected): PeerHandle? = centrals.remove(event.link)?.takeIf { event.transient }
 
     companion object {
         /** How often a transient connect failure is retried (spec `connect-retries`). */

@@ -44,10 +44,9 @@ internal class LinkSlots(
     }
 
     /**
-     * Dials [handle] again with [dial] after its link was lost, unless a dial for that loss is still
-     * under way until [redialed]: a lost channel and the radio's transient disconnect report the same
-     * loss, and a second dial to one peer shares the first's connection, whose peripheral drops the
-     * second handshake.
+     * Dials [handle] again with [dial] after its link was lost, unless a dial for that peer is still
+     * under way until [redialed]. A second dial can share the first's radio connection, whose
+     * peripheral drops the second handshake.
      */
     fun redial(
         handle: PeerHandle,
