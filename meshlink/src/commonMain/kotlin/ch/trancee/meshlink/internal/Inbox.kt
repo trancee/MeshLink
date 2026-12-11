@@ -6,6 +6,8 @@ import ch.trancee.meshlink.MeshLinkException
 import ch.trancee.meshlink.NodeId
 import ch.trancee.meshlink.ReceivedMessage
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flow
@@ -20,8 +22,9 @@ import kotlinx.coroutines.flow.update
 internal class Inbox(
     private val diagnose: (DiagnosticEvent) -> Unit = {},
 ) {
-    // Usage counts a message until the collector takes it, so the channel never holds more than MAX_COUNT.
-    private val channel = Channel<Waiting>(MAX_COUNT)
+    // Suspending receives are only for wakeups, so cancellation cannot discard an accepted message.
+    private val queue = Channel<Waiting>(MAX_COUNT)
+    private val wake = Channel<Unit>(Channel.CONFLATED)
     private val usage = MutableStateFlow(Usage())
     private val collecting = MutableStateFlow(false)
 
@@ -33,7 +36,16 @@ internal class Inbox(
         flow {
             if (!collecting.compareAndSet(expect = false, update = true)) throw MeshLinkException.AlreadyCollected()
             try {
-                for (waiting in channel) {
+                val context = currentCoroutineContext()
+                while (true) {
+                    context.ensureActive()
+                    val next = queue.tryReceive()
+                    val waiting = next.getOrNull()
+                    if (waiting == null) {
+                        if (next.isClosed) break
+                        wake.receiveCatching()
+                        continue
+                    }
                     usage.update { it - waiting.message }
                     waiting.taken()
                     emit(waiting.message)
@@ -59,14 +71,15 @@ internal class Inbox(
             diagnose(DiagnosticEvent.InboxFull(crossed))
             return false
         }
-        val accepted = channel.trySend(Waiting(message, taken)).isSuccess
-        if (!accepted) usage.update { it - message }
+        val accepted = queue.trySend(Waiting(message, taken)).isSuccess
+        if (accepted) wake.trySend(Unit) else usage.update { it - message }
         return accepted
     }
 
     /** Ends [messages] once the waiting messages are taken. */
     fun close() {
-        channel.close()
+        queue.close()
+        wake.close()
     }
 
     private class Waiting(

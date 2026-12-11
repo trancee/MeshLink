@@ -3,13 +3,20 @@ package ch.trancee.meshlink.internal
 import ch.trancee.meshlink.DiagnosticEvent
 import ch.trancee.meshlink.NodeId
 import ch.trancee.meshlink.ReceivedMessage
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class InboxTest {
     private val diagnosed = mutableListOf<DiagnosticEvent>()
 
@@ -120,6 +127,47 @@ class InboxTest {
         assertEquals(false, accepted)
         assertEquals(0, inbox.waiting)
     }
+
+    @Test
+    fun aCancelledWaiterLeavesAcceptedMessagesInOrderForTheNextCollector() =
+        runTest {
+            // Arrange
+            val inbox = Inbox()
+            val taken = mutableListOf<Int>()
+            val first = message(senderId = 0, size = 1)
+            val second = message(senderId = 0, size = 2)
+            val waiter = launch { inbox.messages.collect { error("The cancelled collector received a message") } }
+            runCurrent()
+
+            // Act
+            assertTrue(inbox.offer(first) { taken += 1 })
+            assertTrue(inbox.offer(second) { taken += 2 })
+            waiter.cancelAndJoin()
+            val before = taken.toList()
+            inbox.close()
+            val received = inbox.messages.toList()
+
+            // Assert
+            assertEquals(emptyList(), before)
+            assertEquals(listOf(first, second), received)
+            assertEquals(listOf(1, 2), taken)
+            assertEquals(0, inbox.waiting)
+        }
+
+    @Test
+    fun closingAnEmptyInboxEndsItsWaitingCollection() =
+        runTest {
+            // Arrange
+            val inbox = Inbox()
+            val collector = async { inbox.messages.toList() }
+            runCurrent()
+
+            // Act
+            inbox.close()
+
+            // Assert
+            assertEquals(emptyList(), collector.await())
+        }
 
     private fun message(
         senderId: Int,
