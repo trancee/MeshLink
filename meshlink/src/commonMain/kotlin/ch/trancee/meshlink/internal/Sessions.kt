@@ -144,13 +144,14 @@ internal class Sessions(
  * Reseals [draft] at a fresh nonce in its still-current session, or returns `null` to reuse it.
  * The seal keeps the tombstone: the session already tracks that message ID.
  */
-internal inline fun Sessions.reseal(
+internal fun Sessions.reseal(
     entry: Outbox.Entry,
     draft: Draft,
-    nowSeconds: () -> Long,
+    clock: Clock,
 ): Draft? {
-    val session = draft.sealer as? Conversation ?: return null
-    return session.takeIf { current(entry.to, nowSeconds()) === it }?.draft(
+    val session = draft.sealer
+    if (session !is Conversation || session !== current(entry.to, clock.wallClockSeconds())) return null
+    return session.draft(
         entry.payload,
         draft.expiry,
         entry.readReceipt,

@@ -79,6 +79,13 @@ Feature: Secured sessions
     Then Dave's message is not Delivered until Eve's app collects it
     And Eve receives "Waiting for collection" once after resuming collection
 
+  Scenario: A timed retry reuses the first message while the app is not collecting
+    Given Dave and Eve are linked without an end-to-end session
+    And Eve's app has paused collection
+    When Dave sends "First message waiting" to Eve and the first timed retry passes
+    Then Dave's message is not Delivered until Eve's app collects it
+    And Dave's timed retry reuses his first message and Eve receives "First message waiting" once after resuming
+
   Scenario: Messages keep arriving while the clocks of Alice and Eve are in different epochs
     Given Alice to Eve are running in a classical line with links only between neighbors, Eve's clock 20 seconds ahead
     When Alice sends 60 messages to Eve, one every 10 seconds

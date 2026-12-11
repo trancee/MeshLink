@@ -44,6 +44,13 @@ private class AdmissionScenario(
         val payload = text.encodeToByteArray()
         return line.inboxes[EVE].count { it.sender == sender && it.payload.contentEquals(payload) }
     }
+
+    fun assertReceivesWhenResumed(text: String) {
+        line.resumeInbox(EVE)
+        line.settle(FIRST_RETRY_SETTLE_MILLIS)
+        assertEquals(1, received(text))
+        assertEquals(DeliveryStatus.Delivered, line.latestOf(text))
+    }
 }
 
 private suspend fun SecuredLine.inboxDepth(): Int =
@@ -55,10 +62,13 @@ private suspend fun SecuredLine.inboxDepth(): Int =
 private fun StepsBuilder.admissionGivens(line: SecuredLine) {
     given("Dave and Eve have an open {word} session") { name: String ->
         val profile = if (name == "post-quantum") SecurityProfile.PostQuantum else SecurityProfile.Classical
-        line.configure = { index -> if (index == DAVE) density = Density.Pinned(DensityClass.Medium) }
-        line.start(profile)
+        line.startAdmissionScenario(profile)
         line.send(line.id(EVE), "Open session", from = DAVE, settleMillis = OPEN_MILLIS)
         assertEquals(DeliveryStatus.Delivered, line.latestOf("Open session"))
+    }
+
+    given("Dave and Eve are linked without an end-to-end session") {
+        line.startAdmissionScenario(SecurityProfile.Classical)
     }
 
     given("Eve's app has paused collection") { line.pauseInbox(EVE) }
@@ -70,6 +80,11 @@ private fun StepsBuilder.admissionGivens(line: SecuredLine) {
         line.settle(FILL_MILLIS)
         assertEquals(2, line.inboxDepth())
     }
+}
+
+private suspend fun SecuredLine.startAdmissionScenario(profile: SecurityProfile) {
+    configure = { index -> if (index == DAVE) density = Density.Pinned(DensityClass.Medium) }
+    start(profile)
 }
 
 private fun StepsBuilder.admissionWhens(scenario: AdmissionScenario) {
@@ -122,11 +137,16 @@ private fun StepsBuilder.admissionThens(scenario: AdmissionScenario) {
     }
 
     then("Eve receives {string} once after resuming collection") { text: String ->
-        line.resumeInbox(EVE)
-        line.settle(FIRST_RETRY_SETTLE_MILLIS)
-        assertEquals(1, scenario.received(text))
-        assertEquals(DeliveryStatus.Delivered, line.latestOf(text))
+        scenario.assertReceivesWhenResumed(text)
         assertResealed(scenario.frames())
+    }
+
+    then("Dave's timed retry reuses his first message and Eve receives {string} once after resuming") { text: String ->
+        val copies = scenario.frames()
+        assertTrue(copies.size >= 3, "the first send, route resend and timed retry must reach Eve")
+        val original = assertIs<Container.IkInitiator>(copies.first().container).encode()
+        copies.drop(1).forEach { frame -> assertContentEquals(original, frame.container.encode()) }
+        scenario.assertReceivesWhenResumed(text)
     }
 }
 
