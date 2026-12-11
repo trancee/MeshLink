@@ -92,12 +92,7 @@ private class DirectMessageScenario {
             scope.testScheduler.runCurrent()
         }
 
-        given("Bob is waiting for a message but cannot take it yet") {
-            // The radio can hand off a message while the waiting app's dispatcher is paused.
-            waitingReceiver = TestScope(StandardTestDispatcher(TestCoroutineScheduler()))
-            waitingReceiver.backgroundScope.launch { nodes[1].messages.collect { received += it } }
-            waitingReceiver.testScheduler.runCurrent()
-        }
+        given("Bob is waiting for a message but cannot take it yet") { pauseWaitingReceiver() }
 
         given("Alice is collecting received messages") {
             scope.backgroundScope.launch { nodes[0].messages.collect { aliceReceived += it } }
@@ -137,6 +132,13 @@ private class DirectMessageScenario {
             scope.testScheduler.advanceTimeBy(EXPIRY_WAIT_MILLIS)
             assertEquals(DeliveryStatus.Expired, assertIs<SendResult.Accepted>(result).message.status.value)
         }
+    }
+
+    private fun pauseWaitingReceiver() {
+        // The radio can hand off a message while the waiting app's dispatcher is paused.
+        waitingReceiver = TestScope(StandardTestDispatcher(TestCoroutineScheduler()))
+        waitingReceiver.backgroundScope.launch { nodes[1].messages.collect { received += it } }
+        waitingReceiver.testScheduler.runCurrent()
     }
 
     private fun StepsBuilder.actionSteps() {

@@ -44,11 +44,11 @@ internal class Inbox(
                     if (waiting == null) {
                         if (next.isClosed) break
                         wake.receiveCatching()
-                        continue
+                    } else {
+                        usage.update { it - waiting.message }
+                        waiting.taken()
+                        emit(waiting.message)
                     }
-                    usage.update { it - waiting.message }
-                    waiting.taken()
-                    emit(waiting.message)
                 }
             } finally {
                 collecting.value = false
