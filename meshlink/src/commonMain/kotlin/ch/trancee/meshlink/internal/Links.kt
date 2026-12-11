@@ -260,7 +260,7 @@ internal class Links(
         val timer =
             launch {
                 delay(HANDSHAKE_TIMEOUT_MILLIS)
-                connection.unfinished?.timedOut()
+                connection.pending?.timedOut()
                 connection.close(null)
             }
         // Writes mail's messages for the peer once this is its kept link. A refused write means the

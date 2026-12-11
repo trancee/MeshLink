@@ -33,11 +33,11 @@ internal class LinkConnection(
     /** When the link came up. */
     val created: Instant = clock.now()
 
-    /** The handshake while it runs: until the peer is known, once the link is secured. */
-    val pending: LinkHandshake? get() = secure?.takeIf { peer == null && confirming == null }
-
-    /** The handshake until the link opens, for its timeout: also while a central waits for confirmation. */
-    val unfinished: LinkHandshake? get() = secure?.takeIf { peer == null }
+    /**
+     * The handshake until the link opens, once the link is secured: also while a central waits for
+     * [confirming].
+     */
+    val pending: LinkHandshake? get() = secure?.takeIf { peer == null }
 
     /**
      * The peer a central's completed handshake names, until the responder's first encrypted record
