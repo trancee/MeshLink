@@ -95,10 +95,11 @@ internal class Broadcasts(
                 frame.header.messageId,
                 relayed = false,
                 { bytes },
-                wanted = { status.value == DeliveryStatus.Queued || status.value == DeliveryStatus.Sent },
                 kind = Parcel.Kind.BROADCAST,
-                reserved = true,
-                validUntil = deadline,
+                lifetime =
+                    Parcel.Lifetime(reserved = true, validUntil = deadline) {
+                        status.value == DeliveryStatus.Queued || status.value == DeliveryStatus.Sent
+                    },
             ) {
                 if (it == Settled.SENT && status.value == DeliveryStatus.Queued) status.value = DeliveryStatus.Sent
             }

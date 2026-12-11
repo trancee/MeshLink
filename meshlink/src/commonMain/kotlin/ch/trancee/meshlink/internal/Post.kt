@@ -20,24 +20,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** What [Post] needs to send its own messages: the [Endpoint] of the mesh's profile. */
-internal interface Origin : Endpoint {
-    /** [entry]'s message drafted for its first send, or `null` while it can't be yet. */
-    fun draft(entry: Outbox.Entry): Draft?
-
-    /** [draft]'s destination tag for the current epoch. */
-    fun destination(draft: Draft): ByteArray
-
-    /** The tag [draft]'s route requests come from for the current epoch, which their replies go to. */
-    fun origin(draft: Draft): ByteArray
-
-    /** [draft]'s frame for the current epoch with [hopLimit]. */
-    fun frame(
-        draft: Draft,
-        hopLimit: Int,
-    ): ByteArray
-}
-
 /**
  * A node's messaging: validates and sends its messages, relays other nodes' frames, and accepts the
  * `MESSAGE` frames for this node into [inbox] (ADR 0007 decisions 7 and 9, ADR 0013, spec "Unicast
@@ -68,10 +50,17 @@ internal class Post(
     private val lanes = Lanes(config.broadcastPriority)
     private val reading = ReadTracking { diagnostics.report(DiagnosticEvent.ReadTrackingEvicted(it)) }
     private val outbox =
-        Outbox(clock, scope, capacity, density, reading, lanes::withdraw) { entry, retry ->
-            // A large message's timed retry searches its route anew (D-58).
-            transmit(entry, search = retry && entry.large)
-        }
+        Outbox(
+            clock,
+            scope,
+            capacity,
+            density,
+            reading,
+            Outbox.Transmission(lanes::withdraw) { entry, retry ->
+                // A large message's timed retry searches its route anew (D-58).
+                transmit(entry, search = retry && entry.large)
+            },
+        )
     private val posting = ReceiptPost(clock, scope, config, outbox, { router }, density)
     private val self = MutableStateFlow<NodeId?>(null)
 
@@ -270,7 +259,7 @@ internal class Post(
     override suspend fun next(peer: NodeId): Letter {
         val claim = lanes.next(peer)
         val relayed = checkNotNull(claim.parcel).relayed
-        val wanted = { claim.parcel?.writable(clock) == true }
+        val wanted = { claim.parcel?.lifetime?.writable(clock) == true }
         return Letter({ checkNotNull(claim.parcel).render() }, wanted) {
             // Failed writes retain their slot only while still wanted; BUSY awaits an origin retry.
             val result = if (it == Settled.FAILED && !wanted()) Settled.SKIPPED else it
@@ -341,15 +330,15 @@ private class Origins(
         search: Boolean,
         resend: () -> Unit,
     ) {
+        val lifetime =
+            Parcel.Lifetime(reserved = true, validUntil = entry.expiry * Clock.MILLIS_PER_SECOND) { !entry.quiet }
         val parcel = { hopLimit: Int ->
             Parcel(
                 sealed.messageId,
                 relayed = false,
                 { end.frame(sealed, hopLimit) },
-                wanted = { !entry.quiet },
                 kind = Parcel.Kind.MESSAGE,
-                reserved = true,
-                validUntil = entry.expiry * Clock.MILLIS_PER_SECOND,
+                lifetime = lifetime,
             ) {
                 if (it == Settled.SENT) entry.sent()
             }

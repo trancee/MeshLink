@@ -205,7 +205,7 @@ internal class Floods(
                     relayed = true,
                     { bytes },
                     kind = Parcel.Kind.BROADCAST,
-                    validUntil = remembered(expiry),
+                    lifetime = Parcel.Lifetime(validUntil = remembered(expiry)),
                 ) {}
             tree.spread(peer, parcel, expiry)
             val copy = HeldFrame(peer, header.messageId, null, expiry, bytes)

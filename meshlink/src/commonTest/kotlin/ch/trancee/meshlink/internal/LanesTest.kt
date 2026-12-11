@@ -21,7 +21,10 @@ class LanesTest {
         relayed: Boolean = true,
         kind: Parcel.Kind = Parcel.Kind.OTHER,
         reserved: Boolean = false,
-    ) = Parcel(messageId(id), relayed, { byteArrayOf(id.toByte()) }, kind = kind, reserved = reserved) {}
+    ): Parcel {
+        val lifetime = if (reserved) Parcel.Lifetime(reserved = true) else Parcel.Lifetime.UNBOUNDED
+        return Parcel(messageId(id), relayed, { byteArrayOf(id.toByte()) }, kind = kind, lifetime = lifetime) {}
+    }
 
     private suspend fun Lanes.order(): List<Int> = drain(peer).map { it.render()[0].toInt() and 0xFF }
 
@@ -193,8 +196,8 @@ class LanesTest {
         runTest {
             var live = true
             lanes.open(peer)
-            val parcel =
-                Parcel(messageId(1), relayed = false, { byteArrayOf(1) }, wanted = { live }, reserved = true) {}
+            val lifetime = Parcel.Lifetime(reserved = true) { live }
+            val parcel = Parcel(messageId(1), relayed = false, { byteArrayOf(1) }, lifetime = lifetime) {}
             lanes.put(peer, parcel)
             val claim = lanes.next(peer)
 
@@ -278,7 +281,8 @@ class LanesTest {
         runTest {
             // Arrange
             lanes.open(peer)
-            lanes.put(peer, Parcel(messageId(1), relayed = false, { byteArrayOf(1) }, wanted = { false }) {})
+            val lifetime = Parcel.Lifetime { false }
+            lanes.put(peer, Parcel(messageId(1), relayed = false, { byteArrayOf(1) }, lifetime = lifetime) {})
             val wanted = parcel(2)
             lanes.put(peer, wanted)
 

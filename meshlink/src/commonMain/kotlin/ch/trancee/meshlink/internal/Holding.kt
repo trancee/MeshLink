@@ -200,8 +200,9 @@ internal class HeldFrame(
 
     /** The frame to write again, unchanged. */
     fun parcel(): Parcel {
-        val validUntil = if (destinationTag == null) remembered(expiry) else Long.MAX_VALUE
-        return Parcel(messageId, relayed = true, { bytes }, kind = kind, validUntil = validUntil) {}
+        val lifetime =
+            if (destinationTag == null) Parcel.Lifetime(validUntil = remembered(expiry)) else Parcel.Lifetime.UNBOUNDED
+        return Parcel(messageId, relayed = true, { bytes }, kind = kind, lifetime = lifetime) {}
     }
 
     private val kind: Parcel.Kind

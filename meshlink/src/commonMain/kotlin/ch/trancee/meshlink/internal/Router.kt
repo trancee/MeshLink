@@ -164,10 +164,8 @@ internal class Router(
                 made.messageId,
                 made.relayed,
                 render,
-                made.wanted,
                 made.kind,
-                made.reserved,
-                made.validUntil,
+                made.lifetime,
                 made.settle,
             )
         val targets = if (route != null) listOf(route.peer) else lanes.peers

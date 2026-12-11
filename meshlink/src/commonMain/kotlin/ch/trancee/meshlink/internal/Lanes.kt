@@ -84,7 +84,9 @@ internal class Lanes(
             if (lane != null && lane.claim == null) {
                 while (lane.waiting.isNotEmpty()) {
                     val slot = lane.waiting.removeFirst()
-                    if (slot.parcel.wanted()) return Claim(slot.parcel, slot.overtaken).also { lane.claim = it }
+                    if (slot.parcel.lifetime.wanted()) {
+                        return Claim(slot.parcel, slot.overtaken).also { lane.claim = it }
+                    }
                 }
             }
             changes.first { it != seen }
@@ -107,7 +109,7 @@ internal class Lanes(
         val lane = byPeer[peer] ?: return
         if (lane.claim !== claim) return
         lane.claim = null
-        val parcel = claim.parcel?.takeIf { result == Settled.FAILED && it.wanted() }
+        val parcel = claim.parcel?.takeIf { result == Settled.FAILED && it.lifetime.wanted() }
         if (parcel != null && lane.waiting.none { it.parcel.matches(parcel) }) {
             lane.waiting.addFirst(Slot(parcel, claim.overtaken))
         }
@@ -142,7 +144,7 @@ internal class Lanes(
         var claim: Claim? = null
 
         fun hasRoom(parcel: Parcel): Boolean {
-            if (parcel.reserved) return true
+            if (parcel.lifetime.reserved) return true
             val cap = if (parcel.relayed) CAPACITY else GENERATED_CAPACITY
             val writing = if (claim?.parcel?.sameClass(parcel) == true) 1 else 0
             return writing + waiting.count { it.parcel.sameClass(parcel) } < cap
@@ -160,28 +162,37 @@ internal class Lanes(
 
 /**
  * A frame waiting in a lane: another node's frame if [relayed], otherwise locally generated unless
- * backed by an app send [reserved] in [Capacity]. [render] makes its bytes at write time; [wanted]
- * checks its lifecycle and [validUntil] limits wall-clock freshness. [settle] hears how the write ended.
+ * its [lifetime] is backed by an app send in [Capacity]. [render] makes its bytes at write time;
+ * [settle] hears how the write ended.
  */
 internal class Parcel(
     val messageId: ByteArray,
     val relayed: Boolean,
     val render: () -> ByteArray,
-    val wanted: () -> Boolean = { true },
     val kind: Kind = Kind.OTHER,
-    val reserved: Boolean = false,
-    val validUntil: Long = Long.MAX_VALUE,
+    val lifetime: Lifetime = Lifetime.UNBOUNDED,
     val settle: (Settled) -> Unit,
 ) {
-    fun sameClass(other: Parcel): Boolean = relayed == other.relayed && reserved == other.reserved
+    fun sameClass(other: Parcel): Boolean = relayed == other.relayed && lifetime.reserved == other.lifetime.reserved
 
     fun matches(other: Parcel): Boolean = sameClass(other) && messageId.contentEquals(other.messageId)
 
-    fun reserves(id: ByteArray): Boolean = reserved && messageId.contentEquals(id)
+    fun reserves(id: ByteArray): Boolean = lifetime.reserved && messageId.contentEquals(id)
 
-    fun writable(clock: Clock): Boolean {
-        if (!wanted()) return false
-        return validUntil == Long.MAX_VALUE || clock.wallClockMillis() < validUntil
+    /** Whether an app reservation backs the parcel, and how long it may wait to start writing. */
+    class Lifetime(
+        val reserved: Boolean = false,
+        private val validUntil: Long = Long.MAX_VALUE,
+        val wanted: () -> Boolean = { true },
+    ) {
+        fun writable(clock: Clock): Boolean {
+            if (!wanted()) return false
+            return validUntil == Long.MAX_VALUE || clock.wallClockMillis() < validUntil
+        }
+
+        companion object {
+            val UNBOUNDED: Lifetime = Lifetime()
+        }
     }
 
     /** What a lane's broadcast priority sees of a frame. */
