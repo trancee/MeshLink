@@ -37,12 +37,13 @@ internal class GattExchange(
      * Issues the request [start] and returns the callback's answer; null if the request never
      * started, the exchange closed or [owner] abandoned it. [start] returns [STARTED], [BUSY], or
      * anything else for a refusal. With [stalled], a started request still unanswered after
-     * [ANSWER_TIMEOUT_MILLIS] calls it and returns null, so a lost callback cannot hold the exchange.
+     * [answerTimeoutMillis] calls it and returns null, so a lost callback cannot hold the exchange.
      */
     suspend fun request(
         operation: GattOperation,
         owner: Any? = null,
         stalled: (() -> Unit)? = null,
+        answerTimeoutMillis: Long = ANSWER_TIMEOUT_MILLIS,
         start: () -> Int,
     ): GattAnswer? =
         mutex.withLock {
@@ -51,7 +52,7 @@ internal class GattExchange(
             try {
                 if (closed) request.reply.complete(null)
                 if (!request.reply.isCompleted && !begin(request, start)) request.reply.complete(null)
-                if (stalled != null && withTimeoutOrNull(ANSWER_TIMEOUT_MILLIS) { request.reply.join() } == null) {
+                if (stalled != null && withTimeoutOrNull(answerTimeoutMillis) { request.reply.join() } == null) {
                     request.reply.complete(null)
                     stalled()
                 }
@@ -128,6 +129,14 @@ internal class GattExchange(
          * previous address, which `BluetoothGatt` drops, and nothing else would end the wait.
          */
         const val ANSWER_TIMEOUT_MILLIS: Long = 30_000
+
+        /**
+         * How long a write without response waits for its callback on Android 8 before its link closes
+         * (D-82). The stack calls back once it has queued the write, normally within milliseconds, but
+         * Android 8's `GattService` can lose an open link's connection entry and then drop every write
+         * without a callback.
+         */
+        const val LEGACY_WRITE_ANSWER_TIMEOUT_MILLIS: Long = 5_000
 
         /** A request that was refused before it reached the stack, for example on a closed link. */
         const val REFUSED: Int = -1

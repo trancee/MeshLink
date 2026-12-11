@@ -57,6 +57,7 @@ class AndroidRadioAnswerTimeoutTest {
     }
 
     @Test
+    @Config(sdk = [37])
     fun aWriteTheStackNeverAnswersClosesTheLinkAsATransientLossAfterTheAnswerTimeout() =
         runTest {
             // Arrange
@@ -74,8 +75,33 @@ class AndroidRadioAnswerTimeoutTest {
             runCurrent()
 
             // Assert
+            assertTrue(result.isCompleted)
             assertEquals(RadioFailure.LINK_CLOSED, assertIs<RadioResult.Failed>(result.await()).reason)
             assertTrue(Shadow.extract<ShadowMeshGatt>(ShadowMeshDevice.gatts.last()).isClosed)
+            assertTrue(assertIs<RadioEvent.Disconnected>(events.single()).transient)
+        }
+
+    @Test
+    @Config(sdk = [26])
+    fun aWriteAnAndroid8StackNeverAnswersClosesTheLinkAfterTheLegacyWriteTimeout() =
+        runTest {
+            // Arrange
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            val events = collect(radio)
+            val link = assertIs<RadioResult.Ok<CentralLink>>(radio.connect(AndroidPeer(central))).value
+            ShadowMeshGatt.writeStatuses += null
+            val result = async { link.write(byteArrayOf(1)) }
+            advanceTimeBy(GattExchange.LEGACY_WRITE_ANSWER_TIMEOUT_MILLIS - 1)
+            runCurrent()
+            assertFalse(result.isCompleted)
+
+            // Act
+            advanceTimeBy(1)
+            runCurrent()
+
+            // Assert
+            assertTrue(result.isCompleted)
+            assertEquals(RadioFailure.LINK_CLOSED, assertIs<RadioResult.Failed>(result.await()).reason)
             assertTrue(assertIs<RadioEvent.Disconnected>(events.single()).transient)
         }
 

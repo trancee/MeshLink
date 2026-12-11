@@ -1,6 +1,6 @@
 # 0009: BLE bearers, PHY policy and link rules
 
-Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 21 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues; 2026-12-06, chunk size; 2026-12-07, closed iOS CoC channels; 2026-12-07, Android peripheral link hold; 2026-12-09, Android connect timeout; 2026-12-09, record credits; 2026-12-11, refusals by identifier; 2026-12-11, abandoned connection attempts; 2026-12-11, negotiation timeout; 2026-12-11, answer timeout).
+Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 22 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues; 2026-12-06, chunk size; 2026-12-07, closed iOS CoC channels; 2026-12-07, Android peripheral link hold; 2026-12-09, Android connect timeout; 2026-12-09, record credits; 2026-12-11, refusals by identifier; 2026-12-11, abandoned connection attempts; 2026-12-11, negotiation timeout; 2026-12-11, answer timeout; 2026-12-12, Android 8 write timeout).
 
 ## Context
 
@@ -236,3 +236,9 @@ Measured, medians unless noted:
 - **Finding:** a HUAWEI P10 lite (Android 8) kept an open link to an iPhone for 8 min with no traffic either way. D-80 bounds the requests only until the link opens, so a write or notification whose callback the stack lost waited forever and held every later request on the link.
 - **Rule (decision 4):** an Android link closes when a GATT request it made after opening (write, read, CCCD write, RSSI read, notification) has no callback within `answer-timeout` (30 s, the ATT transaction timeout). The central closes it as a transient loss, so the core reconnects; the peripheral cancels that central's connection, freeing its other centrals' notifications.
 - **Cost:** a callback slower than 30 s on an open link closes it; ATT already treats such a transaction as failed.
+
+2026-12-12, Android 8 write timeout (ticket 62; found by the 8-phone `mesh-line-unicast` runs `l62-unicast-243-1` and `-3`, owner decision A; [D-82](../spec/decisions.md#d-82-an-android-8-link-bounds-a-write-by-5-s)):
+
+- **Finding:** the P10 lite's (Android 8) `GattService` dropped its open link to an iPhone from its connection map. Writes were then refused without a callback (`writeCharacteristic() - No connection for`), so each one held the link for the full 30 s `answer-timeout`.
+- **Rule (decision 4):** on Android before 9, a central's write without response waits at most `legacy-write-answer-timeout` (5 s) for its callback; then the link closes as a transient loss, as under D-81.
+- **Cost:** an Android 8 write whose callback takes longer than 5 s closes its link; the margin is not yet measured on Android 8.
