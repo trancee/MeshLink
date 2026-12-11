@@ -121,9 +121,10 @@ internal class SecuredLine(
         collectors[index] = collect(index)
     }
 
-    private fun collect(index: Int): Job = scope.backgroundScope.launch {
-        nodes[index].messages.collect { inboxes[index] += it }
-    }
+    private fun collect(index: Int): Job =
+        scope.backgroundScope.launch {
+            nodes[index].messages.collect { inboxes[index] += it }
+        }
 
     private fun create(
         platform: VirtualPlatform,

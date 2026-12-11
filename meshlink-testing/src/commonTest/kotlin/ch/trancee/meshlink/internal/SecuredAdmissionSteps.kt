@@ -46,7 +46,11 @@ private class AdmissionScenario(
     }
 }
 
-private suspend fun SecuredLine.inboxDepth(): Int = nodes[EVE].diagnostics.snapshot().queues.inbox
+private suspend fun SecuredLine.inboxDepth(): Int =
+    nodes[EVE]
+        .diagnostics
+        .snapshot()
+        .queues.inbox
 
 private fun StepsBuilder.admissionGivens(line: SecuredLine) {
     given("Dave and Eve have an open {word} session") { name: String ->
