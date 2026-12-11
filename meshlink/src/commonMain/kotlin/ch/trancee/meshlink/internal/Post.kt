@@ -310,11 +310,13 @@ internal class Post(
         val sealed = draft?.takeUnless { lanes.writing(it.messageId) } ?: return
         val refreshed =
             if (retry && secured && entry.retries > entry.draftedAt) {
-                securedEnd.reseal(entry, sealed)?.also { entry.draft = it }
+                securedEnd.sessions.reseal(entry, sealed, clock::wallClockSeconds)?.also { entry.draft = it }
             } else {
                 null
             }
-        origins.place(entry, refreshed ?: sealed, Reach.of(density(), entry.large), search) { transmit(entry, search = true) }
+        origins.place(entry, refreshed ?: sealed, Reach.of(density(), entry.large), search) {
+            transmit(entry, search = true)
+        }
     }
 }
 

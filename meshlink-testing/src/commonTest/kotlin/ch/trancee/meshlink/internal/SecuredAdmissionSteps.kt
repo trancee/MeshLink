@@ -18,7 +18,24 @@ import kotlin.test.assertTrue
 
 /** Dave and Eve are neighbors so large messages can occupy Dave's share of Eve's inbox directly. */
 internal fun StepsBuilder.securedAdmissionSteps(line: SecuredLine) {
-    var mark = 0
+    val scenario = AdmissionScenario(line)
+    admissionGivens(line)
+    admissionWhens(scenario)
+    admissionThens(scenario)
+}
+
+private class AdmissionScenario(
+    val line: SecuredLine,
+) {
+    private var mark = 0
+
+    fun send(
+        text: String,
+        settleMillis: Long,
+    ) {
+        mark = line.messages(EVE).size
+        line.send(line.id(EVE), text, from = DAVE, settleMillis = settleMillis)
+    }
 
     fun frames() = line.messages(EVE).drop(mark)
 
@@ -27,7 +44,11 @@ internal fun StepsBuilder.securedAdmissionSteps(line: SecuredLine) {
         val payload = text.encodeToByteArray()
         return line.inboxes[EVE].count { it.sender == sender && it.payload.contentEquals(payload) }
     }
+}
 
+private suspend fun SecuredLine.inboxDepth(): Int = nodes[EVE].diagnostics.snapshot().queues.inbox
+
+private fun StepsBuilder.admissionGivens(line: SecuredLine) {
     given("Dave and Eve have an open {word} session") { name: String ->
         val profile = if (name == "post-quantum") SecurityProfile.PostQuantum else SecurityProfile.Classical
         line.configure = { index -> if (index == DAVE) density = Density.Pinned(DensityClass.Medium) }
@@ -43,18 +64,14 @@ internal fun StepsBuilder.securedAdmissionSteps(line: SecuredLine) {
         val destination = line.id(EVE)
         repeat(2) { assertIs<SendResult.Accepted>(line.nodes[DAVE].send(destination, ByteArray(FILLER_BYTES))) }
         line.settle(FILL_MILLIS)
-        assertEquals(
-            2,
-            line.nodes[EVE]
-                .diagnostics
-                .snapshot()
-                .queues.inbox,
-        )
+        assertEquals(2, line.inboxDepth())
     }
+}
 
+private fun StepsBuilder.admissionWhens(scenario: AdmissionScenario) {
+    val line = scenario.line
     whenever("Dave sends {string} to Eve") { text: String ->
-        mark = line.messages(EVE).size
-        line.send(line.id(EVE), text, from = DAVE, settleMillis = FIRST_CROSSING_MILLIS)
+        scenario.send(text, FIRST_CROSSING_MILLIS)
         assertEquals(DeliveryStatus.Sent, line.latestOf(text))
         assertTrue(
             line.diagnostics[EVE].filterIsInstance<DiagnosticEvent.InboxFull>().any {
@@ -68,8 +85,15 @@ internal fun StepsBuilder.securedAdmissionSteps(line: SecuredLine) {
         line.settle(RESEND_SETTLE_MILLIS)
     }
 
+    whenever("Dave sends {string} to Eve and the first timed retry passes") { text: String ->
+        scenario.send(text, RETRY_ELAPSED_MILLIS)
+    }
+}
+
+private fun StepsBuilder.admissionThens(scenario: AdmissionScenario) {
+    val line = scenario.line
     then("Dave's unchanged resend does not deliver {string}") { text: String ->
-        val copies = frames()
+        val copies = scenario.frames()
         assertTrue(copies.size >= 2, "the route-search resend must reach Eve")
         val original = assertIs<Container.Transport>(copies.first().container)
         copies.drop(1).forEach { frame ->
@@ -77,39 +101,28 @@ internal fun StepsBuilder.securedAdmissionSteps(line: SecuredLine) {
             assertEquals(original.nonce, resend.nonce)
             assertContentEquals(original.ciphertext, resend.ciphertext)
         }
-        assertEquals(0, received(text))
+        assertEquals(0, scenario.received(text))
         assertEquals(DeliveryStatus.Sent, line.latestOf(text))
     }
 
     then("Dave's first timed retry is Delivered and Eve receives {string} once") { text: String ->
         line.settle(FIRST_RETRY_SETTLE_MILLIS)
         assertEquals(DeliveryStatus.Delivered, line.latestOf(text))
-        assertEquals(1, received(text))
-        assertResealed(frames())
-    }
-
-    whenever("Dave sends {string} to Eve and the first timed retry passes") { text: String ->
-        mark = line.messages(EVE).size
-        line.send(line.id(EVE), text, from = DAVE, settleMillis = RETRY_ELAPSED_MILLIS)
+        assertEquals(1, scenario.received(text))
+        assertResealed(scenario.frames())
     }
 
     then("Dave's message is not Delivered until Eve's app collects it") {
         assertEquals(DeliveryStatus.Sent, line.latestOf(line.sent))
-        assertEquals(
-            1,
-            line.nodes[EVE]
-                .diagnostics
-                .snapshot()
-                .queues.inbox,
-        )
+        assertEquals(1, line.inboxDepth())
     }
 
     then("Eve receives {string} once after resuming collection") { text: String ->
         line.resumeInbox(EVE)
         line.settle(FIRST_RETRY_SETTLE_MILLIS)
-        assertEquals(1, received(text))
+        assertEquals(1, scenario.received(text))
         assertEquals(DeliveryStatus.Delivered, line.latestOf(text))
-        assertResealed(frames())
+        assertResealed(scenario.frames())
     }
 }
 
