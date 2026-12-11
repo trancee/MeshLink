@@ -35,6 +35,8 @@ Owner, 2026-12-11:
 Owner, 2026-12-12:
 
 1. On Android before 9 a central's write waits at most 5 s for its callback, then closes the link as a transient loss (D-82). Reruns of `mesh-line-unicast` at `a26569c8`: `l62-unicast-243-1` and `-3` failed, `-2` passed. In both failures the P10 lite's `GattService` logged `writeCharacteristic() - No connection for` its live link to the iPhone 15 exactly 30 s before the D-81 close: the stack had dropped the open link from its connection map and ignored its writes. Run 1's last link (174 s to the end) stayed silent with no such line and no D-81 close; that is not explained yet.
+2. Diagnose slow multi-hop delivery before the Android 8 dial hold (option A). Run `l62-unicast-250-1` at `627fed35` failed: D-82 closed each dropped P10 lite link 5 s after `No connection for` and it relinked about 6 s later, but 7 of its 8 link losses came within 3 s of its connect attempt to another phone. On every phone, messages sent at 180 s were delivered after a median 4 s at 1 hop, 26 s at 2, 72 s at 3 and 263 s at 7, with no link closing during the burst. A `VirtualAir` probe of the same burst (branch `prototype/slow-line-delivery`) delivers 7 hops within 17 s, 24 s with 100–300 ms per write, and matches the phones only with links capped near 1.5 kB/s; the middle link carries about 106 kB each way. Only the CoC-capable phones logged `ML3010`, so positions 0 to 3 talk over GATT, and every slow 1-hop delivery involves the XCover 4.
+3. The lab measures each link's rate (option B): `LinkCounts.bytesSent` and `bytesReceived` by peer, which the `mesh-line-*` scenarios sample every 5 s with the snapshot's queues and frame counters (ADR 0007, lab link byte counts).
 
 ## Acceptance criteria
 

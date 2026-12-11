@@ -25,6 +25,12 @@ internal object LineRules {
     const val BROADCASTS: Int = 10
     val BROADCAST_GAP: Duration = 2.seconds
 
+    /**
+     * How often each phone samples the bytes on its links and its queues: often enough to tell one
+     * link's rate during the burst at [START] from another's (ticket 62).
+     */
+    val SAMPLE_GAP: Duration = 5.seconds
+
     /** How often each end sends the other a unicast in `mesh-line-churn` and `mesh-line-store`. */
     val CHURN_GAP: Duration = 30.seconds
 

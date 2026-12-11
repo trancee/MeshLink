@@ -176,7 +176,18 @@ class LinkLabTest {
 
             // Assert
             assertEquals(
-                LinkCounts(emptyMap(), emptyMap(), emptyMap(), emptyMap(), counts.ownRotations, 0, 0, emptyMap()),
+                LinkCounts(
+                    emptyMap(),
+                    emptyMap(),
+                    emptyMap(),
+                    emptyMap(),
+                    emptyMap(),
+                    emptyMap(),
+                    counts.ownRotations,
+                    0,
+                    0,
+                    emptyMap(),
+                ),
                 counts,
             )
             assertFalse(hastened)
@@ -204,6 +215,27 @@ class LinkLabTest {
             val granted = counts.map { it.creditsGranted.values.single() }
             assertTrue(received.all { it > CREDIT_WINDOW })
             assertTrue(received.zip(granted).all { (records, credits) -> records <= credits })
+        }
+
+    @Test
+    fun eachEndCountsTheBytesItWroteOnALinkAsThePeerCountsTheBytesItRead() =
+        runTest {
+            // Arrange
+            val air = air()
+            val nodes = List(2) { node(air.platform(StandardTestDispatcher(testScheduler))) }
+            nodes.forEach { it.start() }
+            advanceTimeBy(SETTLE_MILLIS)
+
+            // Act
+            nodes[0].send(nodes[0].peer(), ByteArray(BURST_BYTES))
+            advanceTimeBy(SETTLE_MILLIS)
+
+            // Assert
+            val (sender, receiver) = nodes.map { it.linkLab.counts() }
+            val sent = sender.bytesSent.values.single()
+            assertTrue(sent > BURST_BYTES, "sent $sent")
+            assertEquals(sent, receiver.bytesReceived.values.single())
+            assertEquals(receiver.bytesSent.values.single(), sender.bytesReceived.values.single())
         }
 
     @Test

@@ -70,6 +70,13 @@ internal class LinkConnection(
     /** Whether the peer's kept link ended as its channel did, without a `CLOSE`. */
     var lost = false
 
+    /** The record bytes this end wrote on the link, on either bearer, for the lab's rates (ticket 62). */
+    var bytesWritten: Long = 0
+        private set
+
+    /** The bytes this end read on the link, on either bearer, for the lab's rates (ticket 62). */
+    var bytesRead: Long = 0
+
     /**
      * Whether this end's records take credits: from its link opening, or from its handshake completing
      * for a frame sent just before the open, until this end waives them (spec "Flow control").
@@ -146,7 +153,9 @@ internal class LinkConnection(
     private suspend fun put(frame: ByteArray): Boolean {
         val secured = cipher
         val record = if (secured == null) LinkRecord.encode(frame) else secured.seal(frame) ?: return false
-        return bearer.write(record) is RadioResult.Ok
+        val written = bearer.write(record) is RadioResult.Ok
+        if (written) bytesWritten += record.size
+        return written
     }
 
     /**

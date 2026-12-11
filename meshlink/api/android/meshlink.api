@@ -958,18 +958,22 @@ public final class ch/trancee/meshlink/internal/InMemoryIdentityStore : ch/tranc
 }
 
 public final class ch/trancee/meshlink/internal/LinkCounts {
-	public fun <init> (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;IIILjava/util/Map;)V
+	public fun <init> (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;IIILjava/util/Map;)V
 	public final fun component1 ()Ljava/util/Map;
+	public final fun component10 ()Ljava/util/Map;
 	public final fun component2 ()Ljava/util/Map;
 	public final fun component3 ()Ljava/util/Map;
 	public final fun component4 ()Ljava/util/Map;
-	public final fun component5 ()I
-	public final fun component6 ()I
+	public final fun component5 ()Ljava/util/Map;
+	public final fun component6 ()Ljava/util/Map;
 	public final fun component7 ()I
-	public final fun component8 ()Ljava/util/Map;
-	public final fun copy (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;IIILjava/util/Map;)Lch/trancee/meshlink/internal/LinkCounts;
-	public static synthetic fun copy$default (Lch/trancee/meshlink/internal/LinkCounts;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;IIILjava/util/Map;ILjava/lang/Object;)Lch/trancee/meshlink/internal/LinkCounts;
+	public final fun component8 ()I
+	public final fun component9 ()I
+	public final fun copy (Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;IIILjava/util/Map;)Lch/trancee/meshlink/internal/LinkCounts;
+	public static synthetic fun copy$default (Lch/trancee/meshlink/internal/LinkCounts;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;Ljava/util/Map;IIILjava/util/Map;ILjava/lang/Object;)Lch/trancee/meshlink/internal/LinkCounts;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBytesReceived ()Ljava/util/Map;
+	public final fun getBytesSent ()Ljava/util/Map;
 	public final fun getCreditedRecords ()Ljava/util/Map;
 	public final fun getCreditsGranted ()Ljava/util/Map;
 	public final fun getOwnRotations ()I

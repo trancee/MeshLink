@@ -34,6 +34,13 @@ class MeshLineTest {
             // The ends are in reach of each other, so they link up and refuse each other after the hello.
             val refusals = listOf(records[0] to 3, records[PHONES - 1] to 0)
             assertTrue(refusals.any { (ends, other) -> ends.any { "\"event\":\"refusal\",\"position\":$other" in it } })
+            // Every few seconds a relay samples the bytes on each link to a neighbor, and its queues.
+            val samples = records[1].filter { "\"event\":\"link_sample\"" in it }
+            listOf(0, 2).forEach { neighbor ->
+                val last = samples.last { "\"position\":$neighbor," in it }
+                assertTrue(sampled(last, "bytes_sent") > 0 && sampled(last, "bytes_received") > 0, last)
+            }
+            assertTrue(records[1].any { "\"event\":\"node_sample\"" in it && "\"frames_relayed\":0," !in it })
         }
 
     @Test
@@ -137,10 +144,12 @@ class MeshLineTest {
         record("done", "result" to if (failures.isEmpty()) "pass" else "fail")
     }
 
-    private fun latency(record: String): Long {
-        val digits = record.substringAfter("\"latency_ms\":", "0").takeWhile(Char::isDigit)
-        return digits.toLong()
-    }
+    private fun latency(record: String): Long = sampled(record, "latency_ms")
+
+    private fun sampled(
+        record: String,
+        field: String,
+    ): Long = record.substringAfter("\"$field\":", "0").takeWhile(Char::isDigit).toLong()
 
     private fun List<String>.result() = last().substringAfter("\"result\":\"").substringBefore('"')
 

@@ -38,6 +38,8 @@ public class LinkLab internal constructor(
                 rekeysReceived = ciphers.associate { (peer, cipher) -> peer to cipher.rekeysReceived },
                 creditsGranted = connections.mapValues { (_, link) -> link.credits.creditsGranted },
                 creditedRecords = connections.mapValues { (_, link) -> link.credits.recordsReceived },
+                bytesSent = connections.mapValues { (_, link) -> link.bytesWritten },
+                bytesReceived = connections.mapValues { (_, link) -> link.bytesRead },
                 ownRotations = scanner.rotated,
                 resolvingKeysAnnounced = session?.keys?.announcements ?: 0,
                 resolvingKeysLearned = session?.keys?.learned ?: 0,
@@ -109,7 +111,9 @@ public class LinkLab internal constructor(
  * A node's link-layer counts for the lab apps. [rekeysSent] and [rekeysReceived] hold each kept
  * link's `REKEY`s, by peer, since it opened; [creditsGranted] and [creditedRecords] hold each kept
  * GATT link's record credits this node granted and the credited records it received, until it
- * switches to CoC (spec "Flow control"); [ownRotations] counts
+ * switches to CoC (spec "Flow control"); [bytesSent] and [bytesReceived] hold each kept link's
+ * record bytes this node wrote and read since it connected, handshake included, on either bearer
+ * (ticket 62); [ownRotations] counts
  * advertisement rotations since the node was created; the resolving-key counts are the current
  * run's next keys this node announced and the keys its peers sent, in handshakes and updates, that
  * it stored; [refusals] holds, by peer, the links [LinkLab.restrictLinks] made this node close right
@@ -120,6 +124,8 @@ public data class LinkCounts(
     public val rekeysReceived: Map<NodeId, Int>,
     public val creditsGranted: Map<NodeId, Int>,
     public val creditedRecords: Map<NodeId, Int>,
+    public val bytesSent: Map<NodeId, Long>,
+    public val bytesReceived: Map<NodeId, Long>,
     public val ownRotations: Int,
     public val resolvingKeysAnnounced: Int,
     public val resolvingKeysLearned: Int,

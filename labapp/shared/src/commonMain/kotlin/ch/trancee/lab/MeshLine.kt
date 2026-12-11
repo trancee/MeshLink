@@ -43,6 +43,7 @@ internal class MeshLine(
             launch { watch.events() }
             launch { peers() }
             launch { traffic.inbox() }
+            launch { samples() }
             node.linkLab.restrictLinks(neighbors)
             node.start()
             withTimeoutOrNull(LinkRules.checkTime(args.duration)) {
@@ -149,6 +150,32 @@ internal class MeshLine(
         when {
             !restarted -> failures += "the node was ${node.state.value} after its restart, not Running"
             back == null -> failures += "the restarted node didn't relink within ${LineRules.RELINK_LIMIT}"
+        }
+    }
+
+    // Every SAMPLE_GAP: each neighbor link's bytes and credits, and this node's queues and frames.
+    private suspend fun samples(): Nothing {
+        while (true) {
+            delay(LineRules.SAMPLE_GAP)
+            val counts = node.linkLab.counts()
+            counts.bytesSent.keys.forEach { peer ->
+                recorder.record(
+                    "link_sample",
+                    "position" to line.indexOf(peer),
+                    "bytes_sent" to counts.bytesSent[peer],
+                    "bytes_received" to counts.bytesReceived[peer],
+                    "credits_granted" to counts.creditsGranted[peer],
+                    "credited_records" to counts.creditedRecords[peer],
+                )
+            }
+            val snapshot = node.diagnostics.snapshot()
+            recorder.record(
+                "node_sample",
+                "outgoing" to snapshot.queues.outgoing,
+                "held" to snapshot.queues.held,
+                "frames_sent" to snapshot.counters.framesSent,
+                "frames_relayed" to snapshot.counters.framesRelayed,
+            )
         }
     }
 
