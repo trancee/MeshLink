@@ -13,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Instant
 
 /** One link and what this node knows about it. */
@@ -249,13 +250,14 @@ internal class LinkConnection(
      * `DUPLICATE_LINK` close drains instead: it disconnects at the next close, which the peer's
      * `CLOSE`, a fatal frame or the drain timeout makes. The first close records why the link
      * [ended]: the peer's reason if it sent one, else [cause].
+     * Shutdown gives a stalled bearer a bounded chance to carry the notice before disconnecting.
      */
     suspend fun close(
         reason: CloseReason?,
         cause: CloseReason? = reason,
     ) {
         if (closing) {
-            if (draining) {
+            if (draining || reason == CloseReason.SHUTTING_DOWN) {
                 draining = false
                 bearer.disconnect()
             }
@@ -271,7 +273,14 @@ internal class LinkConnection(
             return
         }
         try {
-            reason?.let { send(LinkFrame.Close(it)) }
+            if (reason != null) {
+                val frame = LinkFrame.Close(reason)
+                if (reason == CloseReason.SHUTTING_DOWN) {
+                    withTimeoutOrNull(SHUTDOWN_WRITE_MILLIS) { send(frame) }
+                } else {
+                    send(frame)
+                }
+            }
         } finally {
             bearer.disconnect()
         }
@@ -282,6 +291,8 @@ internal class LinkConnection(
         proximity: Proximity,
     ): Peer = Peer(id, Reachability.Direct, secured = secure != null, lastSeen, proximity)
 }
+
+private const val SHUTDOWN_WRITE_MILLIS = 5_000L
 
 /** The stream [id] this link is writing, and whether the peer refused it. */
 internal class OutgoingStream(

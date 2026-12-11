@@ -281,6 +281,8 @@ The sender stops sending that stream and treats the frame as not sent on this ho
 
 Total: 2 B. After sending `CLOSE` a node sends nothing more and disconnects the bearer. A receiver of `CLOSE` disconnects.
 
+During node shutdown, a stalled bearer can disconnect without a complete `SHUTTING_DOWN` notice ([ADR 0007](../adr/0007-public-api-shape.md#amendments)).
+
 <!-- data: codes.json registry=close-reason -->
 
 | Code | Name | Decision |
