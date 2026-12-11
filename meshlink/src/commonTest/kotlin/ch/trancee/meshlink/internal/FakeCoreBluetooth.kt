@@ -117,13 +117,17 @@ internal class FakeCoreBluetooth : CoreBluetooth {
         calls += "subscribe ${peripheral.id} ${characteristic.toHexString()}"
     }
 
+    var writeFails: Boolean = false
+
     override fun write(
         peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
         value: ByteArray,
-    ) {
+    ): Boolean {
+        if (writeFails) return false
         calls += "write ${peripheral.id} ${value.toHexString()}"
         written += value
+        return true
     }
 
     override fun canWrite(peripheral: CoreBluetoothPeripheral): Boolean = !writeQueueFull

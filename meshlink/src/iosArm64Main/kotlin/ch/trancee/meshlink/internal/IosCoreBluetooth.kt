@@ -2,11 +2,11 @@
 
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.toByteArray
+import ch.trancee.meshlink.toNSData
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
-import kotlinx.cinterop.addressOf
-import kotlinx.cinterop.usePinned
 import platform.CoreBluetooth.CBATTErrorInvalidOffset
 import platform.CoreBluetooth.CBATTErrorSuccess
 import platform.CoreBluetooth.CBATTRequest
@@ -36,13 +36,10 @@ import platform.CoreBluetooth.CBPeripheralManagerDelegateProtocol
 import platform.CoreBluetooth.CBPeripheralManagerOptionShowPowerAlertKey
 import platform.CoreBluetooth.CBService
 import platform.CoreBluetooth.CBUUID
-import platform.Foundation.NSData
 import platform.Foundation.NSError
 import platform.Foundation.NSNumber
-import platform.Foundation.create
 import platform.darwin.NSObject
 import platform.darwin.dispatch_queue_t
-import platform.posix.memcpy
 
 /**
  * The thin layer over CoreBluetooth (Constitution T3, `config/thin-adapters.txt`): each call calls
@@ -168,11 +165,11 @@ private class IosPeripheralCalls(
         peripheral: CoreBluetoothPeripheral,
         characteristic: ByteArray,
         value: ByteArray,
-    ) {
+    ): Boolean {
         val remote = peripheral as IosPeripheral
-        remote.characteristic(characteristic)?.let {
-            remote.peripheral.writeValue(value.data(), it, CBCharacteristicWriteWithoutResponse)
-        }
+        val target = remote.characteristic(characteristic) ?: return false
+        remote.peripheral.writeValue(value.toNSData(), target, CBCharacteristicWriteWithoutResponse)
+        return true
     }
 
     override fun readRssi(peripheral: CoreBluetoothPeripheral) = peripheral.remote.readRSSI()
@@ -236,7 +233,7 @@ private class IosPeripheralManagerCalls(
         value: ByteArray?,
     ) {
         val att = (request as IosReadRequest).request
-        att.setValue(value?.data())
+        att.setValue(value?.toNSData())
         managers.peripheralManager.respondToRequest(
             att,
             if (value != null) CBATTErrorSuccess else CBATTErrorInvalidOffset,
@@ -248,7 +245,7 @@ private class IosPeripheralManagerCalls(
         value: ByteArray,
     ): Boolean =
         managers.toCentral?.let {
-            managers.peripheralManager.updateValue(value.data(), it, listOf(central.remote))
+            managers.peripheralManager.updateValue(value.toNSData(), it, listOf(central.remote))
         } ?: false
 
     override fun maximumNotifyLength(central: CoreBluetoothCentral): Int {
@@ -265,14 +262,6 @@ private val CoreBluetoothPeripheral.remote: CBPeripheral get() = (this as IosPer
 
 private val CoreBluetoothCentral.remote: CBCentral get() = (this as IosCentral).central
 
-internal fun ByteArray.uuid(): CBUUID = CBUUID.UUIDWithData(data())
+internal fun ByteArray.uuid(): CBUUID = CBUUID.UUIDWithData(toNSData())
 
 internal fun CBUUID.toByteArray(): ByteArray = data.toByteArray()
-
-private fun ByteArray.data(): NSData =
-    if (isEmpty()) NSData() else usePinned { NSData.create(bytes = it.addressOf(0), length = size.toULong()) }
-
-internal fun NSData.toByteArray(): ByteArray =
-    ByteArray(length.toInt()).also { copy ->
-        if (copy.isNotEmpty()) copy.usePinned { memcpy(it.addressOf(0), bytes, length) }
-    }
