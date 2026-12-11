@@ -260,7 +260,7 @@ internal class Links(
         val timer =
             launch {
                 delay(HANDSHAKE_TIMEOUT_MILLIS)
-                connection.pending?.timedOut()
+                connection.unfinished?.timedOut()
                 connection.close(null)
             }
         // Writes mail's messages for the peer once this is its kept link. A refused write means the
@@ -324,7 +324,8 @@ internal class Links(
                         connection.send(LinkFrame.ResolvingKeyUpdate(next))
                     }
                 }
-                open(connection, peer)
+                // A central opens once the responder's first encrypted record shows it kept the link (D-83).
+                if (connection.central) connection.confirming = peer else open(connection, peer)
             }
 
             HandshakeStep.Failed -> {

@@ -48,7 +48,8 @@ Feature: Secured sessions
     Given Alice to Eve are running in a classical line with links only between neighbors
     When Alice sends 4098 messages to Eve, one every second
     Then each of Alice's 4098 messages was Delivered, and Eve received each once
-    And Dave relayed the first and the last as first messages, and the 4096 between them as session frames
+    And Dave relayed the first message and the first after the first session ended as first messages, and every other as a session frame
+    And the first session ended at its 4096th frame, counting Alice's messages and Eve's receipts
 
   Scenario: A session Eve forgot is replaced by a first message after the second retry
     Given Alice to Eve are running in a classical line with links only between neighbors

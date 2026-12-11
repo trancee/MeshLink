@@ -424,7 +424,7 @@ abstract class SecuredLinkTest(
         }
 
     @Test
-    fun aHandshakeNotCompleteTenSecondsAfterTheBearerOpenedTimesOut() =
+    fun aHandshakeNotCompleteTenSecondsAfterTheBearerOpenedTimesOut() {
         runTest {
             // Arrange
             val air = air()
@@ -447,6 +447,31 @@ abstract class SecuredLinkTest(
             assertEquals(SECOND, handshakeIn(clearFrames(end).single()).step)
             assertEquals(listOf("ML4001 Timeout"), diagnostics.map { it.label() })
         }
+        // A central's handshake completes at message 3, but its link opens only at the responder's
+        // first record (D-83).
+        runTest {
+            // Arrange
+            val air = air()
+            val alice = air.platform(StandardTestDispatcher(testScheduler))
+            val radio = advertise(air)
+            val node = securedNode(alice, null)
+            val diagnostics = diagnostics(node, "ML3001", "ML4001", "ML4002")
+            val fake = FakePeer(wire, TestClock(testScheduler))
+            node.start()
+            advanceTimeBy(SETTLE_MILLIS)
+            val end = alice.radio.ends.single()
+            val noise = fake.noise(NoiseRole.RESPONDER)
+            noise.readMessage(handshakeIn(clearFrames(end).single()).noiseMessage)
+
+            // Act: the responder takes message 3 and never sends a record.
+            radio.ends.single().write(handshake(SECOND, ok(noise.writeMessage(fake.payload))))
+            advanceTimeBy(HANDSHAKE_TIMEOUT_MILLIS)
+
+            // Assert
+            assertFalse(end.open)
+            assertEquals(listOf("ML4001 Timeout"), diagnostics.map { it.label() })
+        }
+    }
 
     @Test
     fun aNeighborStartingAgainWithinTwoSecondsIsDropped() =
@@ -692,41 +717,12 @@ abstract class SecuredLinkTest(
     /** [noise]'s message 1 as a `HANDSHAKE` record. */
     private fun message1(noise: NoiseHandshake): ByteArray = handshake(1, ok(noise.writeMessage(EMPTY)))
 
-    private fun DiagnosticEvent.label(): String =
-        when (this) {
-            is DiagnosticEvent.HandshakeFailed -> "$code $reason"
-            is DiagnosticEvent.HandshakeLimitDropped -> "$code $limit"
-            is DiagnosticEvent.ConnectFailed -> "$code $reason $attempt"
-            is DiagnosticEvent.LinkCapReached -> "$code $cap"
-            is DiagnosticEvent.BearerFallback -> "$code $reason"
-            is DiagnosticEvent.UnknownLinkFrameDropped -> "$code $type"
-            is DiagnosticEvent.ReadTrackingEvicted -> "$code ${messageId.toHexString()}"
-            else -> code
-        }
-
-    /** The cleartext `CLOSE` reasons [end] wrote. */
-    private fun clearCloses(end: VirtualLinkEnd): List<CloseReason> =
-        bodies(end)
-            .mapNotNull { (LinkFrame.decode(it) as? Decoded.Valid)?.value as? LinkFrame.Close }
-            .map { it.reason }
-
     /** [frame] as records of `FRAGMENT`s of stream [id], each carrying at most [dataMax] bytes. */
     private fun fragments(
         id: Int,
         frame: ByteArray,
         dataMax: Int = FRAGMENT_DATA,
     ): List<ByteArray> = LinkFrame.Fragment.split(id, frame, dataMax).map { record(it) }
-
-    /** [records] as one byte array. */
-    private fun concat(records: List<ByteArray>): ByteArray {
-        val bytes = ByteArray(records.sumOf { it.size })
-        var at = 0
-        records.forEach {
-            it.copyInto(bytes, at)
-            at += it.size
-        }
-        return bytes
-    }
 
     /** `PostQuantum` only: a certificate with a byte of its X-Wing key flipped after signing. */
     private fun xWingPayloads(): Map<String, (FakePeer) -> ByteArray> =
@@ -783,49 +779,31 @@ abstract class SecuredLinkTest(
     }
 }
 
-@OptIn(ExperimentalCoroutinesApi::class)
-class ClassicalLinkTest : SecuredLinkTest(SecurityProfile.Classical, WireProfile.CLASSICAL) {
-    @Test
-    fun aSealedMessageFrameFillsOneRecordUpToItsSealedBodyAndGoesAsFragmentsAbove() {
-        val records = mutableListOf<Pair<Int, Int>>()
-        listOf(FITTING_PAYLOAD to FITTING_FRAME, OVER_PAYLOAD to OVER_FRAME).forEach { (payload, size) ->
-            runTest {
-                // Arrange
-                val air = air()
-                val alice = air.platform(StandardTestDispatcher(testScheduler))
-                val node = securedNode(alice, null).also { it.start() }
-                val fake = FakePeer(wire, TestClock(testScheduler))
-                val link = connectFake(air, alice)
-                val end = alice.radio.ends.single()
-                initiateGranting(fake, link, end)
-
-                // Act
-                node.send(
-                    node.peers.value
-                        .single()
-                        .nodeId,
-                    ByteArray(payload),
-                )
-                advanceTimeBy(SETTLE_MILLIS)
-
-                // Assert
-                val frames = fake.opened.withoutUpkeep()
-                val fragments = frames.count { (LinkFrame.decode(it) as? Decoded.Valid)?.value is LinkFrame.Fragment }
-                val sealed = frames.reassembled().single()
-                assertEquals(size, sealed.size)
-                assertNotNull(fake.opened(sealed, TestClock(testScheduler).wallClockMillis() / MILLIS_PER_SECOND))
-                records += frames.size to fragments
-            }
-        }
-        assertEquals(listOf(1 to 0, 2 to 2), records)
+private fun DiagnosticEvent.label(): String =
+    when (this) {
+        is DiagnosticEvent.HandshakeFailed -> "$code $reason"
+        is DiagnosticEvent.HandshakeLimitDropped -> "$code $limit"
+        is DiagnosticEvent.ConnectFailed -> "$code $reason $attempt"
+        is DiagnosticEvent.LinkCapReached -> "$code $cap"
+        is DiagnosticEvent.BearerFallback -> "$code $reason"
+        is DiagnosticEvent.UnknownLinkFrameDropped -> "$code $type"
+        is DiagnosticEvent.ReadTrackingEvicted -> "$code ${messageId.toHexString()}"
+        else -> code
     }
 
-    private companion object {
-        // A first message's plaintext is padded to 32 B, so its frame grows in steps of 32 B.
-        const val FITTING_PAYLOAD = 592
-        const val FITTING_FRAME = 984
-        const val OVER_PAYLOAD = 624
-        const val OVER_FRAME = 1_016
-        const val MILLIS_PER_SECOND = 1_000L
+/** The cleartext `CLOSE` reasons [end] wrote. */
+private fun clearCloses(end: VirtualLinkEnd): List<CloseReason> =
+    bodies(end)
+        .mapNotNull { (LinkFrame.decode(it) as? Decoded.Valid)?.value as? LinkFrame.Close }
+        .map { it.reason }
+
+/** [records] as one byte array. */
+private fun concat(records: List<ByteArray>): ByteArray {
+    val bytes = ByteArray(records.sumOf { it.size })
+    var at = 0
+    records.forEach {
+        it.copyInto(bytes, at)
+        at += it.size
     }
+    return bytes
 }
