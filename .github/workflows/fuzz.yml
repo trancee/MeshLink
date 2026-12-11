@@ -40,6 +40,8 @@ jobs:
           mkdir -p ~/.gradle
           echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64" >> ~/.gradle/gradle.properties
           echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+      - name: Install the compileSdk platform
+        uses: ./.github/actions/android-platform
       - run: ./gradlew :meshlink-core:fuzz -Pfuzz.seconds=${{ github.event_name == 'pull_request' && '15' || '300' }}
       - name: Upload crashing inputs
         if: failure()

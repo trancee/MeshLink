@@ -228,8 +228,24 @@ public class NoiseHandshake(
                 encapsulate(parts)
             }
 
-            else -> {
-                mix(token)
+            NoiseToken.PSK -> {
+                mixPsk()
+            }
+
+            NoiseToken.EE -> {
+                dh(ephemeral, remoteEphemeral)
+            }
+
+            NoiseToken.ES -> {
+                if (initiator) dh(ephemeral, remoteStatic) else dh(static, remoteEphemeral)
+            }
+
+            NoiseToken.SE -> {
+                if (initiator) dh(static, remoteEphemeral) else dh(ephemeral, remoteStatic)
+            }
+
+            NoiseToken.SS -> {
+                dh(static, remoteStatic)
             }
         }
 
@@ -287,24 +303,8 @@ public class NoiseHandshake(
                 }
             }
 
-            else -> {
-                mix(token)
-            }
-        }
-
-    /** The `e` token's hashing; with a psk in the pattern, `e` is also mixed into the key. */
-    private fun mixEphemeral(publicKey: ByteArray): NoiseFailure? {
-        symmetric.mixHash(publicKey)
-        if (pattern.usesPsk) symmetric.mixKey(publicKey)
-        return null
-    }
-
-    /** A DH token or `psk`. */
-    private fun mix(token: NoiseToken): NoiseFailure? =
-        when (token) {
             NoiseToken.PSK -> {
-                symmetric.mixKeyAndHash(psk)
-                null
+                mixPsk()
             }
 
             NoiseToken.EE -> {
@@ -319,10 +319,22 @@ public class NoiseHandshake(
                 if (initiator) dh(static, remoteEphemeral) else dh(ephemeral, remoteStatic)
             }
 
-            else -> {
+            NoiseToken.SS -> {
                 dh(static, remoteStatic)
             }
         }
+
+    /** The `e` token's hashing; with a psk in the pattern, `e` is also mixed into the key. */
+    private fun mixEphemeral(publicKey: ByteArray): NoiseFailure? {
+        symmetric.mixHash(publicKey)
+        if (pattern.usesPsk) symmetric.mixKey(publicKey)
+        return null
+    }
+
+    private fun mixPsk(): NoiseFailure? {
+        symmetric.mixKeyAndHash(psk)
+        return null
+    }
 
     private fun dh(
         local: KeyPair,

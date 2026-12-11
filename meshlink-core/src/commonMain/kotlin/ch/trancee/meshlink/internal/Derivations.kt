@@ -153,7 +153,12 @@ public class Derivations(
          * `message-lifetime-max`, e − 12 through e, so it can claim a held frame sent that long ago,
          * and e + 1 for a sender's clock ahead (spec "Routing tags").
          */
-        public fun recognized(epoch: UInt): List<UInt> = (epoch - RECOGNIZED_PAST_EPOCHS.toUInt()..epoch + 1u).toList()
+        public fun recognized(epoch: UInt): List<UInt> {
+            val past = RECOGNIZED_PAST_EPOCHS.toUInt()
+            val first = if (epoch > past) epoch - past else 0u
+            val last = if (epoch < UInt.MAX_VALUE) epoch + 1u else UInt.MAX_VALUE
+            return (first..last).toList()
+        }
 
         private const val RECOGNIZED_PAST_EPOCHS = UnsecuredMessaging.LIFETIME_MAX_SECONDS / EPOCH_SECONDS
     }

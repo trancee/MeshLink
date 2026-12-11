@@ -9,7 +9,7 @@ public class HandshakePayload(
     public val tlvs: List<Tlv>,
 ) {
     /** The sender's certificate bytes, or `null` if the payload has none. */
-    public val certificate: ByteArray? get() = tlvs.firstOrNull { it.type == CERTIFICATE }?.value
+    public val certificate: ByteArray? get() = tlvs.firstOrNull { it.type == CERTIFICATE }?.let { it.value.copyOf() }
 
     /** The sender's current resolving key, or `null` if the payload has no valid one. */
     public val resolvingKey: ResolvingKey?

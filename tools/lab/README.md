@@ -107,6 +107,10 @@ Android 8 keeps no `btsnoop_hci.log` in its bugreport. There `lab.py` decodes th
 
 Before the run, on each Android phone from Android 9: Settings > System > Developer options > Enable Bluetooth HCI snoop log > Enabled, then turn Bluetooth off and on. A non-root shell can't set it, and on Android 16 and later it can't read it either. `run` stops early only when the shell reads a mode other than `full`; the bugreport decides otherwise. A bugreport takes minutes.
 
+### Platform log
+
+Every scenario turns `diagnostics.platformLog` on, so each phone also writes its diagnostic events to the platform log: on Android under the tag `MeshLink` (`adb logcat -s MeshLink`), on iOS to the subsystem `ch.trancee.meshlink`, category `diagnostics` (Console, or `log stream --predicate 'subsystem == "ch.trancee.meshlink"'` on a Mac with the phone attached). `lab.py` doesn't collect it: read it when a phone fails without results, for example to see whether its links opened and closed. The log holds peer references, never NodeIds, but capture it into `build/` only; logcat also carries Bluetooth addresses.
+
 ## Scenarios
 
 `direct-message` needs two phones. Both start in the `--profile` on the mesh `lab-<run>`, wait for their first peer, send it one message whose payload carries its own SHA-256 and asks for a read receipt, and listen for the peer's message until the duration ends, marking it read. A phone passes when its message reached `Read` (the peer's read receipt came back), it received exactly one intact message and, with `--roles`, it linked in the requested role.

@@ -68,16 +68,17 @@ public class MeshLinkConfigBuilder internal constructor(
     }
 
     // The lines of MeshLinkConfig.describe(), each with its source.
-    internal fun describe(): String {
+    internal fun describe(redactMeshId: Boolean = false): List<String> {
+        val shownId = if (redactMeshId) "<redacted>" else "\"$meshId\""
         val fixed =
             listOf(
                 "preset = $preset (override)",
                 "securityProfile = $securityProfile (override)",
-                "meshId = \"$meshId\" (override)",
+                "meshId = $shownId (override)",
                 if (meshKey == null) "meshKey = none (default)" else "meshKey = <redacted> (override)",
             ) + listOf(upgrade, debug, platformLog).map { "${it.key} = ${it.value} (${source(it, "default")})" }
         val presetLines = knobs.all.map { "${it.key} = ${it.value} (${source(it, "preset")})" }
-        return (fixed + presetLines).joinToString("\n")
+        return fixed + presetLines
     }
 
     private fun checkMeshId() {
@@ -119,7 +120,8 @@ public class MeshLinkConfig internal constructor(
     private val key: ByteArray?,
 ) {
     private val values: PresetValues = builder.knobs.values()
-    private val description: String = builder.describe()
+    private val description: String = builder.describe().joinToString("\n")
+    private val redactedDescription: List<String> = builder.describe(redactMeshId = true)
 
     /** The preset whose values this config starts from. */
     public val preset: Preset = builder.preset
@@ -174,8 +176,7 @@ public class MeshLinkConfig internal constructor(
     public fun describe(): String = description
 
     /** The lines of [describe] with the mesh ID shown as `<redacted>`, for diagnostics (ADR 0020 decision 5). */
-    internal fun redacted(): List<String> =
-        description.lines().map { if (it.startsWith("meshId = ")) "meshId = <redacted> (override)" else it }
+    internal fun redacted(): List<String> = redactedDescription
 }
 
 /** The diagnostics settings of [MeshLinkConfigBuilder.diagnostics] (ADR 0020). */

@@ -93,8 +93,7 @@ internal class AppleCentralLink(
         while (!isClosed) {
             val seen = wakeups.value
             if (bluetooth.canWrite(peripheral)) {
-                bluetooth.write(peripheral, AppleGatt.TO_PERIPHERAL, chunk)
-                return true
+                return bluetooth.write(peripheral, AppleGatt.TO_PERIPHERAL, chunk)
             }
             wakeups.first { it != seen }
         }
@@ -116,34 +115,64 @@ internal class AppleCentralLink(
             withTimeoutOrNull(CONNECT_TIMEOUT_MILLIS) {
                 requests.request(AppleRequest.CONNECT) { bluetooth.connect(peripheral) }
             }
-        val services =
-            connected?.let {
-                requests.request(AppleRequest.DISCOVER) { bluetooth.discoverServices(peripheral, AppleGatt.SERVICE) }
+        if (connected == null) return RadioFailure.PEER_UNREACHABLE
+        val discovered =
+            withTimeoutOrNull(NEGOTIATE_TIMEOUT_MILLIS) {
+                val services =
+                    requests.request(AppleRequest.DISCOVER_SERVICES) {
+                        bluetooth.discoverServices(peripheral, AppleGatt.SERVICE)
+                    }
+                val hasService = services?.uuids.orEmpty().any { it.contentEquals(AppleGatt.SERVICE) }
+                val characteristics =
+                    if (hasService) {
+                        requests.request(AppleRequest.DISCOVER_CHARACTERISTICS) {
+                            bluetooth.discoverCharacteristics(peripheral, AppleGatt.SERVICE, CHARACTERISTICS)
+                        }
+                    } else {
+                        null
+                    }
+                DiscoveryOutcome(services != null, hasService, characteristics)
             }
-        val service = services?.uuids.orEmpty().any { it.contentEquals(AppleGatt.SERVICE) }
-        val characteristics =
-            if (service) {
-                requests.request(AppleRequest.DISCOVER) {
-                    bluetooth.discoverCharacteristics(peripheral, AppleGatt.SERVICE, CHARACTERISTICS)
-                }
-            } else {
+        return when {
+            discovered == null -> {
+                RadioFailure.TRANSIENT
+            }
+
+            isClosed || !discovered.servicesAnswered -> {
+                RadioFailure.LINK_CLOSED
+            }
+
+            !discovered.hasService -> {
+                RadioFailure.CAPABILITY_MISSING
+            }
+
+            discovered.characteristics == null -> {
+                RadioFailure.LINK_CLOSED
+            }
+
+            !CHARACTERISTICS.all { wanted -> discovered.characteristics.uuids.any { it.contentEquals(wanted) } } -> {
+                RadioFailure.CAPABILITY_MISSING
+            }
+
+            else -> {
                 null
             }
-        val found = characteristics?.uuids.orEmpty()
-        val complete = CHARACTERISTICS.all { wanted -> found.any { it.contentEquals(wanted) } }
-        return when {
-            connected == null -> RadioFailure.PEER_UNREACHABLE
-            services == null -> RadioFailure.LINK_CLOSED
-            !service -> RadioFailure.CAPABILITY_MISSING
-            characteristics == null -> RadioFailure.LINK_CLOSED
-            !complete -> RadioFailure.CAPABILITY_MISSING
-            else -> null
         }
+    }
+
+    private class DiscoveryOutcome(
+        val servicesAnswered: Boolean,
+        val hasService: Boolean,
+        val characteristics: AppleRequests.Answer?,
+    )
+
+    private companion object {
+        const val NEGOTIATE_TIMEOUT_MILLIS = 30_000L
     }
 }
 
 /** The kind of CoreBluetooth request; only a callback of the same kind answers it. */
-internal enum class AppleRequest { CONNECT, DISCOVER, READ, SUBSCRIBE, RSSI }
+internal enum class AppleRequest { CONNECT, DISCOVER_SERVICES, DISCOVER_CHARACTERISTICS, READ, SUBSCRIBE, RSSI }
 
 /**
  * One CoreBluetooth request at a time on a link: [request] starts one and waits until a delegate

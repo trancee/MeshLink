@@ -32,7 +32,12 @@ public fun ByteArray.toNSData(): NSData {
  */
 @ShouldRefineInSwift
 public fun NSData.toByteArray(): ByteArray {
-    val bytes = ByteArray(length.toInt())
-    if (bytes.isNotEmpty()) bytes.usePinned { memcpy(it.addressOf(0), this.bytes, length) }
+    require(length <= Int.MAX_VALUE.toULong()) { "NSData length exceeds ByteArray capacity: $length" }
+    val size = length.toInt()
+    val bytes = ByteArray(size)
+    if (size > 0) {
+        val source = checkNotNull(this.bytes) { "NSData has non-zero length with null bytes" }
+        bytes.usePinned { memcpy(it.addressOf(0), source, length) }
+    }
     return bytes
 }

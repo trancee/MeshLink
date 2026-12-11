@@ -164,7 +164,8 @@ class SwiftReleaseTest(unittest.TestCase):
         self.assertEqual([], errors, out)
         attestations = [args for args, _ in self.commands if args[:3] == ["gh", "attestation", "verify"]]
         self.assertEqual(["--repo", "trancee/MeshLink", "--signer-workflow",
-                          "trancee/MeshLink/.github/workflows/release.yml"], attestations[0][4:])
+                          "trancee/MeshLink/.github/workflows/release.yml", "--source-ref", "refs/tags/v1.0"],
+                         attestations[0][4:])
         self.assertIn(["swift", "package", "resolve"], [args for args, _ in self.commands])
 
     def test_aManifestPointingElsewhereFails(self):

@@ -34,7 +34,8 @@ internal object TicketReferences {
         )
 
     /** The triage roles of `docs/agents/triage-labels.md` that mean work remains, and `blocked`. */
-    private val OPEN_STATUSES = listOf("needs-triage", "needs-info", "ready-for-agent", "ready-for-human", "blocked")
+    private val OPEN_STATUSES =
+        listOf("needs-triage", "needs-info", "ready-for-agent", "ready-for-human", "in-progress", "blocked")
 
     private const val ID = """\d+[a-z]?"""
     private const val IDS = """$ID(?:(?:,\s*|,?\s+(?:and|or)\s+)$ID)*"""

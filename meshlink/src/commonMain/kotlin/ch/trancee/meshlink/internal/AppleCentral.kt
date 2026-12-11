@@ -107,22 +107,23 @@ internal class AppleLinkEvents(
     override fun servicesDiscovered(
         peripheral: CoreBluetoothPeripheral,
         services: List<ByteArray>?,
-    ) = discovered(peripheral, services)
+    ) = discovered(peripheral, AppleRequest.DISCOVER_SERVICES, services)
 
     override fun characteristicsDiscovered(
         peripheral: CoreBluetoothPeripheral,
         characteristics: List<ByteArray>?,
-    ) = discovered(peripheral, characteristics)
+    ) = discovered(peripheral, AppleRequest.DISCOVER_CHARACTERISTICS, characteristics)
 
     private fun discovered(
         peripheral: CoreBluetoothPeripheral,
+        request: AppleRequest,
         uuids: List<ByteArray>?,
     ) {
         val requests = links[peripheral.id]?.requests
         if (uuids != null) {
-            requests?.answer(AppleRequest.DISCOVER, uuids = uuids)
+            requests?.answer(request, uuids = uuids)
         } else {
-            requests?.fail(AppleRequest.DISCOVER)
+            requests?.fail(request)
         }
     }
 

@@ -64,7 +64,7 @@ internal class Post(
     private val lifetimeSeconds = config.messageLifetimeSeconds
     private val profile = config.securityProfile.wireProfile
     private val secured = profile != WireProfile.UNSECURED
-    private val capacity = Capacity()
+    internal val capacity = Capacity()
     private val lanes = Lanes(config.broadcastPriority)
     private val reading = ReadTracking { diagnostics.report(DiagnosticEvent.ReadTrackingEvicted(it)) }
     private val outbox =
@@ -128,7 +128,7 @@ internal class Post(
         ) {
             it is Reply.First
         }
-    private val securedEnd: SecuredEnd =
+    internal val securedEnd: SecuredEnd =
         SecuredEnd(
             crypto,
             clock,
@@ -240,7 +240,10 @@ internal class Post(
             outbox.add(Outbox.Entry(to, bytes, expiry, status, deadline, resolved))
         }
         scope.launch { add() }.invokeOnCompletion {
-            if (it != null) status.value = DeliveryStatus.Failed(FailureReason.Stopped)
+            if (it != null) {
+                capacity.release(bytes.size)
+                status.value = DeliveryStatus.Failed(FailureReason.Stopped)
+            }
         }
         return SendResult.Accepted(OutgoingMessage(to, status.asStateFlow()))
     }
