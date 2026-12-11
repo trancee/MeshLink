@@ -183,8 +183,10 @@ internal class LinkInbound(
 
             // Either end grants credits, never above the window (spec "Flow control").
             frame is LinkFrame.Credit -> {
-                println("[DEBUG-pe62] LinkInbound.kt:181")
-                if (!connection.credits.grant(frame.credits)) connection.close(CloseReason.PROTOCOL_ERROR)
+                if (!connection.credits.grant(frame.credits)) {
+                    println("[DEBUG-pe62] LinkInbound.kt:181 credits=${frame.credits}")
+                    connection.close(CloseReason.PROTOCOL_ERROR)
+                }
             }
 
             // Only a gated mesh's secured links learn keys; any other drops the frame
