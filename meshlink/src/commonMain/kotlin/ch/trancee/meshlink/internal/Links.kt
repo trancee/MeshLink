@@ -96,6 +96,9 @@ internal class Links(
     private var vet: (PeerHandle, ByteArray?) -> Boolean = { _, _ -> false }
     private var dialing: PeerHandle? = null
 
+    // Handles a lost link dials again, until that dial opens a link or fails.
+    private val redialing = mutableSetOf<PeerHandle>()
+
     // The kept links, and how the node frees one to make room: a cool-down, then CLOSE NORMAL.
     private val linked: () -> Map<NodeId, LinkConnection> = { table.toMap() }
     private val free: (LinkConnection) -> Unit = { connection ->
@@ -171,7 +174,7 @@ internal class Links(
             }
 
             is RadioEvent.Disconnected -> {
-                limits.lost(event)?.let { handle -> track(handle) { central(handle) } }
+                limits.lost(event)?.let(::redial)
             }
 
             is RadioEvent.ChannelOpened -> {
@@ -235,6 +238,7 @@ internal class Links(
         val connected = limits.connect(handle)
         val link = (connected as? RadioResult.Ok)?.value
         if (link == null) {
+            redialing -= handle
             vet?.invoke(null)
             return DialOutcome.failed(connected)
         }
@@ -258,9 +262,20 @@ internal class Links(
         if (connection != null && connection.peer == null && connection.received == CloseReason.RESOURCE_LIMIT) {
             limits.refusedBy(handle)
         }
+        if (connection?.peer == null) redialing -= handle
         // A kept link whose channel was lost links again, like a transient loss (spec "Bearer switch").
-        if (connection?.lost == true) track(handle) { central(handle) }
+        if (connection?.lost == true) redial(handle)
         return if (connection?.peer != null) DialOutcome.KEPT else DialOutcome.FAILED
+    }
+
+    /**
+     * Links as central to [handle] again after its link was lost, unless a dial for that loss is still
+     * under way: a lost channel and the radio's transient disconnect report the same loss, and a second
+     * dial to one peer shares the first's connection, whose peripheral drops the second handshake.
+     */
+    private fun redial(handle: PeerHandle) {
+        if (!redialing.add(handle)) return
+        track(handle) { central(handle) }
     }
 
     /**
@@ -374,6 +389,7 @@ internal class Links(
         connection.lastSeen = clock.now()
         val role = if (connection.central) LinkOpened.Role.Central else LinkOpened.Role.Peripheral
         diagnostics.report(DiagnosticEvent.LinkOpened(diagnostics.peer(id), role, connection.link.attMtu))
+        if (connection.central) redialing -= connection.link.peer
         if (connection.central && dialing == connection.link.peer) {
             dialing = null
             views.kept(connection.link.peer, id, busy.values.sum())

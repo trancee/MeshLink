@@ -156,6 +156,29 @@ class BearerSwitchTest {
         }
 
     @Test
+    fun aTransientlyLostCocLinkIsDialedAgainOnce() =
+        runTest {
+            // Arrange
+            val air = air()
+            val platforms = List(2) { air.platform(StandardTestDispatcher(testScheduler), coc = true) }
+            val nodes = platforms.map { node(it) }
+            nodes.forEach { it.start() }
+            advanceTimeBy(SETTLE_MILLIS)
+            val central =
+                platforms.single { platform -> platform.radio.ends.any { it.open && it is VirtualCentralEnd } }
+            val lost = central.radio.ends.single { it.open && it is VirtualCentralEnd }
+            val dialsBefore = central.radio.ends.count { it is VirtualCentralEnd }
+
+            // Act
+            lost.drop()
+            advanceTimeBy(SETTLE_MILLIS)
+
+            // Assert
+            assertEquals(dialsBefore + 1, central.radio.ends.count { it is VirtualCentralEnd })
+            assertEquals(listOf(1, 1), nodes.map { it.peers.value.size })
+        }
+
+    @Test
     fun gattBytesAfterTheCentralsBearerSwitchAreDiscardedAndEarlierCocBytesWait() =
         runTest {
             // Arrange
