@@ -40,10 +40,11 @@ internal class HandOver(
                     header.expiry.toLong(),
                     relayed,
                     commitment,
-                    unmatchedTombstones,
                 )
             val now = clock.wallClockMillis()
-            if (!tombstones.buries(copy, now)) holding.hold(copy, header.hopLimit, now)
+            if (!tombstones.buries(copy, now) && holding.hold(copy, header.hopLimit, now)) {
+                copy.deferTombstones(unmatchedTombstones)
+            }
         }
     }
 

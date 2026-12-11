@@ -184,8 +184,7 @@ private class Eviction(
 /**
  * A frame held for others: as relayed, from link [from], with [messageId], toward [destinationTag]
  * (`null` for a broadcast), live until [expiry] in Unix seconds. A `MESSAGE` carries its tombstone
- * [commitment]; other types `null`. A held delivery receipt can carry [unmatchedTombstones] for
- * retention if it is later handed over; the receipt's batch limit bounds that list.
+ * [commitment]; other types `null`.
  */
 internal class HeldFrame(
     val from: NodeId,
@@ -194,10 +193,10 @@ internal class HeldFrame(
     val expiry: Long,
     val bytes: ByteArray,
     val commitment: ByteArray? = null,
-    private var unmatchedTombstones: List<Tombstone> = emptyList(),
 ) {
     // At most one entry per live lane: admission requires an open lane and unlink removes its entry.
-    private var sentTo: MutableSet<NodeId>? = null
+    private val sentTo = mutableSetOf<NodeId>()
+    private var unmatchedTombstones: List<Tombstone> = emptyList()
 
     /** Whether the frame is live at wall-clock [nowMillis]. */
     fun liveAt(nowMillis: Long): Boolean = nowMillis < expiry * Clock.MILLIS_PER_SECOND
@@ -221,13 +220,18 @@ internal class HeldFrame(
         peer: NodeId,
         lanes: Lanes,
     ): Boolean {
-        if (peer == from || sentTo?.contains(peer) == true || !lanes.put(peer, parcel())) return false
-        sentTo = (sentTo ?: mutableSetOf()).apply { add(peer) }
+        if (peer == from || peer in sentTo || !lanes.put(peer, parcel())) return false
+        sentTo.add(peer)
         return true
     }
 
     fun unlinked(peer: NodeId) {
-        sentTo?.remove(peer)
+        sentTo.remove(peer)
+    }
+
+    /** Defers unmatched receipt proofs, bounded by the receipt's batch limit, until hand-over. */
+    fun deferTombstones(tombstones: List<Tombstone>) {
+        unmatchedTombstones = tombstones
     }
 
     /** Takes unmatched proofs for processing after the first hand-over admission. */
