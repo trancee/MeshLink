@@ -37,6 +37,7 @@ internal class Outbox(
     private val capacity: Capacity,
     private val density: () -> DensityClass,
     private val reads: ReadTracking = ReadTracking {},
+    private val withdraw: (messageId: ByteArray) -> Unit = {},
     private val transmit: (entry: Entry, retry: Boolean) -> Unit,
 ) {
     private val entries = mutableListOf<Entry>()
@@ -150,7 +151,7 @@ internal class Outbox(
                 retries.cancel()
             }
             // Past its expiry nothing sends it again, but a late receipt still delivers it.
-            entry.quiet = true
+            quiet(entry)
             delay(entry.deadlineMillis - clock.wallClockMillis())
             finish(entry, DeliveryStatus.Expired)
         } finally {
@@ -180,11 +181,17 @@ internal class Outbox(
     ) {
         if (entry.done) return
         entry.done = true
-        entry.quiet = true
+        quiet(entry)
         entry.status.value = entry.status.value.then(status)
         entries -= entry
         capacity.release(entry.size)
         entry.life?.cancel()
+    }
+
+    private fun quiet(entry: Entry) {
+        if (entry.quiet) return
+        entry.quiet = true
+        entry.tombstone?.let { withdraw(it.messageId) }
     }
 
     /**

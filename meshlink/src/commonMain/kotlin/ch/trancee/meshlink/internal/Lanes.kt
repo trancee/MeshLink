@@ -5,11 +5,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 
 /**
- * The frames waiting for each linked peer's link, each a [Parcel]: at most [CAPACITY] relayed frames
- * per peer, while this node's own frames are bounded by its send queue. A lane full of relayed frames
- * drops a new one; a frame whose `message_id` is already waiting replaces it in place. A frame no
- * longer wanted when its turn comes is skipped, and the frame taken for each peer is being written
- * until its write settles.
+ * One outbound lane per linked peer. Relays and generated receipts/control each have their own cap;
+ * app sends have an independent reservation in [Capacity]. New copies replace queued copies in
+ * place within their class. A claim reserves its slot until its write settles, including while a
+ * duplicate link replaces its writer.
  *
  * With [broadcastPriority], a new `BROADCAST` goes ahead of the waiting `MESSAGE` frames, behind the
  * other frames waiting; each waiting `MESSAGE` lets at most [OVERTAKES_MAX] broadcasts ahead of it.
@@ -19,22 +18,20 @@ import kotlinx.coroutines.flow.first
 internal class Lanes(
     private val broadcastPriority: Boolean = false,
 ) {
-    private val byPeer = mutableMapOf<NodeId, ArrayDeque<Slot>>()
+    private val byPeer = mutableMapOf<NodeId, Lane>()
     private val changes = MutableStateFlow(0L)
-    private val taken = mutableMapOf<NodeId, ByteArray>()
 
     /** The peers with a lane: those linked now. */
     val peers: List<NodeId> get() = byPeer.keys.toList()
 
     /** Opens [peer]'s lane, keeping its frames if it is already open. */
     fun open(peer: NodeId) {
-        byPeer.getOrPut(peer) { ArrayDeque() }
+        byPeer.getOrPut(peer, ::Lane)
     }
 
     /** Closes [peer]'s lane and drops its frames. */
     fun close(peer: NodeId) {
         byPeer -= peer
-        taken -= peer
     }
 
     /** Queues [parcel] for [peer]; returns whether its lane took it. */
@@ -43,11 +40,12 @@ internal class Lanes(
         parcel: Parcel,
     ): Boolean {
         val lane = byPeer[peer] ?: return false
-        val at = lane.indexOfFirst { it.parcel.messageId.contentEquals(parcel.messageId) }
+        val waiting = lane.waiting
+        val at = waiting.indexOfFirst { it.parcel.matches(parcel) }
         val took =
             when {
-                at >= 0 -> true.also { lane[at] = Slot(parcel, lane[at].overtaken) }
-                !parcel.relayed || lane.count { it.parcel.relayed } < CAPACITY -> true.also { lane.queue(parcel) }
+                at >= 0 -> true.also { waiting[at] = Slot(parcel, waiting[at].overtaken) }
+                lane.hasRoom(parcel) -> true.also { waiting.queue(parcel) }
                 else -> false
             }
         if (took) changes.value++
@@ -70,42 +68,85 @@ internal class Lanes(
         }
     }
 
-    /** Puts [parcel], whose write failed, back at the front of [peer]'s lane if it is open. */
-    fun putBack(
-        peer: NodeId,
-        parcel: Parcel,
-    ) {
-        byPeer[peer]?.addFirst(Slot(parcel)) ?: return
-        changes.value++
+    /** Retires a terminal app send from every lane before its reservation is released. */
+    fun withdraw(messageId: ByteArray) {
+        byPeer.values.forEach { lane ->
+            lane.waiting.removeAll { it.parcel.reserves(messageId) }
+            lane.claim?.withdraw(messageId)
+        }
     }
 
-    /** Takes the next wanted frame for [peer], waiting for one and for its lane to open. */
-    suspend fun next(peer: NodeId): Parcel {
+    /** Takes a wanted frame and reserves one writer for [peer] until [settled]. */
+    suspend fun next(peer: NodeId): Claim {
         while (true) {
             val seen = changes.value
             val lane = byPeer[peer]
-            while (lane != null && lane.isNotEmpty()) {
-                val parcel = lane.removeFirst().parcel
-                if (parcel.wanted()) return parcel.also { taken[peer] = it.messageId }
+            if (lane != null && lane.claim == null) {
+                while (lane.waiting.isNotEmpty()) {
+                    val slot = lane.waiting.removeFirst()
+                    if (slot.parcel.wanted()) return Claim(slot.parcel, slot.overtaken).also { lane.claim = it }
+                }
             }
             changes.first { it != seen }
         }
     }
 
-    /** Whether a frame of the message [messageId] is being written on a link. */
-    fun writing(messageId: ByteArray): Boolean = taken.values.any { it.contentEquals(messageId) }
+    /** Whether a frame of this node's app message [messageId] is being written on a link. */
+    fun writing(messageId: ByteArray): Boolean =
+        byPeer.values.any { lane ->
+            val parcel = lane.claim?.parcel
+            parcel?.reserves(messageId) == true
+        }
 
-    /** The frame last taken for [peer] settled: it is no longer being written. */
-    fun written(peer: NodeId) {
-        taken -= peer
+    /** Returns a still-wanted failed claim to the front, unless a newer copy already waits. */
+    fun settled(
+        peer: NodeId,
+        claim: Claim,
+        result: Settled,
+    ) {
+        val lane = byPeer[peer] ?: return
+        if (lane.claim !== claim) return
+        lane.claim = null
+        val parcel = claim.parcel
+        if (result == Settled.FAILED && parcel != null && parcel.wanted() && lane.waiting.none { it.parcel.matches(parcel) }) {
+            lane.waiting.addFirst(Slot(parcel, claim.overtaken))
+        }
+        if (lane.waiting.isNotEmpty()) changes.value++
     }
 
     companion object {
         /** The most relayed frames one lane holds. */
         const val CAPACITY: Int = 32
 
+        /** `generated-queue-max`: enough GRAFTs for a full offer of broadcasts and held unicasts. */
+        const val GENERATED_CAPACITY: Int = LinkFrame.CatchUp.OFFERED_MAX + LinkFrame.CatchUp.HELD_MAX
+
         /** The most broadcasts a waiting `MESSAGE` lets ahead of it under broadcast priority. */
         const val OVERTAKES_MAX: Int = 3
+    }
+
+    class Claim internal constructor(
+        parcel: Parcel,
+        internal val overtaken: Int,
+    ) {
+        var parcel: Parcel? = parcel
+            private set
+
+        fun withdraw(messageId: ByteArray) {
+            if (parcel?.reserves(messageId) == true) parcel = null
+        }
+    }
+
+    private class Lane {
+        val waiting = ArrayDeque<Slot>()
+        var claim: Claim? = null
+
+        fun hasRoom(parcel: Parcel): Boolean {
+            if (parcel.reserved) return true
+            val cap = if (parcel.relayed) CAPACITY else GENERATED_CAPACITY
+            val writing = if (claim?.parcel?.sameClass(parcel) == true) 1 else 0
+            return writing + waiting.count { it.parcel.sameClass(parcel) } < cap
+        }
     }
 
     // A parcel in a lane, with the broadcasts let ahead of it there.
@@ -118,9 +159,9 @@ internal class Lanes(
 }
 
 /**
- * A frame waiting in a lane: another node's frame if [relayed], else this node's, of [kind]; [render]
- * makes its bytes at write time, unless [wanted] says it is no longer needed, and [settle] hears how
- * the write ended.
+ * A frame waiting in a lane: another node's frame if [relayed], otherwise locally generated unless
+ * backed by an app send [reserved] in [Capacity]. [render] makes its bytes at write time; [wanted]
+ * checks its lifecycle and [validUntil] limits wall-clock freshness. [settle] hears how the write ended.
  */
 internal class Parcel(
     val messageId: ByteArray,
@@ -128,8 +169,18 @@ internal class Parcel(
     val render: () -> ByteArray,
     val wanted: () -> Boolean = { true },
     val kind: Kind = Kind.OTHER,
+    val reserved: Boolean = false,
+    val validUntil: Long = Long.MAX_VALUE,
     val settle: (Settled) -> Unit,
 ) {
+    fun sameClass(other: Parcel): Boolean = relayed == other.relayed && reserved == other.reserved
+
+    fun matches(other: Parcel): Boolean = sameClass(other) && messageId.contentEquals(other.messageId)
+
+    fun reserves(id: ByteArray): Boolean = reserved && messageId.contentEquals(id)
+
+    fun writable(clock: Clock): Boolean = wanted() && (validUntil == Long.MAX_VALUE || clock.wallClockMillis() < validUntil)
+
     /** What a lane's broadcast priority sees of a frame. */
     enum class Kind {
         /** A `BROADCAST` frame. */

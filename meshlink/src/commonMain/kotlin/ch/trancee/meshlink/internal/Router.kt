@@ -159,7 +159,7 @@ internal class Router(
         val attempt = attempts.next(made.messageId)
         seen.put(made.messageId + attempt.toByte(), now + SEEN_WINDOW_MILLIS)
         val render = { UnicastHeader.attempted(made.render(), attempt) }
-        val sent = Parcel(made.messageId, made.relayed, render, made.wanted, made.kind, made.settle)
+        val sent = Parcel(made.messageId, made.relayed, render, made.wanted, made.kind, made.reserved, made.validUntil, made.settle)
         val targets = if (route != null) listOf(route.peer) else lanes.peers
         targets.forEach { lanes.put(it, sent) }
         return route?.hops

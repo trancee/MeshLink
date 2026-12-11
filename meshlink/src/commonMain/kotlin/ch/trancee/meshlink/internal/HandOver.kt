@@ -49,10 +49,12 @@ internal class HandOver(
     ) {
         val now = clock.monotonicMillis()
         val nowSeconds = clock.wallClockSeconds()
-        held.filter { claims(peer, it, now, nowSeconds) }.forEach {
-            claimed.put(it.messageId, now + CLAIM_WINDOW_MILLIS)
-            val graft = LinkFrame.Graft(it.messageId).encode()
-            lanes.put(peer, Parcel(graft, relayed = false, { graft }) {})
+        for (frame in held) {
+            if (!claims(peer, frame, now, nowSeconds)) continue
+            val graft = LinkFrame.Graft(frame.messageId).encode()
+            if (lanes.put(peer, Parcel(graft, relayed = false, { graft }) {})) {
+                claimed.put(frame.messageId, now + CLAIM_WINDOW_MILLIS)
+            }
         }
     }
 

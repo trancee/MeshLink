@@ -20,9 +20,10 @@ class LanesTest {
         id: Int,
         relayed: Boolean = true,
         kind: Parcel.Kind = Parcel.Kind.OTHER,
-    ) = Parcel(messageId(id), relayed, { byteArrayOf(id.toByte()) }, kind = kind) {}
+        reserved: Boolean = false,
+    ) = Parcel(messageId(id), relayed, { byteArrayOf(id.toByte()) }, kind = kind, reserved = reserved) {}
 
-    private suspend fun Lanes.order(): List<Int> = drain(peer).map { it.render()[0].toInt() }
+    private suspend fun Lanes.order(): List<Int> = drain(peer).map { it.render()[0].toInt() and 0xFF }
 
     @Test
     fun aFullLaneDropsANewFrame() =
@@ -40,14 +41,14 @@ class LanesTest {
         }
 
     @Test
-    fun aFullLaneStillTakesThisNodesOwnFrame() =
+    fun aFullRelayQuotaStillTakesAnAppFrame() =
         runTest {
             // Arrange
             lanes.open(peer)
             repeat(Lanes.CAPACITY) { lanes.put(peer, parcel(it)) }
 
             // Act
-            val taken = lanes.put(peer, parcel(Lanes.CAPACITY, relayed = false))
+            val taken = lanes.put(peer, parcel(Lanes.CAPACITY, relayed = false, reserved = true))
 
             // Assert
             assertTrue(taken)
@@ -55,11 +56,11 @@ class LanesTest {
         }
 
     @Test
-    fun ownFramesDoNotCountAgainstTheRelayCap() =
+    fun appFramesDoNotCountAgainstTheRelayCap() =
         runTest {
             // Arrange
             lanes.open(peer)
-            repeat(Lanes.CAPACITY) { lanes.put(peer, parcel(it, relayed = false)) }
+            repeat(Lanes.CAPACITY) { lanes.put(peer, parcel(it, relayed = false, reserved = true)) }
 
             // Act
             val taken = lanes.put(peer, parcel(Lanes.CAPACITY))
@@ -69,15 +70,55 @@ class LanesTest {
         }
 
     @Test
+    fun aWritingRelayKeepsItsSlotForAReplacementLink() =
+        runTest {
+            lanes.open(peer)
+            repeat(Lanes.CAPACITY) { lanes.put(peer, parcel(it)) }
+            val writing = lanes.next(peer)
+            lanes.open(peer)
+            val replacement = async(start = CoroutineStart.UNDISPATCHED) { lanes.next(peer) }
+
+            val extra = lanes.put(peer, parcel(Lanes.CAPACITY))
+            val waited = !replacement.isCompleted
+            lanes.settled(peer, writing, Settled.FAILED)
+
+            assertTrue(waited)
+            assertFalse(extra)
+            val retried = replacement.await()
+            assertSame(writing.parcel, retried.parcel)
+            lanes.settled(peer, retried, Settled.SENT)
+            assertEquals((1 until Lanes.CAPACITY).toList(), lanes.order())
+        }
+
+    @Test
+    fun generatedFramesDoNotAccumulateOnAStalledLink() =
+        runTest {
+            lanes.open(peer)
+            repeat(Lanes.GENERATED_CAPACITY) { lanes.put(peer, parcel(it, relayed = false)) }
+            val writing = lanes.next(peer)
+
+            val extra = lanes.put(peer, parcel(Lanes.GENERATED_CAPACITY, relayed = false))
+            val sameIdAppSend = lanes.put(peer, parcel(0, relayed = false, reserved = true))
+            val sameIdRelay = lanes.put(peer, parcel(0))
+            lanes.settled(peer, writing, Settled.FAILED)
+
+            assertFalse(extra)
+            assertTrue(sameIdAppSend)
+            assertTrue(sameIdRelay)
+            assertEquals((0 until Lanes.GENERATED_CAPACITY).toList() + listOf(0, 0), lanes.order())
+        }
+
+    @Test
     fun aParcelPutBackIsTakenFirst() =
         runTest {
             // Arrange
             lanes.open(peer)
+            lanes.put(peer, parcel(2))
             lanes.put(peer, parcel(1))
-            val failed = parcel(2)
+            val failed = lanes.next(peer)
 
             // Act
-            lanes.putBack(peer, failed)
+            lanes.settled(peer, failed, Settled.FAILED)
 
             // Assert
             assertEquals(listOf(2, 1), lanes.drain(peer).map { it.render()[0].toInt() })
@@ -88,13 +129,78 @@ class LanesTest {
         runTest {
             // Arrange
             lanes.open(peer)
+            lanes.put(peer, parcel(1))
+            val old = lanes.next(peer)
             lanes.close(peer)
+            lanes.open(peer)
+            val fresh = parcel(2)
+            lanes.put(peer, fresh)
 
-            // Act
-            lanes.putBack(peer, parcel(1))
+            lanes.settled(peer, old, Settled.FAILED)
 
-            // Assert
-            assertEquals(emptyList(), lanes.peers)
+            assertEquals(listOf(fresh), lanes.drain(peer))
+        }
+
+    @Test
+    fun aFailedOlderCopyDoesNotDisplaceANewerWaitingCopy() =
+        runTest {
+            lanes.open(peer)
+            lanes.put(peer, parcel(1))
+            val old = lanes.next(peer)
+            val newer = Parcel(messageId(1), relayed = true, { byteArrayOf(2) }) {}
+            lanes.put(peer, newer)
+
+            lanes.settled(peer, old, Settled.FAILED)
+
+            assertEquals(listOf(newer), lanes.drain(peer))
+        }
+
+    @Test
+    fun withdrawingAnAppSendDropsItsCopiesWithoutDroppingARelayWithTheSameId() =
+        runTest {
+            val other = nodeId(2)
+            lanes.open(peer)
+            lanes.open(other)
+            val app = parcel(1, relayed = false, reserved = true)
+            val relay = parcel(1)
+            lanes.put(peer, app)
+            lanes.put(other, app)
+            lanes.put(other, relay)
+
+            lanes.withdraw(app.messageId)
+
+            assertEquals(emptyList(), lanes.drain(peer))
+            assertEquals(listOf(relay), lanes.drain(other))
+        }
+
+    @Test
+    fun aWithdrawnAppSendNoLongerOwnsItsClaimWhileTheLinkIsStalled() =
+        runTest {
+            lanes.open(peer)
+            val app = parcel(1, relayed = false, reserved = true)
+            lanes.put(peer, app)
+            val claim = lanes.next(peer)
+
+            lanes.withdraw(app.messageId)
+
+            assertFalse(lanes.writing(app.messageId))
+            lanes.settled(peer, claim, Settled.FAILED)
+            assertEquals(emptyList(), lanes.drain(peer))
+        }
+
+    @Test
+    fun aFailedClaimNoLongerWantedIsNotReturned() =
+        runTest {
+            var live = true
+            lanes.open(peer)
+            lanes.put(peer, Parcel(messageId(1), relayed = false, { byteArrayOf(1) }, wanted = { live }, reserved = true) {})
+            val claim = lanes.next(peer)
+
+            live = false
+            lanes.settled(peer, claim, Settled.FAILED)
+            live = true
+
+            assertEquals(emptyList(), lanes.drain(peer))
         }
 
     @Test
@@ -162,7 +268,7 @@ class LanesTest {
             runCurrent()
 
             // Assert
-            assertSame(parcel, next.await())
+            assertSame(parcel, next.await().parcel)
         }
 
     @Test
@@ -178,7 +284,7 @@ class LanesTest {
             val next = lanes.next(peer)
 
             // Assert
-            assertSame(wanted, next)
+            assertSame(wanted, next.parcel)
         }
 
     @Test
@@ -186,12 +292,12 @@ class LanesTest {
         runTest {
             // Arrange
             lanes.open(peer)
-            lanes.put(peer, parcel(1))
-            lanes.next(peer)
+            lanes.put(peer, parcel(1, relayed = false, reserved = true))
+            val claim = lanes.next(peer)
             val taken = lanes.writing(messageId(1))
 
             // Act
-            lanes.written(peer)
+            lanes.settled(peer, claim, Settled.SENT)
 
             // Assert
             assertTrue(taken)
@@ -205,7 +311,7 @@ class LanesTest {
             lanes.open(peer)
 
             // Act
-            lanes.put(peer, parcel(1))
+            lanes.put(peer, parcel(1, relayed = false, reserved = true))
 
             // Assert
             assertFalse(lanes.writing(messageId(1)))
@@ -216,7 +322,7 @@ class LanesTest {
         runTest {
             // Arrange
             lanes.open(peer)
-            lanes.put(peer, parcel(1))
+            lanes.put(peer, parcel(1, relayed = false, reserved = true))
             lanes.next(peer)
 
             // Act

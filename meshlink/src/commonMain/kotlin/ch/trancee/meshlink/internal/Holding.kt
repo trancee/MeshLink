@@ -199,7 +199,10 @@ internal class HeldFrame(
     fun liveAt(nowMillis: Long): Boolean = nowMillis < expiry * Clock.MILLIS_PER_SECOND
 
     /** The frame to write again, unchanged. */
-    fun parcel(): Parcel = Parcel(messageId, relayed = true, { bytes }, kind = kind) {}
+    fun parcel(): Parcel {
+        val validUntil = if (destinationTag == null) remembered(expiry) else Long.MAX_VALUE
+        return Parcel(messageId, relayed = true, { bytes }, kind = kind, validUntil = validUntil) {}
+    }
 
     private val kind: Parcel.Kind
         get() =

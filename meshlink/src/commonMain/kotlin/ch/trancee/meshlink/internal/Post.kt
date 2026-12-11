@@ -68,7 +68,7 @@ internal class Post(
     private val lanes = Lanes(config.broadcastPriority)
     private val reading = ReadTracking { diagnostics.report(DiagnosticEvent.ReadTrackingEvicted(it)) }
     private val outbox =
-        Outbox(clock, scope, capacity, density, reading) { entry, retry ->
+        Outbox(clock, scope, capacity, density, reading, lanes::withdraw) { entry, retry ->
             // A large message's timed retry searches its route anew (D-58).
             transmit(entry, search = retry && entry.large)
         }
@@ -268,15 +268,18 @@ internal class Post(
     }
 
     override suspend fun next(peer: NodeId): Letter {
-        val parcel = lanes.next(peer)
-        // A write that failed goes back to the front of the lane, for the peer's next or kept link.
-        return Letter(parcel.render()) {
-            lanes.written(peer)
+        val claim = lanes.next(peer)
+        val relayed = checkNotNull(claim.parcel).relayed
+        val wanted = { claim.parcel?.writable(clock) == true }
+        return Letter({ checkNotNull(claim.parcel).render() }, wanted) {
+            // Failed writes retain their slot only while still wanted; BUSY awaits an origin retry.
+            val result = if (it == Settled.FAILED && !wanted()) Settled.SKIPPED else it
+            lanes.settled(peer, claim, result)
             if (it == Settled.SENT) {
                 diagnostics.tally(DiagnosticsHub.Tally.FramesSent)
-                if (parcel.relayed) diagnostics.tally(DiagnosticsHub.Tally.FramesRelayed)
+                if (relayed) diagnostics.tally(DiagnosticsHub.Tally.FramesRelayed)
             }
-            if (it == Settled.FAILED) lanes.putBack(peer, parcel) else parcel.settle(it)
+            if (result != Settled.FAILED) claim.parcel?.settle?.invoke(result)
         }
     }
 
@@ -339,7 +342,15 @@ private class Origins(
         resend: () -> Unit,
     ) {
         val parcel = { hopLimit: Int ->
-            Parcel(sealed.messageId, false, { end.frame(sealed, hopLimit) }, { !entry.quiet }, Parcel.Kind.MESSAGE) {
+            Parcel(
+                sealed.messageId,
+                relayed = false,
+                { end.frame(sealed, hopLimit) },
+                wanted = { !entry.quiet },
+                kind = Parcel.Kind.MESSAGE,
+                reserved = true,
+                validUntil = entry.expiry * Clock.MILLIS_PER_SECOND,
+            ) {
                 if (it == Settled.SENT) entry.sent()
             }
         }

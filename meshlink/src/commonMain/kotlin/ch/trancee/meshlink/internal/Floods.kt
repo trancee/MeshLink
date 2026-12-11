@@ -137,9 +137,11 @@ internal class Floods(
         return LinkFrame.CatchUp.newest(held + recent, holding.listed(nowMillis), tombstones.offered(nowMillis))
     }
 
-    /** [parcel] ended: it no longer waits for a link. */
+    /** [parcel] ended: removes its lane copies and forgets it from broadcast repair. */
     fun withdraw(parcel: Parcel) {
         waiting -= parcel
+        lanes.withdraw(parcel.messageId)
+        tree.withdraw(parcel)
     }
 
     private fun announced(
@@ -195,13 +197,15 @@ internal class Floods(
         val limited = LIMITED[frame.type]
         if (limited != null && !admits(limited)) return
         val bytes = FloodFrame(frame.type, FloodHeader(hopLimit, header.messageId, header.expiry), frame.body).encode()
-        val kind = if (frame.type == BroadcastFrame.TYPE) Parcel.Kind.BROADCAST else Parcel.Kind.OTHER
-        val parcel = Parcel(header.messageId, relayed = true, { bytes }, kind = kind) {}
         if (frame.type == BroadcastFrame.TYPE) {
-            tree.spread(peer, parcel, header.expiry.toLong())
-            val copy = HeldFrame(peer, header.messageId, null, header.expiry.toLong(), bytes)
+            val expiry = header.expiry.toLong()
+            val parcel =
+                Parcel(header.messageId, relayed = true, { bytes }, kind = Parcel.Kind.BROADCAST, validUntil = remembered(expiry)) {}
+            tree.spread(peer, parcel, expiry)
+            val copy = HeldFrame(peer, header.messageId, null, expiry, bytes)
             holding.hold(copy, header.hopLimit, nowSeconds * Clock.MILLIS_PER_SECOND)
         } else {
+            val parcel = Parcel(header.messageId, relayed = true, { bytes }) {}
             (lanes.peers - peer).forEach { lanes.put(it, parcel) }
             if (frame.type != LookupRequest.TYPE) diagnose(DiagnosticEvent.UnknownRoutedFrameRelayed(frame.type))
         }

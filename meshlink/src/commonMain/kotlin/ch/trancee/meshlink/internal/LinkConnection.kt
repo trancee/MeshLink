@@ -119,7 +119,7 @@ internal class LinkConnection(
                 LinkFrame.Fragment.split(stream(), bytes, dataMax).map { it.encode() }
             }
         for (piece in pieces) {
-            if (!record(piece, frame)) return
+            if (record(piece, frame) != Settled.SENT) return
         }
     }
 
@@ -189,50 +189,76 @@ internal class LinkConnection(
      * unique among open streams. Each record takes [writing] apart, so a `CLOSE` can pass.
      */
     private suspend fun write(letter: Letter): Settled {
-        val frame = letter.frame
-        if (frame.size <= plainMax) return if (record(frame)) Settled.SENT else Settled.FAILED
-        val id = stream()
-        val stream = OutgoingStream(id)
-        outgoing = stream
-        var written = Settled.SENT
-        for (piece in LinkFrame.Fragment.split(id, frame, plainMax - LinkFrame.Fragment.HEADER)) {
-            written =
-                when {
-                    stream.refused -> Settled.BUSY
-                    record(piece.encode()) -> Settled.SENT
-                    else -> Settled.FAILED
+        var fragments = emptyList<LinkFrame.Fragment>()
+        // All frames from the mail lane take credits. Render only after the first record can start.
+        var written =
+            record(takesCredit = true, wanted = letter.wanted) {
+                val frame = letter.frame()
+                if (frame.size <= plainMax) {
+                    frame
+                } else {
+                    val id = stream()
+                    fragments = LinkFrame.Fragment.split(id, frame, plainMax - LinkFrame.Fragment.HEADER)
+                    outgoing = OutgoingStream(id)
+                    fragments[0].encode()
                 }
+            }
+        // Once begun, finish the stream even if its message expires during the write.
+        for (index in 1 until fragments.size) {
             if (written != Settled.SENT) break
+            written = if (outgoing?.refused == true) Settled.BUSY else record(fragments[index].encode())
         }
         outgoing = null
         return written
     }
 
     /**
-     * Writes [piece] as one record unless the link is closing, of control frame [control] if it
-     * is one; whether it was written. A record takes its credit first if it needs one, holding
-     * [ordering], so records keep their send order; a `CREDIT` goes around [ordering], so a
-     * grant never waits behind a writer out of credits. Nothing follows a `CLOSE`, not even a
-     * reply to a frame read while draining.
+     * Writes one record unless the link is closing, of [control] if it is a link-layer frame.
+     * A record waits for credit holding [ordering], so records keep their send order. A `CREDIT`
+     * goes around [ordering], never waiting behind a writer out of credits. Nothing follows a `CLOSE`.
      */
     private suspend fun record(
         piece: ByteArray,
         control: LinkFrame? = null,
-    ): Boolean {
-        suspend fun putUnlessClosing(): Boolean =
+    ): Settled = record(Credits.credited(piece), control) { piece }
+
+    private suspend fun record(
+        takesCredit: Boolean,
+        control: LinkFrame? = null,
+        wanted: (() -> Boolean)? = null,
+        piece: () -> ByteArray,
+    ): Settled {
+        suspend fun putUnlessClosing(credited: Boolean): Settled =
             writing.withLock {
-                if (closing && control !is LinkFrame.Close) return@withLock false
-                put(piece).also { written ->
-                    // This end wrote BEARER_SWITCH: its later records go on the channel, uncredited (D-49).
-                    if (written && control == LinkFrame.BearerSwitch) {
-                        bearer.switched()
-                        credits.waive()
+                when {
+                    closing && control !is LinkFrame.Close -> {
+                        Settled.FAILED
+                    }
+
+                    wanted?.invoke() == false -> {
+                        Settled.SKIPPED
+                    }
+
+                    else -> {
+                        if (credited) credits.spend()
+                        if (!put(piece())) return@withLock Settled.FAILED
+                        // This end wrote BEARER_SWITCH: its later records go on the channel, uncredited (D-49).
+                        if (control == LinkFrame.BearerSwitch) {
+                            bearer.switched()
+                            credits.waive()
+                        }
+                        Settled.SENT
                     }
                 }
             }
-        if (control is LinkFrame.Credit) return putUnlessClosing()
+        if (control is LinkFrame.Credit) return putUnlessClosing(credited = false)
         return ordering.withLock {
-            (!crediting || !Credits.credited(piece) || credits.take()) && putUnlessClosing()
+            val credited = crediting && takesCredit
+            when {
+                wanted?.invoke() == false -> Settled.SKIPPED
+                credited && !credits.awaitReady() -> Settled.FAILED
+                else -> putUnlessClosing(credited)
+            }
         }
     }
 

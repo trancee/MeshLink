@@ -29,3 +29,9 @@ Feature: Broadcast messages
     And Alice broadcasts "Hello" while Dave is away
     When Dave returns within a minute
     Then Dave receives the broadcast "Hello" from Alice once
+
+  Scenario: A stalled link does not write an expired broadcast when it resumes
+    Given Alice is linked to a peer that has not granted write credits
+    And Alice has queued a broadcast that expires before the peer grants credits
+    When the peer grants credits and Alice broadcasts a fresh message
+    Then only the fresh broadcast is written, and the original is Expired

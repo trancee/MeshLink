@@ -26,9 +26,10 @@ internal interface Mail {
     )
 }
 
-/** A frame ready to write: its routed [frame], and [settle] to report how the write ended. */
+/** A [frame] prepared when its first record can start, if it is still [wanted]; [settle] reports its outcome. */
 internal class Letter(
-    val frame: ByteArray,
+    val frame: () -> ByteArray,
+    val wanted: () -> Boolean,
     val settle: (Settled) -> Unit,
 )
 
@@ -42,4 +43,7 @@ internal enum class Settled {
 
     /** A record could not be written: the link is closing or broken. */
     FAILED,
+
+    /** The frame was no longer wanted before starting its first record. */
+    SKIPPED,
 }

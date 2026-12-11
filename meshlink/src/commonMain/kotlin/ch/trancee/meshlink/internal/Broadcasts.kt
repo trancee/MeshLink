@@ -89,8 +89,17 @@ internal class Broadcasts(
     ) {
         val frame = codec.write(hopLimit, expiry, payload)
         val bytes = frame.encode()
+        val deadline = (expiry + Protocol.CLOCK_SKEW_SECONDS) * Clock.MILLIS_PER_SECOND
         val parcel =
-            Parcel(frame.header.messageId, relayed = false, { bytes }, kind = Parcel.Kind.BROADCAST) {
+            Parcel(
+                frame.header.messageId,
+                relayed = false,
+                { bytes },
+                wanted = { status.value == DeliveryStatus.Queued || status.value == DeliveryStatus.Sent },
+                kind = Parcel.Kind.BROADCAST,
+                reserved = true,
+                validUntil = deadline,
+            ) {
                 if (it == Settled.SENT && status.value == DeliveryStatus.Queued) status.value = DeliveryStatus.Sent
             }
         var ended: DeliveryStatus = DeliveryStatus.Failed(FailureReason.Stopped)
@@ -98,7 +107,7 @@ internal class Broadcasts(
             // A run that ended before this started places nothing.
             currentCoroutineContext().ensureActive()
             floods.originate(parcel, expiry)
-            delay((expiry + Protocol.CLOCK_SKEW_SECONDS) * Clock.MILLIS_PER_SECOND - clock.wallClockMillis())
+            delay(deadline - clock.wallClockMillis())
             ended = DeliveryStatus.Expired
         } finally {
             floods.withdraw(parcel)
