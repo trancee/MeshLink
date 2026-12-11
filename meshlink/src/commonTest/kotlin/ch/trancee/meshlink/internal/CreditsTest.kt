@@ -94,6 +94,21 @@ class CreditsTest {
     }
 
     @Test
+    fun waivingCreditsUnblocksAWriterWithoutAGrant() =
+        runTest {
+            val credits = Credits()
+            val next = async { credits.awaitReady() }
+            runCurrent()
+            assertFalse(next.isCompleted)
+
+            credits.waive()
+            runCurrent()
+
+            assertTrue(next.isCompleted)
+            assertTrue(next.await())
+        }
+
+    @Test
     fun aClosingLinkEndsTheWaitWithoutACredit() =
         runTest {
             // Arrange
