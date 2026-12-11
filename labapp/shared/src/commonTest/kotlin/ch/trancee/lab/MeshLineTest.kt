@@ -41,6 +41,8 @@ class MeshLineTest {
                 assertTrue(sampled(last, "bytes_sent") > 0 && sampled(last, "bytes_received") > 0, last)
             }
             assertTrue(records[1].any { "\"event\":\"node_sample\"" in it && "\"frames_relayed\":0," !in it })
+            // A line records every diagnostic, not only the link events: here its scan windows.
+            assertTrue(records[0].any { "\"event\":\"diagnostic\",\"code\":\"ML2001\"" in it })
         }
 
     @Test
@@ -153,7 +155,12 @@ class MeshLineTest {
 
     private fun List<String>.result() = last().substringAfter("\"result\":\"").substringBefore('"')
 
-    private fun config() = meshLinkConfig(Preset.OfflineChat, SecurityProfile.Unsecured) { meshId = "lab-line" }.build()
+    private fun config() =
+        meshLinkConfig(Preset.OfflineChat, SecurityProfile.Unsecured) {
+            meshId = "lab-line"
+            // As LabSession sets it for every line run.
+            diagnostics.debug = true
+        }.build()
 
     private companion object {
         const val PHONES = 4
