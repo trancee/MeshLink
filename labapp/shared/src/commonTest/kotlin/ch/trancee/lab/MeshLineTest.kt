@@ -41,6 +41,10 @@ class MeshLineTest {
                 assertTrue(sampled(last, "bytes_sent") > 0 && sampled(last, "bytes_received") > 0, last)
             }
             assertTrue(records[1].any { "\"event\":\"node_sample\"" in it && "\"frames_relayed\":0," !in it })
+            // Each phone paces its sends, so the line measures delivery rather than one burst's airtime.
+            val sends = records[0].filter { "\"event\":\"send\"" in it }.map { sampled(it, "t_ms") }
+            assertEquals(LineRules.UNICASTS * (PHONES - 1), sends.size)
+            assertTrue(sends.zipWithNext().all { (first, next) -> next - first >= LineRules.UNICAST_GAP.inWholeMilliseconds }, "$sends")
             // A line records every diagnostic, not only the link events: here its scan windows.
             assertTrue(records[0].any { "\"event\":\"diagnostic\",\"code\":\"ML2001\"" in it })
         }

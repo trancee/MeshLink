@@ -21,13 +21,20 @@ internal object LineRules {
     /** The unicasts each phone sends each other phone in `mesh-line-unicast`. */
     const val UNICASTS: Int = 5
 
+    /**
+     * The time between two unicasts a phone sends in `mesh-line-unicast`, so the line measures
+     * delivery rather than one burst's airtime: sent at once, the 8-phone line's 280 low-class floods
+     * load its middle link with about 150 kB each way (ticket 62).
+     */
+    val UNICAST_GAP: Duration = 2.seconds
+
     /** The broadcasts each end sends in `mesh-line-broadcast`, [BROADCAST_GAP] apart. */
     const val BROADCASTS: Int = 10
     val BROADCAST_GAP: Duration = 2.seconds
 
     /**
      * How often each phone samples the bytes on its links and its queues: often enough to tell one
-     * link's rate during the burst at [START] from another's (ticket 62).
+     * link's rate while the phones send from another's (ticket 62).
      */
     val SAMPLE_GAP: Duration = 5.seconds
 
