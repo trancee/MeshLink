@@ -28,7 +28,7 @@ internal class AppleChannelOpener(
             val channel = if (closed) null else request(psm)
             when {
                 closed -> {
-                    channel?.let(retired::close)
+                    closeUnclaimed(channel)
                     RadioResult.Failed(RadioFailure.LINK_CLOSED)
                 }
 
@@ -50,7 +50,8 @@ internal class AppleChannelOpener(
 
     /** `didOpen` an L2CAP channel, or null on an error; a channel nobody waits for is closed. */
     fun opened(channel: CoreBluetoothChannel?) {
-        if (pending?.complete(channel) != true) channel?.let(retired::close)
+        val waiting = pending
+        if (waiting == null || !waiting.complete(channel)) closeUnclaimed(channel)
     }
 
     /** The link closed: fails a pending [open] and closes every channel. */
@@ -70,7 +71,11 @@ internal class AppleChannelOpener(
             return answer.take()
         } finally {
             pending = null
-            answer.take()?.let(retired::close)
+            closeUnclaimed(answer.take())
         }
+    }
+
+    private fun closeUnclaimed(channel: CoreBluetoothChannel?) {
+        channel?.let(retired::close)
     }
 }

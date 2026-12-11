@@ -53,8 +53,8 @@ internal class AppleChannelListener(
         val waiting = pending
         if (waiting != null) {
             waiting.complete(psm)
-        } else if (psm != null) {
-            bluetooth.unpublishChannel(psm)
+        } else {
+            unpublishUnclaimed(psm)
         }
     }
 
@@ -82,7 +82,11 @@ internal class AppleChannelListener(
             return answer.take()
         } finally {
             pending = null
-            answer.take()?.let(bluetooth::unpublishChannel)
+            unpublishUnclaimed(answer.take())
         }
+    }
+
+    private fun unpublishUnclaimed(psm: Int?) {
+        psm?.let(bluetooth::unpublishChannel)
     }
 }
