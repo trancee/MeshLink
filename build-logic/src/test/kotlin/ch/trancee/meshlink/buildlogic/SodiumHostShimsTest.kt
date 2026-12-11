@@ -26,7 +26,7 @@ class SodiumHostShimsTest {
         // Assert
         assertEquals(
             listOf(
-                "ch/trancee/meshlink/crypto/sodium/host/linux-x86_64/libmeshlink_sodium.so",
+                "ch/trancee/meshlink/crypto/sodium/host/linux-x86_64/libmeshlink_sodium.so.bin",
                 "ch/trancee/meshlink/crypto/sodium/host/macos-arm64/libmeshlink_sodium.dylib",
             ),
             out

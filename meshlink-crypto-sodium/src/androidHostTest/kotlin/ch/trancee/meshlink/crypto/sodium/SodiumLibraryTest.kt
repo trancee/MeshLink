@@ -43,8 +43,10 @@ class SodiumLibraryTest {
         load(operatingSystem = "Linux", architecture = "amd64", shim = SHIM)
 
         // Assert
-        assertEquals(listOf("/ch/trancee/meshlink/crypto/sodium/host/linux-x86_64/libmeshlink_sodium.so"), requested)
-        assertTrue(File(loaded.single()).name.endsWith(".so"))
+        assertEquals(listOf("/ch/trancee/meshlink/crypto/sodium/host/linux-x86_64/libmeshlink_sodium.so.bin"), requested)
+        val file = File(loaded.single())
+        assertTrue(file.name.endsWith(".so"))
+        assertContentEquals(SHIM, file.readBytes())
     }
 
     @Test

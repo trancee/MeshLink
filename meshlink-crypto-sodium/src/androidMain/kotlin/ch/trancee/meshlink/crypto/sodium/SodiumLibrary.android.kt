@@ -51,7 +51,7 @@ internal fun loadSodiumLibrary(
                     "to run MeshLink in a JVM test, add ch.trancee.meshlink:meshlink-testing to the test dependencies",
                     missing,
                 )
-        val file = File.createTempFile("libmeshlink_sodium", ".${shim.substringAfterLast('.')}")
+        val file = File.createTempFile("libmeshlink_sodium", ".${shim.removeSuffix(".bin").substringAfterLast('.')}")
         file.deleteOnExit()
         stream.use { input -> file.outputStream().use(input::copyTo) }
         load(file.absolutePath)
@@ -70,5 +70,5 @@ private const val RESOURCE_ROOT = "/ch/trancee/meshlink/crypto/sodium/host"
 private val HOST_SHIMS =
     listOf(
         Regex("Mac.* aarch64") to "macos-arm64/libmeshlink_sodium.dylib",
-        Regex("Linux amd64") to "linux-x86_64/libmeshlink_sodium.so",
+        Regex("Linux amd64") to "linux-x86_64/libmeshlink_sodium.so.bin",
     )

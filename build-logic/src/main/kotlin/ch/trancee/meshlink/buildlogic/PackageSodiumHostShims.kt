@@ -51,7 +51,11 @@ abstract class PackageSodiumHostShims : DefaultTask() {
         val root = output.get().asFile.resolve(RESOURCE_ROOT)
         root.deleteRecursively()
         sources.forEach { (target, source) ->
-            source?.copyTo(root.resolve(target.id).resolve(source.name), overwrite = true)
+            if (source != null) {
+                // AGP discards Java resource names ending in .so when assembling the AAR.
+                val resourceName = if (target == LibsodiumTarget.LINUX_X86_64) "${source.name}.bin" else source.name
+                source.copyTo(root.resolve(target.id).resolve(resourceName), overwrite = true)
+            }
         }
     }
 
