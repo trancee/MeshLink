@@ -169,7 +169,7 @@ internal class Links(
                 }
             }
 
-            is RadioEvent.Disconnected -> Unit
+            is RadioEvent.Disconnected -> {}
 
             is RadioEvent.ChannelOpened -> {
                 channels.accept(event.channel)

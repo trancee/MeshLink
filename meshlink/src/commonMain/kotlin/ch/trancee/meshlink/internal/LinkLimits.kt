@@ -45,7 +45,9 @@ internal class LinkLimits(
         var attempt = 1
         while (true) {
             when (val connected = radio.connect(handle)) {
-                is RadioResult.Ok -> return connected
+                is RadioResult.Ok -> {
+                    return connected
+                }
 
                 is RadioResult.Failed -> {
                     val reason = connected.reason.connectReason()

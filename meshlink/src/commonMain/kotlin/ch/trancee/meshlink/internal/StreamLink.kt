@@ -90,7 +90,8 @@ internal abstract class StreamLink(
 internal abstract class CentralStreamLink(
     peer: PeerHandle,
     private val emit: (RadioEvent) -> Unit,
-) : StreamLink(peer), TerminatingCentralLink {
+) : StreamLink(peer),
+    TerminatingCentralLink {
     private val termination = CompletableDeferred<LinkTermination>()
 
     @Volatile protected var opened = false

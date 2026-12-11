@@ -98,12 +98,18 @@ internal fun StepsBuilder.linkSteps() {
         }
 
         whenever("the radio drops Alice's link transiently") {
-            platforms[0].radio.ends.single().drop()
+            platforms[0]
+                .radio.ends
+                .single()
+                .drop()
             scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
         }
 
         whenever("Alice's radio closes the link normally") {
-            platforms[0].radio.ends.single().disconnect()
+            platforms[0]
+                .radio.ends
+                .single()
+                .disconnect()
             scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
         }
 
