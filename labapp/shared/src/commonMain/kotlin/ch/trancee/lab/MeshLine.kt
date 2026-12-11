@@ -71,8 +71,15 @@ internal class MeshLine(
         val end = LineRules.end(line.size, position)
         when (args.scenario) {
             LabArgs.MESH_LINE_UNICAST -> {
-                line.indices.filter { it != position }.forEach { to ->
-                    repeat(LineRules.UNICASTS) { traffic.send(this, position, to, it, LineRules.SIZE) }
+                launch {
+                    // Round by round, so each other phone gets its first message early.
+                    val others = line.indices.filter { it != position }
+                    repeat(LineRules.UNICASTS) { sequence ->
+                        others.forEach { to ->
+                            if (sequence > 0 || to != others.first()) delay(LineRules.UNICAST_GAP)
+                            traffic.send(this, position, to, sequence, LineRules.SIZE)
+                        }
+                    }
                 }
             }
 
