@@ -1,6 +1,6 @@
 # 0019: Release, versioning and API compatibility
 
-Status: accepted (2026-11-08; ticket "What is the release, versioning and API-compatibility process?"). Version: 6 (amended 2026-11-13, toolchain decision; 2026-11-13, errata; 2026-11-29, release workflow; 2026-11-30, release infrastructure; 2026-11-30, live wiring).
+Status: accepted (2026-11-08; ticket "What is the release, versioning and API-compatibility process?"). Version: 7 (amended 2026-11-13, toolchain decision; 2026-11-13, errata; 2026-11-29, release workflow; 2026-11-30, release infrastructure; 2026-11-30, live wiring; 2026-12-11, release preflight).
 
 ## Context
 
@@ -40,7 +40,7 @@ Status: accepted (2026-11-08; ticket "What is the release, versioning and API-co
    - Each overlap has compatibility tests between N and N+1 nodes (C7).
 4. **API compatibility checks.**
    - **Kotlin:** committed KGP ABI dumps, JVM and klib, plus `explicitApi()` in strict mode.
-   - **Swift overlay:** `meshlink-swift` CI writes a `swift-api-digester -dump-sdk` dump and diagnoses it against the previous release's dump.
+   - **Swift overlay:** release preflight and `meshlink-swift` CI use the same Swift API check (see the release preflight amendment).
    - Any change to a dump needs a changelog entry stating its SemVer impact.
 5. **Deprecation.**
    - Kotlin: `@Deprecated` at `WARNING` for at least one MINOR, then `ERROR`, then removal.
@@ -79,7 +79,7 @@ Status: accepted (2026-11-08; ticket "What is the release, versioning and API-co
 
 - **Experimental ABI validation:** it may change. The ADR 0005 hold tracks it.
 - **Partial releases:** Maven Central is immutable. If a later step fails after its upload, the fix is the next PATCH, not a re-release. Steps 5–7 can be rerun.
-- **Two-repository drift:** if `meshlink-swift` CI fails, Kotlin users have the release and Swift users don't. The smoke test reports it, and the step is rerun after a fix.
+- **Two-repository drift:** preflight catches Swift incompatibilities before publication, but cross-repository publication is not atomic. A later infrastructure or consumer failure can still leave Central ahead of `meshlink-swift`.
 - **Protocol overlap cost:** speaking two versions doubles parts of the codec for one MINOR. This is accepted, because mixed meshes are the normal case during updates.
 - **Free Apple team:** the release builds an unsigned XCFramework, so signing limits apply only to device runs.
 
@@ -124,3 +124,8 @@ None: greenfield. The first release creates `CHANGELOG.md`, `docs/reference/comp
 
 - **First `meshlink-swift` push (decision 7, step 6):** the 0.1.0 release's swift job makes it. Nothing is pushed earlier: `meshlink-swift` CI needs a `Package.swift` that names a released ZIP, the App key is reachable only from `v*` tags, and the rulesets keep any test branch forever. A failed first push leaves the Central release in place; the idempotent swift job is fixed and rerun.
 - **Signing key check (decision 8):** the publish job proves that `SIGNING_KEY` and `SIGNING_KEY_PASSWORD` sign as the recorded fingerprint before any upload.
+
+2026-12-11, release preflight:
+
+- **Swift API (decisions 4 and 7):** before the first approval, build the API dump from the rendered Swift package and the exact XCFramework ZIP that passed the simulator tests. Use the same `swift/ci/check_api.py` in `meshlink-swift` CI; the release renders and commits it with the managed package files. Both compare against the numerically newest eligible bare-version tag. A release candidate uses strictly earlier versions; distribution CI also considers the current version on a later commit, excluding tags that name the checked-out commit. When no eligible tag exists, keep the dump without comparison. A breaking change without the version bump required by Q6 fails preflight, not just the later distribution job. Rebuild the tagged baseline rather than relying on expiring workflow artifacts.
+- **Maven host shims (decision 7):** signing requires both exact host shim files in `meshlink-testing`. Before the first approval, macOS arm64 and Linux x86_64 consume the same throwaway-signed Maven repository, with no installed-library search path available to their JVM test. The Linux job downloads the repository artifact from the candidate build; it does not build its own shims or republish. The live signing key and Central upload still belong to the approved publish job.

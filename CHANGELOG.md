@@ -124,6 +124,8 @@ All notable changes to MeshLink are recorded here, in the [Keep a Changelog](htt
 
 ### Fixed
 
+- Release preflight now rejects a Swift API break without the required version bump before Maven Central publication. It also checks that the same signed Maven candidate loads its packaged JNI shim on macOS arm64 and Linux x86_64. SemVer impact: none.
+
 - A central could open a link the peripheral never kept: it opened once it had sent handshake message 3, so when the peripheral had dropped the handshake (for example as a second handshake on one bearer) the central kept a silent link and its waiting messages until the app stopped. A central now opens its link only once the peripheral's first encrypted record decrypts, and closes the link with `ML4001` `Timeout` when none arrives within the 10 s handshake timeout ([D-83](docs/spec/decisions.md#d-83-an-initiator-opens-its-link-at-the-responders-first-record)). Its `LinkOpened` now comes about one round trip later. Found on the 8-phone `mesh-line-unicast` run `l62-unicast-253-4`. SemVer impact: none.
 
 - A central whose L2CAP CoC link was lost could dial the peer twice at once: the lost channel and the radio's transient disconnect each started a reconnect. On Android both dials share one connection, so the peer saw two handshakes on one bearer, dropped the second without a reply, and the central could open a link the peer never kept, which then stayed silent. A lost link is now dialed again once, as the spec says ("Bearer switch"). Found on the 8-phone `mesh-line-unicast` run `l62-unicast-253-4` (Nothing Phone (2) with an iPhone X and an iPhone 12 mini). SemVer impact: none (patch).

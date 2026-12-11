@@ -4,9 +4,9 @@
 # attested XCFramework ZIP, deploys Pages, updates and tags meshlink-swift (a second approval), and runs
 # the smoke tests against what consumers download. A dry run (pull requests touching the release files,
 # or a manual run with dry_run) runs the same gates and every reversible step: it signs with a throwaway
-# key into a local Maven repository, verifies it, builds a consumer against it and against the local
-# ZIP, and renders the meshlink-swift update. It publishes, tags, deploys and pushes nothing; its only
-# output is this run's workflow artifacts. docs/how-to/release-meshlink.md is the procedure. Actions are
+# key into a local Maven repository, runs consumers on both JVM hosts, and checks the Swift API of
+# the tested local ZIP. It publishes, tags, deploys and pushes nothing; its only output is workflow
+# artifacts. docs/how-to/release-meshlink.md is the procedure. Actions are
 # registered in docs/reference/dependencies.md ("CI tools").
 name: Release
 
@@ -26,8 +26,10 @@ on:
       - tools/maven-consumer/**
       - swift/**
       - build-logic/src/main/kotlin/ch/trancee/meshlink/buildlogic/ReleasePublishing.kt
+      - build-logic/src/main/kotlin/ch/trancee/meshlink/buildlogic/LibsodiumPlugin.kt
       - build-logic/src/main/kotlin/ch/trancee/meshlink/buildlogic/SodiumHostShimsPlugin.kt
       - build-logic/src/main/kotlin/ch/trancee/meshlink/buildlogic/PackageSodiumHostShims.kt
+      - build-logic/src/test/kotlin/ch/trancee/meshlink/buildlogic/SodiumHostShimsTest.kt
 
 permissions:
   contents: read
@@ -40,6 +42,7 @@ env:
   # A tag push is live; a manual run from a tag is live unless dry_run is set.
   LIVE: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
   XCFRAMEWORK_ZIP: MeshLinkKit.xcframework.zip
+  SWIFT_REPOSITORY: trancee/meshlink-swift
 
 jobs:
   # meshlink-testing carries the libsodium JNI shims of macOS arm64 and Linux x86_64 (ticket 84); the
@@ -67,7 +70,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: host-shim-linux-x86_64
-          path: meshlink-crypto-sodium/build/libsodium/jni/linux-x86_64/
+          path: meshlink-crypto-sodium/build/libsodium/jni/linux-x86_64/libmeshlink_sodium.so
           if-no-files-found: error
           retention-days: 7
 
@@ -81,6 +84,8 @@ jobs:
       DEVELOPER_DIR: /Applications/Xcode_26.4.1.app/Contents/Developer
     outputs:
       version: ${{ steps.check.outputs.version }}
+      maven-candidate: ${{ steps.signed-repository.outputs.artifact-id }}
+      swift-candidate: ${{ steps.swift-package.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -191,13 +196,13 @@ jobs:
             --fingerprint "$fpr" --key "$RUNNER_TEMP/dry-run-key.asc"
         env:
           VERSION: ${{ steps.check.outputs.version }}
-      - name: Maven consumer against the signed repository
+      - name: macOS Maven consumer against the signed repository
         run: tools/maven-consumer/test.sh
         env:
           MESHLINK_REPO: build/release/m2
           MESHLINK_VERSION: ${{ steps.check.outputs.version }}
       # Steps 4 and 6, reversible part: the ZIP, its SwiftPM checksum, and the meshlink-swift tree with the
-      # release URL. A copy rendered against the local ZIP runs the overlay's tests and the API dump.
+      # release URL. The local package uses the same sources and the exact ZIP to test and check its API.
       - name: Build the ZIP and render meshlink-swift
         run: |
           xcframework=meshlink/build/XCFrameworks/release/MeshLinkKit.xcframework
@@ -208,7 +213,7 @@ jobs:
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION/$XCFRAMEWORK_ZIP"
           for out in build/release/meshlink-swift build/release/swift-local; do
             mkdir -p "$out/.github/workflows"
-            cp -R swift/Sources swift/Tests "$out/"
+            cp -R swift/Sources swift/Tests swift/ci "$out/"
             cp swift/.github/workflows/ci.yml "$out/.github/workflows/"
           done
           python3 tools/release/render_swift_package.py --out build/release/meshlink-swift/Package.swift \
@@ -223,21 +228,28 @@ jobs:
           destination="$(tools/ios-simulator-destination.sh build/release/swift-local MeshLink-Package)"
           cd build/release/swift-local
           xcodebuild test -scheme MeshLink-Package -destination "$destination" -derivedDataPath .build/DerivedData -quiet
-      # The same dump meshlink-swift CI writes (ADR 0019 decision 4), on the release toolchain.
-      - name: Dump the Swift API
-        run: |
-          cd build/release/swift-local
-          xcodebuild build -scheme MeshLink -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$PWD/.build/api" ARCHS=arm64 -quiet
-          products="$PWD/.build/api/Build/Products/Debug-iphonesimulator"
-          mkdir -p ../api
-          xcrun swift-api-digester -dump-sdk -module MeshLink -I "$products" -F "$products" \
-            -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target arm64-apple-ios15.0-simulator \
-            -o ../api/MeshLink.json
-      - name: Upload the release candidate
+      - name: Check the release candidate's Swift API
+        working-directory: build/release/swift-local
+        run: >-
+          python3 ci/check_api.py --out ../api --version "$VERSION"
+          --release-repository "https://github.com/$SWIFT_REPOSITORY.git"
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+      - name: Upload the signed Maven candidate
+        id: signed-repository
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: release-candidate
+          name: signed-maven-candidate-${{ github.run_attempt }}
+          path: |
+            build/release/m2/
+            !build/release/m2/**/maven-metadata-local.xml
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload the release candidate
+        id: swift-package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-candidate-${{ github.run_attempt }}
           path: |
             build/release/${{ env.XCFRAMEWORK_ZIP }}
             build/release/checksum.txt
@@ -248,6 +260,34 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
+
+  linux-consumer:
+    name: Linux Maven consumer against the signed repository
+    needs: [build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+          cache-read-only: true
+      - name: Use the image's JDKs
+        run: |
+          mkdir -p ~/.gradle
+          echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64" >> ~/.gradle/gradle.properties
+          echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+      - *install-platform
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.maven-candidate }}
+          path: build/release/m2
+      - run: tools/maven-consumer/test.sh
+        env:
+          MESHLINK_REPO: build/release/m2
+          MESHLINK_VERSION: ${{ needs.build.outputs.version }}
 
   # Step 1, continued: the iOS simulator tests on their own runner, as build.yml's Apple (simulator) phase.
   ios-tests:
@@ -285,7 +325,7 @@ jobs:
   # Steps 2-4: the first approval, then Maven Central and the GitHub Release.
   publish:
     name: Publish to Maven Central and GitHub
-    needs: [linux-shim, build, ios-tests]
+    needs: [linux-shim, build, linux-consumer, ios-tests]
     if: ${{ startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || inputs.dry_run == false) }}
     runs-on: macos-26
     timeout-minutes: 90
@@ -322,8 +362,12 @@ jobs:
       - *download-shim
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-candidate
+          artifact-ids: ${{ needs.build.outputs.swift-candidate }}
           path: build/release
+      - name: Check the ZIP checksum
+        run: |
+          test "$(swift package compute-checksum "build/release/$XCFRAMEWORK_ZIP")" = "$(cat build/release/checksum.txt)" ||
+            { echo "::error::$XCFRAMEWORK_ZIP differs from the tested release candidate"; exit 1; }
       - run: ./gradlew buildLibsodiumApple buildLibsodiumHostMacos buildLibsodiumAndroid
       # The release key and passphrase must sign as the fingerprint in release-infrastructure.md before
       # anything is uploaded (ticket 60b).
@@ -348,10 +392,6 @@ jobs:
           ORG_GRADLE_PROJECT_signingInMemoryKey: ${{ secrets.SIGNING_KEY }}
           ORG_GRADLE_PROJECT_signingInMemoryKeyPassword: ${{ secrets.SIGNING_KEY_PASSWORD }}
       # Step 4: the ZIP the build job tested, unchanged.
-      - name: Check the ZIP checksum
-        run: |
-          test "$(swift package compute-checksum "build/release/$XCFRAMEWORK_ZIP")" = "$(cat build/release/checksum.txt)" ||
-            { echo "::error::$XCFRAMEWORK_ZIP differs from the tested release candidate"; exit 1; }
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: build/release/${{ env.XCFRAMEWORK_ZIP }}
@@ -391,7 +431,6 @@ jobs:
     environment: release
     env:
       VERSION: ${{ needs.build.outputs.version }}
-      SWIFT_REPOSITORY: trancee/meshlink-swift
     steps:
       - id: app
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
@@ -402,7 +441,7 @@ jobs:
           repositories: meshlink-swift
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: release-candidate
+          artifact-ids: ${{ needs.build.outputs.swift-candidate }}
           path: build/release
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -414,7 +453,7 @@ jobs:
         run: |
           rendered=build/release/meshlink-swift
           cp "$rendered/Package.swift" meshlink-swift/Package.swift
-          for dir in Sources Tests .github/workflows; do
+          for dir in Sources Tests ci .github/workflows; do
             mkdir -p "meshlink-swift/$dir"
             rsync -a --delete "$rendered/$dir/" "meshlink-swift/$dir/"
           done

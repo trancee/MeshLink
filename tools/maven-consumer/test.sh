@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Publishes every MeshLink module into a temporary Maven repository (never ~/.m2), checks each POM,
-# then generates a Kotlin Multiplatform consumer whose only MeshLink dependency is
-# ch.trancee.meshlink:meshlink and fails unless its Android runtime classpath and both iOS klib
-# compile classpaths resolve from that repository and contain meshlink-core and meshlink-crypto-sodium
-# (ticket 65). The consumer's JVM host test then delivers one message between two VirtualMesh nodes
-# through the published meshlink-testing, which carries the libsodium host shim (ticket 84). Kotlin
-# and AGP versions come from gradle/libs.versions.toml. Needs ANDROID_HOME.
+# Resolves the published MeshLink artifacts in a fresh Kotlin Multiplatform consumer, never from
+# ~/.m2. On macOS, with no supplied repository, first publishes to a temporary Maven repository
+# and checks the Android runtime and both iOS compile classpaths. On Linux, requires a supplied
+# repository and checks the Android runtime classpath. On both hosts, delivers one message between
+# two VirtualMesh nodes in a JVM test that can only load the shim shipped by meshlink-testing.
+# Kotlin and AGP versions come from gradle/libs.versions.toml. Needs ANDROID_HOME.
 #
 # MESHLINK_REPO names an existing Maven repository (a directory or an https URL such as Maven Central)
 # to consume instead of publishing; MESHLINK_VERSION names the version to consume (default: the
@@ -14,6 +13,18 @@ set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
+classpaths=(androidRuntimeClasspath:android)
+ios_targets=""
+case "$(uname -s):$(uname -m)" in
+    Darwin:arm64)
+        ios_targets=$'    iosArm64()\n    iosSimulatorArm64()'
+        classpaths+=(iosArm64CompileKlibraries:iosarm64 iosSimulatorArm64CompileKlibraries:iossimulatorarm64)
+        ;;
+    Linux:x86_64)
+        : "${MESHLINK_REPO:?set MESHLINK_REPO to the prebuilt Maven repository on Linux}"
+        ;;
+    *) echo "error: Maven consumer needs macOS arm64 or Linux x86_64" >&2; exit 1 ;;
+esac
 if [[ -z "${ANDROID_HOME:-}" ]]; then
     echo "error: set ANDROID_HOME to the Android SDK" >&2
     exit 1
@@ -114,9 +125,12 @@ dependencyResolutionManagement {
 }
 rootProject.name = "meshlink-maven-consumer"
 EOF
+classpath_names=$(printf '"%s", ' "${classpaths[@]%:*}")
+mkdir "$work/empty-library-path"
 cat > "$consumer/build.gradle.kts" <<EOF
 import com.android.build.api.dsl.KotlinMultiplatformAndroidLibraryExtension
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.tasks.testing.Test
 
 plugins {
     kotlin("multiplatform") version "$kotlin"
@@ -130,8 +144,7 @@ kotlin {
         minSdk = $min_sdk
         withHostTest {}
     }
-    iosArm64()
-    iosSimulatorArm64()
+$ios_targets
     sourceSets.commonMain.dependencies {
         implementation("ch.trancee.meshlink:meshlink:$version")
     }
@@ -141,8 +154,13 @@ kotlin {
     }
 }
 
+tasks.withType<Test>().configureEach {
+    // Keep an installed JNI library from satisfying System.loadLibrary instead of the packaged shim.
+    systemProperty("java.library.path", "$work/empty-library-path")
+}
+
 // Prints every resolved MeshLink component of each classpath as "<configuration> <artifact>".
-val classpaths = listOf("androidRuntimeClasspath", "iosArm64CompileKlibraries", "iosSimulatorArm64CompileKlibraries")
+val classpaths = listOf(${classpath_names%, })
 val resolved = classpaths.associateWith { name ->
     configurations.named(name).flatMap { it.incoming.artifacts.resolvedArtifacts }
 }
@@ -206,8 +224,7 @@ output="$("$root/gradlew" -p "$consumer" --quiet meshLinkClasspaths)"
 echo "$output"
 missing=0
 # Gradle module metadata redirects each artifact to its per-target variant, such as meshlink-core-android.
-for entry in androidRuntimeClasspath:android iosArm64CompileKlibraries:iosarm64 \
-    iosSimulatorArm64CompileKlibraries:iossimulatorarm64; do
+for entry in "${classpaths[@]}"; do
     classpath="${entry%%:*}"
     for artifact in meshlink meshlink-core meshlink-crypto-sodium; do
         if ! grep -qx "$classpath $artifact-${entry##*:}" <<<"$output"; then
@@ -217,6 +234,6 @@ for entry in androidRuntimeClasspath:android iosArm64CompileKlibraries:iosarm64 
     done
 done
 [[ $missing -eq 0 ]] || exit 1
-echo "consumer OK: meshlink, meshlink-core and meshlink-crypto-sodium resolve on Android and both iOS targets"
+echo "consumer OK: meshlink, meshlink-core and meshlink-crypto-sodium resolve on ${classpaths[*]%:*}"
 "$root/gradlew" -p "$consumer" --quiet testAndroidHostTest
-echo "consumer OK: a JVM host test delivered a message between two VirtualMesh nodes"
+echo "consumer OK: a JVM host test loaded the packaged shim and delivered a message between two VirtualMesh nodes"
