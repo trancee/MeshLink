@@ -21,7 +21,12 @@ public class Discovery(
             if (meshKey == null) digest else derivations.meshTagKey(meshKey, digest)
         }
     private var own = ByteArray(0)
-    private val window = EpochWindowTags({ listOf(it - 1u, it, it + 1u) }) { derivations.meshTag(tagKey, it) }
+    private val window =
+        EpochWindowTags({ epoch ->
+            val first = if (epoch > 0u) epoch - 1u else 0u
+            val last = if (epoch < UInt.MAX_VALUE) epoch + 1u else UInt.MAX_VALUE
+            (first..last).toList()
+        }) { derivations.meshTag(tagKey, it) }
 
     /**
      * The advertisement identifier, the resolvable tag, for [epoch]: [resolvingKey]'s tag for

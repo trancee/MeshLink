@@ -96,6 +96,25 @@ class StaticKeyRotationTest {
         }
 
     @Test
+    fun clearWipesAndDropsEveryHeldStaticKeySet() =
+        runTest {
+            // Arrange
+            val clock = SchedulerClock(testScheduler)
+            val ring = KeyRing(crypto, clock)
+            val held = securedKeys(clock, seed = 1, postQuantum = true)
+            ring.certify(held)
+            val tag = tags.publicTag(held.static.publicKey, Derivations.epoch(nowSeconds()))
+
+            // Act
+            ring.clear()
+
+            // Assert
+            assertFalse(ring.owns(tag, nowSeconds()))
+            assertTrue(held.static.secretKey.all { it == ZERO })
+            assertTrue(assertNotNull(held.xWing).secretKey.all { it == ZERO })
+        }
+
+    @Test
     fun aRotatingNodeIssuesACertificateEveryTwelveHoursEachValidForADay() =
         runTest {
             // Arrange

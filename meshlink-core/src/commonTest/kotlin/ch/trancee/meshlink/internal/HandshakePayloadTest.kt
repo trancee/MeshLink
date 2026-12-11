@@ -28,6 +28,7 @@ class HandshakePayloadTest {
 
         assertNull(payload(null).resolvingKey)
         assertNull(malformed.resolvingKey)
+        assertNull(malformed.certificate)
     }
 
     @Test
