@@ -192,10 +192,13 @@ internal class VirtualAir(
             return RadioResult.Failed(RadioFailure.PEER_UNREACHABLE)
         }
         delay(latency())
-        if (!reach.test(central, peripheral)) return RadioResult.Failed(RadioFailure.PEER_UNREACHABLE)
-        val connection = VirtualConnection(this, central, peripheral, peer as VirtualPeer)
-        peripheral.emit(RadioEvent.Connected(connection.peripheralEnd))
-        return RadioResult.Ok(connection.centralEnd)
+        return if (reach.test(central, peripheral)) {
+            val connection = VirtualConnection(this, central, peripheral, peer as VirtualPeer)
+            peripheral.emit(RadioEvent.Connected(connection.peripheralEnd))
+            RadioResult.Ok(connection.centralEnd)
+        } else {
+            RadioResult.Failed(RadioFailure.PEER_UNREACHABLE)
+        }
     }
 
     private fun sight(
