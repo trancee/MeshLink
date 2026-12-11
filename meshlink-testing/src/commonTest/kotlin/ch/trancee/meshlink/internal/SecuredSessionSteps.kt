@@ -244,13 +244,20 @@ private fun StepsBuilder.relayThens(scenario: SessionScenario) {
     }
 
     then(
-        "Dave relayed the first and the last as first messages, and the {int} between them as session frames",
-    ) { between: Int ->
-        val messages = scenario.since(DAVE)
-        assertEquals(between + 2, messages.size)
-        assertKind(Container.IK_INITIATOR, messages.first())
-        messages.subList(1, between + 1).forEach { assertKind(Container.TRANSPORT, it) }
-        assertKind(Container.IK_INITIATOR, messages.last())
+        "Dave relayed the first message and the first after the first session ended as first messages, and " +
+            "every other as a session frame",
+    ) {
+        val (firsts, sessions) = scenario.since(DAVE).partition { it.first().container.kind != Container.TRANSPORT }
+        assertEquals(2, firsts.size)
+        firsts.forEach { assertKind(Container.IK_INITIATOR, it) }
+        sessions.forEach { assertKind(Container.TRANSPORT, it) }
+    }
+
+    then("the first session ended at its {int}th frame, counting Alice's messages and Eve's receipts") { frames: Int ->
+        val sealed = scenario.since(DAVE).indexOfLast { it.first().container.kind == Container.IK_INITIATOR } - 1
+        val (openedAtLast, openedAtNext) = sessionEnd(line.received[ALICE].operations, sealed)
+        assertTrue(maxOf(sealed - 1, openedAtLast) < frames, "open at $sealed sealed, $openedAtLast opened")
+        assertTrue(maxOf(sealed, openedAtNext) >= frames, "ended at $sealed sealed, $openedAtNext opened")
     }
 
     then(
@@ -403,3 +410,29 @@ private const val AFTER_MILLIS = 21_660_000L
 private const val DELIVERED_MILLIS = 5_000L
 private const val SETTLED_MILLIS = 30_000L
 private const val LAPSED_MILLIS = 600_000L
+
+/**
+ * How many frames the first session had opened when Alice sealed her last message in it, and when she
+ * sealed her next one, which opens a new session under fresh keys (spec "Sessions"). Alice sealed her
+ * [sealed] messages in it under one key and opened Eve's receipts under another.
+ */
+private fun sessionEnd(
+    operations: List<AeadOperation>,
+    sealed: Int,
+): Pair<Int, Int> {
+    val keys = operations.groupBy { it.key }
+    val sealing = keys.entries.single { (_, group) -> group.size == sealed && group.all { it.seal } }.key
+    val last = operations.indexOfLast { it.seal && it.key == sealing }
+    val opening =
+        keys
+            .filter { (key, group) -> group.none { it.seal } && operations.indexOfFirst { it.key == key } < last }
+            .maxBy { it.value.size }
+            .key
+    val next =
+        (last + 1 until operations.size).first { index ->
+            operations[index].seal && operations.indexOfFirst { it.key == operations[index].key } == index
+        }
+
+    fun openedBefore(index: Int) = operations.take(index).count { !it.seal && it.key == opening }
+    return openedBefore(last) to openedBefore(next)
+}

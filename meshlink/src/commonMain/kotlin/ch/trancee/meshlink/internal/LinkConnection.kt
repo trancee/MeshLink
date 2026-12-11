@@ -33,8 +33,17 @@ internal class LinkConnection(
     /** When the link came up. */
     val created: Instant = clock.now()
 
-    /** The handshake while it runs: until the peer is known, once the link is secured. */
+    /**
+     * The handshake until the link opens, once the link is secured: also while a central waits for
+     * [confirming].
+     */
     val pending: LinkHandshake? get() = secure?.takeIf { peer == null }
+
+    /**
+     * The peer a central's completed handshake names, until the responder's first encrypted record
+     * confirms it kept the link and the link opens ([D-83]).
+     */
+    var confirming: NodeId? = null
 
     /** Encrypts and decrypts every record once the handshake completes. */
     var cipher: LinkCipher? = null

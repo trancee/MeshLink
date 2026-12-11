@@ -114,6 +114,7 @@ Vectors: `derivations.json`, derivation `link-prologue`.
 - `version` MUST be the same in all three messages. `step` MUST be the next expected step.
 - Before its handshake completes, a node MUST accept only `HANDSHAKE`, `FRAGMENT` (carrying `HANDSHAKE`) and `CLOSE` frames. Anything else fails the handshake.
 - The initiator encrypts every record after message 3. The responder encrypts every record after it has processed message 3.
+- The responder's link opens once it has processed message 3. The initiator's link opens only once a record from the responder decrypts: the responder always sends one when its link opens, so a responder that dropped message 3, or never had the handshake, never confirms it ([D-83]).
 
 ### Handshake payload
 
@@ -153,7 +154,7 @@ Vectors: `handshake-payload.json` (framing only; certificate bytes are placehold
 | handshake-neighbor-interval | 2 | s | D-20 |
 
 - A node reassembles at most `handshake-message-max` bytes of Noise message per `HANDSHAKE` frame; a longer one fails the handshake. The largest legal message is `XXhfs` message 2 with a post-quantum certificate, about 2.6 KB.
-- A handshake not complete `handshake-timeout` after the bearer opened closes the bearer, so a peer that opens a bearer and never starts the handshake holds it no longer than one that stalls mid-handshake.
+- A handshake not complete `handshake-timeout` after the bearer opened closes the bearer, so a peer that opens a bearer and never starts the handshake holds it no longer than one that stalls mid-handshake. For the initiator the handshake completes at the responder's first record, not at message 3 ([D-83]).
 - A node runs at most one handshake per bearer connection and at most `handshake-half-open-global` handshakes at once. It accepts a new handshake from the same remote device address at most once per `handshake-neighbor-interval`. Excess connections are closed without a reply, with a typed diagnostic. An initiator therefore sends message 1 to the same remote device address at most once per `handshake-neighbor-interval`, and waits out the rest before it dials that address again, so a quick relink is not dropped ([D-73]).
 
 ## Unsecured link

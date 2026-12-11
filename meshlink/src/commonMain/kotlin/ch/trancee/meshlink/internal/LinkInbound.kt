@@ -60,6 +60,11 @@ internal class LinkInbound(
         connection.peer?.let { connection.lastSeen = clock.now() }
         when (opened) {
             is LinkCipher.Opened.Frame -> {
+                // The responder's first encrypted record confirms it kept the link (D-83).
+                connection.confirming?.let { id ->
+                    connection.confirming = null
+                    host.open(connection, id)
+                }
                 val counted = connection.crediting && connection.bearer.channel == null
                 if (counted && Credits.credited(opened.bytes)) {
                     connection.credits.received()?.let { connection.send(LinkFrame.Credit(it)) }

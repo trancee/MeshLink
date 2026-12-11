@@ -208,6 +208,19 @@ internal class OpenedFrames(
 ) : CryptoProvider by crypto {
     private val opened = mutableListOf<Pair<List<Byte>, ByteArray>>()
 
+    /** Every seal and successful open, in order. */
+    val operations = mutableListOf<AeadOperation>()
+
+    override fun chaCha20Poly1305Seal(
+        key: ByteArray,
+        nonce: ByteArray,
+        plaintext: ByteArray,
+        associatedData: ByteArray,
+    ): ByteArray =
+        crypto.chaCha20Poly1305Seal(key, nonce, plaintext, associatedData).also {
+            operations += AeadOperation(seal = true, key.toList())
+        }
+
     override fun chaCha20Poly1305Open(
         key: ByteArray,
         nonce: ByteArray,
@@ -215,12 +228,21 @@ internal class OpenedFrames(
         associatedData: ByteArray,
     ): CryptoResult<ByteArray> =
         crypto.chaCha20Poly1305Open(key, nonce, ciphertext, associatedData).also {
-            if (it is CryptoResult.Ok) opened += key.toList() to it.value
+            if (it is CryptoResult.Ok) {
+                opened += key.toList() to it.value
+                operations += AeadOperation(seal = false, key.toList())
+            }
         }
 
     /** Every frame opened so far, each reassembled from its `FRAGMENT`s on its key. */
     fun frames(): List<ByteArray> = opened.groupBy({ it.first }, { it.second }).values.flatMap { it.reassembled() }
 }
+
+/** A seal, or else an open, under [key]. */
+internal data class AeadOperation(
+    val seal: Boolean,
+    val key: List<Byte>,
+)
 
 private val ByteArray.type: Int get() = if (isEmpty()) -1 else this[0].toInt() and 0xFF
 

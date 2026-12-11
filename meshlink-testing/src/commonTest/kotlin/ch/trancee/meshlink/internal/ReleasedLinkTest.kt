@@ -1,19 +1,24 @@
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.DeliveryStatus
 import ch.trancee.meshlink.InternalMeshLinkApi
 import ch.trancee.meshlink.MeshLink
 import ch.trancee.meshlink.MeshPlatform
 import ch.trancee.meshlink.Preset
 import ch.trancee.meshlink.SecurityProfile
+import ch.trancee.meshlink.SendResult
 import ch.trancee.meshlink.meshLinkConfig
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /** A secured link the radio lost writes nothing more: its keys are gone (ADR 0023). */
@@ -44,13 +49,17 @@ class ReleasedLinkTest {
             nodes.forEach { it.start() }
             while (nodes.any { it.peers.value.isEmpty() }) advanceTimeBy(1)
             val link = starved.single()
-            link.muted = true
             val bob =
                 nodes[0]
                     .peers.value
                     .single()
                     .nodeId
-            repeat(MESSAGES) { nodes[0].send(bob, byteArrayOf(it.toByte())) }
+            backgroundScope.launch { nodes[1].messages.collect {} }
+            // A first message sets up the end-to-end session, so the next one goes out at once.
+            val first = assertIs<SendResult.Accepted>(nodes[0].send(bob, byteArrayOf(1))).message
+            while (first.status.value != DeliveryStatus.Delivered) advanceTimeBy(1)
+            link.muted = true
+            nodes[0].send(bob, Random(SEED).nextBytes(MESSAGE_BYTES))
             advanceTimeBy(SETTLE_MILLIS)
             link.gate.complete(Unit)
             advanceTimeBy(SETTLE_MILLIS)
@@ -105,7 +114,9 @@ class ReleasedLinkTest {
     }
 
     private companion object {
-        // More credited records than one credit window, so the writer waits for a grant.
-        const val MESSAGES = 2 * CREDIT_WINDOW
+        // One incompressible message in more records than the window the central opens with (D-83),
+        // so its writer waits for a grant the muted link never reads.
+        const val MESSAGE_BYTES = 2 * CREDIT_WINDOW * LinkRecord.BODY_MAX
+        const val SEED = 1
     }
 }
