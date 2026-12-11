@@ -210,7 +210,6 @@ internal class Links(
         val connected = limits.connect(handle)
         val link = (connected as? RadioResult.Ok)?.value
         if (link == null) {
-            slots.redialed(handle)
             vet?.invoke(null)
             return DialOutcome.failed(connected)
         }
@@ -231,14 +230,13 @@ internal class Links(
                 val offer = record.l2capPsm?.takeIf { coc }?.let { ChannelOffer(link, it) }
                 serve(link, version, record.versions, offer)
             }
-        if (connection?.peer == null) {
-            if (connection?.received == CloseReason.RESOURCE_LIMIT) limits.refusedBy(handle)
-            slots.redialed(handle)
+        if (connection?.peer == null && connection?.received == CloseReason.RESOURCE_LIMIT) {
+            limits.refusedBy(handle)
         }
         val termination = (link as? TerminatingCentralLink)?.awaitTermination()
-        // GATT and CoC can both report the same loss. Only the owner schedules the replacement.
+        // GATT and CoC can report the same loss. The sole owner reserves the replacement slot before releasing its own.
         if (connection?.lost == true || termination == LinkTermination.TRANSIENT) {
-            slots.redial(handle) { central(handle) }
+            slots.track(handle) { central(handle) }
         }
         return if (connection?.peer != null) DialOutcome.KEPT else DialOutcome.FAILED
     }
@@ -391,7 +389,6 @@ internal class Links(
         handle: PeerHandle,
         id: NodeId,
     ) {
-        slots.redialed(handle)
         if (dialing != handle) return
         dialing = null
         views.kept(handle, id, slots.held)

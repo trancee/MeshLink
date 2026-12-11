@@ -15,9 +15,6 @@ internal class LinkSlots(
 ) {
     private val busy = mutableMapOf<PeerHandle, Int>()
 
-    // Handles a lost link dials again, until that dial opens a link or fails.
-    private val redialing = mutableSetOf<PeerHandle>()
-
     /** The slots held: links open, opening or being dialed. */
     val held: Int get() = busy.values.sum()
 
@@ -41,22 +38,5 @@ internal class LinkSlots(
             }
             next()
         }
-    }
-
-    /**
-     * Dials [handle] again with [dial] after its link was lost, unless a dial for that peer is still
-     * under way until [redialed]. A second dial can share the first's radio connection, whose
-     * peripheral drops the second handshake.
-     */
-    fun redial(
-        handle: PeerHandle,
-        dial: suspend () -> Unit,
-    ) {
-        if (redialing.add(handle)) track(handle, dial)
-    }
-
-    /** The dial again to [handle] opened a link or failed, so a later loss dials again. */
-    fun redialed(handle: PeerHandle) {
-        redialing -= handle
     }
 }
