@@ -26,7 +26,7 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 | [0018](0018-certificate-acquisition.md) | Certificate acquisition | accepted | 4 |
 | [0019](0019-release-versioning-and-api-compatibility.md) | Release, versioning and API compatibility | accepted | 6 |
 | [0020](0020-diagnostics-catalog.md) | Diagnostics catalog | accepted | 10 |
-| [0021](0021-change-workflow-and-merge-gates.md) | Change workflow and merge gates | accepted | 4 |
+| [0021](0021-change-workflow-and-merge-gates.md) | Change workflow and merge gates | accepted | 5 |
 | [0022](0022-no-mutation-testing-tool.md) | No mutation-testing tool | accepted | 1 |
 | [0023](0023-best-effort-key-wiping.md) | Best-effort key wiping | accepted | 2 |
 | [0024](0024-typed-failures-and-named-invariants.md) | Typed failures and named invariants | accepted | 1 |
