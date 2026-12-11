@@ -481,7 +481,7 @@ internal class VirtualChannelEnd(
         if (air.recording) transcript.append(bytes)
         val target = channel.oppositeOf(this)
         val copy = bytes.copyOf()
-        pipe.send { target.inbox.trySend(copy) }
+        pipe.send(bytes.size) { target.inbox.trySend(copy) }
         return RadioResult.Ok(Unit)
     }
 

@@ -157,7 +157,7 @@ public final class FakeMeshNode: MeshNode {
         case .doNotRequest: false
         case .default: config.readReceipts.requestByDefault
         }
-        return accept(Envelope(to: peer, payload: payload, directOnly: options.directOnly, readReceipt: receipt, hopLimit: 0, at: mesh.now))
+        return accept(Envelope(sender: self, to: peer, payload: payload, directOnly: options.directOnly, readReceipt: receipt, hopLimit: 0, at: mesh.now))
     }
 
     /// Broadcasts as `MeshLink.broadcast` does: to every running node within `hopLimit` links, at once.
@@ -167,7 +167,7 @@ public final class FakeMeshNode: MeshNode {
         guard (1...255).contains(hopLimit) else { return .rejected(.invalidHopLimit) }
         if let reason = rejection(payload.count, max: Int(config.limits.maxBroadcastPayload)) { return .rejected(reason) }
         guard config.broadcastOrigination else { return .rejected(.broadcastDisabled) }
-        return accept(Envelope(to: nil, payload: payload, directOnly: false, readReceipt: false, hopLimit: hopLimit, at: mesh.now))
+        return accept(Envelope(sender: self, to: nil, payload: payload, directOnly: false, readReceipt: false, hopLimit: hopLimit, at: mesh.now))
     }
 
     /// Returns once the unfinished payloads are below 1 MiB.
@@ -187,7 +187,8 @@ public final class FakeMeshNode: MeshNode {
 
     private var accepting: Bool {
         switch state.value {
-        case .running, .blocked: true
+        case .running: true
+        case .blocked(let requirements): !requirements.contains(.identityUnavailable)
         case .stopped, .starting, .stopping: false
         }
     }
@@ -213,6 +214,8 @@ public final class FakeMeshNode: MeshNode {
             node.arrive(MeshMessage(sender: id, payload: envelope.payload, isBroadcast: true, readReceiptRequested: false) {}, nil)
         }
         envelope.status.value = .sent
+        envelope.ended = true
+        freeCapacity()
     }
 
     private func deliver(_ envelope: Envelope, to id: MeshNodeID) {
@@ -245,7 +248,7 @@ public final class FakeMeshNode: MeshNode {
             taken(envelope)
             return message
         }
-        if closed { return nil }
+        if closed || taker != nil { return nil }
         return await withCheckedContinuation { taker = $0 }
     }
 
@@ -253,6 +256,7 @@ public final class FakeMeshNode: MeshNode {
         guard let envelope, envelope.status.value == .sent else { return }
         envelope.status.value = .delivered
         envelope.ended = true
+        envelope.sender?.freeCapacity()
     }
 
     private func markRead(_ envelope: Envelope) {
@@ -305,6 +309,7 @@ public final class FakeMeshNode: MeshNode {
 
 @MainActor
 private final class Envelope {
+    weak var sender: FakeMeshNode?
     let to: MeshNodeID?
     let payload: Data
     let directOnly: Bool
@@ -314,7 +319,8 @@ private final class Envelope {
     let status = Cell<MeshDeliveryStatus>(.queued)
     var ended = false
 
-    init(to: MeshNodeID?, payload: Data, directOnly: Bool, readReceipt: Bool, hopLimit: Int, at: Date) {
+    init(sender: FakeMeshNode, to: MeshNodeID?, payload: Data, directOnly: Bool, readReceipt: Bool, hopLimit: Int, at: Date) {
+        self.sender = sender
         self.to = to
         self.payload = payload
         self.directOnly = directOnly
