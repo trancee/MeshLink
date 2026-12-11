@@ -178,7 +178,10 @@ class ShadowMeshManager : ShadowBluetoothManager() {
         context: Context,
         callback: BluetoothGattServerCallback,
         transport: Int,
-    ): BluetoothGattServer? = if (refuse()) null else record(super.openGattServer(context, callback, transport))
+    ): BluetoothGattServer? {
+        val server = if (refuse()) null else super.openGattServer(context, callback, transport)
+        return record(server, callback)
+    }
 
     @Implementation(minSdk = Build.VERSION_CODES.S)
     override fun openGattServer(
@@ -188,14 +191,17 @@ class ShadowMeshManager : ShadowBluetoothManager() {
         eattSupport: Boolean,
     ): BluetoothGattServer? {
         val server = if (refuse()) null else super.openGattServer(context, callback, transport, eattSupport)
-        return server?.let(::record)
+        return record(server, callback)
     }
 
-    private fun record(server: BluetoothGattServer): BluetoothGattServer =
-        server.also {
-            servers += it
-            onOpen()
-        }
+    private fun record(
+        server: BluetoothGattServer?,
+        callback: BluetoothGattServerCallback,
+    ): BluetoothGattServer? {
+        if (server != null) servers += server
+        onOpen(callback)
+        return server
+    }
 
     private fun refuse(): Boolean {
         opens++
@@ -206,7 +212,7 @@ class ShadowMeshManager : ShadowBluetoothManager() {
         var openFailures = 0
         var opens = 0
         val servers = mutableListOf<BluetoothGattServer>()
-        var onOpen: () -> Unit = {}
+        var onOpen: (BluetoothGattServerCallback) -> Unit = {}
 
         fun clear() {
             openFailures = 0

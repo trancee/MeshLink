@@ -40,7 +40,7 @@ internal class GattServerHost(
     private val lock = Any()
     private var opening: Job? = null
 
-    @Volatile private var generation: ServerGeneration? = null
+    private var generation: ServerGeneration? = null
 
     private var record = ByteArray(0)
 
@@ -136,7 +136,6 @@ internal class GattServerHost(
     }
 
     private fun retire(expected: ServerGeneration) {
-        if (generation !== expected) return
         generation = null
         expected.close()
     }
@@ -171,8 +170,10 @@ internal class GattServerHost(
         fun close() {
             val retired = served
             served = null
-            retired?.server?.close()
-            retired?.notifications?.close()
+            retired?.let {
+                it.server.close()
+                it.notifications.close()
+            }
             mtus.clear()
             phys.clear()
             val remaining = links.values.iterator()
@@ -183,10 +184,15 @@ internal class GattServerHost(
             }
         }
 
+        private fun isServing(): Boolean = generation === this && publicationFailure == null
+
+        inline fun whileServing(action: ServerGeneration.(Served) -> Unit) {
+            whileCurrent { served?.let { action(it) } }
+        }
+
         inline fun whileCurrent(action: ServerGeneration.() -> Unit) {
-            if (generation !== this) return
             synchronized(lock) {
-                if (generation === this && publicationFailure == null) action()
+                if (isServing()) action()
             }
         }
 
@@ -199,28 +205,30 @@ internal class GattServerHost(
             if (phy == null) phys.remove(device) else phys[device] = phy
         }
 
-        fun subscribe(device: BluetoothDevice) {
-            val current = served ?: return
+        fun subscribe(
+            device: BluetoothDevice,
+            current: Served,
+        ) {
             if (links.containsKey(device)) return
             val link = PeripheralLink(device, current)
             links[device] = link
             // A direct server connect holds the link until cancelConnection (ADR 0009).
             current.server.connect(device, false)
             // Without 2M support a PHY command can abort the stack (rule R6).
-            if (le2M() && publicationFailure == null && links[device] === link) current.server.readPhy(device)
+            if (le2M() && link.ownsConnection()) current.server.readPhy(device)
             // Platform calls can synchronously close the link or retire this server.
-            if (publicationFailure == null && links[device] === link) link.announce()
+            if (link.ownsConnection()) link.announce()
         }
 
-        fun respond(
+        fun Served.respond(
             device: BluetoothDevice,
             requestId: Int,
             status: Int,
             offset: Int,
             value: ByteArray?,
         ) {
-            if (generation === this && publicationFailure == null) {
-                served?.server?.sendResponse(device, requestId, status, offset, value)
+            if (isServing()) {
+                server.sendResponse(device, requestId, status, offset, value)
             }
         }
 
@@ -234,6 +242,9 @@ internal class GattServerHost(
 
             override val phy: RadioPhy? get() = phys[device]
 
+            // A live link stays registered until either it closes or its generation retires.
+            fun ownsConnection(): Boolean = !isClosed && isServing()
+
             fun announce() {
                 announced = true
                 emit(RadioEvent.Connected(this))
@@ -243,7 +254,7 @@ internal class GattServerHost(
                 val answer =
                     owner.notifications.request(GattOperation.NOTIFY, owner = this, stalled = ::disconnect) {
                         synchronized(lock) {
-                            if (isClosed || generation !== this@ServerGeneration) {
+                            if (!ownsConnection()) {
                                 GattExchange.REFUSED
                             } else {
                                 AndroidGatt.notify(owner.server, device, owner.toCentral, chunk)
@@ -255,7 +266,7 @@ internal class GattServerHost(
 
             override fun release() {
                 synchronized(lock) {
-                    if (generation === this@ServerGeneration && links[device] === this) {
+                    if (ownsConnection()) {
                         owner.server.cancelConnection(device)
                     }
                 }
@@ -326,12 +337,18 @@ internal class GattServerHost(
             requestId: Int,
             offset: Int,
             characteristic: BluetoothGattCharacteristic,
-        ) = owner.whileCurrent {
+        ) = owner.whileServing { current ->
             val value = record
             if (characteristic.uuid == MeshGatt.CAPABILITY && offset in 0..value.size) {
-                respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value.copyOfRange(offset, value.size))
+                current.respond(
+                    device,
+                    requestId,
+                    BluetoothGatt.GATT_SUCCESS,
+                    offset,
+                    value.copyOfRange(offset, value.size),
+                )
             } else {
-                respond(device, requestId, BluetoothGatt.GATT_INVALID_OFFSET, offset, null)
+                current.respond(device, requestId, BluetoothGatt.GATT_INVALID_OFFSET, offset, null)
             }
         }
 
@@ -339,8 +356,8 @@ internal class GattServerHost(
             device: BluetoothDevice,
             requestId: Int,
             execute: Boolean,
-        ) = owner.whileCurrent {
-            respond(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
+        ) = owner.whileServing { current ->
+            current.respond(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
         }
 
         override fun onCharacteristicWriteRequest(
@@ -351,9 +368,9 @@ internal class GattServerHost(
             responseNeeded: Boolean,
             offset: Int,
             value: ByteArray?,
-        ) = owner.whileCurrent {
+        ) = owner.whileServing { current ->
             if (characteristic.uuid == MeshGatt.TO_PERIPHERAL && value != null) links[device]?.receive(value)
-            if (responseNeeded) respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, null)
+            if (responseNeeded) current.respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, null)
         }
 
         override fun onDescriptorReadRequest(
@@ -361,12 +378,12 @@ internal class GattServerHost(
             requestId: Int,
             offset: Int,
             descriptor: BluetoothGattDescriptor,
-        ) = owner.whileCurrent {
+        ) = owner.whileServing { current ->
             if (descriptor.uuid == MeshGatt.CCCD) {
                 val value = if (links.containsKey(device)) ENABLE_NOTIFICATION_VALUE else DISABLE_NOTIFICATION_VALUE
-                respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
+                current.respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value)
             } else {
-                respond(device, requestId, BluetoothGatt.GATT_READ_NOT_PERMITTED, offset, null)
+                current.respond(device, requestId, BluetoothGatt.GATT_READ_NOT_PERMITTED, offset, null)
             }
         }
 
@@ -379,21 +396,21 @@ internal class GattServerHost(
             responseNeeded: Boolean,
             offset: Int,
             value: ByteArray?,
-        ) = owner.whileCurrent {
+        ) = owner.whileServing { current ->
             if (descriptor.uuid == MeshGatt.CCCD) {
                 when {
-                    value.contentEquals(ENABLE_NOTIFICATION_VALUE) -> subscribe(device)
+                    value.contentEquals(ENABLE_NOTIFICATION_VALUE) -> subscribe(device, current)
                     value.contentEquals(DISABLE_NOTIFICATION_VALUE) -> links[device]?.close()
                 }
             }
-            if (responseNeeded) respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, null)
+            if (responseNeeded) current.respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, null)
         }
 
         override fun onNotificationSent(
             device: BluetoothDevice,
             status: Int,
-        ) = owner.whileCurrent {
-            served?.notifications?.answer(GattOperation.NOTIFY, GattAnswer(status), owner = links[device])
+        ) = owner.whileServing { current ->
+            current.notifications.answer(GattOperation.NOTIFY, GattAnswer(status), owner = links[device])
         }
     }
 }

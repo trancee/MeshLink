@@ -17,6 +17,7 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -135,12 +136,14 @@ class AndroidRadioGenerationTest {
             val events = collect(radio)
             ShadowMeshGattServer.onAddService = { callback, service ->
                 callback.onServiceAdded(BluetoothGatt.GATT_FAILURE, service)
+                callback.onCharacteristicReadRequest(central, 1, 0, capability)
             }
 
             radio.serveCapability(record)
             runCurrent()
 
             assertTrue(gatt().isClosed)
+            assertTrue(gatt().sent.isEmpty())
             assertEquals(BluetoothGatt.GATT_FAILURE, assertIs<RadioEvent.ServeFailed>(events.single()).platformCode)
             ShadowMeshGattServer.onAddService = { _, _ -> }
             radio.serveCapability(record)
@@ -156,6 +159,94 @@ class AndroidRadioGenerationTest {
                 ShadowMeshManager.onOpen = {}
                 radio.bluetoothOff()
                 radio.serveCapability(record)
+            }
+
+            radio.serveCapability(byteArrayOf(21))
+
+            val (retired, replacement) = ShadowMeshManager.servers.map { Shadow.extract<ShadowMeshGattServer>(it) }
+            assertTrue(retired.isClosed)
+            assertFalse(replacement.isClosed)
+            replacement.gattServerCallback.onCharacteristicReadRequest(central, 2, 0, capability)
+            assertContentEquals(record, replacement.sent.single().value)
+        }
+
+    @Test
+    fun aRefusedOpenThatWasStoppedDoesNotRetryAgainstTheReplacement() =
+        runTest {
+            val radio = AndroidRadio(context, manager, adapter, this)
+            ShadowMeshManager.openFailures = 1
+            ShadowMeshManager.onOpen = {
+                ShadowMeshManager.onOpen = {}
+                radio.bluetoothOff()
+                radio.serveCapability(record)
+            }
+
+            radio.serveCapability(record)
+            advanceUntilIdle()
+
+            assertEquals(2, ShadowMeshManager.opens)
+            assertFalse(gatt().isClosed)
+        }
+
+    @Test
+    fun servingAfterRetriesWereExhaustedStartsAFreshAttempt() =
+        runTest {
+            val radio = AndroidRadio(context, manager, adapter, this)
+            val events = collect(radio)
+            ShadowMeshManager.openFailures = Int.MAX_VALUE
+            radio.serveCapability(record)
+            advanceUntilIdle()
+            assertIs<RadioEvent.ServeFailed>(events.single())
+            ShadowMeshManager.openFailures = 0
+
+            radio.serveCapability(record)
+
+            assertFalse(gatt().isClosed)
+        }
+
+    @Test
+    fun anEarlyMtuIsKeptButALinkCannotAttachBeforeOpenReturns() =
+        runTest {
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            val events = collect(radio)
+            ShadowMeshManager.onOpen = { callback ->
+                callback.onMtuChanged(central, 64)
+                callback.onDescriptorWriteRequest(
+                    central,
+                    1,
+                    cccd,
+                    false,
+                    true,
+                    0,
+                    BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE,
+                )
+            }
+
+            radio.serveCapability(record)
+
+            assertTrue(events.isEmpty())
+            assertTrue(gatt().sent.isEmpty())
+            gatt().gattServerCallback.onDescriptorWriteRequest(
+                central,
+                2,
+                cccd,
+                false,
+                true,
+                0,
+                BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE,
+            )
+            assertEquals(64, assertIs<RadioEvent.Connected>(events.single()).link.attMtu)
+        }
+
+    @Test
+    fun aServerRetiredDuringPublicationCannotReplaceItsSuccessor() =
+        runTest {
+            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
+            ShadowMeshGattServer.onAddService = { callback, service ->
+                ShadowMeshGattServer.onAddService = { _, _ -> }
+                radio.bluetoothOff()
+                radio.serveCapability(record)
+                callback.onServiceAdded(BluetoothGatt.GATT_FAILURE, service)
             }
 
             radio.serveCapability(byteArrayOf(21))
