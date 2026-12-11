@@ -40,6 +40,8 @@ jobs:
           mkdir -p ~/.gradle
           echo "org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64" >> ~/.gradle/gradle.properties
           echo "JAVA_HOME=$JAVA_HOME_25_X64" >> "$GITHUB_ENV"
+      - name: Install the compileSdk platform
+        uses: ./.github/actions/android-platform
       # The cells load libsodium through the host JNI shim, which verifies the tarball with minisign.
       - &minisign
         name: Install minisign
