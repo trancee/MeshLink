@@ -290,6 +290,7 @@ internal class Links(
             if (connection.reading && channel != null) channels.read(connection, channel)
         } catch (_: StreamOverflowException) {
             // The peer outran the radio's unread-chunk bound, so the stream lost bytes (Constitution Q15).
+            println("[DEBUG-pe62] Links.kt:293")
             connection.close(null, CloseReason.PROTOCOL_ERROR)
         } catch (exception: CancellationException) {
             withContext(NonCancellable) { connection.close(CloseReason.SHUTTING_DOWN) }

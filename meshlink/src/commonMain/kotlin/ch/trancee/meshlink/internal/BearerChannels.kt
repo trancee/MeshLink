@@ -75,6 +75,7 @@ internal class BearerChannels(
             bearer.moved = true
             diagnostics.report(DiagnosticEvent.BearerSwitched(diagnostics.peer(peer)))
         } else {
+            println("[DEBUG-pe62] BearerChannels.kt:78")
             connection.close(CloseReason.PROTOCOL_ERROR)
         }
     }

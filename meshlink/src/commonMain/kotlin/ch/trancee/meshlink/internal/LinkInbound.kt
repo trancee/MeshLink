@@ -35,6 +35,7 @@ internal class LinkInbound(
         connection.bytesRead += chunk.size
         when (val records = reader.read(chunk)) {
             is Decoded.Invalid -> {
+                println("[DEBUG-pe62] LinkInbound.kt:38 chunk=${chunk.size} read=${connection.bytesRead} channel=$onChannel")
                 connection.close(null, CloseReason.PROTOCOL_ERROR)
             }
 
@@ -73,10 +74,12 @@ internal class LinkInbound(
             }
 
             LinkCipher.Opened.Failed -> {
+                println("[DEBUG-pe62] LinkInbound.kt:76 failed size=${body.size} peer=${connection.peer != null} central=${connection.central} pending=${connection.pending != null} read=${connection.bytesRead}")
                 connection.close(null, CloseReason.PROTOCOL_ERROR)
             }
 
             LinkCipher.Opened.Overdue -> {
+                println("[DEBUG-pe62] LinkInbound.kt:80")
                 connection.close(CloseReason.PROTOCOL_ERROR)
             }
         }
@@ -101,6 +104,7 @@ internal class LinkInbound(
             }
 
             (decoded as Decoded.Invalid).error != DecodeError.UNKNOWN_TYPE -> {
+                println("[DEBUG-pe62] LinkInbound.kt:104 error=${decoded.error} type=${plain[0].toInt() and BYTE_MASK} size=${plain.size} peer=${connection.peer != null}")
                 connection.close(CloseReason.PROTOCOL_ERROR)
             }
 
@@ -144,6 +148,7 @@ internal class LinkInbound(
 
             Reassembled.Fatal -> {
                 if (pending == null) {
+                    println("[DEBUG-pe62] LinkInbound.kt:147")
                     connection.close(CloseReason.PROTOCOL_ERROR)
                 } else {
                     host.handshake(connection, pending.receive(null))
@@ -178,6 +183,7 @@ internal class LinkInbound(
 
             // Either end grants credits, never above the window (spec "Flow control").
             frame is LinkFrame.Credit -> {
+                println("[DEBUG-pe62] LinkInbound.kt:181")
                 if (!connection.credits.grant(frame.credits)) connection.close(CloseReason.PROTOCOL_ERROR)
             }
 
@@ -228,6 +234,7 @@ internal class LinkInbound(
         if (peer != null && peered(connection, peer, frame)) return
         when {
             frame != LinkFrame.Rekey -> {
+                println("[DEBUG-pe62] LinkInbound.kt:231 frame=${frame::class.simpleName} peer=${connection.peer != null} central=${connection.central}")
                 connection.close(CloseReason.PROTOCOL_ERROR)
             }
 
