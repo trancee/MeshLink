@@ -81,7 +81,7 @@ internal class SecuredLine(
     ) {
         scope = TestScope(currentCoroutineContext()[ContinuationInterceptor] as TestDispatcher)
         scopeInitialized = true
-        air = VirtualAir(scope.backgroundScope, TestClock(scope.testScheduler), SeededRandom(seed))
+        air = System.getenv("PROTO_LATENCY")?.split("..")?.let { VirtualAir(scope.backgroundScope, TestClock(scope.testScheduler), SeededRandom(seed), it[0].toInt()..it[1].toInt()) } ?: VirtualAir(scope.backgroundScope, TestClock(scope.testScheduler), SeededRandom(seed))
         air.identities = SeededRandom(seed)
         this.profile = profile
         repeat(length) { index ->
