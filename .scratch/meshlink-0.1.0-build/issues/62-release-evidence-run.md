@@ -32,6 +32,10 @@ Owner, 2026-12-11:
 
 1. Every GATT request on an open Android link waits at most 30 s for its callback, then closes the link, as a transient loss for a central (D-81). In the 8-phone `mesh-line-unicast` run `l62-unicast-242-2`, after the 180 s line-up linked every phone within 119 s, the P10 lite's link to the iPhone 15 stayed open from 107 s to the end with no traffic either way; every other message arrived. The lab app now writes its diagnostics to the platform log, so the next stall shows its events in logcat.
 
+Owner, 2026-12-12:
+
+1. On Android before 9 a central's write waits at most 5 s for its callback, then closes the link as a transient loss (D-82). Reruns of `mesh-line-unicast` at `a26569c8`: `l62-unicast-243-1` and `-3` failed, `-2` passed. In both failures the P10 lite's `GattService` logged `writeCharacteristic() - No connection for` its live link to the iPhone 15 exactly 30 s before the D-81 close: the stack had dropped the open link from its connection map and ignored its writes. Run 1's last link (174 s to the end) stayed silent with no such line and no D-81 close; that is not explained yet.
+
 ## Acceptance criteria
 
 - [ ] An agent runs `tools/lab/` from a dedicated worktree at the release candidate commit on `main`, and records that commit. The owner is on call for physical faults.

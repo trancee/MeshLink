@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothGattService
 import android.bluetooth.BluetoothProfile
 import android.content.Context
+import android.os.Build
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
@@ -37,8 +38,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  * without a callback. A connected link that has not exchanged its MTU and discovered the service
  * within [NEGOTIATE_TIMEOUT_MILLIS] fails as [RadioFailure.TRANSIENT] (D-80). A later request whose
  * callback has not come within [GattExchange.ANSWER_TIMEOUT_MILLIS] closes the link as a transient
- * [RadioEvent.Disconnected] (D-81): Android 8 can lose an open link's callbacks, and the stalled
- * request would otherwise hold every later write and the peer's notification credits. A connect the stack
+ * [RadioEvent.Disconnected] (D-81), a write on Android 8 within
+ * [GattExchange.LEGACY_WRITE_ANSWER_TIMEOUT_MILLIS] (D-82): Android 8 can lose an open link's
+ * callbacks, and the stalled request would otherwise hold every later write and the peer's
+ * notification credits. A connect the stack
  * ends with a status worth retrying fails as [RadioFailure.TRANSIENT], and the stack closing the open
  * link with one is a transient [RadioEvent.Disconnected] ([AndroidGatt.losesTransiently]).
  * [openChannel] opens L2CAP CoC channels on [io] through [CocChannels]; they close with the link.
@@ -121,12 +124,25 @@ internal class GattCentralLink(
     override suspend fun send(chunk: ByteArray): Boolean {
         val answer =
             ready?.let { ready ->
-                exchange.request(GattOperation.WRITE, stalled = ::stall) {
+                exchange.request(
+                    GattOperation.WRITE,
+                    stalled = ::stall,
+                    answerTimeoutMillis = writeAnswerTimeoutMillis,
+                ) {
                     if (isClosed) GattExchange.REFUSED else AndroidGatt.write(ready.gatt, ready.toPeripheral, chunk)
                 }
             }
         return answer?.status == BluetoothGatt.GATT_SUCCESS
     }
+
+    /** Android 8 can drop an open link's writes without a callback, so it waits less for one (D-82). */
+    private val writeAnswerTimeoutMillis: Long
+        get() =
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+                GattExchange.LEGACY_WRITE_ANSWER_TIMEOUT_MILLIS
+            } else {
+                GattExchange.ANSWER_TIMEOUT_MILLIS
+            }
 
     override fun release() {
         gatt?.disconnect()
