@@ -96,10 +96,11 @@ class RoutingRetentionTest {
             relay.fill(destination)
 
             val receipt = relay.receiveReceipt(listOf(proof(1), proof(2)))
+            val catchUp = relay.catchUp(destination)
 
             assertTrue(relay.drain(destination).none { it.contentEquals(receipt) })
-            assertEquals(listOf(messageId(1).toList()), relay.catchUp(destination).tombstones.map { it.messageId.toList() })
-            assertTrue(relay.catchUp(destination).held.none { it.messageId.contentEquals(messageId(1)) })
+            assertEquals(listOf(messageId(1).toList()), catchUp.tombstones.map { it.messageId.toList() })
+            assertTrue(catchUp.held.none { it.messageId.contentEquals(messageId(1)) })
         }
 
     @Test
@@ -129,10 +130,11 @@ class RoutingRetentionTest {
             relay.fill(destination)
 
             val receipt = relay.receiveReceipt(listOf(proof(1), proof(2)))
+            val catchUp = relay.catchUp(destination)
 
             assertContentEquals(receipt, relay.drain(other).single())
-            assertEquals(listOf(messageId(2).toList()), relay.catchUp(destination).tombstones.map { it.messageId.toList() })
-            assertTrue(relay.catchUp(destination).held.any { it.messageId.contentEquals(messageId(1)) })
+            assertEquals(listOf(messageId(2).toList()), catchUp.tombstones.map { it.messageId.toList() })
+            assertTrue(catchUp.held.any { it.messageId.contentEquals(messageId(1)) })
         }
 
     @Test
@@ -144,9 +146,10 @@ class RoutingRetentionTest {
             assertEquals(emptyList(), relay.catchUp(destination).tombstones)
 
             relay.graft(destination, id = 2)
+            val catchUp = relay.catchUp(destination)
 
             assertContentEquals(receipt, relay.drain(destination).single())
-            assertEquals(listOf(messageId(1).toList()), relay.catchUp(destination).tombstones.map { it.messageId.toList() })
+            assertEquals(listOf(messageId(1).toList()), catchUp.tombstones.map { it.messageId.toList() })
         }
 
     @Test
@@ -217,7 +220,9 @@ class RoutingRetentionTest {
             id: Int = 1,
         ) = floods.plumtree(peer, LinkFrame.Graft(messageId(id)), clock.wallClockMillis())
 
-        fun requestFrom(peer: NodeId) = router.handOver.caughtUp(peer, listOf(LinkFrame.CatchUp.Held(messageId(1), tag(1))))
+        fun requestFrom(peer: NodeId) {
+            router.handOver.caughtUp(peer, listOf(LinkFrame.CatchUp.Held(messageId(1), tag(1))))
+        }
 
         suspend fun drain(peer: NodeId) = lanes.drain(peer).map { it.render() }
 

@@ -28,7 +28,7 @@ internal class Holding(
         hopLimit: Int,
         nowMillis: Long,
     ): Boolean {
-        purge(nowMillis)
+        frames.removeAll { !it.liveAt(nowMillis) }
         val key = frame.messageId.toHexString()
         val admitted = enabled && admits(frame, hopLimit, nowMillis) && key !in frames
         val victims = if (admitted) Eviction(frames.values).victims(frame) else null
@@ -80,10 +80,6 @@ internal class Holding(
     }
 
     private fun live(nowMillis: Long): List<HeldFrame> = frames.values.filter { it.liveAt(nowMillis) }
-
-    private fun purge(nowMillis: Long) {
-        frames.removeAll { !it.liveAt(nowMillis) }
-    }
 
     private fun admits(
         frame: HeldFrame,

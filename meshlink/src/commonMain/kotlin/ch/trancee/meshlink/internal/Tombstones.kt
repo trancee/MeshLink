@@ -80,7 +80,10 @@ internal class Tombstones(
         receiptExpiry: Long? = null,
     ): Boolean {
         val copy = holding.copy(tombstone.messageId, nowMillis)?.takeIf { it.commitment != null } ?: return false
-        if (opens(tombstone, copy)) bury(tombstone, copy, receiptExpiry ?: copy.expiry, nowMillis)
+        if (opens(tombstone, copy)) {
+            holding.drop(copy)
+            keep(tombstone, receiptExpiry ?: copy.expiry, nowMillis)
+        }
         return true
     }
 
@@ -88,16 +91,6 @@ internal class Tombstones(
         tombstone: Tombstone,
         frame: HeldFrame,
     ): Boolean = frame.commitment?.contentEquals(commitment(tombstone.k)) == true
-
-    private fun bury(
-        tombstone: Tombstone,
-        copy: HeldFrame,
-        expiry: Long,
-        nowMillis: Long,
-    ) {
-        holding.drop(copy)
-        keep(tombstone, expiry, nowMillis)
-    }
 
     private fun keep(
         tombstone: Tombstone,
