@@ -2,6 +2,7 @@
 
 package ch.trancee.meshlink.internal
 
+import ch.trancee.meshlink.toByteArray
 import kotlinx.cinterop.BetaInteropApi
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
@@ -234,7 +235,7 @@ internal class PeripheralManagerDelegate(
 private fun CBL2CAPChannel?.opened(
     error: NSError?,
     queue: dispatch_queue_t,
-): CoreBluetoothChannel? = if (error == null) this?.let { IosChannel(it, queue) } else null
+): CoreBluetoothChannel? = if (error == null) this?.let { IosChannel.create(it, queue) } else null
 
 internal class IosPeripheral(
     val peripheral: CBPeripheral,
@@ -261,7 +262,7 @@ internal class IosReadRequest(
 ) : CoreBluetoothReadRequest {
     override val central: CoreBluetoothCentral = IosCentral(request.central)
     override val characteristic: ByteArray = request.characteristic.UUID.toByteArray()
-    override val offset: Int = request.offset.toInt()
+    override val offset: Int = request.offset.coerceAtMost(Int.MAX_VALUE.toULong()).toInt()
 }
 
 /** This error as a [CoreBluetoothError]: its code counts only in `CBErrorDomain` (ADR 0020). */

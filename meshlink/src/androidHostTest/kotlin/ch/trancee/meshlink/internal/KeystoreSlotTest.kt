@@ -115,6 +115,22 @@ class KeystoreSlotTest {
     }
 
     @Test
+    @Config(sdk = [37])
+    fun strongBoxThrowingGeneralSecurityExceptionFallsBackOutsideIt() {
+        // Arrange
+        FakeAndroidKeyStore.strongBoxFailure = java.security.InvalidAlgorithmParameterException("hal refused")
+        val slot = KeystoreSlot(file)
+
+        // Act
+        val written = slot.write(seed)
+
+        // Assert
+        assertTrue(written)
+        assertEquals(listOf(true, false), FakeAndroidKeyStore.specs.map { it.isStrongBoxBacked })
+        assertContentEquals(seed, assertIs<SlotRead.Present>(slot.read()).seed)
+    }
+
+    @Test
     fun noBlobIsAbsentEvenWithAKey() {
         // Arrange: a first start that generated the key and died before writing the blob.
         val slot = KeystoreSlot(file)
@@ -292,6 +308,25 @@ class KeystoreSlotTest {
 
         // Assert
         assertFalse(erased)
+    }
+
+    @Test
+    fun eraseKeepsTheKeyWhenTheBlobFileCanNotBeDeleted() {
+        // Arrange: deleting the blob file fails silently.
+        val stuck =
+            object : AtomicFile(file.baseFile) {
+                override fun delete() = Unit
+            }
+        val slot = KeystoreSlot(stuck)
+        slot.write(seed)
+
+        // Act
+        val erased = slot.erase()
+
+        // Assert
+        assertFalse(erased)
+        assertTrue(file.baseFile.exists())
+        assertTrue(FakeAndroidKeyStore.keys.isNotEmpty())
     }
 
     private fun replaceBlob(blob: ByteArray) {

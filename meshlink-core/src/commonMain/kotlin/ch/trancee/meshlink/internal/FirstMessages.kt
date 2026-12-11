@@ -44,19 +44,23 @@ public class FirstMessages(
         val messageId = kept.messageId
         val k = kept.k
         val seed = crypto.randomBytes(SEED)
-        val extensions =
-            listOfNotNull(
-                Tlv(Content.SENDER_CERTIFICATE, keys.certificate.encode()),
-                Tlv(Content.READ_RECEIPT_REQUESTED, ByteArray(0)).takeIf { readReceipt },
-                Tlv(Content.CONVERSATION_SEED, seed),
-            )
-        val plaintext = MessageContent(messageId, expiry, k, extensions, payload).encode(secured = true)
-        val (message, replay) = one.write(responder, plaintext) ?: return null
-        val responderNodeId = derivations.nodeId(responder.ed25519Key)
-        val secret = tags.conversationSecret(seed, keys.nodeId, responderNodeId)
-        val opening = Opening(crypto, replay, secret, keys.certificate, responderNodeId, messageId)
-        val commitment = derivations.tombstoneCommitment(k)
-        return Draft(responder.x25519Key, kept, expiry, commitment, Container.IkInitiator(message), opening)
+        return try {
+            val extensions =
+                listOfNotNull(
+                    Tlv(Content.SENDER_CERTIFICATE, keys.certificate.encode()),
+                    Tlv(Content.READ_RECEIPT_REQUESTED, ByteArray(0)).takeIf { readReceipt },
+                    Tlv(Content.CONVERSATION_SEED, seed),
+                )
+            val plaintext = MessageContent(messageId, expiry, k, extensions, payload).encode(secured = true)
+            val (message, replay) = one.write(responder, plaintext) ?: return null
+            val responderNodeId = derivations.nodeId(responder.ed25519Key)
+            val secret = tags.conversationSecret(seed, keys.nodeId, responderNodeId)
+            val opening = Opening(crypto, replay, secret, keys.certificate, responderNodeId, messageId)
+            val commitment = derivations.tombstoneCommitment(k)
+            Draft(responder.x25519Key, kept, expiry, commitment, Container.IkInitiator(message), opening)
+        } finally {
+            seed.fill(0)
+        }
     }
 
     /**
@@ -128,19 +132,23 @@ public class FirstMessages(
     ): ReadDraft? {
         val messageId = crypto.randomBytes(MESSAGE_ID_LENGTH)
         val seed = crypto.randomBytes(SEED)
-        val extensions =
-            listOf(Tlv(Content.SENDER_CERTIFICATE, keys.certificate.encode()), Tlv(Content.CONVERSATION_SEED, seed))
-        val plaintext = readPlaintext(messageId, expiry, messageIds, extensions, secured = true)
-        val (message, replay) = one.write(responder, plaintext) ?: return null
-        replay.destroy()
-        val secret = tags.conversationSecret(seed, keys.nodeId, derivations.nodeId(responder.ed25519Key))
-        return ReadDraft(
-            messageId,
-            expiry,
-            Container.IkInitiator(message),
-            { tags.publicTag(responder.x25519Key, it) },
-            { tags.conversationTag(secret, RESPONDER_TO_INITIATOR, it) },
-        )
+        return try {
+            val extensions =
+                listOf(Tlv(Content.SENDER_CERTIFICATE, keys.certificate.encode()), Tlv(Content.CONVERSATION_SEED, seed))
+            val plaintext = readPlaintext(messageId, expiry, messageIds, extensions, secured = true)
+            val (message, replay) = one.write(responder, plaintext) ?: return null
+            replay.destroy()
+            val secret = tags.conversationSecret(seed, keys.nodeId, derivations.nodeId(responder.ed25519Key))
+            ReadDraft(
+                messageId,
+                expiry,
+                Container.IkInitiator(message),
+                { tags.publicTag(responder.x25519Key, it) },
+                { tags.conversationTag(secret, RESPONDER_TO_INITIATOR, it) },
+            )
+        } finally {
+            seed.fill(0)
+        }
     }
 
     /**
@@ -256,9 +264,14 @@ internal class MessageOne(
             NoiseKeys(keys.static, ephemeral = ephemeral, kemKeyPair = kem, remoteStatic = responder.x25519Key)
         val secrets = listOfNotNull(ephemeral.secretKey, kem?.secretKey)
         val start = { NoiseHandshake(crypto, pattern, NoiseRole.INITIATOR, prologue, noiseKeys) }
-        val replay = seal(responder, plaintext)?.let { sealed -> MessageOneReplay(sealed, secrets, start) }
+        val sealed = seal(responder, plaintext)
+        if (sealed !== plaintext) plaintext.fill(0)
+        val replay = sealed?.let { MessageOneReplay(it, secrets, start) }
         val written = replay?.let { owner -> owner.probe()?.let { it to owner } }
-        if (written == null) secrets.forEach { it.fill(0) }
+        if (written == null) {
+            sealed?.fill(0)
+            secrets.forEach { it.fill(0) }
+        }
         return written
     }
 
@@ -339,6 +352,7 @@ internal class MessageOneReplay(
     fun handshake(): NoiseHandshake = start().also { it.writeMessage(payload) }
 
     fun destroy() {
+        payload.fill(0)
         secrets.forEach { it.fill(0) }
     }
 }

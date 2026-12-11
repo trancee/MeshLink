@@ -91,6 +91,12 @@ internal class KeyRing(
         ended.forEach { it.wipe() }
     }
 
+    /** Wipes and removes every held static key set, on identity reset or node close (ADR 0023). */
+    fun clear() {
+        keys.forEach { it.wipe() }
+        keys.clear()
+    }
+
     // The first-message [codec] of [keys], which are kept until Unix second [until].
     private inner class Held(
         val keys: SecuredKeys,

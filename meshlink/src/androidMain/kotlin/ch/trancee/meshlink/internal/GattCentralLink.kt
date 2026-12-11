@@ -35,8 +35,10 @@ import kotlinx.coroutines.withTimeoutOrNull
  * peer went unheard since the grace, so a retry would wait on a silent address. The stack itself ends
  * an attempt it cannot complete with status 147 after about 30 s, but a vendor stack can drop it
  * without a callback. A connected link that has not exchanged its MTU and discovered the service
- * within [NEGOTIATE_TIMEOUT_MILLIS] fails as [RadioFailure.TRANSIENT] (D-80). Later requests have no
- * timeout of their own: the core's handshake timer ends a stalled open link. A connect the stack
+ * within [NEGOTIATE_TIMEOUT_MILLIS] fails as [RadioFailure.TRANSIENT] (D-80). A later request whose
+ * callback has not come within [GattExchange.ANSWER_TIMEOUT_MILLIS] closes the link as a transient
+ * [RadioEvent.Disconnected] (D-81): Android 8 can lose an open link's callbacks, and the stalled
+ * request would otherwise hold every later write and the peer's notification credits. A connect the stack
  * ends with a status worth retrying fails as [RadioFailure.TRANSIENT], and the stack closing the open
  * link with one is a transient [RadioEvent.Disconnected] ([AndroidGatt.losesTransiently]).
  * [openChannel] opens L2CAP CoC channels on [io] through [CocChannels]; they close with the link.
@@ -61,6 +63,9 @@ internal class GattCentralLink(
     @Volatile private var mtu = MeshGatt.DEFAULT_ATT_MTU
 
     @Volatile private var opened = false
+
+    /** Whether a request went unanswered and closed the link (D-81). */
+    @Volatile private var stalled = false
 
     /** The status the stack closed the link with; success until it does. */
     @Volatile private var lost = BluetoothGatt.GATT_SUCCESS
@@ -89,7 +94,7 @@ internal class GattCentralLink(
     }
 
     override suspend fun readCapability(): RadioResult<ByteArray> {
-        val record = ready?.readCapability(exchange)
+        val record = ready?.readCapability(exchange, ::stall)
         return when {
             record != null -> RadioResult.Ok(record)
             isClosed -> RadioResult.Failed(RadioFailure.LINK_CLOSED)
@@ -102,7 +107,9 @@ internal class GattCentralLink(
     override suspend fun readRssi(): RadioResult<Int> {
         val answer =
             ready?.let { ready ->
-                exchange.request(GattOperation.RSSI) { GattExchange.legacy(ready.gatt.readRemoteRssi()) }
+                exchange.request(GattOperation.RSSI, stalled = ::stall) {
+                    GattExchange.legacy(ready.gatt.readRemoteRssi())
+                }
             }
         return when {
             answer?.status == BluetoothGatt.GATT_SUCCESS -> RadioResult.Ok(answer.number)
@@ -114,7 +121,7 @@ internal class GattCentralLink(
     override suspend fun send(chunk: ByteArray): Boolean {
         val answer =
             ready?.let { ready ->
-                exchange.request(GattOperation.WRITE) {
+                exchange.request(GattOperation.WRITE, stalled = ::stall) {
                     if (isClosed) GattExchange.REFUSED else AndroidGatt.write(ready.gatt, ready.toPeripheral, chunk)
                 }
             }
@@ -129,7 +136,13 @@ internal class GattCentralLink(
         gatt?.close()
         exchange.close()
         channels.close()
-        if (opened) emit(RadioEvent.Disconnected(this, AndroidGatt.losesTransiently(lost)))
+        if (opened) emit(RadioEvent.Disconnected(this, stalled || AndroidGatt.losesTransiently(lost)))
+    }
+
+    /** Closes the link as a transient loss: a request's callback never came (D-81). */
+    private fun stall() {
+        stalled = true
+        disconnect()
     }
 
     private suspend fun establish(): RadioFailure? {
@@ -163,7 +176,7 @@ internal class GattCentralLink(
         ready = gatt.getService(MeshGatt.SERVICE)?.let { Ready.of(gatt, it) }
         return when {
             discovered == null -> RadioFailure.TRANSIENT
-            discovered.status != BluetoothGatt.GATT_SUCCESS -> RadioFailure.LINK_CLOSED
+            isClosed || discovered.status != BluetoothGatt.GATT_SUCCESS -> RadioFailure.LINK_CLOSED
             ready == null -> RadioFailure.CAPABILITY_MISSING
             else -> null
         }
@@ -192,19 +205,31 @@ internal class GattCentralLink(
         val toCentral: BluetoothGattCharacteristic,
         val cccd: BluetoothGattDescriptor,
     ) {
-        /** Reads the capability record through [exchange], then subscribes to the stream; null if either fails. */
-        suspend fun readCapability(exchange: GattExchange): ByteArray? {
+        /**
+         * Reads the capability record through [exchange], then subscribes to the stream; null if either
+         * fails. A request left unanswered calls [stalled].
+         */
+        suspend fun readCapability(
+            exchange: GattExchange,
+            stalled: () -> Unit,
+        ): ByteArray? {
             val answer =
-                exchange.request(GattOperation.READ) { GattExchange.legacy(gatt.readCharacteristic(capability)) }
+                exchange.request(GattOperation.READ, stalled = stalled) {
+                    GattExchange.legacy(gatt.readCharacteristic(capability))
+                }
             val record = answer?.takeIf { it.status == BluetoothGatt.GATT_SUCCESS }?.bytes
-            return record?.takeIf { subscribe(exchange) }
+            return record?.takeIf { subscribe(exchange, stalled) }
         }
 
-        private suspend fun subscribe(exchange: GattExchange): Boolean {
+        private suspend fun subscribe(
+            exchange: GattExchange,
+            stalled: () -> Unit,
+        ): Boolean {
             val local = gatt.setCharacteristicNotification(toCentral, true)
             val enable = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE
             val write = { AndroidGatt.write(gatt, cccd, enable) }
-            val answer = if (local) exchange.request(GattOperation.DESCRIPTOR_WRITE, start = write) else null
+            val answer =
+                if (local) exchange.request(GattOperation.DESCRIPTOR_WRITE, stalled = stalled, start = write) else null
             return answer?.status == BluetoothGatt.GATT_SUCCESS
         }
 

@@ -26,7 +26,9 @@ import java.util.concurrent.ConcurrentHashMap
  * enables notifications on the peripheral-to-central characteristic, which it does after reading the
  * capability record, and ends when it disables them or disconnects, as on iOS. A CCCD read answers
  * whether the central has a link. Notifications are serialized across the server: each waits for
- * `onNotificationSent` from its own central (library rule R14). Opening the server retries (rule R13).
+ * `onNotificationSent` from its own central (library rule R14); one that has not come within
+ * [GattExchange.ANSWER_TIMEOUT_MILLIS] closes that central's link and frees the others (D-81). Opening
+ * the server retries (rule R13).
  */
 internal class GattServerHost(
     private val context: Context,
@@ -109,6 +111,19 @@ internal class GattServerHost(
         if (phy == null) phys.remove(device) else phys[device] = phy
     }
 
+    private fun subscribe(device: BluetoothDevice) {
+        served?.takeIf { !links.containsKey(device) }?.let { current ->
+            val link = PeripheralLink(device, current)
+            links[device] = link
+            // The stack disconnects a link seconds after its last holder app lets go, such as another app's GATT
+            // client (ADR 0009); a direct server connect makes this server a holder until cancelConnection.
+            current.server.connect(device, false)
+            // Without 2M support a PHY command can abort the stack (rule R6); onPhyUpdate still reports the PHY.
+            if (le2M()) current.server.readPhy(device)
+            emit(RadioEvent.Connected(link))
+        }
+    }
+
     private fun respond(
         device: BluetoothDevice,
         requestId: Int,
@@ -141,7 +156,7 @@ internal class GattServerHost(
 
         override suspend fun send(chunk: ByteArray): Boolean {
             val answer =
-                served.notifications.request(GattOperation.NOTIFY, owner = this) {
+                served.notifications.request(GattOperation.NOTIFY, owner = this, stalled = ::disconnect) {
                     if (isClosed) GattExchange.REFUSED else AndroidGatt.notify(served.server, device, toCentral, chunk)
                 }
             return answer?.status == BluetoothGatt.GATT_SUCCESS
@@ -163,7 +178,10 @@ internal class GattServerHost(
             status: Int,
             service: BluetoothGattService,
         ) {
-            if (status != BluetoothGatt.GATT_SUCCESS) emit(RadioEvent.ServeFailed(RadioFailure.RADIO_ERROR, status))
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                close()
+                emit(RadioEvent.ServeFailed(RadioFailure.RADIO_ERROR, status))
+            }
         }
 
         override fun onConnectionStateChange(
@@ -210,11 +228,19 @@ internal class GattServerHost(
             characteristic: BluetoothGattCharacteristic,
         ) {
             val value = record
-            if (characteristic.uuid == MeshGatt.CAPABILITY && offset <= value.size) {
+            if (characteristic.uuid == MeshGatt.CAPABILITY && offset in 0..value.size) {
                 respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, value.copyOfRange(offset, value.size))
             } else {
                 respond(device, requestId, BluetoothGatt.GATT_INVALID_OFFSET, offset, null)
             }
+        }
+
+        override fun onExecuteWrite(
+            device: BluetoothDevice,
+            requestId: Int,
+            execute: Boolean,
+        ) {
+            respond(device, requestId, BluetoothGatt.GATT_SUCCESS, 0, null)
         }
 
         override fun onCharacteristicWriteRequest(
@@ -261,19 +287,6 @@ internal class GattServerHost(
                 }
             }
             if (responseNeeded) respond(device, requestId, BluetoothGatt.GATT_SUCCESS, offset, null)
-        }
-
-        private fun subscribe(device: BluetoothDevice) {
-            served?.takeIf { !links.containsKey(device) }?.let { current ->
-                val link = PeripheralLink(device, current)
-                links[device] = link
-                // The stack disconnects a link seconds after its last holder app lets go, such as another app's GATT
-                // client (ADR 0009); a direct server connect makes this server a holder until cancelConnection.
-                current.server.connect(device, false)
-                // Without 2M support a PHY command can abort the stack (rule R6); onPhyUpdate still reports the PHY.
-                if (le2M()) current.server.readPhy(device)
-                emit(RadioEvent.Connected(link))
-            }
         }
 
         override fun onNotificationSent(

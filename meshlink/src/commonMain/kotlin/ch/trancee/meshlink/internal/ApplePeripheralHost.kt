@@ -78,7 +78,7 @@ internal class ApplePeripheralHost(
         val value = record
         val capability = request.characteristic.contentEquals(AppleGatt.CAPABILITY)
         val offset = request.offset
-        val answer = if (capability && offset <= value.size) value.copyOfRange(offset, value.size) else null
+        val answer = if (capability && offset in 0..value.size) value.copyOfRange(offset, value.size) else null
         bluetooth.respond(request, answer)
         if (capability && offset == 0 && request.central.id in subscribed) {
             links[request.central.id]?.close()

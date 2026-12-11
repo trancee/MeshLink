@@ -35,6 +35,7 @@ internal class DiagnosticsHub(
     private val subscribers = MutableStateFlow<List<Subscriber>>(emptyList())
     private val closed = MutableStateFlow(false)
     private val windows = MutableStateFlow<Map<Any, Repeats>>(emptyMap())
+    private val generation = MutableStateFlow(0L)
     private val peerKey = MutableStateFlow(crypto.randomBytes(PEER_KEY_BYTES))
     private val links = MutableStateFlow(0)
     private val mutableCounts = MutableStateFlow<Map<String, Long>>(emptyMap())
@@ -83,9 +84,10 @@ internal class DiagnosticsHub(
         }
         if (window != Window.Repeated) deliver(event)
         if (window == Window.Opened) {
+            val run = generation.value
             scope.launch {
                 delay(WINDOW_MS)
-                flush(key)
+                flush(key, run)
             }
         }
     }
@@ -98,6 +100,8 @@ internal class DiagnosticsHub(
         profile: SecurityProfile,
         preset: Preset,
     ) {
+        generation.update { it + 1 }
+        windows.value = emptyMap()
         peerKey.value = crypto.randomBytes(PEER_KEY_BYTES)
         links.value = 0
         mutableCounts.value = emptyMap()
@@ -139,7 +143,11 @@ internal class DiagnosticsHub(
         subscribers.value.forEach { it.channel.close() }
     }
 
-    private fun flush(key: Any) {
+    private fun flush(
+        key: Any,
+        run: Long,
+    ) {
+        if (generation.value != run) return
         val repeats = windows.getAndUpdate { it - key }.getValue(key)
         if (repeats.count > 0) {
             repeats.latest.coalesced = repeats.count

@@ -270,6 +270,26 @@ class DiagnosticsHubTest {
             assertEquals(listOf("ML3003", "ML1001", "ML1003"), history.takeLast(3).map { it.event.code })
         }
 
+    @Test
+    fun beginClearsCoalescingWindowsSoRestartReportsImmediatelyWithoutStaleFlush() =
+        runTest {
+            // Arrange
+            val hub = DiagnosticsHub(backgroundScope, debug = true, crypto = SodiumCryptoProvider)
+            val events = collect(hub)
+            hub.begin(SecurityProfile.Unsecured, Preset.OfflineChat)
+            hub.report(LinkCapReached(4))
+            hub.report(LinkCapReached(4))
+            runCurrent()
+
+            // Act: restart within the 10 s coalescing window, then let the old window's timer expire.
+            hub.begin(SecurityProfile.Unsecured, Preset.OfflineChat)
+            advanceTimeBy(WINDOW_MS + 1)
+            runCurrent()
+
+            // Assert: second start emitted immediately and the prior run's coalesced cap event never flushed.
+            assertEquals(listOf("ML1001", "ML1003", LinkCapReached(4).code, "ML1001", "ML1003"), events.map { it.code })
+        }
+
     private fun TestScope.collect(hub: DiagnosticsHub): List<DiagnosticEvent> {
         val events = mutableListOf<DiagnosticEvent>()
         backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { hub.events.collect { events += it } }

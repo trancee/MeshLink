@@ -46,6 +46,7 @@ internal class KeystoreSlot(
     override fun erase(): Boolean =
         guarded {
             file.delete()
+            if (file.baseFile.exists()) return@guarded false
             // AndroidKeyStore treats deleting a missing alias as success on every supported API level.
             keyStore().deleteEntry(ALIAS)
             true
@@ -83,6 +84,8 @@ internal class KeystoreSlot(
             try {
                 generateKey(strongBox = true)
             } catch (_: ProviderException) {
+                generateKey(strongBox = false)
+            } catch (_: GeneralSecurityException) {
                 generateKey(strongBox = false)
             }
         } else {
