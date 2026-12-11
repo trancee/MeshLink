@@ -76,18 +76,14 @@ internal class Lanes(
         }
     }
 
-    /** Takes a wanted frame and reserves one writer for [peer] until [settled]. */
+    /** Takes a frame and reserves one writer for [peer] until [settled]. */
     suspend fun next(peer: NodeId): Claim {
         while (true) {
             val seen = changes.value
             val lane = byPeer[peer]
-            if (lane != null && lane.claim == null) {
-                while (lane.waiting.isNotEmpty()) {
-                    val slot = lane.waiting.removeFirst()
-                    if (slot.parcel.lifetime.wanted()) {
-                        return Claim(slot.parcel, slot.overtaken).also { lane.claim = it }
-                    }
-                }
+            if (lane != null && lane.claim == null && lane.waiting.isNotEmpty()) {
+                val slot = lane.waiting.removeFirst()
+                return Claim(slot.parcel, slot.overtaken).also { lane.claim = it }
             }
             changes.first { it != seen }
         }
@@ -109,7 +105,7 @@ internal class Lanes(
         val lane = byPeer[peer] ?: return
         if (lane.claim !== claim) return
         lane.claim = null
-        val parcel = claim.parcel?.takeIf { result == Settled.FAILED && it.lifetime.wanted() }
+        val parcel = claim.parcel?.takeIf { result == Settled.FAILED }
         if (parcel != null && lane.waiting.none { it.parcel.matches(parcel) }) {
             lane.waiting.addFirst(Slot(parcel, claim.overtaken))
         }
@@ -131,8 +127,11 @@ internal class Lanes(
         parcel: Parcel,
         internal val overtaken: Int,
     ) {
+        val relayed = parcel.relayed
         var parcel: Parcel? = parcel
             private set
+
+        fun live(clock: Clock): Parcel? = parcel?.takeIf { it.lifetime.fresh(clock) }
 
         fun withdraw(messageId: ByteArray) {
             if (parcel?.reserves(messageId) == true) parcel = null
@@ -183,12 +182,8 @@ internal class Parcel(
     class Lifetime(
         val reserved: Boolean = false,
         private val validUntil: Long = Long.MAX_VALUE,
-        val wanted: () -> Boolean = { true },
     ) {
-        fun writable(clock: Clock): Boolean {
-            if (!wanted()) return false
-            return validUntil == Long.MAX_VALUE || clock.wallClockMillis() < validUntil
-        }
+        fun fresh(clock: Clock): Boolean = validUntil == Long.MAX_VALUE || clock.wallClockMillis() < validUntil
 
         companion object {
             val UNBOUNDED: Lifetime = Lifetime()

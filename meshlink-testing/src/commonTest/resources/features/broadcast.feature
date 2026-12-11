@@ -35,3 +35,9 @@ Feature: Broadcast messages
     And Alice has queued a broadcast that expires before the peer grants credits
     When the peer grants credits and Alice broadcasts a fresh message
     Then only the fresh broadcast is written, and the original is Expired
+
+  Scenario: A stalled link does not relay a broadcast that expired while waiting
+    Given Alice is linked to a peer that has not granted write credits
+    And another peer sends Alice a broadcast that expires before the peer grants credits
+    When the peer grants credits and Alice broadcasts a fresh message
+    Then only the fresh broadcast is written

@@ -177,35 +177,26 @@ class LanesTest {
         }
 
     @Test
-    fun aWithdrawnAppSendNoLongerOwnsItsClaimWhileTheLinkIsStalled() =
+    fun aStalledWriterCanRetireAppSendsWithoutTakingControlCapacity() =
         runTest {
             lanes.open(peer)
             val app = parcel(1, relayed = false, reserved = true)
+            val later = parcel(2, relayed = false, reserved = true)
+            val last = parcel(3, relayed = false, reserved = true)
             lanes.put(peer, app)
+            lanes.put(peer, later)
+            lanes.put(peer, last)
             val claim = lanes.next(peer)
 
+            lanes.withdraw(later.messageId)
+            assertTrue(lanes.writing(app.messageId))
             lanes.withdraw(app.messageId)
-
+            lanes.withdraw(last.messageId)
+            repeat(Lanes.GENERATED_CAPACITY) { assertTrue(lanes.put(peer, parcel(it, relayed = false))) }
             assertFalse(lanes.writing(app.messageId))
             lanes.settled(peer, claim, Settled.FAILED)
-            assertEquals(emptyList(), lanes.drain(peer))
-        }
 
-    @Test
-    fun aFailedClaimNoLongerWantedIsNotReturned() =
-        runTest {
-            var live = true
-            lanes.open(peer)
-            val lifetime = Parcel.Lifetime(reserved = true) { live }
-            val parcel = Parcel(messageId(1), relayed = false, { byteArrayOf(1) }, lifetime = lifetime) {}
-            lanes.put(peer, parcel)
-            val claim = lanes.next(peer)
-
-            live = false
-            lanes.settled(peer, claim, Settled.FAILED)
-            live = true
-
-            assertEquals(emptyList(), lanes.drain(peer))
+            assertEquals((0 until Lanes.GENERATED_CAPACITY).toList(), lanes.order())
         }
 
     @Test
@@ -274,23 +265,6 @@ class LanesTest {
 
             // Assert
             assertSame(parcel, next.await().parcel)
-        }
-
-    @Test
-    fun aFrameNoLongerWantedIsSkipped() =
-        runTest {
-            // Arrange
-            lanes.open(peer)
-            val lifetime = Parcel.Lifetime { false }
-            lanes.put(peer, Parcel(messageId(1), relayed = false, { byteArrayOf(1) }, lifetime = lifetime) {})
-            val wanted = parcel(2)
-            lanes.put(peer, wanted)
-
-            // Act
-            val next = lanes.next(peer)
-
-            // Assert
-            assertSame(wanted, next.parcel)
         }
 
     @Test

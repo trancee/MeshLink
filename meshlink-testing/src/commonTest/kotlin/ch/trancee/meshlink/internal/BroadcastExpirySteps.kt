@@ -21,6 +21,8 @@ import kotlin.test.assertIs
 internal fun StepsBuilder.broadcastExpirySteps() {
     lateinit var scope: TestScope
     lateinit var alice: MeshLink
+    lateinit var air: VirtualAir
+    lateinit var platform: VirtualPlatform
     lateinit var peer: CentralLink
     lateinit var transcript: VirtualLinkEnd
     lateinit var expired: OutgoingMessage
@@ -35,8 +37,8 @@ internal fun StepsBuilder.broadcastExpirySteps() {
     given("Alice is linked to a peer that has not granted write credits") {
         val dispatcher = currentCoroutineContext()[ContinuationInterceptor] as TestDispatcher
         scope = TestScope(dispatcher)
-        val air = scope.air()
-        val platform = air.platform(dispatcher)
+        air = scope.air()
+        platform = air.platform(dispatcher)
         alice = node(platform) { messageLifetimeSeconds = 120 }
         alice.start()
         cleanup = {
@@ -58,20 +60,50 @@ internal fun StepsBuilder.broadcastExpirySteps() {
         scope.testScheduler.advanceTimeBy(expiredAfter * 1_000L)
     }
 
+    given("another peer sends Alice a broadcast that expires before the peer grants credits") {
+        scope.sendExpiringBroadcast(air, platform, alice)
+    }
+
     whenever("the peer grants credits and Alice broadcasts a fresh message") {
         peer.write(record(LinkFrame.Credit(CREDIT_WINDOW)))
         assertIs<SendResult.Accepted>(alice.broadcast(fresh.encodeToByteArray()))
         scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
     }
 
+    then("only the fresh broadcast is written") {
+        assertEquals(listOf(fresh), transcript.broadcastPayloads())
+    }
+
     then("only the fresh broadcast is written, and the original is Expired") {
-        val records = assertIs<Decoded.Valid<List<ByteArray>>>(RecordReader().read(transcript.written)).value
-        val broadcasts =
-            records.filter { it[0].toInt() and 0xFF == BroadcastFrame.TYPE }.map {
-                val frame = assertIs<Decoded.Valid<BroadcastFrame>>(BroadcastFrame.decode(it)).value
-                assertIs<Container.Unsecured>(frame.container).plaintext.decodeToString()
-            }
-        assertEquals(listOf(fresh), broadcasts)
+        assertEquals(listOf(fresh), transcript.broadcastPayloads())
         assertEquals(DeliveryStatus.Expired, expired.status.value)
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+private suspend fun TestScope.sendExpiringBroadcast(
+    air: VirtualAir,
+    platform: VirtualPlatform,
+    alice: MeshLink,
+) {
+    val sender = ByteArray(32) { 2 }
+    val source = connectFake(air, platform)
+    source.write(record(LinkFrame.PlainHello(1, digest(MESH), sender)))
+    testScheduler.advanceTimeBy(SETTLE_MILLIS)
+    assertEquals(2, alice.peers.value.size)
+    val clock = TestClock(testScheduler)
+    val expiry = (clock.wallClockMillis() / 1_000 + alice.config.messageLifetimeSeconds).toUInt()
+    val header = FloodHeader(2, ByteArray(12) { 3 }, expiry)
+    val old = BroadcastFrame(header, Container.Unsecured(sender, "Old".encodeToByteArray()))
+    source.write(record(old.encode()))
+    val expiredAfter = alice.config.messageLifetimeSeconds + Protocol.CLOCK_SKEW_SECONDS + 1
+    testScheduler.advanceTimeBy(expiredAfter * 1_000L)
+}
+
+private fun VirtualLinkEnd.broadcastPayloads(): List<String> {
+    val records = assertIs<Decoded.Valid<List<ByteArray>>>(RecordReader().read(written)).value
+    return records.filter { it[0].toInt() and 0xFF == BroadcastFrame.TYPE }.map {
+        val frame = assertIs<Decoded.Valid<BroadcastFrame>>(BroadcastFrame.decode(it)).value
+        assertIs<Container.Unsecured>(frame.container).plaintext.decodeToString()
     }
 }

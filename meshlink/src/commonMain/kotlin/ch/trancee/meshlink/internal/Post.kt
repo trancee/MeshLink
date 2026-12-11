@@ -258,17 +258,15 @@ internal class Post(
 
     override suspend fun next(peer: NodeId): Letter {
         val claim = lanes.next(peer)
-        val relayed = checkNotNull(claim.parcel).relayed
-        val wanted = { claim.parcel?.lifetime?.writable(clock) == true }
-        return Letter({ checkNotNull(claim.parcel).render() }, wanted) {
+        return Letter({ claim.live(clock)?.let { it.render() } }) {
             // Failed writes retain their slot only while still wanted; BUSY awaits an origin retry.
-            val result = if (it == Settled.FAILED && !wanted()) Settled.SKIPPED else it
+            val result = if (it == Settled.FAILED && claim.live(clock) == null) Settled.SKIPPED else it
             lanes.settled(peer, claim, result)
             if (it == Settled.SENT) {
                 diagnostics.tally(DiagnosticsHub.Tally.FramesSent)
-                if (relayed) diagnostics.tally(DiagnosticsHub.Tally.FramesRelayed)
+                if (claim.relayed) diagnostics.tally(DiagnosticsHub.Tally.FramesRelayed)
             }
-            if (result != Settled.FAILED) claim.parcel?.settle?.invoke(result)
+            if (result != Settled.FAILED) claim.parcel?.let { parcel -> parcel.settle(result) }
         }
     }
 
@@ -330,8 +328,7 @@ private class Origins(
         search: Boolean,
         resend: () -> Unit,
     ) {
-        val lifetime =
-            Parcel.Lifetime(reserved = true, validUntil = entry.expiry * Clock.MILLIS_PER_SECOND) { !entry.quiet }
+        val lifetime = Parcel.Lifetime(reserved = true, validUntil = entry.expiry * Clock.MILLIS_PER_SECOND)
         val parcel = { hopLimit: Int ->
             Parcel(
                 sealed.messageId,

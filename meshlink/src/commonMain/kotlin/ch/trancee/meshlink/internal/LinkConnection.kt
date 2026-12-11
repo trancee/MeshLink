@@ -198,8 +198,8 @@ internal class LinkConnection(
         var fragments = emptyList<LinkFrame.Fragment>()
         // All frames from the mail lane take credits. Render only after the first record can start.
         var written =
-            record(takesCredit = true, wanted = letter.wanted) {
-                val frame = letter.frame()
+            record(takesCredit = true) {
+                val frame = letter.frame() ?: return@record null
                 if (frame.size <= plainMax) {
                     frame
                 } else {
@@ -210,10 +210,11 @@ internal class LinkConnection(
                 }
             }
         // Once begun, finish the stream even if its message expires during the write.
+        val started = outgoing ?: return written
         for (index in 1 until fragments.size) {
             if (written != Settled.SENT) break
             written =
-                if (outgoing?.refused == true) {
+                if (started.refused) {
                     Settled.BUSY
                 } else {
                     record(takesCredit = true) { fragments[index].encode() }
@@ -231,34 +232,19 @@ internal class LinkConnection(
     private suspend fun record(
         takesCredit: Boolean,
         control: LinkFrame? = null,
-        wanted: (() -> Boolean)? = null,
-        piece: () -> ByteArray,
+        piece: () -> ByteArray?,
     ): Settled {
         suspend fun putUnlessClosing(credited: Boolean): Settled =
             writing.withLock {
-                when {
-                    closing && control !is LinkFrame.Close -> {
-                        Settled.FAILED
-                    }
-
-                    wanted?.invoke() == false -> {
-                        Settled.SKIPPED
-                    }
-
-                    else -> {
-                        if (credited) credits.spend()
-                        put(piece(), control)
-                    }
-                }
+                if (closing && control !is LinkFrame.Close) return@withLock Settled.FAILED
+                val bytes = piece() ?: return@withLock Settled.SKIPPED
+                if (credited) credits.spend()
+                put(bytes, control)
             }
         if (control is LinkFrame.Credit) return putUnlessClosing(credited = false)
         return ordering.withLock {
             val credited = crediting && takesCredit
-            when {
-                wanted?.invoke() == false -> Settled.SKIPPED
-                credited && !credits.awaitReady() -> Settled.FAILED
-                else -> putUnlessClosing(credited)
-            }
+            if (credited && !credits.awaitReady()) Settled.FAILED else putUnlessClosing(credited)
         }
     }
 

@@ -26,10 +26,9 @@ internal interface Mail {
     )
 }
 
-/** A [frame] prepared when its first record can start, if it is still [wanted]; [settle] reports its outcome. */
+/** A [frame] prepared when its first record can start, or `null` if retired; [settle] reports its outcome. */
 internal class Letter(
-    val frame: () -> ByteArray,
-    val wanted: () -> Boolean,
+    val frame: () -> ByteArray?,
     val settle: (Settled) -> Unit,
 )
 
