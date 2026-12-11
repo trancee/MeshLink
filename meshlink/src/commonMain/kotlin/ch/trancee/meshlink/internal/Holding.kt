@@ -30,7 +30,7 @@ internal class Holding(
     ): Boolean {
         purge(nowMillis)
         val key = frame.messageId.toHexString()
-        val admitted = enabled && admits(frame, hopLimit, nowMillis) && key !in frames
+        val admitted = !ProtoKnobs.holdOff && enabled && admits(frame, hopLimit, nowMillis) && key !in frames
         val victims = if (admitted) Eviction(frames.values).victims(frame) else null
         victims?.forEach { (victim, reason) ->
             frames.remove(victim.messageId.toHexString())
@@ -216,5 +216,13 @@ internal class HeldFrame(
     fun takenBy(peer: NodeId): Parcel? = parcel().takeIf { peer != from && sentTo.add(peer) }
 }
 
-private const val LINK_MESSAGES_MAX = Holding.MESSAGES_MAX / Holding.LINK_SHARE_DIVISOR
-private const val LINK_BYTES_MAX = Holding.BYTES_MAX / Holding.LINK_SHARE_DIVISOR
+private val LINK_MESSAGES_MAX get() = Holding.MESSAGES_MAX / ProtoKnobs.shareDivisor
+private val LINK_BYTES_MAX get() = Holding.BYTES_MAX / ProtoKnobs.shareDivisor
+
+/** PROTOTYPE knobs (throwaway). */
+public object ProtoKnobs {
+    public var shareDivisor: Int = 4
+    public var unicastUnlimited: Boolean = false
+    public var holdOff: Boolean = false
+    public var retryMinMillis: Long? = null
+}

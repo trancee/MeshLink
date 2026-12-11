@@ -31,6 +31,11 @@ public class VirtualMesh(
     private val nodes = mutableListOf<Pair<MeshLink, VirtualRadio>>()
 
     /** Creates a stopped node with [config], out of reach of every other node. */
+    /** PROTOTYPE (throwaway): throttles every link direction to [bytesPerSecond]. */
+    public fun prototypeAirtime(bytesPerSecond: Int?) {
+        air.airtimeBytesPerSecond = bytesPerSecond
+    }
+
     public fun node(config: MeshLinkConfig): MeshLink {
         val platform = air.platform(StandardTestDispatcher(scope.testScheduler))
         nodes.forEach { (_, radio) -> air.setReachable(radio, platform.radio, reachable = false) }

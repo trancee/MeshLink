@@ -71,6 +71,7 @@ internal class NeighborLimits(
         when {
             frame == Frame.Broadcast -> BROADCAST
             frame != Frame.Unicast -> REQUEST
+            ProtoKnobs.unicastUnlimited -> Rate(1, 100_000)
             density() == DensityClass.Low -> UNICAST_LOW
             else -> UNICAST
         }

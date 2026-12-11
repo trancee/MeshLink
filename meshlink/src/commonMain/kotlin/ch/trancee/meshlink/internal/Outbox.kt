@@ -309,6 +309,7 @@ internal class Outbox(
             doublings: Int,
         ): Long {
             val (min, max) = if (density == DensityClass.Medium) MEDIUM else LOW_AND_HIGH
+            ProtoKnobs.retryMinMillis?.let { return minOf(it shl doublings, maxOf(max, it)) }
             return minOf(min shl doublings, max)
         }
     }

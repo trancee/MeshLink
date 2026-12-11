@@ -13,8 +13,12 @@ class PrototypeSlowLineTest {
         runTest(timeout = 30.minutes) {
             val seeds = (System.getenv("PROTO_SEEDS") ?: "1").split(",").map { it.trim().toLong() }
             val airtime = System.getenv("PROTO_AIRTIME")?.toInt()
+            ProtoKnobs.shareDivisor = System.getenv("PROTO_SHARE")?.toInt() ?: 4
+            ProtoKnobs.unicastUnlimited = System.getenv("PROTO_NOLIMIT") == "1"
+            ProtoKnobs.holdOff = System.getenv("PROTO_HOLDOFF") == "1"
             for (seed in seeds) {
                 val line = SecuredLine(seed, length = 8)
+                line.configure = { diagnostics.debug = true }
                 try {
                     line.start(SecurityProfile.Classical)
                     if (airtime != null) line.airtime(airtime)
@@ -45,9 +49,9 @@ class PrototypeSlowLineTest {
                             val median = ok.getOrNull(ok.size / 2)?.div(1000)
                             "$hops:n=${times.size} ok=${ok.size} med=${median}s max=${ok.lastOrNull()?.div(1000)}s"
                         }
-                    val codes = line.diagnostics.flatten().groupingBy { it::class.simpleName }.eachCount()
+                    val codes = line.diagnostics.flatten().groupBy { it::class.simpleName }.mapValues { (_, events) -> events.sumOf { it.count } }
                     println("PROTO codes $codes bytes " + (0 until 7).joinToString(" ") { "${it}>${it+1}=${line.written(it, it + 1, start)} ${it+1}>${it}=${line.written(it + 1, it, start)}" })
-                    println("PROTO seed=$seed airtime=$airtime ${summary.joinToString(" ")} start=$start")
+                    println("PROTO seed=$seed airtime=$airtime share=${ProtoKnobs.shareDivisor} nolimit=${ProtoKnobs.unicastUnlimited} holdoff=${ProtoKnobs.holdOff} ${summary.joinToString(" ")} start=$start")
                 } finally {
                     line.close()
                 }
