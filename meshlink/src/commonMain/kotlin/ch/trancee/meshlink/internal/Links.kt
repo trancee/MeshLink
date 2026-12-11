@@ -171,7 +171,7 @@ internal class Links(
             }
 
             is RadioEvent.Disconnected -> {
-                limits.lost(event)?.let(::redial)
+                limits.lost(event)?.let { handle -> slots.redial(handle) { central(handle) } }
             }
 
             is RadioEvent.ChannelOpened -> {
@@ -239,12 +239,9 @@ internal class Links(
         }
         if (connection?.peer == null) slots.redialed(handle)
         // A kept link whose channel was lost links again, like a transient loss (spec "Bearer switch").
-        if (connection?.lost == true) redial(handle)
+        if (connection?.lost == true) slots.redial(handle) { central(handle) }
         return if (connection?.peer != null) DialOutcome.KEPT else DialOutcome.FAILED
     }
-
-    /** Links as central to [handle] again after its link was lost, once per loss. */
-    private fun redial(handle: PeerHandle) = slots.redial(handle) { central(handle) }
 
     /**
      * Runs [link] until it closes: as central once it chose [selected] from the peripheral's
@@ -357,12 +354,7 @@ internal class Links(
         connection.lastSeen = clock.now()
         val role = if (connection.central) LinkOpened.Role.Central else LinkOpened.Role.Peripheral
         diagnostics.report(DiagnosticEvent.LinkOpened(diagnostics.peer(id), role, connection.link.attMtu))
-        if (connection.central) slots.redialed(connection.link.peer)
-        if (connection.central && dialing == connection.link.peer) {
-            dialing = null
-            views.kept(connection.link.peer, id, slots.held)
-            scope.launch { connectTo(candidates, vet) }
-        }
+        if (connection.central) dialed(connection.link.peer, id)
         opening--
         kept.remove(id)
         val other = table[id]
@@ -391,6 +383,18 @@ internal class Links(
         }
         // Each end of a kept link grants the window; a closing link sends no grant (spec "Flow control").
         if (connection.chosen.isCompleted) connection.send(LinkFrame.Credit(connection.credits.opening()))
+    }
+
+    /** A link this node dialed to [handle] opened with peer [id]: its dial or redial is over. */
+    private fun dialed(
+        handle: PeerHandle,
+        id: NodeId,
+    ) {
+        slots.redialed(handle)
+        if (dialing != handle) return
+        dialing = null
+        views.kept(handle, id, slots.held)
+        scope.launch { connectTo(candidates, vet) }
     }
 
     private fun release(connection: LinkConnection) {
