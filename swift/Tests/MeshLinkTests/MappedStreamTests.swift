@@ -2,13 +2,13 @@
 import XCTest
 
 final class MappedStreamTests: XCTestCase {
-    private struct Failure: Error {}
+    private struct SourceError: Error {}
 
     func testAStreamEndsWhenItsSourceThrows() async {
         // Arrange
         let source = AsyncThrowingStream<Int, Error> { continuation in
             continuation.yield(1)
-            continuation.finish(throwing: Failure())
+            continuation.finish(throwing: SourceError())
         }
         let ended = expectation(description: "the mapped stream ends")
 
@@ -109,7 +109,7 @@ final class MappedStreamTests: XCTestCase {
             mutating func next() async throws -> Int? {
                 count += 1
                 requested(count)
-                guard count < 3 else { throw Failure() }
+                guard count < 3 else { throw SourceError() }
                 return count
             }
         }
