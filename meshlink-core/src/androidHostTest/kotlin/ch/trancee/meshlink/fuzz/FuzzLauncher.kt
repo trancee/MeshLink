@@ -20,7 +20,8 @@ fun main(args: Array<String>) {
     val scratch = File(args[1])
     val seconds = args[2]
     val seeds = args.getOrNull(3)?.let(::File)
-    val workerSeconds = System.getenv("MESHLINK_FUZZ_BUDGET_SECONDS")?.let { budget -> campaignWorkerSeconds(seconds, budget) }
+    val workerSeconds =
+        System.getenv("MESHLINK_FUZZ_BUDGET_SECONDS")?.let { budget -> campaignWorkerSeconds(seconds, budget) }
     val crashes = File(scratch, "crashes").apply { mkdirs() }
     val failed =
         fuzzTargets.filter { target ->
@@ -89,12 +90,21 @@ private fun jazzer(
                 "-rss_limit_mb=$RSS_LIMIT_MB",
             ) + options
     val worker = ProcessBuilder(command).directory(directory).inheritIO().start()
-    if (workerSeconds == null) return worker.waitFor()
-    if (worker.waitFor(workerSeconds, TimeUnit.SECONDS)) return worker.exitValue()
+    return when {
+        workerSeconds == null -> {
+            worker.waitFor()
+        }
 
-    worker.destroyForcibly()
-    System.err.println("Fuzz target ${target.name} exceeded its ${workerSeconds}s worker limit.")
-    return 1
+        worker.waitFor(workerSeconds, TimeUnit.SECONDS) -> {
+            worker.exitValue()
+        }
+
+        else -> {
+            worker.destroyForcibly()
+            System.err.println("Fuzz target ${target.name} exceeded its ${workerSeconds}s worker limit.")
+            1
+        }
+    }
 }
 
 private fun replace(
