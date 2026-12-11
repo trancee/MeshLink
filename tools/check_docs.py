@@ -12,9 +12,9 @@ It reads the steps from `docs.yml` itself, so the local run can't drift from CI:
   as on a pull request. An action without a local equivalent fails the run.
 
 It also runs the Gradle tasks of `build.yml`'s `check` that verify docs and
-Python sources (`GRADLE_DOCS_STEP`): generated pages, ADR index, dependency
-register, doc code regions, ticket references and names. They need a few
-seconds once compiled.
+sources without compiling them (`GRADLE_DOCS_STEP`): generated pages, ADR index,
+dependency register, doc code regions, ticket references, names and file sizes
+(Constitution D9). They need a few seconds once compiled.
 
 It checks the work tree, not only the staged files. Exits non-zero if any step
 fails or a tool is missing or at another version.
@@ -43,6 +43,7 @@ GRADLE_DOCS_TASKS = (
     "checkDocumentationRegions",
     "checkTicketReferences",
     "checkNames",
+    "checkFileSizes",
     ":meshlink:testAndroidHostTest --tests '*ReferenceTest'",
 )
 
@@ -162,7 +163,7 @@ def changes() -> str:
 
 
 def gradle_docs_step() -> Step:
-    """The Gradle docs and names checks that `./gradlew check` runs in `build.yml`."""
+    """The Gradle docs, names and file-size checks that `./gradlew check` runs in `build.yml`."""
     return Step("Gradle docs checks (build.yml)", [f"./gradlew -q {' '.join(GRADLE_DOCS_TASKS)}"])
 
 
