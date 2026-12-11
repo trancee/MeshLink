@@ -43,6 +43,24 @@ class RoutingRetentionTest {
         }
 
     @Test
+    fun aHeldGraftCanTakeALiveCopyButNotAnExpiredOne() =
+        runTest {
+            val relay = Relay(this)
+            val held = relay.holdMessage(lifetime = 60)
+            val other = nodeId(4)
+            relay.open(destination)
+            relay.open(other)
+            advanceTimeBy(59_999)
+            relay.graft(destination)
+            assertContentEquals(held, relay.drain(destination).single())
+
+            advanceTimeBy(1)
+            relay.graft(other)
+
+            assertEquals(emptyList(), relay.drain(other))
+        }
+
+    @Test
     fun aReopenedLinkCanClaimAgainButTheOriginalIncomingPeerIsStillExcluded() =
         runTest {
             val relay = Relay(this)
