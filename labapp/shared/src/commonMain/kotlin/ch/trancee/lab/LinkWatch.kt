@@ -8,11 +8,13 @@ import kotlin.time.Duration
 /**
  * What a link scenario counts of its node's links: the link diagnostics, each recorded as it comes,
  * the most peers the node listed at once, and when [peer] last left [MeshLink.peers]. Collect
- * [events] and [peers] before the node starts; diagnostics have no replay.
+ * [events] and [peers] before the node starts; diagnostics have no replay. With [everyDiagnostic] it
+ * records every diagnostic, not only the link ones.
  */
 internal class LinkWatch(
     private val node: MeshLink,
     private val recorder: Recorder,
+    private val everyDiagnostic: Boolean = false,
 ) {
     private val tally = LinkTally()
 
@@ -45,7 +47,7 @@ internal class LinkWatch(
                 is DiagnosticEvent.BearerSwitched -> switched += event.count
                 is DiagnosticEvent.BusyReply -> busy += event.count
                 is DiagnosticEvent.BearerFallback -> fallbacks += event.count
-                else -> return@collect
+                else -> if (!everyDiagnostic) return@collect
             }
             recorder.record("diagnostic", "code" to event.code, "detail" to event.toString())
         }

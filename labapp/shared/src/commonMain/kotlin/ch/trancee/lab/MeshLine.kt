@@ -30,7 +30,7 @@ internal class MeshLine(
     private val recorder: Recorder,
 ) {
     private val failures = mutableListOf<String>()
-    private val watch = LinkWatch(node, recorder)
+    private val watch = LinkWatch(node, recorder, everyDiagnostic = true)
     private val line = args.line.map { node.linkLab.nodeIdOf(it) }
     private val position = args.position
     private val neighbors = LineRules.neighbors(line.size, position).map { line[it] }.toSet()
