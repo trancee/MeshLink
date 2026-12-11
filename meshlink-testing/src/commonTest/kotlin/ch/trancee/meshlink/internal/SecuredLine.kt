@@ -13,7 +13,9 @@ import ch.trancee.meshlink.SendOptions
 import ch.trancee.meshlink.SendResult
 import ch.trancee.meshlink.meshLinkConfig
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -42,6 +44,7 @@ internal class SecuredLine(
     private lateinit var air: VirtualAir
     private var scopeInitialized = false
     private val platforms = mutableListOf<VirtualPlatform>()
+    private val collectors = mutableListOf<Job>()
     private var profile: SecurityProfile = SecurityProfile.Classical
     val nodes = mutableListOf<MeshLink>()
     val received = mutableListOf<OpenedFrames>()
@@ -97,10 +100,8 @@ internal class SecuredLine(
             val node = create(platform, crypto, MESH, index)
             nodes += node
             received += crypto
-            inboxes +=
-                mutableListOf<ReceivedMessage>().also { inbox ->
-                    scope.backgroundScope.launch { node.messages.collect { inbox += it } }
-                }
+            inboxes += mutableListOf<ReceivedMessage>()
+            collectors += collect(index)
             diagnostics +=
                 mutableListOf<DiagnosticEvent>().also { events ->
                     scope.backgroundScope.launch { node.diagnostics.events.collect { events += it } }
@@ -109,6 +110,18 @@ internal class SecuredLine(
         }
         scope.testScheduler.advanceTimeBy(LINKED_MILLIS)
     }
+
+    /** Stops app collection at [index] without stopping the node or discarding its waiting messages. */
+    suspend fun pauseInbox(index: Int) {
+        collectors[index].cancelAndJoin()
+    }
+
+    /** Resumes app collection at [index]. */
+    fun resumeInbox(index: Int) {
+        collectors[index] = collect(index)
+    }
+
+    private fun collect(index: Int): Job = scope.backgroundScope.launch { nodes[index].messages.collect { inboxes[index] += it } }
 
     private fun create(
         platform: VirtualPlatform,

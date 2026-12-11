@@ -100,6 +100,19 @@ internal class SecuredEnd(
         return sealed ?: firsts.draft(entry)
     }
 
+    /**
+     * The first timed retry of [draft] in its still-current session, or `null` to reuse it. Seals
+     * [entry]'s payload with a fresh nonce but the same tombstone; the session already tracks that ID.
+     */
+    fun reseal(
+        entry: Outbox.Entry,
+        draft: Draft,
+    ): Draft? {
+        val session = draft.sealer as? Conversation ?: return null
+        if (sessions.current(entry.to, clock.wallClockSeconds()) !== session) return null
+        return session.draft(entry.payload, draft.expiry, entry.readReceipt, draft.tombstone)
+    }
+
     override fun destination(draft: Draft): ByteArray =
         when (val sealer = draft.sealedBy()) {
             is Conversation -> sealer.destination(clock.epoch())
@@ -359,9 +372,11 @@ internal class SecuredEnd(
             val sender = NodeId(delivery.sender)
             hooks.heard(sender)
             opened.forget(nowSeconds)
-            opened.remember(reply, delivery)
+            if (reply is Reply.First) opened.remember(reply, delivery)
             val message = receipts.reads.message(sender, delivery)
-            return inbox.offer(message) { receipts.taken(reply, delivery.tombstone, delivery.expiry) }
+            val admitted = inbox.offer(message) { receipts.taken(reply, delivery.tombstone, delivery.expiry) }
+            if (admitted && reply is Reply.Session) opened.remember(reply, delivery)
+            return admitted
         }
 
         /** [sessions] dropped [conversation]: wiped unless an opened message still needs its receipt. */

@@ -23,6 +23,7 @@ internal fun StepsBuilder.securedMessagingSteps() {
     securedWhens(line)
     securedThens(line)
     securedSessionSteps(line)
+    securedAdmissionSteps(line)
     readReceiptSteps(line)
 }
 

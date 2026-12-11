@@ -59,6 +59,26 @@ Feature: Secured sessions
     Then Dave relayed "Are you there?" as session frames, then as a first message with the same message ID
     And Alice's message "Are you there?" was Delivered, and Eve received it once
 
+  Scenario Outline: An inbox refusal recovers on the first timed retry without accepting a replay
+    Given Dave and Eve have an open <profile> session
+    And Eve's app has paused collection and Dave's share of her inbox is full
+    When Dave sends "After pressure" to Eve
+    And Eve's app resumes collection before the first timed retry
+    Then Dave's unchanged resend does not deliver "After pressure"
+    And Dave's first timed retry is Delivered and Eve receives "After pressure" once
+
+    Examples:
+      | profile      |
+      | classical    |
+      | post-quantum |
+
+  Scenario: A fresh retry does not admit a message already in the inbox
+    Given Dave and Eve have an open classical session
+    And Eve's app has paused collection
+    When Dave sends "Waiting for collection" to Eve and the first timed retry passes
+    Then Dave's message is not Delivered until Eve's app collects it
+    And Eve receives "Waiting for collection" once after resuming collection
+
   Scenario: Messages keep arriving while the clocks of Alice and Eve are in different epochs
     Given Alice to Eve are running in a classical line with links only between neighbors, Eve's clock 20 seconds ahead
     When Alice sends 60 messages to Eve, one every 10 seconds
