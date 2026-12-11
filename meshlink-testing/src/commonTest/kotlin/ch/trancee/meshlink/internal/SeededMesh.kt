@@ -10,6 +10,7 @@ import ch.trancee.meshlink.ReceivedMessage
 import ch.trancee.meshlink.SecurityProfile
 import ch.trancee.meshlink.meshLinkConfig
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -47,7 +48,9 @@ internal class SeededMesh(
             air.platform(StandardTestDispatcher(scope.testScheduler)).also { air.move(it.radio, positionX, positionY) }
         }
 
-    val nodes: List<MeshLink> = platforms.map { MeshLink.create(config, MeshPlatform.of(it, crypto)) }
+    var nodes: List<MeshLink> = platforms.map(::create)
+        private set
+    private val collectors = mutableMapOf<Int, Job>()
 
     /** What each node received since [start]. */
     val inboxes: List<MutableList<Arrival>> = nodes.map { mutableListOf() }
@@ -56,10 +59,32 @@ internal class SeededMesh(
     suspend fun start() {
         nodes.forEachIndexed { index, node ->
             node.start()
+            collect(index)
+        }
+    }
+
+    fun pauseCollection(index: Int) {
+        collectors.remove(index)?.cancel()
+    }
+
+    suspend fun restartAndCollect(index: Int) {
+        val previous = nodes[index]
+        previous.stop()
+        previous.close()
+        val replacement = create(platforms[index])
+        nodes = nodes.mapIndexed { position, node -> if (position == index) replacement else node }
+        replacement.start()
+        collect(index)
+    }
+
+    private fun create(platform: VirtualPlatform): MeshLink = MeshLink.create(config, MeshPlatform.of(platform, crypto))
+
+    private fun collect(index: Int) {
+        val node = nodes[index]
+        collectors[index] =
             scope.backgroundScope.launch {
                 node.messages.collect { inboxes[index] += Arrival(scope.testScheduler.currentTime, it) }
             }
-        }
     }
 
     /** The NodeId of node [index] as some running node knows it, or null while no node does. */
