@@ -32,6 +32,7 @@ internal class LinkInbound(
         chunk: ByteArray,
         onChannel: Boolean,
     ) {
+        connection.bytesRead += chunk.size
         when (val records = reader.read(chunk)) {
             is Decoded.Invalid -> {
                 connection.close(null, CloseReason.PROTOCOL_ERROR)
