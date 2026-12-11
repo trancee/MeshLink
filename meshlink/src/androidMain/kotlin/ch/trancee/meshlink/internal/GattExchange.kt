@@ -50,7 +50,7 @@ internal class GattExchange(
             pending = request
             try {
                 if (closed) request.reply.complete(null)
-                if (!request.reply.isCompleted && !begin(start)) request.reply.complete(null)
+                if (!request.reply.isCompleted && !begin(request, start)) request.reply.complete(null)
                 if (stalled != null && withTimeoutOrNull(ANSWER_TIMEOUT_MILLIS) { request.reply.join() } == null) {
                     request.reply.complete(null)
                     stalled()
@@ -84,11 +84,15 @@ internal class GattExchange(
         pending?.let { it.reply.complete(null) }
     }
 
-    private suspend fun begin(start: () -> Int): Boolean {
+    private suspend fun begin(
+        request: Pending,
+        start: () -> Int,
+    ): Boolean {
         var result = start()
         if (busy(result)) emit(GattRetried(result.takeIf { it == BUSY }))
         var attempts = 1
         while (busy(result) && attempts < BUSY_RETRIES) {
+            if (closed || request.reply.isCompleted) return false
             delay(BUSY_RETRY_MILLIS)
             result = start()
             attempts++

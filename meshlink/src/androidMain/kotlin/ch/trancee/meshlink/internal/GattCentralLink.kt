@@ -176,7 +176,7 @@ internal class GattCentralLink(
         ready = gatt.getService(MeshGatt.SERVICE)?.let { Ready.of(gatt, it) }
         return when {
             discovered == null -> RadioFailure.TRANSIENT
-            discovered.status != BluetoothGatt.GATT_SUCCESS -> RadioFailure.LINK_CLOSED
+            isClosed || discovered.status != BluetoothGatt.GATT_SUCCESS -> RadioFailure.LINK_CLOSED
             ready == null -> RadioFailure.CAPABILITY_MISSING
             else -> null
         }

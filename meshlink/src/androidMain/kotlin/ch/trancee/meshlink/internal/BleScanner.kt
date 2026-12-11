@@ -136,6 +136,8 @@ internal inline fun ignoringBluetoothOff(call: () -> Unit): Boolean =
         true
     } catch (_: IllegalStateException) {
         false
+    } catch (_: SecurityException) {
+        false
     }
 
 /** At most this many scan starts in any [BUDGET_WINDOW] (library rule R11; AOSP `ScanManager`). */
