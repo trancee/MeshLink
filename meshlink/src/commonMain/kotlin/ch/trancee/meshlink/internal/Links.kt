@@ -85,7 +85,6 @@ internal class Links(
     private val budget = ReassemblyBudget()
     private val host = Host()
     private val table = mutableMapOf<NodeId, LinkConnection>()
-    private val busy = mutableMapOf<PeerHandle, Int>()
 
     // Peers whose link closed with DUPLICATE_LINK while their other link was still opening.
     private val kept = mutableMapOf<NodeId, Peer>()
@@ -103,9 +102,10 @@ internal class Links(
         scope.launch { connection.close(CloseReason.NORMAL) }
     }
     private val views = Views(clock, port.random, neighbors, linked, links, free)
+    private val slots = LinkSlots(scope, views) { connectTo(candidates, vet) }
     private val passive = PassiveView(port.random, neighbors, links, linked)
     private val inbound = LinkInbound(clock, admission, mail, neighbors, passive, host)
-    private val channels = BearerChannels(diagnostics, inbound, { it in busy }, host::isKept)
+    private val channels = BearerChannels(diagnostics, inbound, { it in slots }, host::isKept)
 
     init {
         scope.launch { passive.shuffle(::post) }
@@ -128,15 +128,15 @@ internal class Links(
         this.vet = vet
         passive.merge(candidates.values.mapNotNull { it.advertisement?.resolvableTag })
         // A node over its budget since its density class went down frees a link like a full one.
-        views.held(busy.values.sum(), scope)
+        views.held(slots.held, scope)
         if (dialing != null) return
-        val dialable = limits.dialable(candidates).filter { it !in busy }
-        val handle = views.dial(dialable, candidates, busy.values.sum()) ?: return
+        val dialable = limits.dialable(candidates).filter { it !in slots }
+        val handle = views.dial(dialable, candidates, slots.held) ?: return
         dialing = handle
         val identified = candidates.getValue(handle).advertisement != null
         val vetting: ((ByteArray?) -> Boolean)? =
             if (identified) null else { advertisement -> vet(handle, advertisement) }
-        track(handle) {
+        slots.track(handle) {
             try {
                 views.dialed(handle, central(handle, vetting))
             } finally {
@@ -155,12 +155,12 @@ internal class Links(
         when (event) {
             is RadioEvent.Connected -> {
                 val link = event.link
-                val within = views.accepts(busy.values.sum())
+                val within = views.accepts(slots.held)
                 if (!within) diagnostics.report(DiagnosticEvent.LinkCapReached(links()))
                 if (!within || !limits.admit()) {
                     scope.launch { limits.refuse(link) }
                 } else {
-                    track(link.peer) {
+                    slots.track(link.peer) {
                         try {
                             serve(link, null, policy.versions, null)
                         } finally {
@@ -171,7 +171,7 @@ internal class Links(
             }
 
             is RadioEvent.Disconnected -> {
-                limits.lost(event)?.let { handle -> track(handle) { central(handle) } }
+                limits.lost(event)?.let { handle -> slots.redial(handle) { central(handle) } }
             }
 
             is RadioEvent.ChannelOpened -> {
@@ -202,28 +202,6 @@ internal class Links(
     }
 
     /**
-     * Runs [block] for [handle] and counts it against the link budget until it ends, which frees
-     * the slot for the next dial. The [Views] free a link once the node has held its whole budget for
-     * a while.
-     */
-    private fun track(
-        handle: PeerHandle,
-        block: suspend () -> Unit,
-    ) {
-        busy[handle] = (busy[handle] ?: 0) + 1
-        views.held(busy.values.sum(), scope)
-        scope.launch {
-            try {
-                block()
-            } finally {
-                busy.decrement(handle)
-                views.held(busy.values.sum(), scope)
-            }
-            connectTo(candidates, vet)
-        }
-    }
-
-    /**
      * Links as central to [handle] once [vet], if any, accepts the advertisement in its capability
      * record. Returns how the dial ended.
      */
@@ -235,6 +213,7 @@ internal class Links(
         val connected = limits.connect(handle)
         val link = (connected as? RadioResult.Ok)?.value
         if (link == null) {
+            slots.redialed(handle)
             vet?.invoke(null)
             return DialOutcome.failed(connected)
         }
@@ -258,8 +237,9 @@ internal class Links(
         if (connection != null && connection.peer == null && connection.received == CloseReason.RESOURCE_LIMIT) {
             limits.refusedBy(handle)
         }
+        if (connection?.peer == null) slots.redialed(handle)
         // A kept link whose channel was lost links again, like a transient loss (spec "Bearer switch").
-        if (connection?.lost == true) track(handle) { central(handle) }
+        if (connection?.lost == true) slots.redial(handle) { central(handle) }
         return if (connection?.peer != null) DialOutcome.KEPT else DialOutcome.FAILED
     }
 
@@ -374,11 +354,7 @@ internal class Links(
         connection.lastSeen = clock.now()
         val role = if (connection.central) LinkOpened.Role.Central else LinkOpened.Role.Peripheral
         diagnostics.report(DiagnosticEvent.LinkOpened(diagnostics.peer(id), role, connection.link.attMtu))
-        if (connection.central && dialing == connection.link.peer) {
-            dialing = null
-            views.kept(connection.link.peer, id, busy.values.sum())
-            scope.launch { connectTo(candidates, vet) }
-        }
+        if (connection.central) dialed(connection.link.peer, id)
         opening--
         kept.remove(id)
         val other = table[id]
@@ -407,6 +383,18 @@ internal class Links(
         }
         // Each end of a kept link grants the window; a closing link sends no grant (spec "Flow control").
         if (connection.chosen.isCompleted) connection.send(LinkFrame.Credit(connection.credits.opening()))
+    }
+
+    /** A link this node dialed to [handle] opened with peer [id]: its dial or redial is over. */
+    private fun dialed(
+        handle: PeerHandle,
+        id: NodeId,
+    ) {
+        slots.redialed(handle)
+        if (dialing != handle) return
+        dialing = null
+        views.kept(handle, id, slots.held)
+        scope.launch { connectTo(candidates, vet) }
     }
 
     private fun release(connection: LinkConnection) {
@@ -482,12 +470,6 @@ internal class Links(
         /** A peripheral's wait for the channel after the central's `BEARER_SWITCH` (spec `coc-accept-timeout`). */
         const val COC_ACCEPT_TIMEOUT_MILLIS: Long = 5_000
     }
-}
-
-/** Counts one link to [handle] fewer, forgetting the handle at zero. */
-private fun MutableMap<PeerHandle, Int>.decrement(handle: PeerHandle) {
-    val left = getValue(handle) - 1
-    if (left == 0) remove(handle) else this[handle] = left
 }
 
 // Cancelling a finished Job still builds a JobCancellationException with a stack trace; a link's serve
