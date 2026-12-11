@@ -6,6 +6,7 @@ import android.os.Build
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 
@@ -13,9 +14,9 @@ import java.util.concurrent.ConcurrentHashMap
  * Accepts the L2CAP CoC channels centrals open to this peripheral (spec "Bearer switch"). Android
  * 10 (API 29) added LE CoC; below it [listen] fails with [RadioFailure.UNSUPPORTED] (library rule
  * R3), so the node offers no channel. One server listens at a time, waiting for channels on [io];
- * each one accepted arrives through [emit] as [RadioEvent.ChannelOpened]. A server that fails, or
- * Bluetooth turning off ([close]), closes the server and every channel it accepted; centrals that
- * read the old PSM then fail to open a channel and stay on GATT. Cancelling [scope] closes them too.
+ * each one accepted arrives through [emit] as [RadioEvent.ChannelOpened]. A server that fails closes
+ * its accepted channels. Bluetooth turning off ([close]) closes every channel, including ones from
+ * a stopped listener. Cancelling an active accept closes its listener and channels.
  */
 internal class CocListener(
     private val adapter: BluetoothAdapter,
@@ -25,7 +26,7 @@ internal class CocListener(
 ) {
     private val lock = Any()
     private var listening: Listening? = null
-    private val accepted = ConcurrentHashMap.newKeySet<CocChannel>()
+    private val accepted = ConcurrentHashMap<CocChannel, Listening>()
 
     /**
      * Listens on an unencrypted server (library rule R2) and returns its PSM, the same one if
@@ -44,17 +45,28 @@ internal class CocListener(
 
     /** Closes the server; accepted channels stay open. Does nothing if not listening. */
     fun stop() {
-        synchronized(lock) {
-            listening?.let { runCatching { it.server.close() } }
-            listening = null
-        }
+        synchronized(lock) { stopCurrent() }
     }
 
     /** Closes the server and every channel it accepted, as when Bluetooth turns off. */
     fun close() {
         synchronized(lock) {
-            stop()
-            accepted.forEach { it.disconnect() }
+            stopCurrent()
+            accepted.keys.forEach { it.disconnect() }
+        }
+    }
+
+    private fun stopCurrent() {
+        val stopped = listening ?: return
+        listening = null
+        runCatching { stopped.server.close() }
+    }
+
+    private fun retire(expected: Listening) {
+        synchronized(lock) {
+            if (listening !== expected) return
+            stopCurrent()
+            accepted.forEach { (channel, owner) -> if (owner === expected) channel.disconnect() }
         }
     }
 
@@ -64,30 +76,35 @@ internal class CocListener(
     ) {
         val started = Listening(server, psm)
         listening = started
-        scope.launch {
+        // Install cancellation cleanup before this listener can be stopped or the scope cancelled.
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val accepting = launch(io) { accept(started) }
             try {
                 accepting.join()
             } catch (cancelled: CancellationException) {
                 // Cancelling a coroutine cannot abort a blocking accept; closing its server does.
-                close()
+                retire(started)
                 throw cancelled
             }
         }
     }
 
-    /** Accepts channels on [started] until its server closes; a server that failed closes everything. */
+    /** Accepts channels until [started] closes; failure retires only that listener. */
     private fun accept(started: Listening) {
         var socket = runCatching { started.server.accept() }.getOrNull()
         while (socket != null) {
             val channel = CocChannel(AndroidPeer(socket.remoteDevice), socket, io, accepted::remove)
-            // A channel accepted while the server closed would outlive close(); it closes instead.
-            val kept = synchronized(lock) { (listening === started).also { if (it) accepted += channel } }
-            if (kept) emit(RadioEvent.ChannelOpened(channel)) else channel.disconnect()
+            synchronized(lock) {
+                if (listening === started) {
+                    accepted[channel] = started
+                    emit(RadioEvent.ChannelOpened(channel))
+                } else {
+                    channel.disconnect()
+                }
+            }
             socket = runCatching { started.server.accept() }.getOrNull()
         }
-        val failed = synchronized(lock) { listening === started }
-        if (failed) close()
+        retire(started)
     }
 
     /** An open [server] and the [psm] the platform assigned it. */
