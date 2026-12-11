@@ -53,13 +53,13 @@ func mapped<S: AsyncSequence, T: Sendable>(_ flow: S, _ transform: @escaping @Se
 }
 
 // Message delivery takes ownership upstream. Only ask for a message when the app asks for one.
-func demandMapped<S: AsyncSequence, T: Sendable>(_ flow: sending S, _ transform: @escaping @Sendable (S.Element) -> T) -> AsyncStream<T> {
+func demandMapped<S: AsyncSequence, T: Sendable>(_ flow: S, _ transform: @escaping @Sendable (S.Element) -> T) -> AsyncStream<T> {
     let pull = MessagePull(flow, transform)
     return AsyncStream(unfolding: pull.next)
 }
 
+// SKIE flows are safe to collect from any thread, but their Swift wrappers are not Sendable.
 // The lock gives each `next()` sole ownership of the cursor and is never held across an await.
-// The Kotlin iterator is neither shared across tasks nor retained after the stream ends.
 private final class MessagePull<S: AsyncSequence, T: Sendable>: @unchecked Sendable {
     private enum Cursor {
         case source(S)
@@ -70,7 +70,7 @@ private final class MessagePull<S: AsyncSequence, T: Sendable>: @unchecked Senda
     private var cursor: Cursor?
     private let transform: @Sendable (S.Element) -> T
 
-    init(_ flow: sending S, _ transform: @escaping @Sendable (S.Element) -> T) {
+    init(_ flow: S, _ transform: @escaping @Sendable (S.Element) -> T) {
         cursor = .source(flow)
         self.transform = transform
     }
