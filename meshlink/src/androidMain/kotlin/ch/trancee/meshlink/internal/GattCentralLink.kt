@@ -269,7 +269,8 @@ internal class GattCentralLink(
                 exchange.answer(GattOperation.CONNECT, GattAnswer(status))
             } else {
                 lost = status
-                val termination = if (AndroidGatt.losesTransiently(status)) LinkTermination.TRANSIENT else LinkTermination.NORMAL
+                val termination =
+                    if (AndroidGatt.losesTransiently(status)) LinkTermination.TRANSIENT else LinkTermination.NORMAL
                 close(AndroidGatt.platformCode(status), termination)
             }
         }

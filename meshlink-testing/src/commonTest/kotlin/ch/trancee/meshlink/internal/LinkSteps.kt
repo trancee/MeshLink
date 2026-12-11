@@ -68,50 +68,56 @@ internal fun StepsBuilder.linkSteps() {
         startLinkedPair { _, radio -> radio }
     }
 
-    given("Alice connected to Bob and cannot receive disconnect observations") {
-        var suppressSightings = false
-        startLinkedPair { index, radio ->
-            if (index == 0) {
-                object : RadioPort by radio {
-                    override val events =
-                        radio.events.filter { it !is RadioEvent.Disconnected && (!suppressSightings || it !is RadioEvent.Sighted) }
-                }
-            } else {
-                radio.background = true // Keep the address redial can use without any further sightings.
-                object : RadioPort by radio {
-                    override suspend fun connect(peer: PeerHandle): RadioResult<CentralLink> =
-                        RadioResult.Failed(RadioFailure.PEER_UNREACHABLE)
+    fun terminationSteps() {
+        given("Alice connected to Bob and cannot receive disconnect observations") {
+            var suppressSightings = false
+            startLinkedPair { index, radio ->
+                if (index == 0) {
+                    object : RadioPort by radio {
+                        override val events =
+                            radio.events.filter {
+                                it !is RadioEvent.Disconnected && (!suppressSightings || it !is RadioEvent.Sighted)
+                            }
+                    }
+                } else {
+                    radio.background = true // Keep the address redial can use without any further sightings.
+                    object : RadioPort by radio {
+                        override suspend fun connect(peer: PeerHandle): RadioResult<CentralLink> =
+                            RadioResult.Failed(RadioFailure.PEER_UNREACHABLE)
+                    }
                 }
             }
+            suppressSightings = true
+            // Expire the original identifier-less candidate, then let an unrelated sighting prune it.
+            scope.testScheduler.advanceTimeBy(CANDIDATE_EXPIRY_MILLIS)
+            val radio = platforms[0].radio
+            suppressSightings = false
+            radio.emit(RadioEvent.Sighted(Sighting(ByteArray(RadioPort.ADVERTISEMENT_LENGTH), radio.handle, -60)))
+            scope.testScheduler.runCurrent()
+            suppressSightings = true
         }
-        suppressSightings = true
-        // Expire the original identifier-less candidate, then let an unrelated sighting prune it.
-        scope.testScheduler.advanceTimeBy(CANDIDATE_EXPIRY_MILLIS)
-        val radio = platforms[0].radio
-        suppressSightings = false
-        radio.emit(RadioEvent.Sighted(Sighting(ByteArray(RadioPort.ADVERTISEMENT_LENGTH), radio.handle, -60)))
-        scope.testScheduler.runCurrent()
-        suppressSightings = true
+
+        whenever("the radio drops Alice's link transiently") {
+            platforms[0].radio.ends.single().drop()
+            scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
+        }
+
+        whenever("Alice's radio closes the link normally") {
+            platforms[0].radio.ends.single().disconnect()
+            scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
+        }
+
+        then("Alice opens exactly one replacement link") {
+            assertEquals(listOf(false, true), platforms[0].radio.ends.map { it.open })
+        }
+
+        then("Alice does not open a replacement link") {
+            assertEquals(listOf(false), platforms[0].radio.ends.map { it.open })
+            assertEquals(emptyList(), nodes[0].peers.value)
+        }
     }
 
-    whenever("the radio drops Alice's link transiently") {
-        platforms[0].radio.ends.single().drop()
-        scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
-    }
-
-    whenever("Alice's radio closes the link normally") {
-        platforms[0].radio.ends.single().disconnect()
-        scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
-    }
-
-    then("Alice opens exactly one replacement link") {
-        assertEquals(listOf(false, true), platforms[0].radio.ends.map { it.open })
-    }
-
-    then("Alice does not open a replacement link") {
-        assertEquals(listOf(false), platforms[0].radio.ends.map { it.open })
-        assertEquals(emptyList(), nodes[0].peers.value)
-    }
+    terminationSteps()
 
     given("Bob is out of range") {
         moveBobOutOfRange()

@@ -52,11 +52,9 @@ internal abstract class StreamLink(
      * Closes the link at this end, once. Captures the winning reason and platform status before
      * completing [incoming]; a later platform callback cannot reclassify a local disconnect.
      */
-    fun close(platformCode: Int? = null) = close(platformCode, LinkTermination.NORMAL)
-
-    protected fun close(
-        platformCode: Int?,
-        termination: LinkTermination,
+    fun close(
+        platformCode: Int? = null,
+        termination: LinkTermination = LinkTermination.NORMAL,
     ) = end(platformCode, termination, local = false)
 
     private fun end(

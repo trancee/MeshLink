@@ -231,10 +231,10 @@ internal class Links(
                 val offer = record.l2capPsm?.takeIf { coc }?.let { ChannelOffer(link, it) }
                 serve(link, version, record.versions, offer)
             }
-        if (connection != null && connection.peer == null && connection.received == CloseReason.RESOURCE_LIMIT) {
-            limits.refusedBy(handle)
+        if (connection?.peer == null) {
+            if (connection?.received == CloseReason.RESOURCE_LIMIT) limits.refusedBy(handle)
+            slots.redialed(handle)
         }
-        if (connection?.peer == null) slots.redialed(handle)
         val termination = (link as? TerminatingCentralLink)?.awaitTermination()
         // GATT and CoC can both report the same loss. Only the owner schedules the replacement.
         if (connection?.lost == true || termination == LinkTermination.TRANSIENT) {
