@@ -1,6 +1,6 @@
 # 0006: Documentation architecture for humans and agents
 
-Status: accepted (2026-11-01; ticket "What documentation architecture serves humans and AI agents?"). Version: 8 (amended 2026-11-09, ADR headers and pre-push privacy gate; 2026-11-13, docs site for 0.1.0; 2026-11-28, region markers; 2026-12-03, audit lessons; 2026-12-04, ticket-reference check; 2026-12-04, limit restatement check; 2026-12-11, pre-commit docs gate).
+Status: accepted (2026-11-01; ticket "What documentation architecture serves humans and AI agents?"). Version: 9 (amended 2026-11-09, ADR headers and pre-push privacy gate; 2026-11-13, docs site for 0.1.0; 2026-11-28, region markers; 2026-12-03, audit lessons; 2026-12-04, ticket-reference check; 2026-12-04, limit restatement check; 2026-12-11, pre-commit docs gate; 2026-12-11, pre-commit file-size gate).
 
 ## Context
 
@@ -142,3 +142,7 @@ Facts verified 2026-11-01 from primary sources (release pages, project docs):
 
 - **The gate (Risks):** the tracked hook `.githooks/pre-commit` runs `tools/check_docs.py`, which reads the `lint`, `spec` and `links` jobs from `docs.yml` and runs the same checks locally in parallel: markdownlint, typos, the ADR check, the tool unit tests, the spec vectors and check, and lychee offline. It also runs the docs and names gates of `./gradlew check` (`checkAgentDocs`, `checkDependencyRegister`, `checkDocumentationRegions`, `checkTicketReferences`, `checkNames` and the `*ReferenceTest` page checks), after the first push of this change failed `checkAgentDocs` on the ADR index. Each `uses:` action maps to its local tool at the dependency register's version, and an action without a local equivalent fails the run, so a new CI step can't be silently skipped. It takes about 16 s once Kotlin is compiled. The `git config core.hooksPath .githooks` that enables the pre-push privacy gate enables it too.
 - **Limits:** it checks the work tree, not only the staged files, and runs every step instead of selecting by changed path, since some tool tests read workflow files. `git commit --no-verify` skips it; CI stays the authority.
+
+2026-12-11, pre-commit file-size gate (user request after a test file outgrew its listed size and failed CI's `check`):
+
+- **The gate:** `tools/check_docs.py` also runs `checkFileSizes` (Constitution D9, `config/file-size-exceptions.txt`) in its Gradle step. It reads line counts only, so it adds about a second and needs no compilation.
