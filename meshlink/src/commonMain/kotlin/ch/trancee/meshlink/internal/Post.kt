@@ -20,24 +20,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
-/** What [Post] needs to send its own messages: the [Endpoint] of the mesh's profile. */
-internal interface Origin : Endpoint {
-    /** [entry]'s message drafted for its first send, or `null` while it can't be yet. */
-    fun draft(entry: Outbox.Entry): Draft?
-
-    /** [draft]'s destination tag for the current epoch. */
-    fun destination(draft: Draft): ByteArray
-
-    /** The tag [draft]'s route requests come from for the current epoch, which their replies go to. */
-    fun origin(draft: Draft): ByteArray
-
-    /** [draft]'s frame for the current epoch with [hopLimit]. */
-    fun frame(
-        draft: Draft,
-        hopLimit: Int,
-    ): ByteArray
-}
-
 /**
  * A node's messaging: validates and sends its messages, relays other nodes' frames, and accepts the
  * `MESSAGE` frames for this node into [inbox] (ADR 0007 decisions 7 and 9, ADR 0013, spec "Unicast
@@ -68,10 +50,17 @@ internal class Post(
     private val lanes = Lanes(config.broadcastPriority)
     private val reading = ReadTracking { diagnostics.report(DiagnosticEvent.ReadTrackingEvicted(it)) }
     private val outbox =
-        Outbox(clock, scope, capacity, density, reading) { entry, retry ->
-            // A large message's timed retry searches its route anew (D-58).
-            transmit(entry, search = retry && entry.large)
-        }
+        Outbox(
+            clock,
+            scope,
+            capacity,
+            density,
+            reading,
+            Outbox.Transmission(lanes::withdraw) { entry, retry ->
+                // A large message's timed retry searches its route anew (D-58).
+                transmit(entry, search = retry && entry.large, retry = retry)
+            },
+        )
     private val posting = ReceiptPost(clock, scope, config, outbox, { router }, density)
     private val self = MutableStateFlow<NodeId?>(null)
 
@@ -268,15 +257,16 @@ internal class Post(
     }
 
     override suspend fun next(peer: NodeId): Letter {
-        val parcel = lanes.next(peer)
-        // A write that failed goes back to the front of the lane, for the peer's next or kept link.
-        return Letter(parcel.render()) {
-            lanes.written(peer)
+        val claim = lanes.next(peer)
+        return Letter({ claim.live(clock)?.let { it.render() } }) {
+            // Failed writes retain their slot only while still wanted; BUSY awaits an origin retry.
+            val result = if (it == Settled.FAILED && claim.live(clock) == null) Settled.SKIPPED else it
+            lanes.settled(peer, claim, result)
             if (it == Settled.SENT) {
                 diagnostics.tally(DiagnosticsHub.Tally.FramesSent)
-                if (parcel.relayed) diagnostics.tally(DiagnosticsHub.Tally.FramesRelayed)
+                if (claim.relayed) diagnostics.tally(DiagnosticsHub.Tally.FramesRelayed)
             }
-            if (it == Settled.FAILED) lanes.putBack(peer, parcel) else parcel.settle(it)
+            if (result != Settled.FAILED) claim.parcel?.let { parcel -> parcel.settle(result) }
         }
     }
 
@@ -295,12 +285,12 @@ internal class Post(
         router.received(peer, frame)
     }
 
-    // Each attempt tags the same draft for the epoch it is written in (spec "Origin behavior"), until
-    // the draft lapses; [origins] places it, after a new [search] if this is its resend or a large
-    // message's timed retry.
+    // A timed retry reseals a transport draft once before the second timed retry lapses it.
+    // [origins] tags each copy for its send epoch and can resend it by a new search.
     private fun transmit(
         entry: Outbox.Entry,
         search: Boolean,
+        retry: Boolean = false,
     ) {
         // Only a secured draft lapses: an `unsecured` one has no session to end.
         val draft = entry.drafted(end) { secured && securedEnd.lapsed(it, entry.retries - entry.draftedAt) }
@@ -308,7 +298,15 @@ internal class Post(
         if (!reachable) return entry.held()
         // A copy still being written makes another one pointless (D-57); one still waiting is replaced.
         val sealed = draft?.takeUnless { lanes.writing(it.messageId) } ?: return
-        origins.place(entry, sealed, Reach.of(density(), entry.large), search) { transmit(entry, search = true) }
+        val refreshed =
+            if (retry && secured && entry.retries > entry.draftedAt) {
+                securedEnd.sessions.reseal(entry, sealed, clock)?.also { entry.draft = it }
+            } else {
+                null
+            }
+        origins.place(entry, refreshed ?: sealed, Reach.of(density(), entry.large), search) {
+            transmit(entry, search = true)
+        }
     }
 }
 
@@ -338,8 +336,15 @@ private class Origins(
         search: Boolean,
         resend: () -> Unit,
     ) {
+        val lifetime = Parcel.Lifetime(reserved = true, validUntil = entry.expiry * Clock.MILLIS_PER_SECOND)
         val parcel = { hopLimit: Int ->
-            Parcel(sealed.messageId, false, { end.frame(sealed, hopLimit) }, { !entry.quiet }, Parcel.Kind.MESSAGE) {
+            Parcel(
+                sealed.messageId,
+                relayed = false,
+                { end.frame(sealed, hopLimit) },
+                kind = Parcel.Kind.MESSAGE,
+                lifetime = lifetime,
+            ) {
                 if (it == Settled.SENT) entry.sent()
             }
         }
@@ -471,8 +476,8 @@ private class Releases(
 private const val RESEND_PER_HOP_MILLIS = 200L
 
 // A node blocked on its identity has no run: start couldn't begin one.
-// This entry's draft for this attempt: its current one, or a new one from [end] before its first send
-// and after its draft [lapsed]. A new draft keeps the message's tombstone (D-51).
+// Reuse the current draft or seal a new one before the first send and after a lapse. Only a new
+// draft here resets the timed-retry count since drafting; resealing inside a session does not.
 private fun Outbox.Entry.drafted(
     end: Origin,
     lapsed: (Draft) -> Boolean,

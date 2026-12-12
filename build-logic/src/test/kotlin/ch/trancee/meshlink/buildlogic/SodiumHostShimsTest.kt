@@ -14,10 +14,11 @@ class SodiumHostShimsTest {
     @get:Rule val temporaryFolder = TemporaryFolder()
 
     @Test
-    fun everyShimDirectoryLandsUnderItsHost() {
+    fun onlyTheExactShimFileLandsUnderEachHost() {
         // Arrange
         val built = shim("macos-arm64", "libmeshlink_sodium.dylib")
         val supplied = shim("linux-x86_64", "libmeshlink_sodium.so")
+        supplied.resolve("libunused.so").writeText("not a packaged resource")
 
         // Act
         val out = run(listOf(built, supplied), required = true)
@@ -25,7 +26,7 @@ class SodiumHostShimsTest {
         // Assert
         assertEquals(
             listOf(
-                "ch/trancee/meshlink/crypto/sodium/host/linux-x86_64/libmeshlink_sodium.so",
+                "ch/trancee/meshlink/crypto/sodium/host/linux-x86_64/libmeshlink_sodium.so.bin",
                 "ch/trancee/meshlink/crypto/sodium/host/macos-arm64/libmeshlink_sodium.dylib",
             ),
             out
@@ -56,6 +57,33 @@ class SodiumHostShimsTest {
         assertContains(failure.message.orEmpty(), "no libsodium host shim for linux-x86_64")
         assertContains(failure.message.orEmpty(), ":meshlink-crypto-sodium:buildSodiumJniLinuxX8664")
         assertContains(failure.message.orEmpty(), "-Pmeshlink.hostShims")
+    }
+
+    @Test
+    fun aMisnamedLinuxShimFailsWhenPublishing() {
+        // Arrange
+        val macos = shim("macos-arm64", "libmeshlink_sodium.dylib")
+        val linux = shim("linux-x86_64", "libmeshlink-sodium.so")
+
+        // Act
+        val failure = assertFailsWith<GradleException> { run(listOf(macos, linux), required = true) }
+
+        // Assert
+        assertContains(failure.message.orEmpty(), "linux-x86_64/libmeshlink_sodium.so")
+    }
+
+    @Test
+    fun anEmptyMacosShimFailsWhenPublishing() {
+        // Arrange
+        val macos = shim("macos-arm64", "libmeshlink_sodium.dylib")
+        macos.resolve("libmeshlink_sodium.dylib").writeText("")
+        val linux = shim("linux-x86_64", "libmeshlink_sodium.so")
+
+        // Act
+        val failure = assertFailsWith<GradleException> { run(listOf(macos, linux), required = true) }
+
+        // Assert
+        assertContains(failure.message.orEmpty(), "macos-arm64/libmeshlink_sodium.dylib")
     }
 
     private fun shim(

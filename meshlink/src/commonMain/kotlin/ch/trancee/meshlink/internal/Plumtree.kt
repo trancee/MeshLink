@@ -55,6 +55,12 @@ internal class Plumtree(
         }
     }
 
+    /** Retires a terminal app broadcast from the graft cache. */
+    fun withdraw(parcel: Parcel) {
+        val key = parcel.messageId.toHexString()
+        if (held[key]?.parcel === parcel) held -= key
+    }
+
     /** The IDs of the frames held for grafts now, oldest first: what a `CATCH_UP` offers. */
     fun offered(): List<ByteArray> {
         val nowMillis = clock.wallClockMillis()
@@ -118,8 +124,7 @@ internal class Plumtree(
         delay(GRAFT_BASE_MILLIS)
         var peer = graft.next()
         while (peer != null) {
-            lanes.put(peer, Parcel(bytes, relayed = false, { bytes }) {})
-            lazy -= peer
+            if (lanes.put(peer, Parcel(bytes, relayed = false, { bytes }) {})) lazy -= peer
             delay(GRAFT_PER_ANNOUNCER_MILLIS)
             peer = graft.next()
         }

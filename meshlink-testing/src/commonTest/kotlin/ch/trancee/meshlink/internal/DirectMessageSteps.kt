@@ -22,6 +22,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.withTimeoutOrNull
@@ -48,11 +49,13 @@ private class DirectMessageScenario {
     private lateinit var result: SendResult
     private lateinit var bobId: NodeId
     private lateinit var capacityWait: Deferred<Unit>
+    private lateinit var waitingReceiver: TestScope
     private var collectorFailure: MeshLinkException.AlreadyCollected? = null
 
     fun StepsBuilder.register() {
         after {
             nodes.forEach { it.close() }
+            if (::waitingReceiver.isInitialized) stopWaitingReceiver()
             if (::scope.isInitialized) scope.backgroundScope.cancel()
         }
         setupSteps()
@@ -88,6 +91,8 @@ private class DirectMessageScenario {
             scope.backgroundScope.launch { nodes[1].messages.collect { received += it } }
             scope.testScheduler.runCurrent()
         }
+
+        given("Bob is waiting for a message but cannot take it yet") { pauseWaitingReceiver() }
 
         given("Alice is collecting received messages") {
             scope.backgroundScope.launch { nodes[0].messages.collect { aliceReceived += it } }
@@ -129,6 +134,13 @@ private class DirectMessageScenario {
         }
     }
 
+    private fun pauseWaitingReceiver() {
+        // The radio can hand off a message while the waiting app's dispatcher is paused.
+        waitingReceiver = TestScope(StandardTestDispatcher(TestCoroutineScheduler()))
+        waitingReceiver.backgroundScope.launch { nodes[1].messages.collect { received += it } }
+        waitingReceiver.testScheduler.runCurrent()
+    }
+
     private fun StepsBuilder.actionSteps() {
         whenever("Alice broadcasts {string} with hop limit {int}") { payload: String, hopLimit: Int ->
             result = nodes[0].broadcast(payload.encodeToByteArray(), hopLimit)
@@ -147,6 +159,22 @@ private class DirectMessageScenario {
 
         whenever("Alice sends {int} bytes to Bob") { size: Int ->
             result = nodes[0].send(bobId, ByteArray(size))
+            scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
+        }
+
+        whenever("Bob stops receiving before taking the message") {
+            assertEquals(
+                1,
+                nodes[1]
+                    .diagnostics
+                    .snapshot()
+                    .queues.inbox,
+            )
+            stopWaitingReceiver()
+        }
+
+        whenever("Bob starts receiving again") {
+            scope.backgroundScope.launch { nodes[1].messages.collect { received += it } }
             scope.testScheduler.advanceTimeBy(SETTLE_MILLIS)
         }
 
@@ -246,6 +274,11 @@ private class DirectMessageScenario {
             )
         }
 
+        then("Alice's message is sent but not delivered") {
+            assertEquals(DeliveryStatus.Sent, assertIs<SendResult.Accepted>(result).message.status.value)
+            assertEquals(emptyList(), received)
+        }
+
         then("Alice's message is delivered") {
             assertEquals(DeliveryStatus.Delivered, assertIs<SendResult.Accepted>(result).message.status.value)
         }
@@ -268,6 +301,11 @@ private class DirectMessageScenario {
         then("Alice can send {string} to Bob") { payload: String ->
             assertIs<SendResult.Accepted>(nodes[0].send(bobId, payload.encodeToByteArray()))
         }
+    }
+
+    private fun stopWaitingReceiver() {
+        waitingReceiver.backgroundScope.cancel()
+        waitingReceiver.testScheduler.runCurrent()
     }
 }
 

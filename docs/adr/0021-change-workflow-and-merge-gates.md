@@ -1,6 +1,6 @@
 # 0021: Change workflow and merge gates
 
-Status: accepted (2026-11-13; 0.1.0 map ticket "How does an implementation ticket get from the backlog to main?"). Version: 4 (amended 2026-11-13, CI ticket; 2026-11-23, Markdown-only pull requests; 2026-11-24, Markdown-only pushes).
+Status: accepted (2026-11-13; 0.1.0 map ticket "How does an implementation ticket get from the backlog to main?"). Version: 5 (amended 2026-11-13, CI ticket; 2026-11-23, Markdown-only pull requests; 2026-11-24, Markdown-only pushes; 2026-12-11, Markdown consistency).
 
 ## Context
 
@@ -71,3 +71,7 @@ Status: accepted (2026-11-13; 0.1.0 map ticket "How does an implementation ticke
 2026-11-24, Markdown-only pushes (owner decision):
 
 - **Required checks (decision 6):** a push to `main` that changes only `.md` files also skips the Gradle and Apple jobs. This replaces "Pushes to `main` … always build" in the 2026-11-23 amendment. The `changes` job diffs the squash commit against its parent; the ruleset allows only squash merges, so every push to `main` is one commit. The pull request has already shown that the change touches no build input, and the Gradle, Konan and libsodium cache keys don't depend on Markdown. Manual runs still always build.
+
+2026-12-11, Markdown consistency:
+
+- **Required checks (decision 6):** `Module.md`, generated reference and agent docs, ADRs, and troubleshooting how-tos still use the full build. When an ordinary Markdown-only pull request or push instead skips those build jobs, `build.yml` runs only the Gradle documentation index and code-region checks on hosted Linux if the diff touches their Markdown inputs. The existing required macOS status check accepts skipped Apple phases as before and also requires the selected Markdown checks to succeed. Its name and the ruleset do not change. The [command table](../../PROJECT.md#commands) gives the local equivalent.

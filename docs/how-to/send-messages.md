@@ -41,6 +41,8 @@ for await update in message.statusUpdates {
 
 ## Mark a received message read
 
+Receiving and marking read are separate. In Swift, creating a `receivedMessages` stream does not take any messages: each iteration asks for the next one. If you stop waiting before taking a message, the next collector can still take it.
+
 On the recipient, mark a message read once the user has seen it. MeshLink sends the read receipt only if the sender asked for one and the recipient's config allows it (`readReceipts.send`). Marking a message twice sends nothing more.
 
 <!-- region: meshlink-testing/src/commonTest/kotlin/ch/trancee/meshlink/samples/Samples.kt#mark-read -->

@@ -14,8 +14,8 @@ extension MeshLink: MeshNode {
     /// `peers` as `MeshPeer`s.
     public var peerUpdates: AsyncStream<[MeshPeer]> { mapped(peers) { $0.map(MeshPeer.init) } }
 
-    /// `messages` as `MeshMessage`s.
-    public var receivedMessages: AsyncStream<MeshMessage> { mapped(messages) { MeshMessage($0) } }
+    /// `messages` as `MeshMessage`s, one per request from the app.
+    public var receivedMessages: AsyncStream<MeshMessage> { demandMapped(messages) { MeshMessage($0) } }
 
     /// `send(to:payload:options:)` in Swift types; `.rejected(.unknownPeer)` for an ID of no peer or message.
     public func send(_ payload: Data, to peer: MeshNodeID, options: MeshSendOptions) throws -> MeshSendResult {
@@ -49,6 +49,49 @@ func mapped<S: AsyncSequence, T: Sendable>(_ flow: S, _ transform: @escaping @Se
             for try await element in flow.value { continuation.yield(transform(element)) }
         }
         continuation.onTermination = { _ in task.cancel() }
+    }
+}
+
+// Message delivery takes ownership upstream. Only ask for a message when the app asks for one.
+func demandMapped<S: AsyncSequence, T: Sendable>(_ flow: S, _ transform: @escaping @Sendable (S.Element) -> T) -> AsyncStream<T> {
+    let pull = MessagePull(flow, transform)
+    return AsyncStream(unfolding: pull.next)
+}
+
+// SKIE flows are safe to collect from any thread, but their Swift wrappers are not Sendable.
+// The lock gives each `next()` sole ownership of the cursor and is never held across an await.
+private final class MessagePull<S: AsyncSequence, T: Sendable>: @unchecked Sendable {
+    private enum Cursor {
+        case source(S)
+        case iterator(S.AsyncIterator)
+    }
+
+    private let lock = NSLock()
+    private var cursor: Cursor?
+    private let transform: @Sendable (S.Element) -> T
+
+    init(_ flow: S, _ transform: @escaping @Sendable (S.Element) -> T) {
+        cursor = .source(flow)
+        self.transform = transform
+    }
+
+    @Sendable
+    func next() async -> T? {
+        let current = lock.withLock {
+            let current = cursor
+            cursor = nil
+            return current
+        }
+        guard let current, !Task.isCancelled else { return nil }
+        var iterator: S.AsyncIterator
+        switch current {
+        case .source(let source): iterator = source.makeAsyncIterator()
+        case .iterator(let previous): iterator = previous
+        }
+        guard let element = try? await iterator.next() else { return nil }
+        let message = transform(element)
+        lock.withLock { cursor = .iterator(iterator) }
+        return message
     }
 }
 
