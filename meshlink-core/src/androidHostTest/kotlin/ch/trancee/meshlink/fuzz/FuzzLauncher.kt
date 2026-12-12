@@ -1,6 +1,7 @@
 package ch.trancee.meshlink.fuzz
 
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlin.system.exitProcess
 
 /**
@@ -19,6 +20,8 @@ fun main(args: Array<String>) {
     val scratch = File(args[1])
     val seconds = args[2]
     val seeds = args.getOrNull(3)?.let(::File)
+    val workerSeconds =
+        System.getenv("MESHLINK_FUZZ_BUDGET_SECONDS")?.let { budget -> campaignWorkerSeconds(seconds, budget) }
     val crashes = File(scratch, "crashes").apply { mkdirs() }
     val failed =
         fuzzTargets.filter { target ->
@@ -29,6 +32,7 @@ fun main(args: Array<String>) {
                     jazzer(
                         crashes,
                         target,
+                        workerSeconds,
                         "-max_total_time=$seconds",
                         "-artifact_prefix=$crashes/${target.name}-",
                         found.path,
@@ -37,7 +41,7 @@ fun main(args: Array<String>) {
                 } else {
                     val merged = File(scratch, "merged/${target.name}").apply { deleteRecursively() }.apply { mkdirs() }
                     val seeded = File(seeds, target.name)
-                    jazzer(crashes, target, "-merge=1", merged.path, seeded.path, committed.path).also {
+                    jazzer(crashes, target, null, "-merge=1", merged.path, seeded.path, committed.path).also {
                         if (it == 0) replace(committed, merged)
                     }
                 }
@@ -49,10 +53,30 @@ fun main(args: Array<String>) {
     }
 }
 
+private fun campaignWorkerSeconds(
+    seconds: String,
+    budget: String,
+): Long {
+    val duration = seconds.toIntOrNull()
+    val budgetSeconds = budget.toIntOrNull()
+    require(duration != null && duration > 0 && budgetSeconds != null && budgetSeconds > 0) {
+        "Fuzz duration and campaign budget must be positive seconds."
+    }
+    val workerSeconds = duration.toLong() + JVM_HEADROOM_SECONDS
+    val requiredSeconds = workerSeconds * fuzzTargets.size
+    require(requiredSeconds <= budgetSeconds) {
+        "${fuzzTargets.size} fuzz targets need ${requiredSeconds}s, including JVM headroom; " +
+            "campaign budget is ${budgetSeconds}s. Adjust the fuzz workflow budget or shard the targets."
+    }
+    println("Fuzz campaign: ${fuzzTargets.size} targets, ${requiredSeconds}s planned of ${budgetSeconds}s available.")
+    return workerSeconds
+}
+
 /** Runs Jazzer in [directory], where it also writes a `Crash_<sha1>.java` reproducer. */
 private fun jazzer(
     directory: File,
     target: FuzzTarget,
+    workerSeconds: Long?,
     vararg options: String,
 ): Int {
     val java = File(System.getProperty("java.home"), "bin/java").path
@@ -65,11 +89,22 @@ private fun jazzer(
                 "-timeout=$TIMEOUT_SECONDS",
                 "-rss_limit_mb=$RSS_LIMIT_MB",
             ) + options
-    return ProcessBuilder(command)
-        .directory(directory)
-        .inheritIO()
-        .start()
-        .waitFor()
+    val worker = ProcessBuilder(command).directory(directory).inheritIO().start()
+    return when {
+        workerSeconds == null -> {
+            worker.waitFor()
+        }
+
+        worker.waitFor(workerSeconds, TimeUnit.SECONDS) -> {
+            worker.exitValue()
+        }
+
+        else -> {
+            worker.destroyForcibly()
+            System.err.println("Fuzz target ${target.name} exceeded its ${workerSeconds}s worker limit.")
+            1
+        }
+    }
 }
 
 private fun replace(
@@ -79,6 +114,9 @@ private fun replace(
     committed.deleteRecursively()
     merged.copyRecursively(committed)
 }
+
+/** Time for JVM startup, instrumentation and corpus loading outside libFuzzer's duration. */
+private const val JVM_HEADROOM_SECONDS = 30
 
 /** A single input that runs longer than this is a hang. */
 private const val TIMEOUT_SECONDS = 5

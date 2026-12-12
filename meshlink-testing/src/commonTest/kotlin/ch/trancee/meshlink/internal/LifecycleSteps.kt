@@ -47,18 +47,22 @@ internal val acceptanceSteps =
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class LifecycleNodes {
     lateinit var scope: TestScope
+    lateinit var air: VirtualAir
+        private set
     lateinit var platform: VirtualPlatform
     private var scopeInitialized = false
     val nodes = mutableListOf<MeshLink>()
 
-    /** A stopped node on a radio of its own. */
-    suspend fun create(): MeshLink {
+    /** A stopped node on a radio of its own, optionally with its operations wrapped by [wrap]. */
+    suspend fun create(wrap: ((VirtualRadio) -> RadioPort)? = null): MeshLink {
         if (!scopeInitialized) {
             val dispatcher = currentCoroutineContext()[ContinuationInterceptor] as TestDispatcher
             scope = TestScope(dispatcher)
             scopeInitialized = true
         }
-        platform = scope.air().platform(StandardTestDispatcher(scope.testScheduler))
+        air = scope.air()
+        platform = air.platform(StandardTestDispatcher(scope.testScheduler))
+        if (wrap != null) return node(platformWith(platform, wrap(platform.radio))).also { nodes += it }
         return onSameRadio()
     }
 
@@ -97,6 +101,7 @@ internal fun StepsBuilder.lifecycleSteps() {
     sharedRadioSteps(world)
     identitySteps(world)
     permissionSteps(world)
+    shutdownSteps(world)
 
     given("a stopped node") {
         world.create()

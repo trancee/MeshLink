@@ -16,6 +16,25 @@ Feature: Node lifecycle
     When the node stops
     Then the node is stopped
 
+  Scenario: A stalled message write cannot keep a node from stopping
+    Given a node linked to a peer
+    And a message to the peer is stalled in the bearer
+    When the node is given five seconds to stop
+    Then the node is stopped and the stalled bearer is disconnected
+
+  Scenario: A stalled shutdown notice cannot keep a node from stopping
+    Given a node linked to a peer
+    And the bearer has stopped accepting writes
+    When the node is given five seconds to stop
+    Then the node is stopped and the stalled bearer is disconnected
+
+  Scenario: Cancelling the app's stop request does not interrupt shutdown
+    Given a node linked to a peer
+    And the bearer has stopped accepting writes
+    When the app cancels its stop request during shutdown and the bearer can write again
+    Then the node is stopped and the stalled bearer is disconnected
+    And the node can start again
+
   Scenario: A stopped node can start again
     Given a running node
     And the node has stopped
