@@ -1,6 +1,7 @@
 package ch.trancee.meshlink.internal
 
-import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -11,7 +12,7 @@ import kotlinx.coroutines.sync.withLock
  * [RadioEvent.ChannelOpened] with the peer of that central's GATT link, an [AppleCentralPeer].
  * CoreBluetooth ignores a publish while the peripheral manager in [managerState] isn't powered on,
  * so [listen] fails at once then. Bluetooth turning off forgets the PSM, fails a pending [listen]
- * and closes the accepted channels; a PSM published after its [listen] was cancelled is unpublished.
+ * and closes the accepted channels; a published PSM that a cancelled waiter never claims is unpublished.
  * Each closed channel goes to [retired].
  */
 internal class AppleChannelListener(
@@ -21,7 +22,7 @@ internal class AppleChannelListener(
     private val emit: (RadioEvent) -> Unit,
 ) : ChannelListenerEvents {
     private val publishing = Mutex()
-    private var pending: CompletableDeferred<Int?>? = null
+    private var pending: AppleChannelRequest<Int>? = null
     private var psm: Int? = null
     private val accepted = mutableSetOf<AppleChannel>()
 
@@ -42,6 +43,8 @@ internal class AppleChannelListener(
     /** The peripheral manager is off: its channel and connections are gone. */
     fun powerLost() {
         psm = null
+        // The manager already removed any PSM reported before the waiter could claim it.
+        pending?.take()
         pending?.complete(null)
         accepted.toList().forEach { it.disconnect() }
     }
@@ -50,8 +53,8 @@ internal class AppleChannelListener(
         val waiting = pending
         if (waiting != null) {
             waiting.complete(psm)
-        } else if (psm != null) {
-            bluetooth.unpublishChannel(psm)
+        } else {
+            unpublishUnclaimed(psm)
         }
     }
 
@@ -70,13 +73,20 @@ internal class AppleChannelListener(
     /** Publishes the channel and waits for its PSM; null if it failed. */
     private suspend fun publish(): Int? {
         if (managerState.value != CoreBluetoothState.POWERED_ON) return null
-        val answer = CompletableDeferred<Int?>()
+        val answer = AppleChannelRequest<Int>()
         pending = answer
-        bluetooth.publishChannel()
-        return try {
+        try {
+            bluetooth.publishChannel()
             answer.await()
+            currentCoroutineContext().ensureActive()
+            return answer.take()
         } finally {
             pending = null
+            unpublishUnclaimed(answer.take())
         }
+    }
+
+    private fun unpublishUnclaimed(psm: Int?) {
+        psm?.let(bluetooth::unpublishChannel)
     }
 }

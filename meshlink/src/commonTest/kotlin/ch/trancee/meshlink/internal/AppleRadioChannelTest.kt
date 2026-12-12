@@ -3,10 +3,12 @@ package ch.trancee.meshlink.internal
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -144,6 +146,39 @@ class AppleRadioChannelTest {
 
             // Assert
             assertEquals(listOf("publishChannel", "unpublishChannel $PSM"), bluetooth.calls)
+        }
+
+    @Test
+    fun aChannelPublishedBeforeItsWaiterIsCancelledIsUnpublished() =
+        runTest {
+            // Arrange
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_ON)
+            val listening = async { radio.listenForChannels() }
+            runCurrent()
+            bluetooth.events.channelPublished(PSM)
+
+            // Act
+            listening.cancelAndJoin()
+
+            // Assert
+            assertEquals(listOf("publishChannel", "unpublishChannel $PSM"), bluetooth.calls)
+        }
+
+    @Test
+    fun aChannelPublishedBeforePowerLossIsNotClaimedOrUnpublished() =
+        runTest {
+            // Arrange
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_ON)
+            val listening = async { radio.listenForChannels() }
+            runCurrent()
+            bluetooth.events.channelPublished(PSM)
+
+            // Act
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_OFF)
+
+            // Assert
+            assertEquals(RadioFailure.RADIO_ERROR, failure(listening.await()))
+            assertEquals(listOf("publishChannel"), bluetooth.calls)
         }
 
     @Test
