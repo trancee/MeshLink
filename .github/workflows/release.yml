@@ -30,6 +30,9 @@ on:
       - build-logic/src/main/kotlin/ch/trancee/meshlink/buildlogic/SodiumHostShimsPlugin.kt
       - build-logic/src/main/kotlin/ch/trancee/meshlink/buildlogic/PackageSodiumHostShims.kt
       - build-logic/src/test/kotlin/ch/trancee/meshlink/buildlogic/SodiumHostShimsTest.kt
+      # The packaged shim is loaded only by the release consumers; the loader must agree with the packager.
+      - meshlink-crypto-sodium/src/androidMain/kotlin/ch/trancee/meshlink/crypto/sodium/SodiumLibrary.android.kt
+      - meshlink-testing/build.gradle.kts
 
 permissions:
   contents: read
