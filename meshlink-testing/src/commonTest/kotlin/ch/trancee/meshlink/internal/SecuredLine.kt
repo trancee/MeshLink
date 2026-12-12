@@ -40,6 +40,9 @@ internal class SecuredLine(
     /** The crypto node `index` uses, made of its own; set before [start]. */
     var crypto: (index: Int, CryptoProvider) -> CryptoProvider = { _, crypto -> crypto }
 
+    /** Whether the crypto that loses receipts loses them now. */
+    var losingReceipts = true
+
     private lateinit var scope: TestScope
     private lateinit var air: VirtualAir
     private var scopeInitialized = false
