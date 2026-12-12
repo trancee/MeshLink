@@ -62,15 +62,19 @@ internal class Receipts<K : Any>(
     }
 
     /**
-     * A later copy of the message of [tombstone] arrived, whose receipt goes by [sender]: acknowledged
-     * again if it was taken.
+     * A later copy from [origin] of the message of [tombstone] arrived, whose receipt goes by [sender]:
+     * acknowledged again if it was taken, and listed in a read receipt again if it was read.
      */
     fun again(
+        origin: NodeId,
         sender: K,
         tombstone: Tombstone,
         expiry: UInt,
     ) {
-        if (takenIds.has(tombstone.messageId, clock.wallClockMillis())) add(sender, tombstone, expiry)
+        val nowMillis = clock.wallClockMillis()
+        if (!takenIds.has(tombstone.messageId, nowMillis)) return
+        add(sender, tombstone, expiry)
+        reads.again(origin, tombstone.messageId, nowMillis)
     }
 
     /** [from]'s receipt for [messageIds] arrived. */

@@ -237,7 +237,7 @@ Vectors: `derivations.json`, derivations `conversation-secret` and `conversation
 
 ## Read receipts
 
-(ADR 0013 decisions 3 and 4 and amendments; ADR 0016 amendment to ADR 0013; [D-39].)
+(ADR 0013 decisions 3 and 4 and amendments; ADR 0016 amendment to ADR 0013; [D-39]; [D-84].)
 
 | Offset | Size | Name | Encoding | Notes |
 |---|---|---|---|---|
@@ -246,7 +246,7 @@ Vectors: `derivations.json`, derivations `conversation-secret` and `conversation
 
 - Sent only for messages that carried `READ_RECEIPT_REQUESTED`, and only if the recipient allows read receipts and its app marked the message read.
 - One read receipt lists up to `read-receipt-batch-max` IDs in `MESSAGE_IDS`. A recipient waits at most `read-receipt-batch-delay` to fill a batch.
-- Its expiry is the recipient's default message lifetime from now. Nothing acknowledges it, and it is sent once: a read receipt lost on the way leaves the message `Delivered`.
+- Its expiry is the recipient's default message lifetime from now. Nothing acknowledges it. When a later copy of a message it marked read arrives while it still remembers the message as taken, the recipient lists the message in its next read receipt again, as it acknowledges that copy again [D-84]. A read receipt lost on the way leaves the message `Delivered` until the sender's next retry reaches the recipient.
 - In a secured profile, it travels with the current session to the original sender only if that session is confirmed: this node initiated it, or has opened at least one of the peer's frames with it. Otherwise (no current session, or one whose message 2 the sender may never have received) it is a first message (kind `0x01`) addressed to the original sender's public tag for its newest valid certificate. Nothing answers it, so it opens no session.
 - A read receipt that arrives for a message whose delivery receipt never came still makes it `Read`.
 

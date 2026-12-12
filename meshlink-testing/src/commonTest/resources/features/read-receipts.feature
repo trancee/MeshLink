@@ -3,9 +3,10 @@ Feature: Read receipts
   A sender can ask for a read receipt with each message. If the recipient allows read receipts and its
   app marks the message read, the recipient lists the message in a read receipt to its sender, and the
   message becomes Read. A recipient lists up to 64 messages of one sender in one read receipt, and sends
-  it 2 seconds after it listed the first at the latest. A read receipt is sent once and nothing
-  acknowledges it. In a secured mesh it travels in the session the two share only if the recipient
-  knows the sender holds that session, and otherwise as a first message.
+  it 2 seconds after it listed the first at the latest. Nothing acknowledges a read receipt: the recipient
+  lists a message again only when a later copy of it arrives, as it acknowledges that copy again. In a
+  secured mesh it travels in the session the two share only if the recipient knows the sender holds that
+  session, and otherwise as a first message.
 
   Scenario Outline: Only a message that asked, read by a recipient that allows it, becomes Read
     Given Alice to Eve are running in a <profile> line, where Alice asks for read receipts by default and every node but Dave sends them
@@ -54,6 +55,12 @@ Feature: Read receipts
       And Eve marks "Hello" read
       Then Alice received no delivery receipt, and her message "Hello" went from Queued and Sent to Read
       And Alice received the read receipt as a first message
+
+  Scenario: A read receipt lost on the way goes again when a later copy of the message arrives
+    Given Alice to Eve are running in a classical line, where Alice asks for read receipts by default, every node sends them, and Eve's receipts are lost
+    And Alice sent "Hello" to Eve, and Eve marked it read
+    When Eve's receipts get through again
+    Then Alice's next copy of "Hello" made it Delivered and then Read, and Alice received 1 read receipt
 
   Scenario: A message marked read after its lifetime still becomes Read
     Given Alice to Eve are running in a classical line, where Alice asks for read receipts by default and every node sends them

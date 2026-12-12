@@ -1,6 +1,6 @@
 # 0013: Message lifecycle and receipts
 
-Status: accepted (2026-11-02; ticket "What are the message lifecycle and receipt semantics?"). Version: 8 (amended 2026-11-03, ADR 0014; 2026-11-08, ADRs 0016 and 0018; 2026-11-13, errata; 2026-11-23, delivery receipts built and read receipts built; 2026-11-24, store-and-forward built).
+Status: accepted (2026-11-02; ticket "What are the message lifecycle and receipt semantics?"). Version: 9 (amended 2026-11-03, ADR 0014; 2026-11-08, ADRs 0016 and 0018; 2026-11-13, errata; 2026-11-23, delivery receipts built and read receipts built; 2026-11-24, store-and-forward built; 2026-12-12, read receipts again on later copies).
 
 ## Context
 
@@ -108,3 +108,7 @@ Status: accepted (2026-11-02; ticket "What are the message lifecycle and receipt
 
 - **Duplicates after a lapsed session (decision 2; [D-51](../spec/decisions.md#d-51-message-id-after-a-session-lapses)):** a message sealed again after its session lapsed keeps its `message_id`, tombstone secret and commitment. A destination that took an earlier frame of it, perhaps from a relay that held it, acknowledges the new frame instead of delivering the message twice.
 - **`Held` (decision 5; [D-53](../spec/decisions.md#d-53-when-an-origins-message-is-held)):** a unicast is `Held` when a send finds no link, and in the medium and high classes when a flooded send finds no route within 1.6 s. The next send that goes out moves it back to `Sent`.
+
+2026-12-12, read receipts again on later copies (0.1.0 ticket 62):
+
+- **Read receipts (decision 4; [D-84](../spec/decisions.md#d-84-a-later-copy-of-a-read-message-is-listed-in-a-read-receipt-again)):** a recipient lists a message it marked read in a read receipt again whenever a later copy of it arrives while the message is remembered, as it acknowledges the copy again. Read receipts stay unacknowledged.
