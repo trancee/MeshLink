@@ -9,7 +9,7 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 | [0001](0001-threat-model-and-profile-guarantees.md) | Threat model and security-profile guarantees | accepted | 6 |
 | [0002](0002-noise-suites-and-handshake-patterns.md) | Noise suites and handshake patterns per security profile | accepted | 9 |
 | [0003](0003-installation-identity-key-model.md) | Installation identity key model | accepted | 6 |
-| [0004](0004-crypto-provider-libsodium.md) | libsodium as the crypto provider; Rust only as a test-only reference | accepted | 7 |
+| [0004](0004-crypto-provider-libsodium.md) | libsodium as the crypto provider; Rust only as a test-only reference | accepted | 8 |
 | [0005](0005-toolchain-and-dependency-baseline.md) | Toolchain and dependency baseline | accepted | 15 |
 | [0006](0006-documentation-architecture.md) | Documentation architecture for humans and agents | accepted | 9 |
 | [0007](0007-public-api-shape.md) | Public API shape and error model | accepted | 31 |
@@ -24,7 +24,7 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 | [0016](0016-routing-metadata-exposure.md) | Routing metadata exposure | accepted | 4 |
 | [0017](0017-testing-architecture.md) | Testing architecture | accepted | 22 |
 | [0018](0018-certificate-acquisition.md) | Certificate acquisition | accepted | 4 |
-| [0019](0019-release-versioning-and-api-compatibility.md) | Release, versioning and API compatibility | accepted | 6 |
+| [0019](0019-release-versioning-and-api-compatibility.md) | Release, versioning and API compatibility | accepted | 7 |
 | [0020](0020-diagnostics-catalog.md) | Diagnostics catalog | accepted | 10 |
 | [0021](0021-change-workflow-and-merge-gates.md) | Change workflow and merge gates | accepted | 5 |
 | [0022](0022-no-mutation-testing-tool.md) | No mutation-testing tool | accepted | 1 |

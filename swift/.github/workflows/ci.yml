@@ -1,10 +1,7 @@
 # meshlink-swift CI (ADR 0019 decisions 4 and 7, step 6; ticket 60a). This file lives in trancee/MeshLink
-# under swift/ and the MeshLink release workflow pushes it to trancee/meshlink-swift, together with
-# Package.swift, Sources/ and Tests/. It tests the package on the iOS simulator, then writes a
-# swift-api-digester dump of MeshLink and diagnoses it against the dump of the previous release tag,
-# rebuilt from that tag. A breaking change fails unless the version bumps the major version, or the
-# minor version while the major version is 0 (ADR 0019 Q6). With no earlier release the dump is the
-# baseline. Actions are registered in trancee/MeshLink docs/reference/dependencies.md.
+# under swift/ and the MeshLink release workflow pushes it to trancee/meshlink-swift with Package.swift,
+# Sources/, Tests/ and ci/. It tests the package on the iOS simulator and runs the same Swift API check
+# as release preflight (ADR 0019). Actions are registered in trancee/MeshLink docs/reference/dependencies.md.
 name: CI
 
 on:
@@ -52,52 +49,7 @@ jobs:
           xcodebuild test -scheme MeshLink-Package -destination "platform=iOS Simulator,arch=arm64,id=$udid" \
             -derivedDataPath .build/DerivedData -quiet
       - name: Check the MeshLink API
-        run: |
-          # swift-api-digester -diagnose-sdk exits 0 even when it reports a breaking change, so every
-          # line other than its /* section */ headers counts as a finding.
-          dump() {
-            (cd "$1" && xcodebuild build -scheme MeshLink -destination 'generic/platform=iOS Simulator' \
-              -derivedDataPath "$1/.build/api" ARCHS=arm64 -quiet)
-            products="$1/.build/api/Build/Products/Debug-iphonesimulator"
-            xcrun swift-api-digester -dump-sdk -module MeshLink -I "$products" -F "$products" \
-              -sdk "$(xcrun --sdk iphonesimulator --show-sdk-path)" -target arm64-apple-ios15.0-simulator -o "$2"
-          }
-          mkdir -p build/api
-          dump "$PWD" build/api/MeshLink.json
-          current="$(sed -n 's|.*/releases/download/v\([0-9][0-9.]*\)/MeshLinkKit\.xcframework\.zip.*|\1|p' Package.swift)"
-          test -n "$current" || { echo "::error::Package.swift names no release ZIP"; exit 1; }
-          # The baseline is the newest release tag at or below this version that is not this commit:
-          # the previous release on the release commit, this version's own tag on later commits.
-          head="$(git rev-parse HEAD)"
-          previous=""
-          for tag in $(git tag --list | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V); do
-            [ "$(printf '%s\n%s\n' "$tag" "$current" | sort -V | tail -1)" = "$current" ] || continue
-            [ "$(git rev-list -n 1 "$tag")" = "$head" ] && continue
-            previous="$tag"
-          done
-          if [ -z "$previous" ]; then
-            echo "No earlier release: the $current dump is the baseline." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          git worktree add --detach "$RUNNER_TEMP/previous" "$previous"
-          dump "$RUNNER_TEMP/previous" build/api/MeshLink-previous.json
-          xcrun swift-api-digester -diagnose-sdk --input-paths build/api/MeshLink-previous.json \
-            --input-paths build/api/MeshLink.json -o build/api/diagnose.txt
-          breaking="$(grep -v -e '^/\*' -e '^[[:space:]]*$' build/api/diagnose.txt || true)"
-          if [ -z "$breaking" ]; then
-            echo "No breaking API change since $previous." | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-          { echo "Breaking API changes from $previous to $current:"; echo '```'; echo "$breaking"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          IFS=. read -r was_major was_minor _ <<< "$previous"
-          IFS=. read -r major minor _ <<< "$current"
-          if [ "$major" -gt "$was_major" ] || { [ "$major" -eq 0 ] && [ "$was_major" -eq 0 ] && [ "$minor" -gt "$was_minor" ]; }; then
-            echo "::warning::breaking API changes from $previous to $current, allowed by the version bump"
-          else
-            while IFS= read -r line; do echo "::error::$line"; done <<< "$breaking"
-            echo "::error::$current must bump the major version (the minor version while it is 0) for these changes"
-            exit 1
-          fi
+        run: python3 ci/check_api.py
       - name: Upload the API dump
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
