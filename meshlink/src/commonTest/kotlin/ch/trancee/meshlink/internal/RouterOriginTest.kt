@@ -128,6 +128,22 @@ class RouterOriginTest {
         }
 
     @Test
+    fun aCatchUpClaimRefusedByAFullLaneCanBeClaimedOnTheNextOffer() =
+        runTest {
+            val router = router()
+            router.received(alice, message(id = 1, source = tag(9), destination = OWN))
+            repeat(Lanes.GENERATED_CAPACITY) { router.send(it, tag(9), Reach.receipt(DensityClass.Low)) }
+            val held = LinkFrame.CatchUp.Held(messageId(250), OWN)
+            router.handOver.caughtUp(alice, listOf(held))
+            lanes.drain(alice)
+
+            router.handOver.caughtUp(alice, listOf(held))
+
+            val graft = LinkFrame.Graft(held.messageId).encode().toList()
+            assertEquals(listOf(graft), lanes.drain(alice).map { it.render().toList() })
+        }
+
+    @Test
     fun aLowClassReceiptCarriesTheHopsItsSourcesLastMessageTraveledPlusTwo() =
         runTest {
             // Arrange: a message from tag 9 arrives here after 4 hops, leaving a reverse route through bob.

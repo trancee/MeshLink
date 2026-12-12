@@ -27,6 +27,7 @@ import kotlin.test.assertNotNull
 internal val acceptanceSteps =
     steps {
         topologySteps()
+        broadcastExpirySteps()
         configurationSteps()
         directMessageSteps()
         identityAvailabilitySteps()

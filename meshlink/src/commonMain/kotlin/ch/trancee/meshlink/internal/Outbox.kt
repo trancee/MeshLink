@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The messages this node accepted and has not finished (ADR 0013 decisions 5, 6, 8 and 9; spec
- * "Origin behavior"). Each one is sent with [transmit] at once, then again after doubling intervals
+ * "Origin behavior"). Each one is sent by [transmission] at once, then again after doubling intervals
  * for the node's [density] class until it expires, each of those a `retry`, a large message's at
  * least twice its [Entry.transitMillis] apart (D-65); in the low and medium classes also on each new
  * link, at most once per [LINK_RETRY_GAP_MILLIS] per destination. A direct-only message is sent on
@@ -37,7 +37,7 @@ internal class Outbox(
     private val capacity: Capacity,
     private val density: () -> DensityClass,
     private val reads: ReadTracking = ReadTracking {},
-    private val transmit: (entry: Entry, retry: Boolean) -> Unit,
+    private val transmission: Transmission,
 ) {
     private val entries = mutableListOf<Entry>()
     private val linkRetries = mutableMapOf<NodeId, Long>()
@@ -70,7 +70,7 @@ internal class Outbox(
      */
     fun linked(peer: NodeId) {
         val sending = entries.filter { !it.quiet }
-        sending.filter { it.directOnly && it.to == peer }.forEach { transmit(it, false) }
+        sending.filter { it.directOnly && it.to == peer }.forEach { transmission.send(it, false) }
         if (density() == DensityClass.High) return
         val now = clock.monotonicMillis()
         linkRetries.keys.retainAll(sending.map { it.to }.toSet())
@@ -78,7 +78,7 @@ internal class Outbox(
             val last = linkRetries[to]
             if (last == null || now - last >= LINK_RETRY_GAP_MILLIS) {
                 linkRetries[to] = now
-                waiting.forEach { transmit(it, false) }
+                waiting.forEach { transmission.send(it, false) }
             }
         }
     }
@@ -96,7 +96,7 @@ internal class Outbox(
             entry.flushing = true
             after(entry, entry.sentMillis + gapMillis - now) {
                 entry.flushing = false
-                transmit(entry, false)
+                transmission.send(entry, false)
             }
         }
     }
@@ -150,7 +150,7 @@ internal class Outbox(
                 retries.cancel()
             }
             // Past its expiry nothing sends it again, but a late receipt still delivers it.
-            entry.quiet = true
+            entry.retireCopies(transmission.withdraw)
             delay(entry.deadlineMillis - clock.wallClockMillis())
             finish(entry, DeliveryStatus.Expired)
         } finally {
@@ -162,7 +162,7 @@ internal class Outbox(
         var doublings = 0
         var retry = false
         while (true) {
-            transmit(entry, retry)
+            transmission.send(entry, retry)
             retry = true
             val interval = retryMillis(density(), doublings)
             delay(interval)
@@ -180,12 +180,18 @@ internal class Outbox(
     ) {
         if (entry.done) return
         entry.done = true
-        entry.quiet = true
+        entry.retireCopies(transmission.withdraw)
         entry.status.value = entry.status.value.then(status)
         entries -= entry
         capacity.release(entry.size)
         entry.life?.cancel()
     }
+
+    /** Places outgoing copies on the network and withdraws them when the send ends. */
+    class Transmission(
+        val withdraw: (messageId: ByteArray) -> Unit,
+        val send: (entry: Entry, retry: Boolean) -> Unit,
+    )
 
     /**
      * One message of [payload] to [to], whose bytes are reserved, expiring at Unix second [expiry] and
@@ -242,6 +248,14 @@ internal class Outbox(
 
         /** Whether nothing sends this message again: it expired or finished. */
         var quiet = false
+            private set
+
+        /** Stops this message from being sent again and withdraws its lane copies. */
+        fun retireCopies(withdraw: (messageId: ByteArray) -> Unit) {
+            if (quiet) return
+            quiet = true
+            tombstone?.let { withdraw(it.messageId) }
+        }
 
         /** Whether this message was sent once more by a new search (spec "Origin behavior"). */
         var resent = false

@@ -114,13 +114,15 @@ The origin's retries reuse the `message_id` with a new `attempt`, so a retry pas
 | forward-route-timeout | 60 | s | - |
 | reverse-route-timeout | 6 | s | - |
 | relay-queue-max | 32 | messages | - |
+| generated-queue-max | 228 | frames | - |
 | seen-ids-max | 4,096 | entries | - |
 | routes-max | 4,096 | entries | - |
 
 - An active route expires `route-active-timeout` after it was last used. A route learned from a route reply first holds `forward-route-timeout`. A reverse route holds `reverse-route-timeout` unless used.
 - A node keeps at most `seen-ids-max` pairs of `message_id` and `attempt` it forwarded, and as many `message_id`s it processed, and at most `routes-max` routes. Past that, it forgets the oldest.
-- Each link queues at most `relay-queue-max` relayed frames; a frame that arrives at a full queue is dropped. A newer copy of a queued `message_id` replaces the queued one. The origin's own frames don't count toward this bound: the send-queue cap bounds them (ADR 0007).
-- A frame whose write fails because its link closed goes back to the front of that peer's queue, so another link to the same peer, if one is kept, writes it first. A frame the peer refuses with `BUSY` is not sent again on that hop by a relay; the origin's next retry carries the message again.
+- Each linked peer has a queue with separate limits: `relay-queue-max` relayed frames and `generated-queue-max` locally generated receipts and control frames not otherwise charged as relayed traffic. Each limit includes the frame being written. A new frame that would exceed its limit is dropped; a newer copy in the same class with a matching `message_id` replaces a waiting copy in place. Locally originated application messages and broadcasts use their own send-queue reservation (ADR 0007), not either of these limits. Before releasing that reservation, the node withdraws every copy that has not started writing.
+- A frame whose write fails because its link closed goes back to the front of the same peer's queue if that queue survives to a replacement link. Its in-progress reservation is reused, and an obsolete copy or one with a newer waiting copy is not put back. A frame the peer refuses with `BUSY` is not sent again on that hop by a relay; the origin's next retry carries the message again.
+- A broadcast must still be fresh when its first record starts, including after a wait for credits; an already started stream may finish.
 - The delivery receipt travels the reverse route and refreshes the route on every hop (ADR 0008 amendment, "K2 delivery ack"). A low class destination, in either profile, sends it on its active route to the sender, normally the reverse route the message left, and floods it to every link only without one. It sends no `ROUTE_REQUEST` for a receipt [D-61].
 - A low class destination's delivery receipt carries `hop_limit` = the hops the latest message from the receipt's destination tag traveled (255 − its `hop_limit` on arrival + 1) or the hop count of the route it goes on, whichever is more, plus `receipt-hop-slack`, at most 255. It remembers these hops for at most `routes-max` source tags, forgetting the least recently heard first. Without either it uses 255. The cap bounds the flood a relay starts when the receipt's route has vanished with a closed link [D-64].
 

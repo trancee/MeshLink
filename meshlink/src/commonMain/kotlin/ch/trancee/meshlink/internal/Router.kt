@@ -1,6 +1,5 @@
 package ch.trancee.meshlink.internal
 
-import ch.trancee.meshlink.DensityClass
 import ch.trancee.meshlink.DiagnosticEvent
 import ch.trancee.meshlink.DiagnosticEvent.RelayRateLimited.Frame
 import ch.trancee.meshlink.NodeId
@@ -159,7 +158,15 @@ internal class Router(
         val attempt = attempts.next(made.messageId)
         seen.put(made.messageId + attempt.toByte(), now + SEEN_WINDOW_MILLIS)
         val render = { UnicastHeader.attempted(made.render(), attempt) }
-        val sent = Parcel(made.messageId, made.relayed, render, made.wanted, made.kind, made.settle)
+        val sent =
+            Parcel(
+                made.messageId,
+                made.relayed,
+                render,
+                made.kind,
+                made.lifetime,
+                made.settle,
+            )
         val targets = if (route != null) listOf(route.peer) else lanes.peers
         targets.forEach { lanes.put(it, sent) }
         return route?.hops
@@ -461,35 +468,3 @@ private fun fresh(
 
 /** The wall-clock millisecond until which a frame of [expiry] is [timely]: the end of its last timely second. */
 internal fun remembered(expiry: Long): Long = (expiry + Protocol.CLOCK_SKEW_SECONDS + 1) * Clock.MILLIS_PER_SECOND
-
-/** How [Router.originate] places one of this node's frames (spec "Origin behavior" and "Size classes"). */
-internal enum class Reach {
-    /** Flooded to every link with the maximum hop limit: the low class's small message. */
-    FLOOD,
-
-    /** On an active route, else flooded within the flood radius while a route request searches. */
-    ROUTE_OR_FLOOD,
-
-    /** Only on an active route found by route request, else a route request alone: a large message. */
-    ROUTE,
-
-    /** On an active route, else flooded to every link with the maximum hop limit; never a route request (D-61). */
-    ROUTE_OR_WIDE,
-    ;
-
-    companion object {
-        /** The reach of a message, [large] or not, from a node of class [density]. */
-        fun of(
-            density: DensityClass,
-            large: Boolean = false,
-        ): Reach =
-            when {
-                large -> ROUTE
-                density == DensityClass.Low -> FLOOD
-                else -> ROUTE_OR_FLOOD
-            }
-
-        /** The reach of a receipt from a node of class [density]: a low-class one never asks for a route (D-61). */
-        fun receipt(density: DensityClass): Reach = if (density == DensityClass.Low) ROUTE_OR_WIDE else of(density)
-    }
-}
