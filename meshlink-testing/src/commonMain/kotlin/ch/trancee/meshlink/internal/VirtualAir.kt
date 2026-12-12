@@ -21,14 +21,15 @@ import kotlin.math.min
  * [move], and radios more than [range] apart neither sight nor reach each other. Each advertisement,
  * connection, capability read and stream chunk arrives after a latency drawn from [random] within
  * [latencyMillis], so one seed always yields one event order. With [airtimeBytesPerSecond] set, a
- * link's chunks also take their airtime one after another, in whole milliseconds, so the streams
- * of links that write at once arrive interleaved; without it, a burst of chunks arrives together.
+ * link direction serializes every chunk, including the first after idle, without reordering chunks
+ * when latency varies. Without it, a burst of chunks can arrive together.
  * Without airtime a link still paces both directions by record credits (spec "Flow control"): a
  * writer waits one latency round trip per grant, so a 131,072 B message takes about 0.8 s per hop.
  *
  * A radio takes a fresh address each time it starts advertising, as a phone rotates its resolvable
- * private address, so a peer can't be reached at an address it no longer advertises; a link keeps
- * the address it was opened to. A radio may report a peripheral link cap, which the core enforces;
+ * private address. A dial resolves the address at the start; it then checks reachability again with
+ * those same radios after the dial latency. A link keeps the address the central dialed.
+ * A radio may report a peripheral link cap, which the core enforces;
  * a test drops a link as a transient loss with [VirtualLinkEnd.drop], by moving its radios apart or by
  * making them unreachable with [setReachable].
  * It models no other loss.
@@ -191,9 +192,13 @@ internal class VirtualAir(
             return RadioResult.Failed(RadioFailure.PEER_UNREACHABLE)
         }
         delay(latency())
-        val connection = VirtualConnection(this, central, peripheral, peer as VirtualPeer)
-        peripheral.emit(RadioEvent.Connected(connection.peripheralEnd))
-        return RadioResult.Ok(connection.centralEnd)
+        return if (reach.test(central, peripheral)) {
+            val connection = VirtualConnection(this, central, peripheral, peer as VirtualPeer)
+            peripheral.emit(RadioEvent.Connected(connection.peripheralEnd))
+            RadioResult.Ok(connection.centralEnd)
+        } else {
+            RadioResult.Failed(RadioFailure.PEER_UNREACHABLE)
+        }
     }
 
     private fun sight(
@@ -211,8 +216,8 @@ internal class VirtualAir(
     }
 
     /**
-     * One direction of a link: actions run in send order, each after its own latency and after the
-     * airtime of the [send]s' bytes before it.
+     * One direction of a link. A send takes its own airtime after its latency or the previous
+     * delivery, whichever ends later, so jitter cannot let it overtake a previous send.
      */
     internal inner class Pipe {
         private val queue = Channel<Pair<Long, () -> Unit>>(Channel.UNLIMITED)
@@ -233,7 +238,7 @@ internal class VirtualAir(
             action: () -> Unit,
         ) {
             val airtimeMillis = airtimeBytesPerSecond?.let { bytes.toLong() * Clock.MILLIS_PER_SECOND / it } ?: 0
-            lastAtMillis = max(lastAtMillis + airtimeMillis, clock.monotonicMillis() + latency())
+            lastAtMillis = max(lastAtMillis, clock.monotonicMillis() + latency()) + airtimeMillis
             queue.trySend(lastAtMillis to action)
         }
     }
@@ -615,59 +620,12 @@ internal open class VirtualLinkEnd(
         inbox.close()
         mutableChannels.forEach { it.close() }
         local.log.closed(this)
+        terminated(transient)
         local.emit(RadioEvent.Disconnected(this, transient))
     }
-}
 
-/** The central's end of a [VirtualConnection], which can read the peripheral's capability and the link's RSSI. */
-internal class VirtualCentralEnd(
-    private val air: VirtualAir,
-    private val connection: VirtualConnection,
-    private val local: VirtualRadio,
-    remote: VirtualRadio,
-    peer: PeerHandle,
-) : VirtualLinkEnd(air, connection, local, remote, peer),
-    CentralLink {
-    override suspend fun openChannel(psm: Int): RadioResult<RadioStream> {
-        if (!local.coc) return RadioResult.Failed(RadioFailure.UNSUPPORTED)
-        delay(air.latency())
-        return when {
-            closed -> {
-                RadioResult.Failed(RadioFailure.LINK_CLOSED)
-            }
-
-            !remote.listening || remote.refuseChannels || psm != VirtualRadio.PSM -> {
-                RadioResult.Failed(RadioFailure.RADIO_ERROR)
-            }
-
-            else -> {
-                RadioResult.Ok(open())
-            }
-        }
-    }
-
-    private fun open(): RadioStream {
-        val channel = VirtualChannel(air, connection)
-        add(channel.centralEnd)
-        connection.peripheralEnd.add(channel.peripheralEnd)
-        remote.emit(RadioEvent.ChannelOpened(channel.peripheralEnd))
-        return channel.centralEnd
-    }
-
-    override suspend fun readRssi(): RadioResult<Int> {
-        delay(air.latency())
-        return if (closed) RadioResult.Failed(RadioFailure.LINK_CLOSED) else RadioResult.Ok(air.rssi(local, remote))
-    }
-
-    override suspend fun readCapability(): RadioResult<ByteArray> {
-        delay(air.latency())
-        val record = remote.capability
-        return when {
-            closed -> RadioResult.Failed(RadioFailure.LINK_CLOSED)
-            record == null -> RadioResult.Failed(RadioFailure.CAPABILITY_MISSING)
-            else -> RadioResult.Ok(record.copyOf())
-        }
-    }
+    /** Reports termination to the owner of the central end, independently of observations. */
+    protected open fun terminated(transient: Boolean) = Unit
 }
 
 /**

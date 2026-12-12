@@ -131,8 +131,8 @@ public sealed interface RadioEvent {
 
     /**
      * [link] closed, whichever side or the air closed it. Its [RadioLink.incoming] has completed.
-     * [transient] marks a loss the platform reported with no error some 30 s in, an unanswered ATT
-     * request (library rule R8), which a central reconnects after.
+     * This observation can be dropped. [TerminatingCentralLink.awaitTermination] delivers the end
+     * directly to the central link's owner; [transient] describes the same retryable loss here.
      */
     public class Disconnected(
         public val link: RadioLink,
@@ -232,7 +232,7 @@ public class StreamOverflowException : IllegalStateException("The peer outran th
 /**
  * One GATT link and its ordered byte stream in each direction (spec: the central writes without
  * response, the peripheral notifies). Each chunk of [incoming] is one write or notification;
- * [disconnect] gives both sides [RadioEvent.Disconnected].
+ * [disconnect] reports [RadioEvent.Disconnected] on both sides, subject to observation queue bounds.
  */
 public interface RadioLink : RadioStream {
     /** The negotiated ATT MTU; each chunk of the stream carries at most `attMtu - 3` bytes. */
@@ -286,6 +286,15 @@ public interface CentralLink : RadioLink {
      */
     public suspend fun readRssi(): RadioResult<Int>
 }
+
+/** A built-in central link can report its one terminal result independently of radio observations. */
+public interface TerminatingCentralLink : CentralLink {
+    /** Returns the same result even if the link ended before its owner waited, after platform cleanup. */
+    public suspend fun awaitTermination(): LinkTermination
+}
+
+/** Whether the radio closed a link normally or lost it for a reason its central should retry. */
+public enum class LinkTermination { NORMAL, TRANSIENT }
 
 /** The outcome of a [RadioPort] operation: [Ok], or [Failed] with the reason. */
 public sealed interface RadioResult<out T> {

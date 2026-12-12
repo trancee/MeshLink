@@ -17,10 +17,13 @@ class CreditsTest {
             // Arrange
             val credits = Credits()
             credits.grant(Credits.WINDOW)
-            repeat(Credits.WINDOW) { credits.take() }
+            repeat(Credits.WINDOW) {
+                credits.awaitReady()
+                credits.spend()
+            }
 
             // Act
-            val next = async { credits.take() }
+            val next = async { credits.awaitReady() }
             runCurrent()
             val waited = !next.isCompleted
             credits.grant(Credits.HALF)
@@ -42,6 +45,20 @@ class CreditsTest {
         // Assert
         assertFalse(accepted)
     }
+
+    @Test
+    fun aCreditRemainsAvailableIfTheReadyRecordIsNotWritten() =
+        runTest {
+            val credits = Credits()
+            credits.grant(1)
+
+            credits.awaitReady()
+            val next = async { credits.awaitReady() }
+            runCurrent()
+
+            assertTrue(next.isCompleted)
+            assertTrue(next.await())
+        }
 
     @Test
     fun aReceiverGrantsHalfTheWindowPerHalfWindowOfCreditedRecords() {
@@ -77,11 +94,26 @@ class CreditsTest {
     }
 
     @Test
+    fun waivingCreditsUnblocksAWriterWithoutAGrant() =
+        runTest {
+            val credits = Credits()
+            val next = async { credits.awaitReady() }
+            runCurrent()
+            assertFalse(next.isCompleted)
+
+            credits.waive()
+            runCurrent()
+
+            assertTrue(next.isCompleted)
+            assertTrue(next.await())
+        }
+
+    @Test
     fun aClosingLinkEndsTheWaitWithoutACredit() =
         runTest {
             // Arrange
             val credits = Credits()
-            val next = async { credits.take() }
+            val next = async { credits.awaitReady() }
             runCurrent()
 
             // Act

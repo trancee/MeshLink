@@ -52,9 +52,8 @@ internal class GattCentralLink(
     private val le2M: Boolean,
     io: CoroutineDispatcher,
     private val heard: Flow<PeerHandle>,
-    private val emit: (RadioEvent) -> Unit,
-) : StreamLink(AndroidPeer(device)),
-    CentralLink {
+    emit: (RadioEvent) -> Unit,
+) : CentralStreamLink(AndroidPeer(device), emit) {
     private val exchange = GattExchange(emit)
     private val callback = Callback()
     private val channels = CocChannels(device, io)
@@ -64,11 +63,6 @@ internal class GattCentralLink(
     @Volatile private var ready: Ready? = null
 
     @Volatile private var mtu = MeshGatt.DEFAULT_ATT_MTU
-
-    @Volatile private var opened = false
-
-    /** Whether a request went unanswered and closed the link (D-81). */
-    @Volatile private var stalled = false
 
     /** The status the stack closed the link with; success until it does. */
     @Volatile private var lost = BluetoothGatt.GATT_SUCCESS
@@ -152,14 +146,10 @@ internal class GattCentralLink(
         gatt?.close()
         exchange.close()
         channels.close()
-        if (opened) emit(RadioEvent.Disconnected(this, stalled || AndroidGatt.losesTransiently(lost)))
     }
 
     /** Closes the link as a transient loss: a request's callback never came (D-81). */
-    private fun stall() {
-        stalled = true
-        disconnect()
-    }
+    private fun stall() = disconnect(LinkTermination.TRANSIENT)
 
     private suspend fun establish(): RadioFailure? {
         val attempt = withTimeoutOrNull(CONNECT_TIMEOUT_MILLIS) { attempt(peer, heard, ::connect) }
@@ -279,7 +269,9 @@ internal class GattCentralLink(
                 exchange.answer(GattOperation.CONNECT, GattAnswer(status))
             } else {
                 lost = status
-                close(AndroidGatt.platformCode(status))
+                val termination =
+                    if (AndroidGatt.losesTransiently(status)) LinkTermination.TRANSIENT else LinkTermination.NORMAL
+                close(AndroidGatt.platformCode(status), termination)
             }
         }
 

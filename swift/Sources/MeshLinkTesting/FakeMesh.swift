@@ -98,7 +98,7 @@ public final class FakeMeshNode: MeshNode {
     private var inbox: [(MeshMessage, Envelope?)] = []
     private var taker: CheckedContinuation<MeshMessage?, Never>?
     private var outgoing: [Envelope] = []
-    private var capacityWaiters: [CheckedContinuation<Void, Never>] = []
+    private var capacityWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
 
     init(mesh: FakeMesh, id: MeshNodeID, config: MeshLinkConfig) {
         self.mesh = mesh
@@ -170,11 +170,26 @@ public final class FakeMeshNode: MeshNode {
         return accept(Envelope(sender: self, to: nil, payload: payload, directOnly: false, readReceipt: false, hopLimit: hopLimit, at: mesh.now))
     }
 
-    /// Returns once the unfinished payloads are below 1 MiB.
+    /// Returns once the unfinished payloads are below 1 MiB, or throws `CancellationError` if cancelled.
     public func awaitSendCapacity() async throws {
         try checkOpen()
+        try Task.checkCancellation()
         guard unfinishedBytes >= queueBytes else { return }
-        await withCheckedContinuation { capacityWaiters.append($0) }
+        let id = UUID()
+        await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                if Task.isCancelled {
+                    continuation.resume()
+                } else {
+                    capacityWaiters[id] = continuation
+                }
+            }
+        } onCancel: {
+            Task { @MainActor in
+                self.capacityWaiters.removeValue(forKey: id)?.resume()
+            }
+        }
+        try Task.checkCancellation()
     }
 
     private let queueBytes = 1_048_576
@@ -301,8 +316,8 @@ public final class FakeMeshNode: MeshNode {
 
     private func freeCapacity() {
         guard unfinishedBytes < queueBytes else { return }
-        let waiters = capacityWaiters
-        capacityWaiters = []
+        let waiters = capacityWaiters.values
+        capacityWaiters = [:]
         for waiter in waiters { waiter.resume() }
     }
 }

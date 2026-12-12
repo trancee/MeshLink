@@ -5,9 +5,9 @@ import kotlinx.coroutines.channels.Channel
 /**
  * One GATT link's record credits (spec "Flow control", D-75). Each end sends one credited record
  * per credit its peer granted, and grants [HALF] again each time it has received [HALF] credited
- * records. A sender takes a credit before it starts a record, so it never waits in the middle of
- * one. Not thread-safe: the link's node uses it on its serial dispatcher, and one writer at a time
- * waits in [take].
+ * records. A sender waits for a credit before it starts a record, so it never waits in the middle
+ * of one. Not thread-safe: the node's serial dispatcher owns it, with one writer at a time waiting
+ * in [awaitReady] and spending its credit.
  */
 internal class Credits {
     private var available = 0
@@ -56,14 +56,17 @@ internal class Credits {
     }
 
     /**
-     * Waits for a credit and takes it, unless credits are waived; `false` if the link closes first,
-     * so the record must not be written.
+     * Waits for a credit, or for credits to be waived; `false` if the link closes first.
+     * The record may still be dropped before [spend], which leaves the credit available.
      */
-    suspend fun take(): Boolean {
+    suspend fun awaitReady(): Boolean {
         while (available == 0 && !stopped && !waived) granted.receive()
-        if (stopped) return false
-        if (available > 0) available--
-        return true
+        return !stopped
+    }
+
+    /** Spends the credit after [awaitReady], unless credits are waived. */
+    fun spend() {
+        if (!waived) available--
     }
 
     /** Counts one credited record received from the peer; the credits to grant now, or `null`. */
