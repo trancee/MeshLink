@@ -1,6 +1,6 @@
 # 0008: Routing, topology and density adaptation
 
-Status: accepted (2026-11-02; ticket "Which routing and topology strategy should MeshLink use?"). Version: 23 (amended 2026-11-02, ADRs 0010 and 0013; 2026-11-03, ADRs 0014 and 0015; 2026-11-08, energy measurements, fake identities, ADR 0016 and the stage F simulation; 2026-11-09, iOS Power Profiler; 2026-11-19, bridge rule and diversity replacement built; 2026-11-19, RSSI floor and former lists built; 2026-11-19, density classes built; 2026-11-19, routed unicast built; 2026-11-20, route discovery built; 2026-11-20, reverse-route loops; 2026-11-25, unicast retry attempt; 2026-11-26, low-class retry schedule; 2026-11-27, relay rate limits; 2026-11-28, low-class receipt hop limit; 2026-11-29, large-message transit timers; 2026-11-29, low-class message flood kept; 2026-12-11, transient dial failures). All values are provisional until device measurements confirm them (see Risks).
+Status: accepted (2026-11-02; ticket "Which routing and topology strategy should MeshLink use?"). Version: 24 (amended 2026-11-02, ADRs 0010 and 0013; 2026-11-03, ADRs 0014 and 0015; 2026-11-08, energy measurements, fake identities, ADR 0016 and the stage F simulation; 2026-11-09, iOS Power Profiler; 2026-11-19, bridge rule and diversity replacement built; 2026-11-19, RSSI floor and former lists built; 2026-11-19, density classes built; 2026-11-19, routed unicast built; 2026-11-20, route discovery built; 2026-11-20, reverse-route loops; 2026-11-25, unicast retry attempt; 2026-11-26, low-class retry schedule; 2026-11-27, relay rate limits; 2026-11-28, low-class receipt hop limit; 2026-11-29, large-message transit timers; 2026-11-29, low-class message flood kept; 2026-12-11, transient dial failures and outbound queue reservations). All values are provisional until device measurements confirm them (see Risks).
 
 ## Context
 
@@ -200,8 +200,7 @@ Results for the v1 configuration:
 
 - **Retry on a new link (decision 3):** low and medium origins retry a waiting message on each new link, but at most once per destination per 5 s (`link-retry-gap`). Without the gap, link churn in a dense cluster resent every waiting message on every new link (owner decision).
 - **Retry schedule (decision 3):** once the doubling interval reaches its maximum, retries go on at that interval until the message expires, as in the routing simulation.
-- **Bounds (decision 4):** each link queues at most 32 relayed frames and drops a frame that arrives at a full queue; a newer copy of a queued `message_id` replaces it. A node remembers at most 4,096 forwarded `message_id`s and 4,096 routes, forgetting the oldest. The origin's own frames are exempt from the 32 bound; the 1 MiB send-queue cap bounds them (ADR 0007) (owner decisions).
-- **Failed writes (decision 4):** a frame whose write fails because its link broke or closed goes back to the front of that peer's queue, for the origin and for relays. A frame refused with `BUSY` is not re-sent on that hop; the origin's next retry carries the message again, and relays never retry (owner decision).
+- **Bounds and failed writes (decision 4):** see [Unicast forwarding](../spec/routing.md#unicast-forwarding) and the outbound queue reservations amendment below.
 - **Relays read headers only:** a relay forwards unicast types `0x41` to `0x44` by their 34 B header, and a `MESSAGE` also by its container kind, without opening the payload. It drops a `MESSAGE` whose container kind the mesh's profile doesn't carry, such as an `unsecured` container in a secured mesh.
 
 2026-11-20, route discovery built (0.1.0 backlog ticket "Discover routes on demand"; host simulation in `VirtualAir`):
@@ -251,3 +250,10 @@ Results for the v1 configuration:
 2026-12-11, transient dial failures (ticket 62; found by the 8-phone `mesh-line-unicast` runs `l62-unicast-stuck-1` and `-2`, owner decision A; [D-79](../spec/decisions.md#d-79-a-dial-that-fails-only-transiently-is-not-counted-as-a-failure)):
 
 - **Dial backoff (decision 1):** a dial whose connect attempts all failed transiently backs its candidate off for 3 s every time and does not count toward the 60 s backoff of repeated failures. Android centrals lost about 70 % of their connection requests in the air (HCI `0x3E`), so two unlucky dials in a row held a candidate for 60 s and the line took 86 s to link.
+
+2026-12-11, outbound queue reservations (decision 4):
+
+- **Context:** locally generated receipts and control frames did not reserve app send capacity, and putting back a failed write could exceed the relay limit. Queued app copies also outlived their app reservation.
+- **Decision:** [Unicast forwarding](../spec/routing.md#unicast-forwarding) defines the outbound limits and failed-write behavior. The generated-frame quota can accommodate all grafts for one full catch-up offer of broadcasts and held unicasts. A duplicate link inherits the same queue and waits for its outstanding write to settle. Terminal app sends withdraw copies that have not started writing, including those waiting for credits. Broadcast freshness is checked again when the first record can start.
+- **Alternatives and risk:** making generated traffic use the app quota would consume slots already promised to apps; sharing the relay quota would let a full relay lane also block locally generated receipts. Separate quotas can still drop newly generated control traffic under contention, without changing route choice or the origin's retry schedule.
+- **Migration:** none; this is local queue accounting and does not change the wire format or public API.

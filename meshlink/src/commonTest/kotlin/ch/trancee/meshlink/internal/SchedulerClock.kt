@@ -36,7 +36,9 @@ internal suspend fun Lanes.drain(peer: NodeId): List<Parcel> =
                 next.cancel()
                 break
             }
-            taken += next.await()
+            val claim = next.await()
+            taken += checkNotNull(claim.parcel)
+            settled(peer, claim, Settled.SENT)
         }
         taken
     }

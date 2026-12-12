@@ -157,6 +157,20 @@ class BroadcastsTest {
         }
 
     @Test
+    fun anExpiredBroadcastIsNotWrittenWhenItsOpenLaneResumes() =
+        runTest {
+            lanes.open(alice)
+            val message = accepted(broadcasts())
+            advanceTimeBy((LIFETIME + SKEW) * 1_000L)
+            runCurrent()
+
+            val ready = lanes.drain(alice)
+
+            assertEquals(DeliveryStatus.Expired, message.status.value)
+            assertEquals(emptyList(), ready)
+        }
+
+    @Test
     fun theHopLimitMustBeOneTo255AndThePayloadAtMost1024Bytes() =
         runTest {
             // Arrange
