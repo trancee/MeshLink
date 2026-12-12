@@ -12,7 +12,7 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 | [0004](0004-crypto-provider-libsodium.md) | libsodium as the crypto provider; Rust only as a test-only reference | accepted | 7 |
 | [0005](0005-toolchain-and-dependency-baseline.md) | Toolchain and dependency baseline | accepted | 15 |
 | [0006](0006-documentation-architecture.md) | Documentation architecture for humans and agents | accepted | 9 |
-| [0007](0007-public-api-shape.md) | Public API shape and error model | accepted | 30 |
+| [0007](0007-public-api-shape.md) | Public API shape and error model | accepted | 31 |
 | [0008](0008-routing-topology-and-density-adaptation.md) | Routing, topology and density adaptation | accepted | 23 |
 | [0009](0009-ble-bearers-and-phy-policy.md) | BLE bearers, PHY policy and link rules | accepted | 22 |
 | [0010](0010-discovery-and-advertising.md) | Discovery, advertising and identifier rotation | accepted | 17 |
@@ -26,7 +26,7 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 | [0018](0018-certificate-acquisition.md) | Certificate acquisition | accepted | 4 |
 | [0019](0019-release-versioning-and-api-compatibility.md) | Release, versioning and API compatibility | accepted | 6 |
 | [0020](0020-diagnostics-catalog.md) | Diagnostics catalog | accepted | 10 |
-| [0021](0021-change-workflow-and-merge-gates.md) | Change workflow and merge gates | accepted | 4 |
+| [0021](0021-change-workflow-and-merge-gates.md) | Change workflow and merge gates | accepted | 5 |
 | [0022](0022-no-mutation-testing-tool.md) | No mutation-testing tool | accepted | 1 |
 | [0023](0023-best-effort-key-wiping.md) | Best-effort key wiping | accepted | 2 |
 | [0024](0024-typed-failures-and-named-invariants.md) | Typed failures and named invariants | accepted | 1 |
