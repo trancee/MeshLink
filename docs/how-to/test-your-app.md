@@ -85,6 +85,8 @@ let status = message.status
 
 The status is `Delivered` and the text is `Hello`. If the status stays `Sent`, nothing collects the receiving node's messages. In Swift, a `FakeMeshNode` also lists every message that reached it in `arrived`, whether or not the app took it.
 
+To test cancellation while the Swift sender's queue is full, leave the receiver's messages unread and cancel the task calling `awaitSendCapacity()`. The cancelled task throws `CancellationError` without waiting for the receiver; other tasks can still wait for room.
+
 ## Test a lost connection
 
 Take the nodes out of reach, send, then bring them back:
