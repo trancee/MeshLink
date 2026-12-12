@@ -242,21 +242,26 @@ internal class Router(
         if (seen.has(sighting, now)) return
         routes.learn(frame.header.sourceTag, peer, now)
         handOver.flush(frame.header.sourceTag, peer)
-        if (frame.type == DeliveryReceipt.TYPE) {
-            val receipt = receipt(bytes)
-            floods.tombstones.relayed(receipt.tombstones, receipt.header.expiry.toLong(), clock.wallClockMillis())
-        }
         val relayed = if (frame.header.hopLimit > 1) relayed(peer, frame, bytes) else null
         val relay = if (relayed == null) Relay.Dropped else relay(peer, frame, bytes.size, relayed, now)
-        if (relay == Relay.Dropped) return
-        seen.put(sighting, now + SEEN_WINDOW_MILLIS)
-        if (relay is Relay.To) {
+        if (relay != Relay.Dropped) seen.put(sighting, now + SEEN_WINDOW_MILLIS)
+        var forwarded = false
+        if (relay is Relay.To && relay.peers.isNotEmpty()) {
             val kind = if (frame.type == MessageFrame.TYPE) Parcel.Kind.MESSAGE else Parcel.Kind.OTHER
+            val parcel = Parcel(frame.header.messageId, relayed = true, { relay.bytes }, kind = kind) {}
             relay.peers.forEach { target ->
-                lanes.put(target, Parcel(frame.header.messageId, relayed = true, { relay.bytes }, kind = kind) {})
+                if (lanes.put(target, parcel)) forwarded = true
             }
+        }
+        val unmatchedTombstones =
+            if (frame.type == DeliveryReceipt.TYPE) {
+                floods.tombstones.received(receipt(bytes), forwarded, clock.wallClockMillis())
+            } else {
+                emptyList()
+            }
+        if (relay is Relay.To) {
             if (frame.type !in UNICAST_TYPES) diagnose(DiagnosticEvent.UnknownRoutedFrameRelayed(frame.type))
-            handOver.relayed(peer, frame, relay.bytes)
+            handOver.relayed(peer, frame, relay.bytes, unmatchedTombstones)
         }
     }
 
