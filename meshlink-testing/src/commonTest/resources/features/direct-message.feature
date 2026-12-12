@@ -7,6 +7,17 @@ Feature: Direct messaging
     When Alice sends "hello, Bob" to Bob
     Then Bob receives "hello, Bob" from Alice
 
+  Scenario: A message waits when its recipient stops receiving before taking it
+    Given Alice and Bob are running in the same mesh
+    And Alice and Bob are directly linked
+    And Bob is waiting for a message but cannot take it yet
+    When Alice sends "hello, Bob" to Bob
+    And Bob stops receiving before taking the message
+    Then Alice's message is sent but not delivered
+    When Bob starts receiving again
+    Then Bob receives "hello, Bob" from Alice
+    And Alice's message is delivered
+
   Scenario: A stopped node cannot send a message
     Given Alice and Bob are running in the same mesh
     And Alice and Bob are directly linked

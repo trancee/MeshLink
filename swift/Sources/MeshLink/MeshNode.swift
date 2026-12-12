@@ -20,6 +20,7 @@ public protocol MeshNode: AnyObject {
     var peerUpdates: AsyncStream<[MeshPeer]> { get }
 
     /// The messages other nodes sent to this one, until the node closes. One collector at a time.
+    /// The node does not take a message until the app asks for the next one.
     var receivedMessages: AsyncStream<MeshMessage> { get }
 
     /// Starts the node and returns once it runs or is blocked.
