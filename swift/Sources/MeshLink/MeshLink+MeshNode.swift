@@ -15,7 +15,14 @@ extension MeshLink: MeshNode {
     public var peerUpdates: AsyncStream<[MeshPeer]> { mapped(peers) { $0.map(MeshPeer.init) } }
 
     /// `messages` as `MeshMessage`s, one per request from the app.
-    public var receivedMessages: AsyncStream<MeshMessage> { demandMapped(messages) { MeshMessage($0) } }
+    public var receivedMessages: AsyncStream<MeshMessage> {
+        let node = Unchecked(self)
+        return demandMapped(
+            open: { Unchecked(try node.value.__messageReceiver()) },
+            next: { try await $0.value.__next() },
+            close: { $0.value.__close() }
+        ) { MeshMessage($0) }
+    }
 
     /// `send(to:payload:options:)` in Swift types; `.rejected(.unknownPeer)` for an ID of no peer or message.
     public func send(_ payload: Data, to peer: MeshNodeID, options: MeshSendOptions) throws -> MeshSendResult {
@@ -52,50 +59,92 @@ func mapped<S: AsyncSequence, T: Sendable>(_ flow: S, _ transform: @escaping @Se
     }
 }
 
-// Message delivery takes ownership upstream. Only ask for a message when the app asks for one.
-func demandMapped<S: AsyncSequence, T: Sendable>(_ flow: S, _ transform: @escaping @Sendable (S.Element) -> T) -> AsyncStream<T> {
-    let pull = MessagePull(flow, transform)
-    return AsyncStream(unfolding: pull.next)
+// Taking a message sends its delivery receipt, so the stream takes one only when the app asks for
+// one. A receiver returns every message it took, even to a cancelled task (MessageReceiver, ADR 0007);
+// iterating the SKIE flow could drop a message after its receipt went. The first request opens the
+// receiver, and the stream closes it when it ends, so another collector can open one.
+func demandMapped<Receiver, Element, T: Sendable>(
+    open: @escaping @Sendable () throws -> Receiver,
+    next: @escaping @Sendable (Receiver) async throws -> Element?,
+    close: @escaping @Sendable (Receiver) -> Void,
+    _ transform: @escaping @Sendable (Element) -> T
+) -> AsyncStream<T> {
+    let pull = MessagePull(open: open, next: next, close: close, transform: transform)
+    return AsyncStream(unfolding: pull.next, onCancel: pull.end)
 }
 
-// SKIE flows are safe to collect from any thread, but their Swift wrappers are not Sendable.
-// The lock gives each `next()` sole ownership of the cursor and is never held across an await.
-private final class MessagePull<S: AsyncSequence, T: Sendable>: @unchecked Sendable {
-    private enum Cursor {
-        case source(S)
-        case iterator(S.AsyncIterator)
+// The lock guards the receiver's state and is never held across an await.
+private final class MessagePull<Receiver, Element, T: Sendable>: @unchecked Sendable {
+    private enum State {
+        case unopened
+        case open(Receiver)
+        case ended
     }
 
     private let lock = NSLock()
-    private var cursor: Cursor?
-    private let transform: @Sendable (S.Element) -> T
+    private var state = State.unopened
+    private let open: @Sendable () throws -> Receiver
+    private let take: @Sendable (Receiver) async throws -> Element?
+    private let close: @Sendable (Receiver) -> Void
+    private let transform: @Sendable (Element) -> T
 
-    init(_ flow: S, _ transform: @escaping @Sendable (S.Element) -> T) {
-        cursor = .source(flow)
+    init(
+        open: @escaping @Sendable () throws -> Receiver,
+        next: @escaping @Sendable (Receiver) async throws -> Element?,
+        close: @escaping @Sendable (Receiver) -> Void,
+        transform: @escaping @Sendable (Element) -> T
+    ) {
+        self.open = open
+        take = next
+        self.close = close
         self.transform = transform
     }
 
+    deinit { end() }
+
     @Sendable
     func next() async -> T? {
-        let current = lock.withLock {
-            let current = cursor
-            cursor = nil
-            return current
+        guard !Task.isCancelled, let receiver = current() else {
+            end()
+            return nil
         }
-        guard let current, !Task.isCancelled else { return nil }
-        var iterator: S.AsyncIterator
-        switch current {
-        case .source(let source): iterator = source.makeAsyncIterator()
-        case .iterator(let previous): iterator = previous
+        guard let element = try? await take(receiver) else {
+            end()
+            return nil
         }
-        guard let element = try? await iterator.next() else { return nil }
-        let message = transform(element)
-        lock.withLock { cursor = .iterator(iterator) }
-        return message
+        return transform(element)
+    }
+
+    @Sendable
+    func end() {
+        let ended: Receiver? = lock.withLock {
+            defer { state = .ended }
+            if case .open(let receiver) = state { return receiver }
+            return nil
+        }
+        if let ended { close(ended) }
+    }
+
+    private func current() -> Receiver? {
+        lock.withLock {
+            switch state {
+            case .open(let receiver):
+                return receiver
+            case .ended:
+                return nil
+            case .unopened:
+                guard let receiver = try? open() else {
+                    state = .ended
+                    return nil
+                }
+                state = .open(receiver)
+                return receiver
+            }
+        }
     }
 }
 
-// A SKIE flow handed to the collecting task; SKIE flows are safe to collect from any thread.
+// A Kotlin object handed to another task; SKIE flows and Kotlin suspend functions are safe from any thread.
 private struct Unchecked<Value>: @unchecked Sendable {
     let value: Value
     init(_ value: Value) { self.value = value }

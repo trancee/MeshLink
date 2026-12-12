@@ -674,6 +674,11 @@ final class ch.trancee.meshlink/MeshPlatform { // ch.trancee.meshlink/MeshPlatfo
     }
 }
 
+final class ch.trancee.meshlink/MessageReceiver { // ch.trancee.meshlink/MessageReceiver|null[0]
+    final fun close() // ch.trancee.meshlink/MessageReceiver.close|close(){}[0]
+    final suspend fun next(): ch.trancee.meshlink/ReceivedMessage? // ch.trancee.meshlink/MessageReceiver.next|next(){}[0]
+}
+
 final class ch.trancee.meshlink/NodeId { // ch.trancee.meshlink/NodeId|null[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // ch.trancee.meshlink/NodeId.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // ch.trancee.meshlink/NodeId.hashCode|hashCode(){}[0]
@@ -1261,6 +1266,7 @@ sealed class ch.trancee.meshlink/Preset { // ch.trancee.meshlink/Preset|null[0]
     }
 }
 
+final fun (ch.trancee.meshlink/MeshLink).ch.trancee.meshlink/messageReceiver(): ch.trancee.meshlink/MessageReceiver // ch.trancee.meshlink/messageReceiver|messageReceiver@ch.trancee.meshlink.MeshLink(){}[0]
 final fun (ch.trancee.meshlink/MeshPlatform.Companion).ch.trancee.meshlink/ios(): ch.trancee.meshlink/MeshPlatform // ch.trancee.meshlink/ios|ios@ch.trancee.meshlink.MeshPlatform.Companion(){}[0]
 final fun (kotlin/ByteArray).ch.trancee.meshlink/toNSData(): platform.Foundation/NSData // ch.trancee.meshlink/toNSData|toNSData@kotlin.ByteArray(){}[0]
 final fun (platform.Foundation/NSData).ch.trancee.meshlink/toByteArray(): kotlin/ByteArray // ch.trancee.meshlink/toByteArray|toByteArray@platform.Foundation.NSData(){}[0]
