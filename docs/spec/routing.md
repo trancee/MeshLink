@@ -186,7 +186,7 @@ A relay MAY hold a small unicast or broadcast frame for others. Holding is local
 
 - At most `hold-messages` frames and `hold-bytes` bytes, and at most 1/`hold-link-share-divisor` of each from one incoming link.
 - Only small frames with at least `hold-min-remaining` of lifetime left that arrived with `hop_limit` 2 or more. `hold-message-max` is the app payload bound that makes a message small (ADR 0015 amendment to ADR 0014).
-- A held message is deleted at its expiry, or when a verified tombstone for it arrives ([end-to-end.md](end-to-end.md#tombstones)). A relay checks the tombstones of every `DELIVERY_RECEIPT` it relays, and does not hold a `MESSAGE` that a tombstone it stores verifies [D-54].
+- A held message is deleted at its expiry or when a verified tombstone for it arrives ([end-to-end.md](end-to-end.md#tombstones)). A relay checks a `DELIVERY_RECEIPT` against its held copies even when the receipt cannot go on. It does not hold a `MESSAGE` that a tombstone it stores verifies [D-54].
 - MeshLink holds a relayed `MESSAGE`, `DELIVERY_RECEIPT` or `READ_RECEIPT` only when it has no active route to its destination tag, and every `BROADCAST` it relays. It does not hold its own frames; its outbox keeps them.
 
 A holder runs no timed retries of its own; the origin's retries already cover a reachable destination. It forwards a held unicast again only [D-52]:
@@ -194,7 +194,7 @@ A holder runs no timed retries of its own; the origin's retries already cover a 
 - to a peer that claims it with `GRAFT` after `CATCH_UP` ([link.md](link.md#catch-up)); or
 - on a new route to the frame's destination tag, learned from a `ROUTE_REPLY`, from a passing `ROUTE_REQUEST` of the destination, or from a relayed frame whose `source_tag` is that tag.
 
-It sends each held frame at most once on each link and never back on the link it came from, and keeps it until it expires. A route flush needs the destination to use the tag the frame carries; tags rotate every epoch and relays cannot re-tag ([Routing tags](#routing-tags)), so after an epoch change only a claim on `CATCH_UP` hands the frame over.
+It hands over each held frame at most once per live peer link and never back to its original incoming peer, even if that peer reconnects. Only admission to the outbound queue counts: a refusal leaves the link eligible at the next hand-over trigger. When a peer's last link closes, its hand-over history is discarded, so the node only tracks live links. A route flush needs the destination to use the tag the frame carries; tags rotate every epoch and relays cannot re-tag ([Routing tags](#routing-tags)), so after an epoch change only a claim on `CATCH_UP` hands the frame over.
 
 ## MESSAGE
 

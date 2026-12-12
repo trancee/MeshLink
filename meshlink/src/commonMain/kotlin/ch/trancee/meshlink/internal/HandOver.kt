@@ -27,14 +27,24 @@ internal class HandOver(
         peer: NodeId,
         frame: UnicastFrame,
         relayed: ByteArray,
+        unmatchedTombstones: List<Tombstone>,
     ) {
         val header = frame.header
         if (frame.type in HELD_TYPES && routes.active(header.destinationTag, clock.monotonicMillis()) == null) {
             val commitment = relayed.takeIf { frame.type == MessageFrame.TYPE }?.commitment()
             val copy =
-                HeldFrame(peer, header.messageId, header.destinationTag, header.expiry.toLong(), relayed, commitment)
+                HeldFrame(
+                    peer,
+                    header.messageId,
+                    header.destinationTag,
+                    header.expiry.toLong(),
+                    relayed,
+                    commitment,
+                )
             val now = clock.wallClockMillis()
-            if (!tombstones.buries(copy, now)) holding.hold(copy, header.hopLimit, now)
+            if (!tombstones.buries(copy, now) && holding.hold(copy, header.hopLimit, now)) {
+                copy.deferTombstones(unmatchedTombstones)
+            }
         }
     }
 
@@ -49,10 +59,12 @@ internal class HandOver(
     ) {
         val now = clock.monotonicMillis()
         val nowSeconds = clock.wallClockSeconds()
-        held.filter { claims(peer, it, now, nowSeconds) }.forEach {
-            claimed.put(it.messageId, now + CLAIM_WINDOW_MILLIS)
-            val graft = LinkFrame.Graft(it.messageId).encode()
-            lanes.put(peer, Parcel(graft, relayed = false, { graft }) {})
+        for (entry in held) {
+            if (!claims(peer, entry, now, nowSeconds)) continue
+            val graft = LinkFrame.Graft(entry.messageId).encode()
+            if (lanes.put(peer, Parcel(graft, relayed = false, { graft }) {})) {
+                claimed.put(entry.messageId, now + CLAIM_WINDOW_MILLIS)
+            }
         }
     }
 
@@ -61,10 +73,8 @@ internal class HandOver(
         tag: ByteArray,
         route: NodeId,
     ) {
-        holding
-            .toward(tag, clock.wallClockMillis())
-            .filter { it.from != route && it.sentTo.add(route) }
-            .forEach { lanes.put(route, it.parcel()) }
+        val now = clock.wallClockMillis()
+        holding.toward(tag, now).forEach { tombstones.handOver(it, route, lanes, now) }
     }
 
     private fun claims(
