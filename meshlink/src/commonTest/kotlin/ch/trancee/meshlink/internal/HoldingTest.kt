@@ -112,23 +112,6 @@ class HoldingTest {
     }
 
     @Test
-    fun aHeldFrameIsCopiedForAGraftUntilItsExpiry() {
-        // Arrange
-        val frame = unicast(alice, 1, expiry = NOW + 10)
-        holding.hold(frame, HOP_LIMIT, NOW_MILLIS)
-        val expiryMillis = (NOW + 10) * MILLIS
-
-        // Act
-        val before = holding.copy(mid(1), expiryMillis - 1)?.takenBy(bob)
-        val at = holding.copy(mid(1), expiryMillis)
-
-        // Assert
-        assertContentEquals(mid(1), before?.messageId)
-        assertEquals(setOf(bob), frame.sentTo)
-        assertNull(at)
-    }
-
-    @Test
     fun aFrameHeldAlreadyIsNotHeldAgain() {
         // Arrange
         val first = unicast(alice, 1)

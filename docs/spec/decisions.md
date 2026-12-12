@@ -247,6 +247,7 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Decision:** one outstanding first message per peer; responder answers each message 1 once, caches the message 2 container and resends it for duplicates; initiator matches by receipt message ID. Crossed sessions: keep the one whose initiator has the lower NodeId. No receipt by the second retry of a session frame: end the session and resend as a first message, with the same `message_id` (D-51).
 - **Evidence:** ADR 0002 (IK, LRU cache may evict sessions); ADR 0013 (delivery receipt is always sent).
 - **Alternatives:** every queued message as its own first message (several sessions, more airtime); explicit session-reset frame (unauthenticated or needs keys the peer lost).
+- **Amendment:** [Sessions](end-to-end.md#sessions) defines first timed retry resealing for transport messages; see ADR 0002 amendment 2026-12-11. The second-retry lapse and first-message behavior stay unchanged.
 
 ### D-35 HPKE parameters
 

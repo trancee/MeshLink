@@ -1,6 +1,6 @@
 # 0002: Noise suites and handshake patterns per security profile
 
-Status: accepted (2026-10-31; ticket "What handshake and crypto suite does each security profile use?"). Version: 8 (amended 2026-11-01, libp2p alignment; 2026-11-08, protocol spec; 2026-11-16, protocol names; 2026-11-25, large end-to-end messages; 2026-12-02, initiator certificate check; 2026-12-02, fixed session cache; 2026-12-09, crossed-out sessions).
+Status: accepted (2026-10-31; ticket "What handshake and crypto suite does each security profile use?"). Version: 9 (amended 2026-11-01, libp2p alignment; 2026-11-08, protocol spec; 2026-11-16, protocol names; 2026-11-25, large end-to-end messages; 2026-12-02, initiator certificate check; 2026-12-02, fixed session cache; 2026-12-09, crossed-out sessions; 2026-12-11, inbox refusal recovery).
 
 Terminology note (2026-11-01, ADR 0007): the profile written `none` here is named `unsecured` everywhere else, because Swift's `.none` collides with `Optional.none`. Meaning unchanged.
 
@@ -89,3 +89,11 @@ None: greenfield. A suite change is a new protocol version with new vectors (C6,
 - **Context:** of two crossed sessions, the one whose initiator has the lower NodeId stays. The node that lost the crossing dropped the other as soon as its own frames in it were answered, while the peer could still send in it; those frames waited for their second retry.
 - **Decision:** a session that loses a crossing to another initiator's session opens the peer's frames until `message-lifetime-max` plus `clock-skew` after the crossing, or longer while its own frames wait for receipts, unless evicted from the cache.
 - **Consequence:** no wire change; the losing session's keys are held up to about an hour longer.
+
+2026-12-11, inbox refusal recovery:
+
+- **Context:** after a transport message opens successfully, the replay window spends its nonce even when the app's inbox is full. An unchanged retry cannot deliver that message when the app later starts collecting.
+- **Decision:** renew the transport seal on the first timed retry as [Sessions](../spec/end-to-end.md#sessions) defines. Do not retain refused transport plaintext, roll back the replay window or change first-message handling.
+- **Alternatives:** allow an authenticated nonce to open again after refusal (weakens replay protection); keep refused plaintext in a separate inbox (adds memory pressure and new retention rules); wait for the session to lapse (slower recovery).
+- **Risks:** the first timed retry can cost one additional encryption and counts as a new session frame. The retry schedule, inbox limits and message deduplication are unchanged.
+- **Migration:** none. The retry uses existing fields and authentication; peers handling ordinary session frames already accept it.
