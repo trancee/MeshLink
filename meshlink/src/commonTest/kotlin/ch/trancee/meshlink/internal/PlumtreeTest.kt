@@ -135,6 +135,29 @@ class PlumtreeTest {
         }
 
     @Test
+    fun aRefusedGraftLeavesItsAnnouncerLazyAndTriesTheNextAnnouncer() =
+        runTest {
+            val tree = tree()
+            tree.pruned(alice)
+            tree.pruned(bob)
+            repeat(Lanes.GENERATED_CAPACITY) { index ->
+                val bytes = LinkFrame.Graft(messageId(index)).encode()
+                lanes.put(alice, Parcel(bytes, relayed = false, { bytes }) {})
+            }
+            tree.announced(alice, messageId(250))
+            tree.announced(bob, messageId(250))
+
+            advanceTimeBy(Plumtree.GRAFT_BASE_MILLIS + Plumtree.GRAFT_PER_ANNOUNCER_MILLIS + 1)
+            val grafts = waiting()
+            tree.spread(null, parcel(251), EXPIRY)
+
+            val forwarded = waiting(alice, bob)
+            assertEquals(listOf(graft(250)), grafts.getValue(bob))
+            assertEquals(listOf(ihave(251)), forwarded.getValue(alice))
+            assertEquals(listOf(full(251)), forwarded.getValue(bob))
+        }
+
+    @Test
     fun anIdWhoseGraftsEndedCanBeAnnouncedAndGraftedAgain() =
         runTest {
             // Arrange

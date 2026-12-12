@@ -388,6 +388,13 @@
       "source": "ADR 0008 amendment of 2026-11-19, routed unicast"
     },
     {
+      "name": "generated-queue-max",
+      "value": 228,
+      "unit": "frames",
+      "decision": "-",
+      "source": "ADR 0008 amendment of 2026-12-11, outbound queue reservations"
+    },
+    {
       "name": "seen-ids-max",
       "value": 4096,
       "unit": "entries",

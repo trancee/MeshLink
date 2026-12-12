@@ -26,14 +26,20 @@ class OutboxTest {
     private val attempts = mutableListOf<Pair<Long, NodeId>>()
     private val messaging = UnsecuredMessaging(SodiumCryptoProvider, SENDER)
 
-    private fun TestScope.outbox(): Outbox {
-        val outbox =
-            Outbox(SchedulerClock(testScheduler), backgroundScope, capacity, { density }) { entry, _ ->
-                attempts += testScheduler.currentTime to entry.to
-                entry.sentMillis = testScheduler.currentTime
-            }
-        outbox.begin()
-        return outbox
+    private fun TestScope.outbox(
+        send: (Outbox.Entry, Boolean) -> Unit = { entry, _ ->
+            attempts += testScheduler.currentTime to entry.to
+            entry.sentMillis = testScheduler.currentTime
+        },
+    ): Outbox {
+        val transmission = Outbox.Transmission(Lanes()::withdraw, send)
+        return Outbox(
+            SchedulerClock(testScheduler),
+            backgroundScope,
+            capacity,
+            { density },
+            transmission = transmission,
+        ).also { it.begin() }
     }
 
     private fun TestScope.entry(
@@ -79,11 +85,7 @@ class OutboxTest {
         runTest {
             // Arrange
             val counted = mutableListOf<Pair<Int, Boolean>>()
-            val outbox =
-                Outbox(SchedulerClock(testScheduler), backgroundScope, capacity, { density }) { entry, retry ->
-                    counted += entry.retries to retry
-                }
-            outbox.begin()
+            val outbox = outbox { entry, retry -> counted += entry.retries to retry }
 
             // Act
             outbox.add(entry())
@@ -115,11 +117,10 @@ class OutboxTest {
         runTest {
             // Arrange: each send goes on a 4-hop route.
             val outbox =
-                Outbox(SchedulerClock(testScheduler), backgroundScope, capacity, { density }) { entry, _ ->
+                outbox { entry, _ ->
                     attempts += testScheduler.currentTime to entry.to
                     entry.hops = 4
                 }
-            outbox.begin()
 
             // Act
             outbox.add(entry(size = LARGEST, lifetimeMillis = 3_600_000))
