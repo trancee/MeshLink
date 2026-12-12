@@ -264,9 +264,10 @@ internal class GattServerHost(
                 return answer?.status == BluetoothGatt.GATT_SUCCESS
             }
 
+            // StreamLink calls this once, on a local disconnect, after the link already counts as closed.
             override fun release() {
                 synchronized(lock) {
-                    if (ownsConnection()) {
+                    if (isServing()) {
                         owner.server.cancelConnection(device)
                     }
                 }
