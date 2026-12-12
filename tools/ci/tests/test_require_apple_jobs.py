@@ -17,6 +17,14 @@ def run_gate(status, code=""):
     return subprocess.run(["bash", "-c", command], env=environment, capture_output=True)
 
 
+def run_markdown_gate(result, needed):
+    lines = WORKFLOW.read_text().splitlines()
+    gate = lines.index("      - name: Require Markdown consistency when selected")
+    command = lines[gate + 1].strip().removeprefix("run: ")
+    environment = {**os.environ, "MARKDOWN_RESULT": result, "MARKDOWN_NEEDED": needed}
+    return subprocess.run(["bash", "-c", command], env=environment, capture_output=True)
+
+
 def changes_script():
     lines = WORKFLOW.read_text().splitlines()
     start = lines.index("      - id: diff") + 2
@@ -25,7 +33,7 @@ def changes_script():
 
 
 def run_changes(paths, event="pull_request"):
-    """Commits `paths` on top of an empty commit and returns the `code` output the changes step writes."""
+    """Commits `paths` on top of an empty commit and returns the changes step's outputs."""
     with tempfile.TemporaryDirectory() as repository:
         git = ["git", "-C", repository, "-c", "user.name=t", "-c", "user.email=t@example.com"]
         subprocess.run(["git", "init", "-q", repository], check=True)
@@ -39,7 +47,7 @@ def run_changes(paths, event="pull_request"):
         output = Path(repository, "output")
         environment = {**os.environ, "GITHUB_EVENT_NAME": event, "GITHUB_OUTPUT": str(output)}
         subprocess.run(["bash", "-c", changes_script()], cwd=repository, env=environment, check=True)
-        return output.read_text().strip()
+        return dict(line.split("=", 1) for line in output.read_text().splitlines())
 
 
 class RequireAppleJobsTest(unittest.TestCase):
@@ -60,14 +68,14 @@ class RequireAppleJobsTest(unittest.TestCase):
 
     def test_required_check_aggregates_the_apple_matrix(self):
         workflow = WORKFLOW.read_text()
-        apple = re.search(r"(?ms)^  apple:\n(.*?)(?=^  macos:)", workflow)
+        apple = re.search(r"(?ms)^  apple:\n(.*?)(?=^  markdown:)", workflow)
         macos = re.search(r"(?ms)^  macos:\n(.*)", workflow)
 
         self.assertIsNotNone(apple)
         self.assertIsNotNone(macos)
         self.assertIn("phase: [simulator, swiftpm, maven]", apple.group(1))
         self.assertIn("fail-fast: false", apple.group(1))
-        self.assertIn("needs: [changes, apple]", macos.group(1))
+        self.assertIn("needs: [changes, apple, markdown]", macos.group(1))
         self.assertIn("if: always()\n", macos.group(1))
         self.assertIn("APPLE_RESULT: ${{ needs.apple.result }}", macos.group(1))
         self.assertIn("CODE: ${{ needs.changes.outputs.code }}", macos.group(1))
@@ -165,18 +173,43 @@ class RequireAppleJobsTest(unittest.TestCase):
 
     def test_changes_reports_code_unless_a_pull_request_or_push_touches_only_markdown(self):
         cases = (
-            (["docs/a.md", ".scratch/b/c.md", "README.md"], "pull_request", "code=false"),
-            (["docs/spec/vectors/x.json"], "pull_request", "code=true"),
-            (["docs/a.md", "build.gradle.kts"], "pull_request", "code=true"),
-            ([".github/workflows/build.yml"], "pull_request", "code=true"),
-            (["docs/a.md", "CHANGELOG.md"], "push", "code=false"),
-            (["docs/a.md", "meshlink/build.gradle.kts"], "push", "code=true"),
-            (["docs/a.md"], "workflow_dispatch", "code=true"),
+            (["docs/a.md", ".scratch/b/c.md", "README.md"], "pull_request", "false"),
+            (["docs/spec/vectors/x.json"], "pull_request", "true"),
+            (["docs/a.md", "build.gradle.kts"], "pull_request", "true"),
+            ([".github/workflows/build.yml"], "pull_request", "true"),
+            (["docs/a.md", "CHANGELOG.md"], "push", "false"),
+            (["docs/a.md", "meshlink/build.gradle.kts"], "push", "true"),
+            (["docs/a.md"], "workflow_dispatch", "true"),
+        )
+
+        for paths, event, expected in cases:
+            with self.subTest(paths=paths, event=event):
+                self.assertEqual(run_changes(paths, event)["code"], expected)
+
+    def test_selects_narrow_checks_for_markdown_inputs_when_the_full_build_is_skipped(self):
+        cases = (
+            (["docs/how-to/send-a-message.md"], "pull_request", {"code": "false", "markdown": "true"}),
+            (["docs/explanation/example.md"], "push", {"code": "false", "markdown": "true"}),
+            (["README.md"], "pull_request", {"code": "false", "markdown": "true"}),
+            ([".scratch/tracker.md"], "pull_request", {"code": "false", "markdown": "false"}),
+            (["docs/how-to/troubleshoot-discovery.md"], "pull_request", {"code": "true", "markdown": "false"}),
+            (["meshlink/Module.md"], "push", {"code": "true", "markdown": "false"}),
+            (["docs/explanation/example.md", "tools/check_docs.py"], "pull_request", {"code": "true", "markdown": "false"}),
+            (["docs/explanation/example.md"], "workflow_dispatch", {"code": "true", "markdown": "false"}),
         )
 
         for paths, event, expected in cases:
             with self.subTest(paths=paths, event=event):
                 self.assertEqual(run_changes(paths, event), expected)
+
+    def test_required_check_rejects_an_unsuccessful_markdown_job_when_selected(self):
+        for status in ("failure", "cancelled", "skipped", ""):
+            with self.subTest(status=status):
+                self.assertNotEqual(run_markdown_gate(status, "true").returncode, 0)
+
+    def test_required_check_accepts_successful_or_unneeded_markdown_jobs(self):
+        self.assertEqual(run_markdown_gate("success", "true").returncode, 0)
+        self.assertEqual(run_markdown_gate("skipped", "false").returncode, 0)
 
 
 if __name__ == "__main__":
