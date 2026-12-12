@@ -2,15 +2,18 @@ package ch.trancee.meshlink.internal
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppleRadioHardeningTest {
@@ -88,6 +91,35 @@ class AppleRadioHardeningTest {
 
             // Assert
             assertEquals(RadioFailure.LINK_CLOSED, assertIs<RadioResult.Failed>(result).reason)
+        }
+
+    @Test
+    fun poweringOffEndsTheLinkNormallyWhenItsDisconnectObservationIsDropped() =
+        runTest {
+            val bluetooth = FakeCoreBluetooth()
+            val radio = openRadio(bluetooth)
+            val peripheral = FakePeripheral("peer-4")
+            val central = bluetooth.delegates.central
+            central.centralState(CoreBluetoothState.POWERED_ON)
+            val opening = async { radio.connect(ApplePeer(peripheral)) }
+            runCurrent()
+            central.connected(peripheral)
+            runCurrent()
+            bluetooth.delegates.peripheral.servicesDiscovered(peripheral, listOf(AppleGatt.SERVICE))
+            runCurrent()
+            bluetooth.delegates.peripheral.characteristicsDiscovered(
+                peripheral,
+                listOf(AppleGatt.CAPABILITY, AppleGatt.TO_PERIPHERAL, AppleGatt.TO_CENTRAL),
+            )
+            val opened = assertIs<RadioResult.Ok<CentralLink>>(opening.await())
+            val link = assertIs<TerminatingCentralLink>(opened.value)
+            radio.startScanning()
+            repeat(RadioEvents.CAPACITY) { central.discovered(peripheral, emptyList(), -60) }
+
+            central.centralState(CoreBluetoothState.POWERED_OFF)
+
+            assertEquals(LinkTermination.NORMAL, withTimeout(1.seconds) { link.awaitTermination() })
+            assertEquals(1, assertIs<RadioEvent.Dropped>(radio.events.first()).count)
         }
 
     @Test

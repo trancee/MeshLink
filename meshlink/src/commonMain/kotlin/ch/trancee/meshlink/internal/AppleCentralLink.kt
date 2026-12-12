@@ -26,13 +26,11 @@ internal class AppleCentralLink(
     private val bluetooth: CoreBluetooth,
     private val peripheral: CoreBluetoothPeripheral,
     retired: RetiredChannels,
-    private val emit: (RadioEvent) -> Unit,
+    emit: (RadioEvent) -> Unit,
     private val closing: (AppleCentralLink) -> Unit,
-) : StreamLink(ApplePeer(peripheral)),
-    CentralLink {
+) : CentralStreamLink(ApplePeer(peripheral), emit) {
     /** The link's requests, which the delegate callbacks answer. */
     val requests = AppleRequests { isClosed }
-    private var opened = false
 
     /** Counts the moments the peripheral may take more writes, or the link closed. */
     private val wakeups = MutableStateFlow(0)
@@ -107,7 +105,6 @@ internal class AppleCentralLink(
         channels.close()
         wakeups.value++
         closing(this)
-        if (opened) emit(RadioEvent.Disconnected(this))
     }
 
     private suspend fun establish(): RadioFailure? {

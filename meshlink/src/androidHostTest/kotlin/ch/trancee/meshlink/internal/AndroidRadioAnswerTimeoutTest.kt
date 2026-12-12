@@ -79,6 +79,7 @@ class AndroidRadioAnswerTimeoutTest {
             assertEquals(RadioFailure.LINK_CLOSED, assertIs<RadioResult.Failed>(result.await()).reason)
             assertTrue(Shadow.extract<ShadowMeshGatt>(ShadowMeshDevice.gatts.last()).isClosed)
             assertTrue(assertIs<RadioEvent.Disconnected>(events.single()).transient)
+            assertEquals(LinkTermination.TRANSIENT, assertIs<TerminatingCentralLink>(link).awaitTermination())
         }
 
     @Test
