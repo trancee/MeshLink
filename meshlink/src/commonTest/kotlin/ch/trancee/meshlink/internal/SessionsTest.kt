@@ -2,6 +2,7 @@ package ch.trancee.meshlink.internal
 
 import ch.trancee.meshlink.NodeId
 import ch.trancee.meshlink.crypto.sodium.SodiumCryptoProvider
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -252,6 +253,26 @@ class SessionsTest {
         assertNull(sessions.owner(ended.source(epoch), NOW))
         assertSame(next, sessions.current(BOB, NOW))
     }
+
+    @Test
+    fun aTimedRetryDoesNotMoveAnOutstandingMessageToAReplacementSession() =
+        runTest {
+            // Arrange
+            val sessions = Sessions()
+            val previous = ends(ALICE, BOB).initiator
+            val replacement = ends(ALICE, BOB).initiator
+            sessions.open(previous, NOW)
+            val original = previous.sealed()
+            sessions.sealed(previous, original)
+            sessions.open(replacement, NOW)
+            assertSame(replacement, sessions.current(BOB, NOW))
+
+            // Act
+            val retry = sessions.reseal(entry(BOB, PAYLOAD), original, Fixed)
+
+            // Assert
+            assertNull(retry, "the outstanding draft keeps its original session until it lapses")
+        }
 
     @Test
     fun theLeastRecentlyUsedSessionIsEvictedBeyondTheCacheSize() {

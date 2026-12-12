@@ -359,9 +359,11 @@ internal class SecuredEnd(
             val sender = NodeId(delivery.sender)
             hooks.heard(sender)
             opened.forget(nowSeconds)
-            opened.remember(reply, delivery)
+            if (reply is Reply.First) opened.remember(reply, delivery)
             val message = receipts.reads.message(sender, delivery)
-            return inbox.offer(message) { receipts.taken(reply, delivery.tombstone, delivery.expiry) }
+            val admitted = inbox.offer(message) { receipts.taken(reply, delivery.tombstone, delivery.expiry) }
+            if (admitted && reply is Reply.Session) opened.remember(reply, delivery)
+            return admitted
         }
 
         /** [sessions] dropped [conversation]: wiped unless an opened message still needs its receipt. */

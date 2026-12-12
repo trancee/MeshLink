@@ -213,8 +213,8 @@ internal class Outbox(
         val size: Int get() = payload.size
 
         /**
-         * The message's current draft, which every retry sends again; `null` before its first send and while
-         * a draft sealed again after its session lapsed waits. Each draft sets [tombstone].
+         * The message's current draft, which may be replaced by a timed retry; `null` before its first
+         * send or while waiting to seal a new draft after a lapse. Each draft sets [tombstone].
          */
         var draft: Draft? = null
             set(value) {
@@ -232,7 +232,7 @@ internal class Outbox(
         /** The timed retries so far: the sends after the first on the retry schedule. */
         var retries = 0
 
-        /** [retries] when [draft] was drafted. */
+        /** [retries] when [draft] was first sealed in its session or as a first message. */
         var draftedAt = 0
 
         var done = false

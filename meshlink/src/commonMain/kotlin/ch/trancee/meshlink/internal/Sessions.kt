@@ -139,3 +139,22 @@ internal class Sessions(
             UnsecuredMessaging.LIFETIME_MAX_SECONDS.toLong() + Protocol.CLOCK_SKEW_SECONDS
     }
 }
+
+/**
+ * Reseals [draft] at a fresh nonce in its still-current session, or returns `null` to reuse it.
+ * The seal keeps the tombstone: the session already tracks that message ID.
+ */
+internal fun Sessions.reseal(
+    entry: Outbox.Entry,
+    draft: Draft,
+    clock: Clock,
+): Draft? {
+    val session = draft.sealer
+    if (session !is Conversation || session !== current(entry.to, clock.wallClockSeconds())) return null
+    return session.draft(
+        entry.payload,
+        draft.expiry,
+        entry.readReceipt,
+        draft.tombstone,
+    )
+}

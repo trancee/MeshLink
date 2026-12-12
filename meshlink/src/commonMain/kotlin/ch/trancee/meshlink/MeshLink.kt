@@ -27,13 +27,17 @@ import ch.trancee.meshlink.internal.Router
 import ch.trancee.meshlink.internal.ScanSchedule
 import ch.trancee.meshlink.internal.Scanner
 import ch.trancee.meshlink.internal.SecuredKeys
+import ch.trancee.meshlink.internal.watchLifecycle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,7 +45,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -175,7 +178,7 @@ public class MeshLink private constructor(
 
     /**
      * Stops the node and returns once it is [MeshState.Stopped]. Does nothing if the node is
-     * already stopped.
+     * already stopped. Cancelling the call after shutdown starts does not interrupt cleanup.
      *
      * @throws MeshLinkException.Closed if the node is closed.
      */
@@ -362,14 +365,17 @@ public class MeshLink private constructor(
      */
     private suspend fun halt(reason: DiagnosticEvent.Stopped.Reason) {
         if (watcher == null && mutableState.value !is MeshState.Blocked) return
-        mutableState.value = MeshState.Stopping
-        watcher?.let {
-            it.cancelAndJoin()
-            post.end()
+        withContext(NonCancellable) {
+            mutableState.value = MeshState.Stopping
+            watcher?.let {
+                it.cancelAndJoin()
+                post.end()
+            }
+            watcher = null
+            mutableState.value = MeshState.Stopped
+            hub.report(DiagnosticEvent.Stopped(reason))
         }
-        watcher = null
-        mutableState.value = MeshState.Stopped
-        hub.report(DiagnosticEvent.Stopped(reason))
+        currentCoroutineContext().ensureActive()
     }
 
     /**
@@ -483,18 +489,3 @@ public class MeshLink private constructor(
 private fun ensureOpen(closed: StateFlow<Boolean>) {
     if (closed.value) throw MeshLinkException.Closed()
 }
-
-private fun CoroutineScope.watchLifecycle(
-    port: PlatformPort,
-    hub: DiagnosticsHub,
-): Job =
-    launch {
-        onRise(port.background) { hub.report(DiagnosticEvent.BackgroundDiscoveryDegraded()) }
-        onRise(port.doze) { hub.report(DiagnosticEvent.DozeActive()) }
-        port.suspensions.collect { hub.report(DiagnosticEvent.AppSuspendedByOs(it)) }
-    }
-
-private fun CoroutineScope.onRise(
-    flag: Flow<Boolean>,
-    report: () -> Unit,
-) = launch { flag.distinctUntilChanged().filter { it }.collect { report() } }
