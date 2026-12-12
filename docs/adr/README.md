@@ -18,7 +18,7 @@ Each hard decision with its alternatives and risks, in one numbered list (ADR 00
 | [0010](0010-discovery-and-advertising.md) | Discovery, advertising and identifier rotation | accepted | 17 |
 | [0011](0011-modules-toggles-and-presets.md) | Modules, feature toggles and presets | accepted | 16 |
 | [0012](0012-wire-format-and-codec.md) | Wire format principles and codec | accepted | 8 |
-| [0013](0013-message-lifecycle-and-receipts.md) | Message lifecycle and receipts | accepted | 8 |
+| [0013](0013-message-lifecycle-and-receipts.md) | Message lifecycle and receipts | accepted | 9 |
 | [0014](0014-store-and-forward.md) | Store-and-forward | accepted | 12 |
 | [0015](0015-message-size-and-compression.md) | Message size and compression | accepted | 4 |
 | [0016](0016-routing-metadata-exposure.md) | Routing metadata exposure | accepted | 4 |

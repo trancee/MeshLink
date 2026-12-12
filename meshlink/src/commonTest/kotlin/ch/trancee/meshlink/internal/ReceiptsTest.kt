@@ -90,15 +90,15 @@ class ReceiptsTest {
         runTest {
             // Arrange
             val receipts = receipts()
-            receipts.again(PEER, tombstone(1), expiry())
+            receipts.again(PEER, PEER, tombstone(1), expiry())
             receipts.taken(PEER, tombstone(2), expiry(seconds = 1))
             advanceTimeBy(501)
 
             // Act
-            receipts.again(PEER, tombstone(2), expiry(seconds = 1))
+            receipts.again(PEER, PEER, tombstone(2), expiry(seconds = 1))
             advanceTimeBy(501)
             advanceTimeBy(31_000)
-            receipts.again(PEER, tombstone(2), expiry(seconds = 1))
+            receipts.again(PEER, PEER, tombstone(2), expiry(seconds = 1))
             advanceTimeBy(501)
 
             // Assert
@@ -116,7 +116,7 @@ class ReceiptsTest {
             receipts.taken(PEER, tombstone(1), expiry())
             receipts.taken(PEER, tombstone(2), expiry())
             runCurrent()
-            receipts.again(PEER, tombstone(1), expiry())
+            receipts.again(PEER, PEER, tombstone(1), expiry())
 
             // Assert
             assertEquals(listOf(listOf(1), listOf(2), listOf(1)), sent.map { it.ids })

@@ -37,6 +37,19 @@ private fun StepsBuilder.readGivens(line: SecuredLine) {
         line.startReading(name) { true }
     }
 
+    given("$start, every node sends them, and Eve's receipts are lost") { name: String ->
+        val losing = LosingReceipts(line)
+        line.crypto = { index, crypto -> if (index == EVE) losing.wrap(crypto) else crypto }
+        line.startReading(name) { true }
+    }
+
+    given("Alice sent {string} to Eve, and Eve marked it read") { text: String ->
+        line.send(line.id(EVE), text)
+        line.read(text)
+        line.settle(READ_MILLIS)
+        assertEquals(listOf(DeliveryStatus.Queued, DeliveryStatus.Sent), line.history.getValue(text))
+    }
+
     given("Alice's {int} messages to Eve were Delivered") { count: Int ->
         repeat(count) { line.send(line.id(EVE), "Message ${it + 1}", settleMillis = 0) }
         line.settle(SETTLED_MILLIS)
@@ -57,6 +70,8 @@ private fun StepsBuilder.readWhens(line: SecuredLine) {
         listOf(EVE, DAVE).forEach { reader -> line.inboxes[reader].forEach { it.markRead() } }
         line.settle(READ_MILLIS)
     }
+
+    whenever("Eve's receipts get through again") { line.losingReceipts = false }
 
     whenever("Eve marks all {int} read at once") { count: Int ->
         assertEquals(count, line.inboxes[EVE].size)
@@ -119,6 +134,16 @@ private fun StepsBuilder.readThens(line: SecuredLine) {
         assertTrue(line.receipts(ALICE).isEmpty())
         val read = listOf(DeliveryStatus.Queued, DeliveryStatus.Sent, DeliveryStatus.Read)
         assertEquals(read, line.history.getValue(text))
+    }
+
+    then("Alice's next copy of {string} made it Delivered and then Read, and Alice received {int} read receipt") {
+        text: String,
+        count: Int,
+        ->
+        line.settle(RETRIED_MILLIS)
+        val expected = listOf(DeliveryStatus.Queued, DeliveryStatus.Sent, DeliveryStatus.Delivered, DeliveryStatus.Read)
+        assertEquals(expected, line.history.getValue(text))
+        assertEquals(count, line.reads(ALICE).size)
     }
 
     then("Alice reported once that she stopped watching her first message for its read receipt") {
@@ -189,6 +214,31 @@ private class LosingDeliveryReceipts(
     }
 }
 
+/**
+ * Makes Eve's links carry none of her `DELIVERY_RECEIPT`s and `READ_RECEIPT`s as such while
+ * [SecuredLine.losingReceipts]: each becomes a frame of an unknown unicast type, which relays pass on and
+ * its destination ignores. A post-quantum receipt spans several link records, so this loses only classical ones.
+ */
+private class LosingReceipts(
+    private val line: SecuredLine,
+) {
+    fun wrap(crypto: CryptoProvider): CryptoProvider =
+        object : CryptoProvider by crypto {
+            override fun chaCha20Poly1305Seal(
+                key: ByteArray,
+                nonce: ByteArray,
+                plaintext: ByteArray,
+                associatedData: ByteArray,
+            ): ByteArray {
+                val receipt =
+                    DeliveryReceipt.decode(plaintext) is Decoded.Valid || ReadReceipt.decode(plaintext) is Decoded.Valid
+                val lost = line.losingReceipts && receipt
+                val sealed = if (lost) plaintext.copyOf().also { it[0] = UNKNOWN_TYPE } else plaintext
+                return crypto.chaCha20Poly1305Seal(key, nonce, sealed, associatedData)
+            }
+        }
+}
+
 private val PROFILES =
     mapOf(
         "unsecured" to SecurityProfile.Unsecured,
@@ -202,5 +252,6 @@ private const val EVE = 4
 private const val UNKNOWN_TYPE: Byte = 0x45
 private const val READ_MILLIS = 10_000L
 private const val SETTLED_MILLIS = 30_000L
+private const val RETRIED_MILLIS = 120_000L
 private const val SPACED_MILLIS = 100L
 private const val MILLIS_PER_SECOND = 1_000L

@@ -240,7 +240,7 @@ internal class SecuredEnd(
             val messageId = (MessageFrame.decode(frame) as? Decoded.Valid)?.let { it.value.header.messageId }
             opened.forget(nowSeconds)
             messageId?.let { opened[it] }?.let { (reply, delivery) ->
-                receipts.again(reply, delivery.tombstone, delivery.expiry)
+                receipts.again(NodeId(delivery.sender), reply, delivery.tombstone, delivery.expiry)
             }
         }
 

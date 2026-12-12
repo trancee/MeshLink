@@ -689,6 +689,14 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Consequences:** an initiator's link opens about one round trip later, and its `LinkOpened` follows the responder's. A half-open link the responder never kept closes within `handshake-timeout` instead of staying silent until the app stops. A responder that keeps the link but loses its first record to a dropped connection leaves nothing to confirm; the bearer is gone then anyway.
 - **Alternatives:** B alone, a `PING`/`PONG` keepalive on idle links (also catches later losses, but adds a frame type, airtime on every idle link, and a wait of one keepalive interval); a responder acknowledgement frame after message 3 (a new frame where an existing record suffices).
 
+### D-84 A later copy of a read message is listed in a read receipt again
+
+- **Question:** on the 0.1.0 ticket 62 runs `t62-p10lite-pixel6-2-dm-post-quantum` and its rerun `-r6`, one phone's message stayed `Delivered` for the rest of the run. Both times the link dropped (a supervision timeout, then a `ProtocolError` close) within the 2 s read-receipt batch after the recipient marked the message read, so the batched read receipt never went out. The sender's retry brought the message again and its delivery receipt was resent, as delivery receipts already are for every later copy, but its read receipt was not: the spec sent a read receipt once. Should a later copy also bring the read receipt again?
+- **Decision:** A, yes. A recipient remembers the messages its app marked read for as long as it remembers them as taken (until their expiry plus the clock skew). When a later copy of one arrives, it lists the message in its next read receipt to that copy's sender again, beside the delivery receipt it sends again. Nothing acknowledges a read receipt still; the sender's retries are what bring it again. Owner decision 2026-12-12.
+- **Evidence:** the Gherkin scenario "A read receipt lost on the way goes again when a later copy of the message arrives" (classical) loses Eve's first delivery and read receipts: without the change Alice's next copy made the message `Delivered` only; with it, `Delivered` then `Read` with one read receipt. Every other host and Gherkin test passes unchanged.
+- **Consequences:** a lost read receipt is repaired by the sender's next retry, as a lost delivery receipt is, at the cost of one more message ID in a read receipt per later copy of a read message. The recipient keeps one more set of message IDs, bounded as the taken set is.
+- **Alternatives:** acknowledged read receipts (ADR 0013 rejected them: a receipt for a receipt doubles traffic for a best-effort signal); keeping a read receipt queued across a link drop (does not help when the recipient stops or the frame is lost beyond the first hop).
+
 ## Conflicts resolved
 
 Each entry names the ADR text and the problem found while writing the specification, and how the owner resolved it on 2026-11-08.

@@ -77,7 +77,10 @@ internal class UnsecuredEnd(
             frame: ByteArray,
             nowSeconds: Long,
         ) {
-            codec.accept(frame, nowSeconds)?.let { receipts.again(NodeId(it.sender), it.tombstone, it.expiry) }
+            codec.accept(frame, nowSeconds)?.let {
+                val sender = NodeId(it.sender)
+                receipts.again(sender, sender, it.tombstone, it.expiry)
+            }
         }
 
         override fun acknowledged(
