@@ -70,7 +70,7 @@ internal class Post(
     private val outbox =
         Outbox(clock, scope, capacity, density, reading) { entry, retry ->
             // A large message's timed retry searches its route anew (D-58).
-            transmit(entry, search = retry && entry.large)
+            transmit(entry, search = retry && entry.large, retry = retry)
         }
     private val posting = ReceiptPost(clock, scope, config, outbox, { router }, density)
     private val self = MutableStateFlow<NodeId?>(null)
@@ -295,12 +295,12 @@ internal class Post(
         router.received(peer, frame)
     }
 
-    // Each attempt tags the same draft for the epoch it is written in (spec "Origin behavior"), until
-    // the draft lapses; [origins] places it, after a new [search] if this is its resend or a large
-    // message's timed retry.
+    // A timed retry reseals a transport draft once before the second timed retry lapses it.
+    // [origins] tags each copy for its send epoch and can resend it by a new search.
     private fun transmit(
         entry: Outbox.Entry,
         search: Boolean,
+        retry: Boolean = false,
     ) {
         // Only a secured draft lapses: an `unsecured` one has no session to end.
         val draft = entry.drafted(end) { secured && securedEnd.lapsed(it, entry.retries - entry.draftedAt) }
@@ -308,7 +308,15 @@ internal class Post(
         if (!reachable) return entry.held()
         // A copy still being written makes another one pointless (D-57); one still waiting is replaced.
         val sealed = draft?.takeUnless { lanes.writing(it.messageId) } ?: return
-        origins.place(entry, sealed, Reach.of(density(), entry.large), search) { transmit(entry, search = true) }
+        val refreshed =
+            if (retry && secured && entry.retries > entry.draftedAt) {
+                securedEnd.sessions.reseal(entry, sealed, clock)?.also { entry.draft = it }
+            } else {
+                null
+            }
+        origins.place(entry, refreshed ?: sealed, Reach.of(density(), entry.large), search) {
+            transmit(entry, search = true)
+        }
     }
 }
 
@@ -471,8 +479,8 @@ private class Releases(
 private const val RESEND_PER_HOP_MILLIS = 200L
 
 // A node blocked on its identity has no run: start couldn't begin one.
-// This entry's draft for this attempt: its current one, or a new one from [end] before its first send
-// and after its draft [lapsed]. A new draft keeps the message's tombstone (D-51).
+// Reuse the current draft or seal a new one before the first send and after a lapse. Only a new
+// draft here resets the timed-retry count since drafting; resealing inside a session does not.
 private fun Outbox.Entry.drafted(
     end: Origin,
     lapsed: (Draft) -> Boolean,
