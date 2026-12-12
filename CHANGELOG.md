@@ -124,6 +124,7 @@ All notable changes to MeshLink are recorded here, in the [Keep a Changelog](htt
 
 ### Fixed
 
+- In Swift, a `receivedMessages` stream whose task was cancelled as a message arrived could drop that message after its delivery receipt went, so the sender saw `Delivered` for a message the app never got. The stream now pulls through the new Swift-only `MessageReceiver` (`MeshLink.messageReceiver()`, refined out of Swift as `__messageReceiver()`), which returns every message it takes. This adds `MessageReceiver` and `messageReceiver()` to the iOS `meshlink` ABI dump. SemVer impact: none (fix; the new members are hidden from the Swift surface).
 - A read receipt lost on the way, for example in a link drop within its 2 s batch, left the message `Delivered` for good: it was sent once. The recipient now lists a message it marked read in a read receipt again whenever a later copy of the message arrives, as it already sends its delivery receipt again ([D-84](docs/spec/decisions.md#d-84-a-later-copy-of-a-read-message-is-listed-in-a-read-receipt-again)). Found on the ticket 62 run `t62-p10lite-pixel6-2-dm-post-quantum`. SemVer impact: none.
 - A stalled Bluetooth write no longer keeps a node in `Stopping`. A shutdown notice gets a bounded chance to go out, then the node disconnects the link. Cancelling a `stop()` call after shutdown starts no longer prevents the node from stopping or starting again. SemVer impact: patch (no API or wire change).
 

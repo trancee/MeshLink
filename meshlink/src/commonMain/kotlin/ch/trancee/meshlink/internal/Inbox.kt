@@ -34,26 +34,43 @@ internal class Inbox(
      */
     val messages: Flow<ReceivedMessage> =
         flow {
-            if (!collecting.compareAndSet(expect = false, update = true)) throw MeshLinkException.AlreadyCollected()
+            claim()
             try {
-                val context = currentCoroutineContext()
-                while (true) {
-                    context.ensureActive()
-                    val next = queue.tryReceive()
-                    val waiting = next.getOrNull()
-                    if (waiting == null) {
-                        if (next.isClosed) break
-                        wake.receiveCatching()
-                    } else {
-                        usage.update { it - waiting.message }
-                        waiting.taken()
-                        emit(waiting.message)
-                    }
-                }
+                while (true) emit(take() ?: break)
             } finally {
-                collecting.value = false
+                release()
             }
         }
+
+    /** Makes the caller the inbox's only collector; throws [MeshLinkException.AlreadyCollected] if one collects. */
+    fun claim() {
+        if (!collecting.compareAndSet(expect = false, update = true)) throw MeshLinkException.AlreadyCollected()
+    }
+
+    /** Ends the caller's [claim]. */
+    fun release() {
+        collecting.value = false
+    }
+
+    /**
+     * Takes the next waiting message, waiting for one; null once [close] ran and none waits. It
+     * suspends only before it takes a message, so a cancelled call takes nothing.
+     */
+    suspend fun take(): ReceivedMessage? {
+        val context = currentCoroutineContext()
+        while (true) {
+            context.ensureActive()
+            val next = queue.tryReceive()
+            val waiting = next.getOrNull()
+            if (waiting != null) {
+                usage.update { it - waiting.message }
+                waiting.taken()
+                return waiting.message
+            }
+            if (next.isClosed) return null
+            wake.receiveCatching()
+        }
+    }
 
     /** How many messages wait for the app. */
     val waiting: Int get() = usage.value.count
