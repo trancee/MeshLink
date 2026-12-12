@@ -94,7 +94,7 @@ internal class Floods(
                 // not answer gets the frame from the hold, if it is there.
                 val held = holding.copy(frame.messageId, nowMillis)
                 if (held?.destinationTag != null || !tree.grafted(peer, frame.messageId)) {
-                    held?.takenBy(peer)?.let { lanes.put(peer, it) }
+                    if (held != null) tombstones.handOver(held, peer, lanes, nowMillis)
                 }
             }
 
@@ -107,6 +107,7 @@ internal class Floods(
     /** The last link to [peer] closed. */
     fun unlinked(peer: NodeId) {
         tree.unlinked(peer)
+        holding.unlinked(peer)
     }
 
     /**

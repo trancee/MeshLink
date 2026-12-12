@@ -147,9 +147,8 @@ internal class Links(
 
     /**
      * Accepts the link a peer opened in [event] unless the node holds its link budget ([Views.accepts])
-     * or the radio its peripheral link cap, and
-     * the L2CAP CoC channel a peer opened to switch to; reconnects as central after a transient loss of
-     * a central link. Other events need nothing.
+     * or the radio its peripheral link cap, and the L2CAP CoC channel a peer opened to switch to.
+     * Close observations need nothing; the coroutine that owns the link handles its termination.
      */
     fun accept(event: RadioEvent.LinkEvent) {
         when (event) {
@@ -170,9 +169,7 @@ internal class Links(
                 }
             }
 
-            is RadioEvent.Disconnected -> {
-                limits.lost(event)?.let { handle -> slots.redial(handle) { central(handle) } }
-            }
+            is RadioEvent.Disconnected -> {}
 
             is RadioEvent.ChannelOpened -> {
                 channels.accept(event.channel)
@@ -213,7 +210,6 @@ internal class Links(
         val connected = limits.connect(handle)
         val link = (connected as? RadioResult.Ok)?.value
         if (link == null) {
-            slots.redialed(handle)
             vet?.invoke(null)
             return DialOutcome.failed(connected)
         }
@@ -234,12 +230,14 @@ internal class Links(
                 val offer = record.l2capPsm?.takeIf { coc }?.let { ChannelOffer(link, it) }
                 serve(link, version, record.versions, offer)
             }
-        if (connection != null && connection.peer == null && connection.received == CloseReason.RESOURCE_LIMIT) {
+        if (connection?.peer == null && connection?.received == CloseReason.RESOURCE_LIMIT) {
             limits.refusedBy(handle)
         }
-        if (connection?.peer == null) slots.redialed(handle)
-        // A kept link whose channel was lost links again, like a transient loss (spec "Bearer switch").
-        if (connection?.lost == true) slots.redial(handle) { central(handle) }
+        val termination = (link as? TerminatingCentralLink)?.awaitTermination()
+        // GATT and CoC can report the same loss. The sole owner reserves the replacement slot before releasing its own.
+        if (connection?.lost == true || termination == LinkTermination.TRANSIENT) {
+            slots.track(handle) { central(handle) }
+        }
         return if (connection?.peer != null) DialOutcome.KEPT else DialOutcome.FAILED
     }
 
@@ -391,7 +389,6 @@ internal class Links(
         handle: PeerHandle,
         id: NodeId,
     ) {
-        slots.redialed(handle)
         if (dialing != handle) return
         dialing = null
         views.kept(handle, id, slots.held)

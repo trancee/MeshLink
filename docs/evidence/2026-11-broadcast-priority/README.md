@@ -73,4 +73,5 @@ Run 3, unicast p95 (s) / honest broadcast coverage / honest broadcast p95 (s) / 
 
 - Three seeds per cell, one network size, one airtime rate and one attacker; no high-density cell.
 - `VirtualAir` models airtime per link direction, not shared channel contention.
+- These results are for the simulator revision identified above. That revision can omit airtime on an idle link's first write and can complete a dial after the radios have moved out of reach. Keep the results as historical evidence, not a latency baseline for the corrected simulator. For a comparison, rerun both variants on the same simulator revision.
 - The attacker is a member running unmodified MeshLink; a modified node could also forge `message_id`s or ignore the hop limit.

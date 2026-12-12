@@ -1,11 +1,11 @@
 package ch.trancee.meshlink.internal
 
 /**
- * The messages a secured node opened, by message_id, with how their receipts go, until they expire past
- * the clock skew: at most [MAX] (spec `e2e-opened-messages`), the oldest forgotten first. A forgotten
- * message's conversation is wiped once neither a session ([held]) nor another opened message holds it
- * (ADR 0023). An unanswered first message's conversation is kept until [clear]: its answer still opens the
- * session if the app takes the message late.
+ * A secured node's admitted transport messages and opened first messages, by message_id, with how
+ * their receipts go, until they expire past the clock skew: at most [MAX] (spec `e2e-opened-messages`),
+ * the oldest forgotten first. A forgotten message's conversation is wiped once neither a session
+ * ([held]) nor another opened message holds it. An unanswered first message's conversation is kept
+ * until [clear]: its answer still opens the session if the app takes it late (ADR 0023).
  */
 internal class OpenedMessages(
     private val held: (Conversation) -> Boolean,

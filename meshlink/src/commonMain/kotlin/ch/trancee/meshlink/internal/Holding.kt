@@ -28,7 +28,7 @@ internal class Holding(
         hopLimit: Int,
         nowMillis: Long,
     ): Boolean {
-        purge(nowMillis)
+        frames.removeAll { !it.liveAt(nowMillis) }
         val key = frame.messageId.toHexString()
         val admitted = enabled && admits(frame, hopLimit, nowMillis) && key !in frames
         val victims = if (admitted) Eviction(frames.values).victims(frame) else null
@@ -69,16 +69,17 @@ internal class Holding(
         frames.remove(frame.messageId.toHexString())
     }
 
+    /** The last link to [peer] closed; forget which held frames its lane took. */
+    fun unlinked(peer: NodeId) {
+        frames.values.forEach { it.unlinked(peer) }
+    }
+
     /** Drops every held frame. */
     fun clear() {
         frames.clear()
     }
 
     private fun live(nowMillis: Long): List<HeldFrame> = frames.values.filter { it.liveAt(nowMillis) }
-
-    private fun purge(nowMillis: Long) {
-        frames.removeAll { !it.liveAt(nowMillis) }
-    }
 
     private fun admits(
         frame: HeldFrame,
@@ -183,7 +184,7 @@ private class Eviction(
 /**
  * A frame held for others: as relayed, from link [from], with [messageId], toward [destinationTag]
  * (`null` for a broadcast), live until [expiry] in Unix seconds. A `MESSAGE` carries its tombstone
- * [commitment]; other types `null`. [sentTo] are the links it went to from the hold.
+ * [commitment]; other types `null`.
  */
 internal class HeldFrame(
     val from: NodeId,
@@ -193,7 +194,9 @@ internal class HeldFrame(
     val bytes: ByteArray,
     val commitment: ByteArray? = null,
 ) {
-    val sentTo: MutableSet<NodeId> = mutableSetOf()
+    // At most one entry per live lane: admission requires an open lane and unlink removes its entry.
+    private val sentTo = mutableSetOf<NodeId>()
+    private var unmatchedTombstones: List<Tombstone> = emptyList()
 
     /** Whether the frame is live at wall-clock [nowMillis]. */
     fun liveAt(nowMillis: Long): Boolean = nowMillis < expiry * Clock.MILLIS_PER_SECOND
@@ -210,10 +213,29 @@ internal class HeldFrame(
             }
 
     /**
-     * The frame to send to [peer], who asked for it with `GRAFT`, or null if it came from [peer] or
-     * already went to it: each held frame goes at most once on a link, never back (spec "Holding").
+     * Queues the frame once per kept link, never back to its incoming peer. A refusal leaves the
+     * link eligible on its next hand-over trigger.
      */
-    fun takenBy(peer: NodeId): Parcel? = parcel().takeIf { peer != from && sentTo.add(peer) }
+    fun handOver(
+        peer: NodeId,
+        lanes: Lanes,
+    ): Boolean {
+        if (peer == from || peer in sentTo || !lanes.put(peer, parcel())) return false
+        sentTo.add(peer)
+        return true
+    }
+
+    fun unlinked(peer: NodeId) {
+        sentTo.remove(peer)
+    }
+
+    /** Defers unmatched receipt proofs, bounded by the receipt's batch limit, until hand-over. */
+    fun deferTombstones(tombstones: List<Tombstone>) {
+        unmatchedTombstones = tombstones
+    }
+
+    /** Takes unmatched proofs for processing after the first hand-over admission. */
+    fun takeUnmatchedTombstones(): List<Tombstone> = unmatchedTombstones.also { unmatchedTombstones = emptyList() }
 }
 
 private const val LINK_MESSAGES_MAX = Holding.MESSAGES_MAX / Holding.LINK_SHARE_DIVISOR

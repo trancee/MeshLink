@@ -11,6 +11,17 @@ Feature: Link lifecycle
     When Bob returns within range
     Then Alice and Bob again list each other as direct peers
 
+  Scenario: A transient central link loss reconnects without its observation
+    Given Alice connected to Bob and cannot receive disconnect observations
+    When the radio drops Alice's link transiently
+    Then Alice and Bob again list each other as direct peers
+    And Alice opens exactly one replacement link
+
+  Scenario: A normal central link close does not cause a retry without its observation
+    Given Alice connected to Bob and cannot receive disconnect observations
+    When Alice's radio closes the link normally
+    Then Alice does not open a replacement link
+
   Scenario Outline: A node refuses a peer that chose a protocol version it does not speak
     Given Alice is running in a <profile> mesh
     When a peer links to Alice choosing protocol version 2

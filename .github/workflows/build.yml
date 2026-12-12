@@ -16,16 +16,15 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # ADR 0021 amendments "Markdown-only pull requests" and "Markdown-only pushes": a pull request, or a
-  # push to main, that changes only `.md` files skips the Gradle and Apple jobs; GitHub counts a
-  # skipped required check as passed. No build input is Markdown. Manual runs always build, and so
-  # does any run where this job fails.
+  # Ordinary Markdown-only changes skip the full Linux and Apple builds (ADR 0021). The narrow
+  # Markdown job covers their Gradle docs inputs. Manual runs and classifier failures still build.
   changes:
     name: Code changes
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     outputs:
       code: ${{ steps.diff.outputs.code }}
+      markdown: ${{ steps.diff.outputs.markdown }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,11 +34,18 @@ jobs:
           fetch-depth: 2
       - id: diff
         run: |
-          changed=$(git diff --name-only HEAD^1 HEAD)
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || printf '%s\n' "$changed" | grep -qv '\.md$' || printf '%s\n' "$changed" | grep -qE '(^|/)Module\.md$|^docs/(reference|agents|adr|how-to/troubleshoot-)'; then
+          changed=$(git diff --name-only --no-renames HEAD^1 HEAD)
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || grep -qv '\.md$' <<< "$changed" || grep -qE '(^|/)Module\.md$|^docs/(reference|agents|adr|how-to/troubleshoot-)' <<< "$changed"; then
             echo code=true
+            echo markdown=false
           else
             echo code=false
+            # AgentDocs reads docs/; DocumentationRegions also reads other repository Markdown.
+            if grep -q '^docs/' <<< "$changed" || grep -qvE '^(\.scratch|third_party)/|(^|/)(build|\.build|node_modules)/' <<< "$changed"; then
+              echo markdown=true
+            else
+              echo markdown=false
+            fi
           fi >> "$GITHUB_OUTPUT"
 
   linux:
@@ -57,12 +63,14 @@ jobs:
       # MIT basic provider: caches ~/.gradle/caches (dependencies, Robolectric android-all jars) and
       # ~/.gradle/wrapper, keyed by build files, the catalog and the wrapper; validates the wrapper.
       # Only the default branch writes the cache.
-      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      - &linux-gradle
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           cache-provider: basic
           cache-disabled: ${{ runner.environment == 'self-hosted' }}
       # Auto-download is off; point Gradle at the image's JDK 21 (toolchain) and JDK 25 (daemon).
-      - name: Use the image's JDKs
+      - &linux-jdks
+        name: Use the image's JDKs
         run: |
           mkdir -p ~/.gradle
           line="org.gradle.java.installations.fromEnv=JAVA_HOME_21_X64,JAVA_HOME_25_X64"
@@ -80,7 +88,8 @@ jobs:
           test -f "$ANDROID_HOME/ndk/$ndk/source.properties" ||
             "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null
           test -f "$ANDROID_HOME/ndk/$ndk/source.properties" || { echo "::error::NDK $ndk is missing"; exit 1; }
-      - name: Install the compileSdk platform
+      - &compile-sdk
+        name: Install the compileSdk platform
         uses: ./.github/actions/android-platform
       - id: libsodium-toolchain
         run: |
@@ -116,7 +125,8 @@ jobs:
     env:
       DEVELOPER_DIR: ${{ github.event.pull_request.head.repo.fork && '/Applications/Xcode_26.4.1.app/Contents/Developer' || '/Applications/Xcode-27.2.0.app/Contents/Developer' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - &checkout-current
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Selected Xcode
@@ -211,10 +221,24 @@ jobs:
           path: ~/.konan/dependencies
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ steps.libsodium-toolchain.outputs.xcode }}-${{ steps.libsodium-toolchain.outputs.kotlin }}-${{ matrix.phase }}
 
+  markdown:
+    name: Gradle Markdown consistency (Linux)
+    needs: [changes]
+    if: needs.changes.outputs.markdown == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout-current
+      - *linux-gradle
+      - *linux-jdks
+      - *compile-sdk
+      - run: ./gradlew checkAgentDocs checkDocumentationRegions
+
   macos:
     name: iOS simulator tests and SwiftPM consumer (macOS)
     if: always()
-    needs: [changes, apple]
+    # Keep the existing required status name; its Markdown path does not start Apple runners.
+    needs: [changes, apple, markdown]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -223,3 +247,8 @@ jobs:
         env:
           APPLE_RESULT: ${{ needs.apple.result }}
           CODE: ${{ needs.changes.outputs.code }}
+      - name: Require Markdown consistency when selected
+        run: test "$MARKDOWN_RESULT" = success || { test "$MARKDOWN_NEEDED" != true && test "$MARKDOWN_RESULT" = skipped; } || { echo "::error::Gradle Markdown consistency did not succeed"; exit 1; }
+        env:
+          MARKDOWN_RESULT: ${{ needs.markdown.result }}
+          MARKDOWN_NEEDED: ${{ needs.changes.outputs.markdown }}
