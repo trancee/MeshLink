@@ -8,6 +8,7 @@ import ch.trancee.meshlink.internal.Derivations
 import ch.trancee.meshlink.internal.DiagnosticsHub
 import ch.trancee.meshlink.internal.Discovery
 import ch.trancee.meshlink.internal.Handshakes
+import ch.trancee.meshlink.internal.Inbox
 import ch.trancee.meshlink.internal.InstallationIdentity
 import ch.trancee.meshlink.internal.LinkAdmission
 import ch.trancee.meshlink.internal.LinkAllowlist
@@ -118,6 +119,9 @@ public class MeshLink private constructor(
      */
     public val peers: StateFlow<List<Peer>> = post.roster.peers
 
+    // The Swift overlay takes messages one call at a time through it (MessageReceiver in iosAdaptersMain).
+    internal val inbox: Inbox = post.inbox
+
     /**
      * The messages other nodes sent to this one (ADR 0007 decision 9). They wait in a bounded
      * inbox until collected: at most 1,024 messages and 1 MiB, of which one sender may hold a
@@ -127,7 +131,7 @@ public class MeshLink private constructor(
      * [MeshLinkException.AlreadyCollected], the only exception a MeshLink flow throws. Apps that
      * need several collectors share one with `shareIn`.
      */
-    public val messages: Flow<ReceivedMessage> = post.inbox.messages
+    public val messages: Flow<ReceivedMessage> = inbox.messages
 
     /** This node's diagnostics (ADR 0020): its events and a snapshot of its state. */
     public val diagnostics: MeshDiagnostics =

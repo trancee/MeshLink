@@ -27,91 +27,192 @@ final class MappedStreamTests: XCTestCase {
         XCTAssertEqual(received, [10])
     }
 
-    func testAnUnusedReceiveStreamDoesNotStartItsSource() async {
-        let pulled = expectation(description: "an unused stream requests a message")
-        pulled.isInverted = true
-        let source = AsyncStream<Int>(unfolding: {
-            pulled.fulfill()
-            return nil
-        })
+    func testAnUnusedReceiveStreamDoesNotOpenItsReceiver() async {
+        // Arrange
+        let receiver = ReceiverProbe()
 
-        let received = demandMapped(source) { $0 * 10 }
-        await fulfillment(of: [pulled], timeout: 0.2)
+        // Act
+        let received = receiver.stream()
+        try? await Task.sleep(nanoseconds: 200_000_000)
 
+        // Assert
+        XCTAssertEqual(receiver.opened, 0)
         withExtendedLifetime(received) {}
     }
 
-    func testReceiveStreamDoesNotPullTheNextMessageWhileItsConsumerIsIdle() async {
-        let prefetched = expectation(description: "the next message is requested without demand")
-        prefetched.isInverted = true
-        let source = ReceiveProbe { requested in
-            if requested == 2 { prefetched.fulfill() }
-        }
-        var iterator = demandMapped(source) { $0 * 10 }.makeAsyncIterator()
+    func testReceiveStreamDoesNotTakeTheNextMessageWhileItsConsumerIsIdle() async {
+        // Arrange
+        let receiver = ReceiverProbe(messages: [1, 2])
+        var iterator = receiver.stream().makeAsyncIterator()
 
+        // Act
         let first = await iterator.next()
-        await fulfillment(of: [prefetched], timeout: 0.2)
+        try? await Task.sleep(nanoseconds: 200_000_000)
 
+        // Assert
         XCTAssertEqual(first, 10)
+        XCTAssertEqual(receiver.taken, 1)
         withExtendedLifetime(iterator) {}
     }
 
-    func testReceiveStreamKeepsItsPlaceAndEndsWhenTheSourceThrows() async {
-        var iterator = demandMapped(ReceiveProbe { _ in }) { $0 * 10 }.makeAsyncIterator()
+    func testReceiveStreamKeepsItsPlaceAndClosesItsReceiverAtTheEnd() async {
+        // Arrange
+        let receiver = ReceiverProbe(messages: [1, 2])
+        var iterator = receiver.stream().makeAsyncIterator()
 
+        // Act
         let first = await iterator.next()
         let second = await iterator.next()
         let end = await iterator.next()
 
-        XCTAssertEqual(first, 10)
-        XCTAssertEqual(second, 20)
-        XCTAssertNil(end)
+        // Assert
+        XCTAssertEqual([first, second, end], [10, 20, nil])
+        XCTAssertEqual(receiver.opened, 1)
+        XCTAssertEqual(receiver.closed, 1)
     }
 
-    func testCancellingAPendingReceiveCancelsTheSource() async {
-        let pending = expectation(description: "the receive is waiting on the source")
-        let cancelled = expectation(description: "the source observes cancellation")
-        let (empty, continuation) = AsyncStream<Int>.makeStream()
-        continuation.onTermination = { result in
-            if case .cancelled = result { cancelled.fulfill() }
-        }
-        let source = AsyncStream<Int>(unfolding: {
-            pending.fulfill()
-            var iterator = empty.makeAsyncIterator()
-            return await iterator.next()
-        })
-        let received = demandMapped(source) { $0 * 10 }
+    func testAReceiveStreamThatCannotOpenItsReceiverEnds() async {
+        // Arrange
+        let receiver = ReceiverProbe(opens: false)
+        var iterator = receiver.stream().makeAsyncIterator()
+
+        // Act
+        let message = await iterator.next()
+
+        // Assert
+        XCTAssertNil(message)
+        XCTAssertEqual(receiver.closed, 0)
+    }
+
+    func testAMessageTakenAfterItsTaskWasCancelledStillReachesTheConsumer() async {
+        // Arrange
+        let receiver = ReceiverProbe(messages: [1], holdsFirst: true)
+        let received = receiver.stream()
         let collecting = Task {
             var iterator = received.makeAsyncIterator()
             return await iterator.next()
         }
-        await fulfillment(of: [pending], timeout: 5)
+        await receiver.waitUntilHeld()
 
+        // Act
         collecting.cancel()
-        await fulfillment(of: [cancelled], timeout: 5)
-        continuation.finish()
+        receiver.releaseHeld()
         let message = await collecting.value
 
-        XCTAssertNil(message)
+        // Assert
+        XCTAssertEqual(message, 10)
+        XCTAssertEqual(receiver.closed, 1)
     }
 
-    private struct ReceiveProbe: AsyncSequence {
-        let requested: @Sendable (Int) -> Void
+    func testCancellingAPendingReceiveClosesItsReceiver() async {
+        // Arrange
+        let receiver = ReceiverProbe(messages: [], waitsWhenEmpty: true)
+        let received = receiver.stream()
+        let collecting = Task {
+            var iterator = received.makeAsyncIterator()
+            return await iterator.next()
+        }
+        await receiver.waitUntilHeld()
 
-        func makeAsyncIterator() -> Iterator { Iterator(requested: requested) }
+        // Act
+        collecting.cancel()
+        let message = await collecting.value
 
-        struct Iterator: AsyncIteratorProtocol {
-            let requested: @Sendable (Int) -> Void
-            private var count = 0
+        // Assert
+        XCTAssertNil(message)
+        XCTAssertEqual(receiver.closed, 1)
+    }
 
-            init(requested: @escaping @Sendable (Int) -> Void) { self.requested = requested }
+    // A Kotlin MessageReceiver stand-in: it returns each message it takes, even to a cancelled task,
+    // and a take that waits for a message ends with CancellationError when its task is cancelled.
+    private final class ReceiverProbe: @unchecked Sendable {
+        private let lock = NSLock()
+        private var messages: [Int]
+        private let opens: Bool
+        private let holdsFirst: Bool
+        private let waitsWhenEmpty: Bool
+        private var held: CheckedContinuation<Void, Never>?
+        private var heldWaiters: [CheckedContinuation<Void, Never>] = []
+        private var isHeld = false
+        private var heldCancelled = false
+        private(set) var opened = 0
+        private(set) var taken = 0
+        private(set) var closed = 0
 
-            mutating func next() async throws -> Int? {
-                count += 1
-                requested(count)
-                guard count < 3 else { throw SourceError() }
-                return count
+        init(messages: [Int] = [], opens: Bool = true, holdsFirst: Bool = false, waitsWhenEmpty: Bool = false) {
+            self.messages = messages
+            self.opens = opens
+            self.holdsFirst = holdsFirst
+            self.waitsWhenEmpty = waitsWhenEmpty
+        }
+
+        func stream() -> AsyncStream<Int> {
+            demandMapped(
+                open: { try self.open() },
+                next: { _ in try await self.take() },
+                close: { _ in self.lock.withLock { self.closed += 1 } }
+            ) { $0 * 10 }
+        }
+
+        func waitUntilHeld() async {
+            await withCheckedContinuation { continuation in
+                let ready = lock.withLock {
+                    if isHeld { return true }
+                    heldWaiters.append(continuation)
+                    return false
+                }
+                if ready { continuation.resume() }
             }
+        }
+
+        func releaseHeld() {
+            let continuation = lock.withLock {
+                defer { held = nil }
+                return held
+            }
+            continuation?.resume()
+        }
+
+        private func open() throws -> Int {
+            try lock.withLock {
+                guard opens else { throw SourceError() }
+                opened += 1
+                return opened
+            }
+        }
+
+        private func take() async throws -> Int? {
+            if holdsFirst && lock.withLock({ taken == 0 }) {
+                await hold()
+            } else if waitsWhenEmpty && lock.withLock({ messages.isEmpty }) {
+                await withTaskCancellationHandler { await hold() } onCancel: { self.cancelHeld() }
+                try Task.checkCancellation()
+            }
+            return lock.withLock {
+                guard !messages.isEmpty else { return nil }
+                taken += 1
+                return messages.removeFirst()
+            }
+        }
+
+        // Waits until releaseHeld or cancelHeld; returns at once if cancelHeld came first.
+        private func hold() async {
+            await withCheckedContinuation { continuation in
+                let (resumeNow, waiters) = lock.withLock {
+                    isHeld = true
+                    defer { heldWaiters = [] }
+                    if heldCancelled { return (true, heldWaiters) }
+                    held = continuation
+                    return (false, heldWaiters)
+                }
+                waiters.forEach { $0.resume() }
+                if resumeNow { continuation.resume() }
+            }
+        }
+
+        private func cancelHeld() {
+            lock.withLock { heldCancelled = true }
+            releaseHeld()
         }
     }
 }

@@ -189,6 +189,9 @@ One line per public declaration of each published module, from its committed kli
 | object | `final object ch.trancee.meshlink/MeshPlatform.Companion` |
 | fun | `final fun ch.trancee.meshlink/MeshPlatform.Companion.of(ch.trancee.meshlink.internal/PlatformPort): ch.trancee.meshlink/MeshPlatform` |
 | fun | `final fun ch.trancee.meshlink/MeshPlatform.Companion.of(ch.trancee.meshlink.internal/PlatformPort, ch.trancee.meshlink.internal/CryptoProvider): ch.trancee.meshlink/MeshPlatform` |
+| class | `final class ch.trancee.meshlink/MessageReceiver` |
+| fun | `final fun ch.trancee.meshlink/MessageReceiver.close()` |
+| fun | `final suspend fun ch.trancee.meshlink/MessageReceiver.next(): ch.trancee.meshlink/ReceivedMessage?` |
 | class | `final class ch.trancee.meshlink/NodeId` |
 | fun | `final fun ch.trancee.meshlink/NodeId.toByteArray(): kotlin/ByteArray` |
 | class | `final class ch.trancee.meshlink/OutgoingMessage` |
@@ -416,6 +419,7 @@ One line per public declaration of each published module, from its committed kli
 | object | `final object ch.trancee.meshlink/Preset.LocalMultiplayer : ch.trancee.meshlink/Preset` |
 | object | `final object ch.trancee.meshlink/Preset.OfflineChat : ch.trancee.meshlink/Preset` |
 | object | `final object ch.trancee.meshlink/Preset.ProximityDiscovery : ch.trancee.meshlink/Preset` |
+| fun | `final fun (ch.trancee.meshlink/MeshLink).ch.trancee.meshlink/messageReceiver(): ch.trancee.meshlink/MessageReceiver` |
 | fun | `final fun (ch.trancee.meshlink/MeshPlatform.Companion).ch.trancee.meshlink/ios(): ch.trancee.meshlink/MeshPlatform` |
 | fun | `final fun (kotlin/ByteArray).ch.trancee.meshlink/toNSData(): platform.Foundation/NSData` |
 | fun | `final fun (platform.Foundation/NSData).ch.trancee.meshlink/toByteArray(): kotlin/ByteArray` |
