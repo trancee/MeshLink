@@ -1,6 +1,6 @@
 # 0014: Store-and-forward
 
-Status: accepted (2026-11-03; ticket "How does store-and-forward work?"). Version: 11 (amended 2026-11-03, ADR 0015; 2026-11-08, ADRs 0016 and 0018, and the stage F simulation; 2026-11-08, protocol spec; 2026-11-13, errata; 2026-11-24, store-and-forward built; 2026-11-25, tombstones built; 2026-11-25, static-key rotation built; 2026-12-03, bounded node state).
+Status: accepted (2026-11-03; ticket "How does store-and-forward work?"). Version: 12 (amended 2026-11-03, ADR 0015; 2026-11-08, ADRs 0016 and 0018, and the stage F simulation; 2026-11-08, protocol spec; 2026-11-13, errata; 2026-11-24, store-and-forward built; 2026-11-25, tombstones built; 2026-11-25, static-key rotation built; 2026-12-03, bounded node state; 2026-12-11, forwarding admission).
 
 ## Context
 
@@ -110,3 +110,10 @@ Status: accepted (2026-11-03; ticket "How does store-and-forward work?"). Versio
 
 - **Static keys held (decision 9; [D-71](../spec/decisions.md#d-71-a-node-holds-at-most-four-static-key-sets)):** a node holds at most 4 static-key sets. A restart past that deletes and wipes the oldest set before its grace ends.
 - **Opened messages ([D-72](../spec/decisions.md#d-72-a-responder-remembers-at-most-1000-opened-messages)):** a secured responder remembers at most 1,000 opened messages to acknowledge their later copies, and forgets them on `stop()`.
+
+2026-12-11, forwarding admission:
+
+- **Context:** Refused hand-overs suppressed later attempts, while a peer ID could occupy hand-over history after its link was gone. A receipt that could not be forwarded could still add unmatched tombstones to catch-up.
+- **Decision:** Count a hand-over or `GRAFT` request only after queue admission. Keep hand-over history only for live links, but never hand the held frame back to its original incoming peer. Separate verification against held copies from unmatched tombstone retention; only a receipt admitted to forward can contribute unmatched tombstones. See [Holding](../spec/routing.md#holding), [Catch-up](../spec/link.md#catch-up) and [Tombstones](../spec/end-to-end.md#tombstones).
+- **Alternatives and risk:** Keeping history across disconnected peers saves repeat airtime after reconnects but prevents a new link from recovering an uncollected message. Waiting for write completion instead of admission would make both hand-over paths track in-flight writes and could admit duplicates while the first copy waits. A reconnect can repeat an admitted hand-over, but receiver deduplication and the original incoming-peer exclusion still apply.
+- **Migration:** None; storage is in memory and neither the wire format nor the public API changes.

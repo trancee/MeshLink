@@ -78,6 +78,10 @@ private class MeshDeliveryScenario {
         given("each link drops on average every {int} seconds and its nodes reconnect") { seconds: Int ->
             mesh.dropLinksAtRandom(seconds * MILLIS)
         }
+
+        given("node {int} is not collecting incoming messages") { index: Int ->
+            mesh.pauseCollection(index)
+        }
     }
 
     private fun StepsBuilder.sendSteps() {
@@ -107,6 +111,18 @@ private class MeshDeliveryScenario {
             val (positionX, positionY) = positions[index]
             mesh.air.move(mesh.platforms[index].radio, positionX, positionY)
             scope.testScheduler.advanceTimeBy(MESH_SETTLE_MILLIS)
+        }
+
+        whenever("node {int} restarts before collecting its pending message") { index: Int ->
+            assertEquals(
+                1,
+                mesh.nodes[index]
+                    .diagnostics
+                    .snapshot()
+                    .queues.inbox,
+                "first hand-over did not arrive",
+            )
+            mesh.restartAndCollect(index)
         }
     }
 

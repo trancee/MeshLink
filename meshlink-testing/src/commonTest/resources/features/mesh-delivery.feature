@@ -33,3 +33,13 @@ Feature: Delivery across a mesh
     And node 0 returns to its place
     Then every message arrives once and intact within its lifetime
     And every sender sees its messages delivered
+
+  Scenario: A relay hands over a message again after the destination restarts before collecting it
+    Given 3 nodes are running in a line layout with seed 5
+    And node 2 is not collecting incoming messages
+    And node 2 leaves
+    And node 0 sends a 256-byte message to node 2
+    And node 0 leaves
+    And node 2 returns to its place
+    When node 2 restarts before collecting its pending message
+    Then every message arrives once and intact within its lifetime
