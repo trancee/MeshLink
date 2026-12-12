@@ -65,9 +65,10 @@ internal class LinkInbound(
                     connection.confirming = null
                     host.open(connection, id)
                 }
-                val counted = connection.crediting && connection.bearer.channel == null
+                val bearer = connection.bearer
+                val counted = connection.crediting && (bearer.moved || bearer.channel == null)
                 if (counted && Credits.credited(opened.bytes)) {
-                    connection.credits.received()?.let { connection.send(LinkFrame.Credit(it)) }
+                    connection.credits.received()?.let { connection.grant(it, bearer.moved) }
                 }
                 dispatch(connection, opened.bytes)
             }
@@ -178,7 +179,9 @@ internal class LinkInbound(
 
             // Either end grants credits, never above the window (spec "Flow control").
             frame is LinkFrame.Credit -> {
-                if (!connection.credits.grant(frame.credits)) connection.close(CloseReason.PROTOCOL_ERROR)
+                val bearer = connection.bearer
+                val stale = bearer.channel != null && !bearer.moved
+                if (!stale && !connection.credits.grant(frame.credits)) connection.close(CloseReason.PROTOCOL_ERROR)
             }
 
             // Only a gated mesh's secured links learn keys; any other drops the frame

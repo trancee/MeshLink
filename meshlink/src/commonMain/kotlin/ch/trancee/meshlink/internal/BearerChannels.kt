@@ -73,6 +73,7 @@ internal class BearerChannels(
             }
         if (ready) {
             bearer.moved = true
+            connection.credits.receiving()
             diagnostics.report(DiagnosticEvent.BearerSwitched(diagnostics.peer(peer)))
         } else {
             connection.close(CloseReason.PROTOCOL_ERROR)

@@ -124,6 +124,20 @@ internal class LinkConnection(
         }
     }
 
+    /**
+     * Grants the peer [credits] for records it sent on the channel if [onChannel], else on GATT; a
+     * GATT grant this end would write after its own `BEARER_SWITCH` is dropped, as the peer's channel
+     * records take fresh credits.
+     */
+    suspend fun grant(
+        credits: Int,
+        onChannel: Boolean,
+    ) {
+        val frame = LinkFrame.Credit(credits)
+        val bytes = frame.encode()
+        record(takesCredit = false, control = frame, current = { (bearer.channel != null) == onChannel }) { bytes }
+    }
+
     /** Encrypts every later record with [cipher]: the handshake completed. */
     fun secured(cipher: LinkCipher) {
         this.cipher = cipher
@@ -169,7 +183,7 @@ internal class LinkConnection(
         // This end wrote BEARER_SWITCH: its later records go on the channel, uncredited (D-49).
         if (control == LinkFrame.BearerSwitch) {
             bearer.switched()
-            credits.waive()
+            credits.sending()
         }
         return Settled.SENT
     }
@@ -233,11 +247,13 @@ internal class LinkConnection(
     private suspend fun record(
         takesCredit: Boolean,
         control: LinkFrame? = null,
+        current: () -> Boolean = { true },
         piece: () -> ByteArray?,
     ): Settled {
         suspend fun putUnlessClosing(credited: Boolean): Settled =
             writing.withLock {
                 if (closing && control !is LinkFrame.Close) return@withLock Settled.FAILED
+                if (!current()) return@withLock Settled.SKIPPED
                 val bytes = piece() ?: return@withLock Settled.SKIPPED
                 if (credited) credits.spend()
                 put(bytes, control)

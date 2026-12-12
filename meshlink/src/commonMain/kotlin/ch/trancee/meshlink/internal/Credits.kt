@@ -15,6 +15,8 @@ internal class Credits {
     private var waived = false
     private val granted = Channel<Unit>(Channel.CONFLATED)
     private var unacknowledged = 0
+    private var window = WINDOW
+    private var half = HALF
 
     /** The credits this end granted its peer, the opening window included (lab counts, ticket 33). */
     var creditsGranted: Int = 0
@@ -26,7 +28,7 @@ internal class Credits {
 
     /** Adds the peer's grant of [credits]; `false` if it would raise this end's credits above [WINDOW]. */
     fun grant(credits: Int): Boolean {
-        val within = available + credits <= WINDOW
+        val within = available + credits <= window
         if (within) {
             available += credits
             granted.trySend(Unit)
@@ -41,6 +43,20 @@ internal class Credits {
     fun waive() {
         waived = true
         granted.trySend(Unit)
+    }
+
+    /** This end wrote `BEARER_SWITCH`: its channel records take credits from a fresh [channelWindow]. */
+    fun sending() {
+        waived = false
+        window = channelWindow
+        available = channelWindow
+        granted.trySend(Unit)
+    }
+
+    /** The peer's `BEARER_SWITCH` arrived: its channel records count toward fresh grants. */
+    fun receiving() {
+        unacknowledged = 0
+        half = channelWindow / 2
     }
 
     /** This end's first grant, the full [WINDOW], sent as the link opens. */
@@ -72,8 +88,8 @@ internal class Credits {
     /** Counts one credited record received from the peer; the credits to grant now, or `null`. */
     fun received(): Int? {
         recordsReceived++
-        unacknowledged = (unacknowledged + 1) % HALF
-        val grant = HALF.takeIf { unacknowledged == 0 }
+        unacknowledged = (unacknowledged + 1) % half
+        val grant = half.takeIf { unacknowledged == 0 }
         creditsGranted += grant ?: 0
         return grant
     }
@@ -84,6 +100,8 @@ internal class Credits {
 
         /** The grant a receiver sends per [HALF] credited records received. */
         const val HALF: Int = WINDOW / 2
+
+        val channelWindow: Int get() = prototypeChannelWindow
 
         /**
          * Whether a record carrying [frame] takes a credit: every frame but `CREDIT`, `CLOSE`,
@@ -100,3 +118,6 @@ internal class Credits {
             )
     }
 }
+
+/** PROTOTYPE [DEBUG-r62]: the channel window. */
+public var prototypeChannelWindow: Int = 8

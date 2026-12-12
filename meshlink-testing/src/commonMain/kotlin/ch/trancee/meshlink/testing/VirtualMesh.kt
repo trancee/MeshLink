@@ -31,8 +31,23 @@ public class VirtualMesh(
     private val nodes = mutableListOf<Pair<MeshLink, VirtualRadio>>()
 
     /** Creates a stopped node with [config], out of reach of every other node. */
+    /** PROTOTYPE [DEBUG-r62]: throttles every link direction. */
+    public fun prototypeAirtime(bytesPerSecond: Int?) {
+        air.airtimeBytesPerSecond = bytesPerSecond
+    }
+
+    /** PROTOTYPE [DEBUG-r62]: radios offer L2CAP CoC. */
+    public var prototypeCoc: Boolean = false
+
+    /** PROTOTYPE [DEBUG-r62]: the CoC credit window. */
+    public var prototypeChannelWindow: Int
+        get() = ch.trancee.meshlink.internal.prototypeChannelWindow
+        set(value) {
+            ch.trancee.meshlink.internal.prototypeChannelWindow = value
+        }
+
     public fun node(config: MeshLinkConfig): MeshLink {
-        val platform = air.platform(StandardTestDispatcher(scope.testScheduler))
+        val platform = air.platform(StandardTestDispatcher(scope.testScheduler), coc = prototypeCoc)
         nodes.forEach { (_, radio) -> air.setReachable(radio, platform.radio, reachable = false) }
         val node = MeshLink.create(config, platform.meshPlatform)
         nodes += node to platform.radio
