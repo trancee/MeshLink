@@ -163,7 +163,8 @@ internal class GattCentralLink(
 
     /**
      * Asks for 2M and the largest MTU on the connected [gatt], then discovers the MeshLink service; a
-     * negotiation not done within [NEGOTIATE_TIMEOUT_MILLIS] fails as [RadioFailure.TRANSIENT] (D-80).
+     * negotiation not done within [NEGOTIATE_TIMEOUT_MILLIS] fails as [RadioFailure.TRANSIENT] (D-80), and so on
+     * Android 8 does a request unanswered after [LEGACY_NEGOTIATE_ANSWER_TIMEOUT_MILLIS] (D-87).
      */
     private suspend fun negotiate(gatt: BluetoothGatt): RadioFailure? {
         // HCI requests, not ATT: nothing waits for onPhyUpdate, and a refusal keeps the link on 1M. onPhyRead sets
@@ -172,12 +173,25 @@ internal class GattCentralLink(
             gatt.setPreferredPhy(BluetoothDevice.PHY_LE_2M_MASK, BluetoothDevice.PHY_LE_2M_MASK, NO_PREFERRED)
             gatt.readPhy()
         }
-        // A refused or failed MTU exchange keeps the default; a closed link fails discovery.
+        // A refused or failed MTU exchange keeps the default; a closed link fails discovery. Android 8
+        // gives up on an unanswered request sooner (D-87).
+        var stalled = false
+        val onStall = { stalled = true }.takeIf { Build.VERSION.SDK_INT < Build.VERSION_CODES.P }
+        val timeout = LEGACY_NEGOTIATE_ANSWER_TIMEOUT_MILLIS
         val discovered =
             withTimeoutOrNull(NEGOTIATE_TIMEOUT_MILLIS) {
-                exchange.request(GattOperation.MTU) { GattExchange.legacy(gatt.requestMtu(MeshGatt.REQUESTED_ATT_MTU)) }
-                exchange.request(GattOperation.DISCOVER) { GattExchange.legacy(gatt.discoverServices()) }
-                    ?: GattAnswer(BluetoothGatt.GATT_FAILURE)
+                exchange.request(GattOperation.MTU, stalled = onStall, answerTimeoutMillis = timeout) {
+                    GattExchange.legacy(gatt.requestMtu(MeshGatt.REQUESTED_ATT_MTU))
+                }
+                val answer =
+                    if (stalled) {
+                        null
+                    } else {
+                        exchange.request(GattOperation.DISCOVER, stalled = onStall, answerTimeoutMillis = timeout) {
+                            GattExchange.legacy(gatt.discoverServices())
+                        }
+                    }
+                if (stalled) null else answer ?: GattAnswer(BluetoothGatt.GATT_FAILURE)
             }
         ready = gatt.getService(MeshGatt.SERVICE)?.let { Ready.of(gatt, it) }
         return when {
@@ -360,6 +374,14 @@ private const val NO_PREFERRED = BluetoothDevice.PHY_OPTION_NO_PREFERRED
  * stack keeps open. A HUAWEI P10 lite's MTU exchanges took up to 15 s.
  */
 internal const val NEGOTIATE_TIMEOUT_MILLIS: Long = 30_000
+
+/**
+ * How long Android 8 waits for the MTU exchange's or service discovery's callback (D-87). Its
+ * `GattService` can drop a link it just reported connected from its connection map and then ignore
+ * both requests (`configureMTU() - No connection for`), so waiting longer only delays the reconnect.
+ * Most P10 lite MTU exchanges answer within 2 s; one slower than this costs a reconnect.
+ */
+internal const val LEGACY_NEGOTIATE_ANSWER_TIMEOUT_MILLIS: Long = 5_000
 
 private enum class ConnectOutcome { CONNECTED, FAILED, ABANDONED }
 
