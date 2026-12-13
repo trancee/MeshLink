@@ -97,12 +97,16 @@ internal class UnsecuredEnd(
             codec.read(frame, nowSeconds)?.let { receipts.reads.arrived(NodeId(it.sender), it.messageIds) }
         }
 
-        /** A read receipt from this node to [to] for [messageIds], expiring at Unix second [expiry]. */
+        /**
+         * A read receipt from this node to [to] for [messageIds], expiring at Unix second [expiry]; each
+         * link that takes it tells [settled] how it went.
+         */
         fun readReceipt(
             to: NodeId,
             messageIds: List<ByteArray>,
             expiry: UInt,
-        ): Outgoing = Outgoing(codec.readReceipt(to.toByteArray(), messageIds, expiry), clock::epoch)
+            settled: (Settled) -> Unit,
+        ): Outgoing = Outgoing(codec.readReceipt(to.toByteArray(), messageIds, expiry), clock::epoch, settled)
 
         /** A delivery receipt from this node to [to] for [tombstones], expiring at Unix second [expiry]. */
         fun receipt(

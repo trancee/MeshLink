@@ -148,7 +148,7 @@ class UnsecuredEndTest {
             // Arrange
             val (alice, bob) = node(1) to node(2)
             val id = ByteArray(12) { 7 }
-            val outgoing = bob.end.acknowledger.readReceipt(alice.nodeId, listOf(id), (nowSeconds() + 60).toUInt())
+            val outgoing = bob.end.acknowledger.readReceipt(alice.nodeId, listOf(id), (nowSeconds() + 60).toUInt()) {}
 
             // Act
             alice.end.acknowledger.read(outgoing.frame(3), nowSeconds())
@@ -172,7 +172,7 @@ class UnsecuredEndTest {
             val expiry = (nowSeconds() + 60).toUInt()
             val expired =
                 bob.end.acknowledger
-                    .readReceipt(alice.nodeId, listOf(id), expiry)
+                    .readReceipt(alice.nodeId, listOf(id), expiry) {}
                     .frame(3)
             val skew = Protocol.CLOCK_SKEW_SECONDS
             val late = (nowSeconds() + UnsecuredMessaging.LIFETIME_MAX_SECONDS + skew + 1).toUInt()
@@ -209,4 +209,4 @@ internal fun <K : Any> TestScope.receipts(): Receipts<K> =
 internal fun TestScope.reads(
     send: (NodeId, List<ByteArray>) -> Unit = { _, _ -> },
     arrived: (NodeId, List<ByteArray>) -> Unit = { _, _ -> },
-): Reads = Reads(backgroundScope, allowed = true, send, arrived)
+): Reads = Reads(backgroundScope, allowed = true, { to, ids, _ -> send(to, ids) }, arrived)

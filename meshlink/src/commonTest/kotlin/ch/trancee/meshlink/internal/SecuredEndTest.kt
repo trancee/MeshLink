@@ -510,7 +510,7 @@ class SecuredEndTest {
             // Arrange
             val (alice, bob, carol) = Triple(node(1), node(2), node(3))
             session(alice, bob)
-            alice.end.acknowledger.readReceipt(bob.nodeId, listOf(ID), expiry())
+            alice.end.acknowledger.readReceipt(bob.nodeId, listOf(ID), expiry()) {}
             val outgoing = alice.replies.last()
             val frame = outgoing.frame(5)
 
@@ -535,14 +535,14 @@ class SecuredEndTest {
             // Arrange: Alice may never have had the answer that opens Bob's session.
             val (alice, bob) = node(1) to node(2)
             val (_, answer) = firstTaken(alice, bob)
-            bob.end.acknowledger.readReceipt(alice.nodeId, listOf(ID), expiry())
+            bob.end.acknowledger.readReceipt(alice.nodeId, listOf(ID), expiry()) {}
             val unconfirmed = bob.replies.last()
             alice.end.acknowledger.acknowledged(answer.frame(5), nowSeconds())
             val draft = assertNotNull(alice.end.draft(entry(bob.nodeId, SECOND)))
 
             // Act
             bob.end.deliver(alice.end.frame(draft, hopLimit = 5), nowSeconds())
-            bob.end.acknowledger.readReceipt(alice.nodeId, listOf(ID), expiry())
+            bob.end.acknowledger.readReceipt(alice.nodeId, listOf(ID), expiry()) {}
             val confirmed = bob.replies.last()
             alice.end.acknowledger.read(unconfirmed.frame(5), nowSeconds())
             alice.end.acknowledger.read(confirmed.frame(5), nowSeconds())
@@ -562,7 +562,7 @@ class SecuredEndTest {
             // Arrange
             val (alice, bob) = node(1) to node(2)
             knows(bob, alice)
-            bob.end.acknowledger.readReceipt(alice.nodeId, listOf(ID), expiry())
+            bob.end.acknowledger.readReceipt(alice.nodeId, listOf(ID), expiry()) {}
             val outgoing = bob.replies.single()
             val frame = outgoing.frame(5)
 
@@ -589,8 +589,8 @@ class SecuredEndTest {
             knows(keyless, alice)
 
             // Act
-            bob.end.acknowledger.readReceipt(alice.nodeId, listOf(ID), expiry())
-            keyless.end.acknowledger.readReceipt(alice.nodeId, listOf(ID), expiry())
+            bob.end.acknowledger.readReceipt(alice.nodeId, listOf(ID), expiry()) {}
+            keyless.end.acknowledger.readReceipt(alice.nodeId, listOf(ID), expiry()) {}
 
             // Assert
             assertEquals(emptyList(), bob.replies)

@@ -95,8 +95,8 @@ internal class Post(
                 }
             },
             outbox::delivered,
-            posting.reads { to, ids, expiry ->
-                posting.originate(unsecuredEnd.acknowledger.readReceipt(to, ids, expiry))
+            posting.reads { to, ids, expiry, settled ->
+                posting.originate(unsecuredEnd.acknowledger.readReceipt(to, ids, expiry, settled))
             },
         )
     private val unsecuredEnd: UnsecuredEnd =
@@ -111,8 +111,8 @@ internal class Post(
                 securedEnd.acknowledger.reply(reply, tombstones, expiry)
             },
             outbox::delivered,
-            posting.reads { to, ids, expiry ->
-                securedEnd.acknowledger.readReceipt(to, ids, expiry)
+            posting.reads { to, ids, expiry, settled ->
+                securedEnd.acknowledger.readReceipt(to, ids, expiry, settled)
             },
         ) {
             it is Reply.First
@@ -245,6 +245,8 @@ internal class Post(
     override fun linked(peer: NodeId): LinkFrame {
         lanes.open(peer)
         outbox.linked(peer)
+        val nowMillis = clock.wallClockMillis()
+        listOf(receipts, securedReceipts).forEach { it.reads.linked(nowMillis) }
         return floods.linked(peer, clock.wallClockMillis())
     }
 
@@ -425,13 +427,13 @@ private class ReceiptPost(
         reach: Reach = Reach.of(density()),
     ) {
         router().originate(outgoing.destination, outgoing.origin, reach, search = false) { hopLimit ->
-            Parcel(outgoing.messageId, relayed = false, { outgoing.frame(hopLimit) }) {}
+            Parcel(outgoing.messageId, relayed = false, { outgoing.frame(hopLimit) }, settle = outgoing.settled)
         }
     }
 
     /** This node's read receipts, each of which [send] sends to its node for its messages with its expiry. */
-    fun reads(send: (to: NodeId, messageIds: List<ByteArray>, expiry: UInt) -> Unit): Reads =
-        Reads(scope, config.readReceipts.send, { to, ids -> send(to, ids, expiry()) }) { from, ids ->
+    fun reads(send: (NodeId, List<ByteArray>, expiry: UInt, settled: (Settled) -> Unit) -> Unit): Reads =
+        Reads(scope, config.readReceipts.send, { to, ids, settled -> send(to, ids, expiry(), settled) }) { from, ids ->
             outbox.delivered(from, ids, read = true)
         }
 
