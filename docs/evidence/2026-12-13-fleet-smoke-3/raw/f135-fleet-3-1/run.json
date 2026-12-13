@@ -1,0 +1,61 @@
+{
+  "run": "f135-fleet-3-1",
+  "scenario": "fleet-smoke",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 600,
+  "commit": "7407441f0655c501dcc1448c90460b1c319b4c9e",
+  "date": "2026-12-13T19:00:22+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario fleet-smoke --devices pixel6,nothing2,ip15 --profile classical --duration 600 --run-id f135-fleet-3-1",
+  "xcode": "Xcode 27.2",
+  "devices": {
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=fleet-smoke",
+        "role=any",
+        "peer=line",
+        "mesh=lab-f135-fleet-3-1",
+        "profile=classical",
+        "run=f135-fleet-3-1",
+        "duration=600",
+        "line=4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a",
+        "position=0"
+      ]
+    },
+    "nothing2": {
+      "platform": "android",
+      "model": "A065",
+      "os": "Android 16 (API 36)",
+      "args": [
+        "scenario=fleet-smoke",
+        "role=any",
+        "peer=line",
+        "mesh=lab-f135-fleet-3-1",
+        "profile=classical",
+        "run=f135-fleet-3-1",
+        "duration=600",
+        "line=4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a",
+        "position=1"
+      ]
+    },
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=fleet-smoke",
+        "role=any",
+        "peer=line",
+        "mesh=lab-f135-fleet-3-1",
+        "profile=classical",
+        "run=f135-fleet-3-1",
+        "duration=600",
+        "line=4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a",
+        "position=2"
+      ]
+    }
+  }
+}

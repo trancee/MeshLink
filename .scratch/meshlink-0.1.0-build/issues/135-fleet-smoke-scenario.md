@@ -1,6 +1,6 @@
 # Add the `fleet-smoke` lab scenario
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 
 ## Behavior
@@ -19,7 +19,7 @@ Ticket 63 needs a fleet scenario, and `tools/lab/` has none: the `mesh-line-*` s
 
 - [x] `FleetRules` unit tests: the send schedule, the round-robin targets and the expected messages per sender.
 - [x] `test_line.py` (or a new `test_fleet.py`): the plan takes 2 to 64 phones, the crash and ANR check reads `dropbox`, and the details line holds the counts.
-- [ ] A 3-phone `fleet-smoke` run passes on real phones (`--duration` shortened is fine), and `lab.py evidence` writes its record.
+- [x] A 3-phone `fleet-smoke` run passes on real phones (`--duration` shortened is fine), and `lab.py evidence` writes its record: [`docs/evidence/2026-12-13-fleet-smoke-3`](../../../docs/evidence/2026-12-13-fleet-smoke-3/README.md) (pixel6, nothing2, ip15, 600 s).
 - [x] `tools/lab/README.md`, `labapp` docs and ticket 63's proof command name the scenario.
 
 ## Blocked by
