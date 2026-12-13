@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
- * The numbered messages of a `mesh-line-*` run ([Payload.numbered]) between the phones of [line]:
+ * The numbered messages of a `mesh-line-*` or `fleet-smoke` run ([Payload.numbered]) between the phones of [line]:
  * sends unicasts and records each one's latency to its receipt, sends broadcasts, and keeps every
  * message received by its sender's position and sequence. Collect [inbox] before the node starts.
  */
@@ -98,7 +98,7 @@ internal class LineTraffic(
      * Why the traffic failed, empty if it passed: every unicast this node sent was delivered, and the
      * [expected] sequences of each sender position arrived exactly once, intact, and no other.
      */
-    fun failures(expected: Map<Int, IntRange>): List<String> =
+    fun failures(expected: Map<Int, Iterable<Int>>): List<String> =
         buildList {
             addAll(rejected)
             if (undelivered.isNotEmpty()) add("messages (position, seq) ${undelivered.sorted()} were not delivered")

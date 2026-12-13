@@ -81,15 +81,16 @@ internal class LabArgs private constructor(
         }
 
     /**
-     * The NodeIds of a `mesh-line-*` run's phones in line order, each 64 lowercase hex digits joined
-     * by `-` (Android receives every argument in one comma-separated extra); empty for every other
-     * scenario.
+     * The NodeIds of a `mesh-line-*` run's phones in line order, or of a `fleet-smoke` run's phones, each
+     * 64 lowercase hex digits joined by `-` (Android receives every argument in one comma-separated
+     * extra); empty for every other scenario.
      */
     val line: List<String> =
         values["line"]?.split(LINE_SEPARATOR).orEmpty().also { line ->
-            val needed = scenario in MESH_LINES
-            argument(line.isNotEmpty() == needed) { "line goes with $MESH_LINES only" }
-            argument(line.isEmpty() || line.size in LINE_PHONES) { "line must name $LINE_PHONES NodeIds" }
+            val needed = scenario in MESH_LINES || scenario == FLEET_SMOKE
+            argument(line.isNotEmpty() == needed) { "line goes with $MESH_LINES and $FLEET_SMOKE only" }
+            val phones = if (scenario == FLEET_SMOKE) FleetRules.PHONES else LINE_PHONES
+            argument(line.isEmpty() || line.size in phones) { "line must name $phones NodeIds" }
             argument(scenario != MESH_LINE_STORE || line.size in LineRules.STORE_PHONES) {
                 "$MESH_LINE_STORE needs ${LineRules.STORE_PHONES} NodeIds in line"
             }
@@ -130,6 +131,7 @@ internal class LabArgs private constructor(
         const val MESH_LINE_CHURN = "mesh-line-churn"
         const val MESH_LINE_STORE = "mesh-line-store"
         val MESH_LINES = listOf(MESH_LINE_UNICAST, MESH_LINE_BROADCAST, MESH_LINE_CHURN, MESH_LINE_STORE)
+        const val FLEET_SMOKE = "fleet-smoke"
         const val COC = "coc"
         const val GATT = "gatt"
         private val SCENARIOS =
@@ -144,7 +146,7 @@ internal class LabArgs private constructor(
                 LINK_CREDIT,
                 LINK_PROXIMITY,
                 WHOAMI,
-            ) + MESH_LINES
+            ) + MESH_LINES + FLEET_SMOKE
         private val BEARERS = listOf("any", GATT)
         private val EXPECTED_BEARERS = listOf(COC, GATT)
         private val FLAGS = listOf("0", "1")

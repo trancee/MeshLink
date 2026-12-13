@@ -21,7 +21,10 @@ MESH_LINE_BROADCAST = "mesh-line-broadcast"
 MESH_LINE_CHURN = "mesh-line-churn"
 MESH_LINE_STORE = "mesh-line-store"
 MESH_LINES = (MESH_LINE_UNICAST, MESH_LINE_BROADCAST, MESH_LINE_CHURN, MESH_LINE_STORE)
-SCENARIOS = (PAIRED, BENCH, *LINK_SCENARIOS, WHOAMI, *MESH_LINES)
+FLEET_SMOKE = "fleet-smoke"
+# The scenarios whose phones each get every phone's NodeId from a `whoami` step.
+NODE_LISTS = (*MESH_LINES, FLEET_SMOKE)
+SCENARIOS = (PAIRED, BENCH, *LINK_SCENARIOS, WHOAMI, *NODE_LISTS)
 # Seconds each phone runs unless --duration says otherwise (ticket 33 for the link scenarios).
 DEFAULT_DURATIONS_S = {
     PAIRED: 60,
@@ -38,9 +41,11 @@ DEFAULT_DURATIONS_S = {
     MESH_LINE_BROADCAST: 600,
     MESH_LINE_CHURN: 900,
     MESH_LINE_STORE: 900,
+    FLEET_SMOKE: 1_080,
 }
 # A mesh line (ticket 43) runs on 2-8 phones in the order given; each phone keeps links to its neighbors only.
 LINE_PHONES = range(2, 9)
+FLEET_PHONES = range(2, 65)
 # A store line (ticket 62) needs a relay left after the gap the stopped relay at position 1 leaves.
 STORE_PHONES = range(4, 9)
 NODE_ID = re.compile(r"[0-9a-f]{64}")
@@ -80,11 +85,12 @@ def launch_args(scenario, role, peer, mesh, profile, run_id, duration_s, mesh_ke
         raise LabError(f"duration must be {DURATION_S.start}-{DURATION_S.stop - 1} s, not {duration_s}")
     if mesh_key is not None and profile == "unsecured":
         raise LabError("a mesh key needs a secured profile (classical or post-quantum)")
-    if (scenario in MESH_LINES) != (line is not None):
-        raise LabError(f"a line goes with {list(MESH_LINES)} only")
-    if line is not None and (len(line) not in LINE_PHONES or not all(NODE_ID.fullmatch(node) for node in line)
+    if (scenario in NODE_LISTS) != (line is not None):
+        raise LabError(f"a line goes with {list(NODE_LISTS)} only")
+    phones = phone_range(scenario)
+    if line is not None and (len(line) not in phones or not all(NODE_ID.fullmatch(node) for node in line)
                              or len(set(line)) != len(line) or position not in range(len(line))):
-        raise LabError(f"a line names {LINE_PHONES.start}-{LINE_PHONES.stop - 1} distinct NodeIds of 64 lowercase"
+        raise LabError(f"a line names {phones.start}-{phones.stop - 1} distinct NodeIds of 64 lowercase"
                        f" hex digits and this phone's position in it")
     return [
         f"scenario={scenario}",
@@ -100,6 +106,11 @@ def launch_args(scenario, role, peer, mesh, profile, run_id, duration_s, mesh_ke
         *(["leaves=1"] if leaves else []),
         *([f"line={'-'.join(line)}", f"position={position}"] if line is not None else []),
     ]
+
+
+def phone_range(scenario):
+    """How many phones a `whoami` step, a mesh line or a fleet runs on: a fleet and its `whoami` step take up to 64."""
+    return FLEET_PHONES if scenario in (WHOAMI, FLEET_SMOKE) else LINE_PHONES
 
 
 def bench_args(run_id, duration_s):
@@ -129,7 +140,8 @@ def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", ran
     """Launch arguments per alias. A `crypto-bench` phone runs alone. In a paired run each phone's peer is
     the other phone and both share one mesh ID; `mesh` picks no key, one random key or two. In
     `link-proximity` the second phone leaves after the last phase; `link-coc` needs the `expect`ed bearer.
-    A `whoami` phone records its NodeId alone; a mesh line needs the phones' NodeIds in alias order (`line`)."""
+    A `whoami` phone records its NodeId alone; a mesh line or a fleet needs the phones' NodeIds in alias order
+    (`line`)."""
     if mesh not in MESHES:
         raise LabError(f"mesh must be one of {list(MESHES)}, not {mesh}")
     if scenario == BENCH:
@@ -138,7 +150,7 @@ def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", ran
         if not aliases:
             raise LabError(f"{BENCH} needs at least one phone")
         return {alias: bench_args(run_id, duration_s) for alias in aliases}
-    if scenario == WHOAMI or scenario in MESH_LINES:
+    if scenario == WHOAMI or scenario in NODE_LISTS:
         return line_plan(aliases, roles, scenario, profile, run_id, duration_s, mesh, bearer, line)
     if bearer is not None and scenario not in LINK_SCENARIOS:
         raise LabError(f"--bearer needs a link scenario, not {scenario}")
@@ -163,20 +175,21 @@ def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", ran
 
 
 def line_plan(aliases, roles, scenario, profile, run_id, duration_s, mesh, bearer, line):
-    """The launch arguments of a `whoami` step or a mesh line: one open mesh, no roles, any bearer."""
+    """The launch arguments of a `whoami` step, a mesh line or a fleet: one open mesh, no roles, any bearer."""
     if roles or mesh != "open" or bearer is not None:
         raise LabError(f"{scenario} takes no --roles, mesh key or --bearer")
-    if len(aliases) not in LINE_PHONES or len(set(aliases)) != len(aliases):
-        raise LabError(f"{scenario} needs {LINE_PHONES.start}-{LINE_PHONES.stop - 1} distinct phones, not {aliases}")
+    phones = phone_range(scenario)
+    if len(aliases) not in phones or len(set(aliases)) != len(aliases):
+        raise LabError(f"{scenario} needs {phones.start}-{phones.stop - 1} distinct phones, not {aliases}")
     if scenario == MESH_LINE_STORE and len(aliases) not in STORE_PHONES:
         raise LabError(f"{scenario} needs {STORE_PHONES.start}-{STORE_PHONES.stop - 1} phones, not {aliases}")
-    if scenario in MESH_LINES and (line is None or len(line) != len(aliases)):
+    if scenario in NODE_LISTS and (line is None or len(line) != len(aliases)):
         raise LabError(f"{scenario} needs one NodeId per phone")
     mesh_id = f"lab-{run_id}"[:64]
     return {
         alias: launch_args(scenario, "any", "line", mesh_id, profile, run_id, duration_s,
-                           line=line if scenario in MESH_LINES else None,
-                           position=index if scenario in MESH_LINES else None)
+                           line=line if scenario in NODE_LISTS else None,
+                           position=index if scenario in NODE_LISTS else None)
         for index, alias in enumerate(aliases)
     }
 

@@ -1,0 +1,219 @@
+{"t_ms":1,"event":"start","scenario":"fleet-smoke","run":"f135-fleet-3-1","role":"any","peer":"line","mesh":"lab-f135-fleet-3-1","profile":"classical","gated":false,"bearer":"any","duration_s":600}
+{"t_ms":47,"event":"diagnostic","code":"ML1001","detail":"ML1001 Started(profile=Classical, preset=OfflineChat) x1"}
+{"t_ms":150,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":163,"event":"fleet","position":0,"node_id":"4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c","phones":3}
+{"t_ms":943,"event":"diagnostic","code":"ML3003","detail":"ML3003 ConnectFailed(link=link-1, reason=Transient, attempt=1, platformCode=147) x1"}
+{"t_ms":3249,"event":"diagnostic","code":"ML3001","detail":"ML3001 LinkOpened(peer=peer-4e0c3f60, role=Peripheral, mtu=517) x1"}
+{"t_ms":3336,"event":"diagnostic","code":"ML3010","detail":"ML3010 BearerSwitched(peer=peer-4e0c3f60) x1"}
+{"t_ms":4769,"event":"diagnostic","code":"ML3002","detail":"ML3002 LinkClosed(peer=peer-4e0c3f60, reason=DuplicateLink, byPeer=true) x1"}
+{"t_ms":5000,"event":"diagnostic","code":"ML3003","detail":"ML3003 ConnectFailed(link=link-4, reason=Transient, attempt=1, platformCode=147) x1"}
+{"t_ms":6199,"event":"diagnostic","code":"ML3001","detail":"ML3001 LinkOpened(peer=peer-dc830912, role=Peripheral, mtu=517) x1"}
+{"t_ms":6317,"event":"diagnostic","code":"ML3010","detail":"ML3010 BearerSwitched(peer=peer-dc830912) x1"}
+{"t_ms":10175,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":10948,"event":"diagnostic","code":"ML3003","detail":"ML3003 ConnectFailed(link=link-1, reason=Transient, attempt=2, platformCode=133) x1"}
+{"t_ms":11132,"event":"diagnostic","code":"ML3002","detail":"ML3002 LinkClosed(peer=peer-dc830912, reason=DuplicateLink, byPeer=true) x1"}
+{"t_ms":12187,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":13262,"event":"diagnostic","code":"ML3001","detail":"ML3001 LinkOpened(peer=peer-4e0c3f60, role=Central, mtu=517) x1"}
+{"t_ms":13344,"event":"diagnostic","code":"ML3010","detail":"ML3010 BearerSwitched(peer=peer-4e0c3f60) x1"}
+{"t_ms":15007,"event":"diagnostic","code":"ML3003","detail":"ML3003 ConnectFailed(link=link-4, reason=Transient, attempt=3, platformCode=147) x2"}
+{"t_ms":16225,"event":"diagnostic","code":"ML3001","detail":"ML3001 LinkOpened(peer=peer-dc830912, role=Central, mtu=517) x1"}
+{"t_ms":16322,"event":"diagnostic","code":"ML3010","detail":"ML3010 BearerSwitched(peer=peer-dc830912) x1"}
+{"t_ms":22198,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":24240,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":30050,"event":"link_sample","position":2,"bytes_sent":669,"bytes_received":545,"credits_granted":12,"credited_records":6}
+{"t_ms":30053,"event":"link_sample","position":1,"bytes_sent":400,"bytes_received":395,"credits_granted":8,"credited_records":3}
+{"t_ms":30059,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":34253,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":36267,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":46273,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":48295,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":58305,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":60066,"event":"link_sample","position":2,"bytes_sent":741,"bytes_received":617,"credits_granted":12,"credited_records":8}
+{"t_ms":60069,"event":"link_sample","position":1,"bytes_sent":601,"bytes_received":596,"credits_granted":12,"credited_records":8}
+{"t_ms":60073,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":60324,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":70329,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":72362,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":82374,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":84398,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":90083,"event":"link_sample","position":2,"bytes_sent":958,"bytes_received":834,"credits_granted":16,"credited_records":13}
+{"t_ms":90087,"event":"link_sample","position":1,"bytes_sent":746,"bytes_received":801,"credits_granted":16,"credited_records":12}
+{"t_ms":90092,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":94405,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":96436,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":106448,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":108489,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":118495,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":120100,"event":"link_sample","position":2,"bytes_sent":1087,"bytes_received":963,"credits_granted":20,"credited_records":16}
+{"t_ms":120103,"event":"link_sample","position":1,"bytes_sent":875,"bytes_received":954,"credits_granted":20,"credited_records":15}
+{"t_ms":120106,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":120521,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":130527,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":132552,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":142560,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":144586,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":150113,"event":"link_sample","position":2,"bytes_sent":1284,"bytes_received":1108,"credits_granted":24,"credited_records":19}
+{"t_ms":150116,"event":"link_sample","position":1,"bytes_sent":1144,"bytes_received":1203,"credits_granted":24,"credited_records":20}
+{"t_ms":150121,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":154590,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":156615,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":166621,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":168649,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":178655,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":180026,"event":"send","to_position":1,"seq":0,"bytes":1024,"hops":1}
+{"t_ms":180034,"event":"broadcast","seq":10000,"bytes":1024}
+{"t_ms":180126,"event":"link_sample","position":2,"bytes_sent":4162,"bytes_received":1385,"credits_granted":28,"credited_records":25}
+{"t_ms":180128,"event":"link_sample","position":1,"bytes_sent":3970,"bytes_received":1408,"credits_granted":28,"credited_records":24}
+{"t_ms":180131,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":1,"held":0,"frames_sent":4,"frames_relayed":0}
+{"t_ms":180399,"event":"status","to_position":1,"seq":0,"status":"Delivered","hops":1,"latency_ms":373}
+{"t_ms":180676,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":180834,"event":"received","from_position":2,"seq":0,"broadcast":false,"bytes":1024,"intact":true}
+{"t_ms":180919,"event":"received","from_position":1,"seq":0,"broadcast":false,"bytes":1024,"intact":true}
+{"t_ms":180945,"event":"received","from_position":2,"seq":10000,"broadcast":true,"bytes":1024,"intact":true}
+{"t_ms":181061,"event":"received","from_position":1,"seq":10000,"broadcast":true,"bytes":1024,"intact":true}
+{"t_ms":190011,"event":"send","to_position":2,"seq":1,"bytes":1024,"hops":2}
+{"t_ms":190683,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":190922,"event":"status","to_position":2,"seq":1,"status":"Delivered","hops":2,"latency_ms":910}
+{"t_ms":192712,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":200006,"event":"send","to_position":1,"seq":2,"bytes":1024,"hops":1}
+{"t_ms":200770,"event":"received","from_position":1,"seq":2,"broadcast":false,"bytes":1024,"intact":true}
+{"t_ms":200823,"event":"received","from_position":2,"seq":2,"broadcast":false,"bytes":1024,"intact":true}
+{"t_ms":201256,"event":"status","to_position":1,"seq":2,"status":"Delivered","hops":1,"latency_ms":1249}
+{"t_ms":202717,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":204736,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":210004,"event":"send","to_position":2,"seq":3,"bytes":1024,"hops":2}
+{"t_ms":210133,"event":"link_sample","position":2,"bytes_sent":11627,"bytes_received":11276,"credits_granted":48,"credited_records":45}
+{"t_ms":210135,"event":"link_sample","position":1,"bytes_sent":10914,"bytes_received":11008,"credits_granted":48,"credited_records":44}
+{"t_ms":210136,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":1,"held":2,"frames_sent":21,"frames_relayed":6}
+{"t_ms":211067,"event":"status","to_position":2,"seq":3,"status":"Delivered","hops":2,"latency_ms":1062}
+{"t_ms":214741,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":216773,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":220006,"event":"send","to_position":1,"seq":4,"bytes":1024,"hops":1}
+{"t_ms":220856,"event":"received","from_position":2,"seq":4,"broadcast":false,"bytes":1024,"intact":true}
+{"t_ms":220873,"event":"status","to_position":1,"seq":4,"status":"Delivered","hops":1,"latency_ms":867}
+{"t_ms":220915,"event":"received","from_position":1,"seq":4,"broadcast":false,"bytes":1024,"intact":true}
+{"t_ms":226780,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":228803,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":230007,"event":"send","to_position":2,"seq":5,"bytes":1024,"hops":2}
+{"t_ms":230911,"event":"status","to_position":2,"seq":5,"status":"Delivered","hops":2,"latency_ms":903}
+{"t_ms":238808,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":240005,"event":"send","to_position":1,"seq":6,"bytes":1024,"hops":1}
+{"t_ms":240144,"event":"link_sample","position":2,"bytes_sent":18353,"bytes_received":16790,"credits_granted":64,"credited_records":59}
+{"t_ms":240146,"event":"link_sample","position":1,"bytes_sent":17706,"bytes_received":16637,"credits_granted":60,"credited_records":57}
+{"t_ms":240150,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":1,"held":3,"frames_sent":36,"frames_relayed":12}
+{"t_ms":240785,"event":"received","from_position":2,"seq":6,"broadcast":false,"bytes":1024,"intact":true}
+{"t_ms":240829,"event":"status","to_position":1,"seq":6,"status":"Delivered","hops":1,"latency_ms":823}
+{"t_ms":240839,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":240864,"event":"received","from_position":1,"seq":6,"broadcast":false,"bytes":1024,"intact":true}
+{"t_ms":250006,"event":"send","to_position":2,"seq":7,"bytes":1024,"hops":2}
+{"t_ms":250845,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":250861,"event":"status","to_position":2,"seq":7,"status":"Delivered","hops":2,"latency_ms":854}
+{"t_ms":252866,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":260005,"event":"send","to_position":1,"seq":8,"bytes":1024,"hops":1}
+{"t_ms":260775,"event":"received","from_position":1,"seq":8,"broadcast":false,"bytes":1024,"intact":true}
+{"t_ms":260813,"event":"received","from_position":2,"seq":8,"broadcast":false,"bytes":1024,"intact":true}
+{"t_ms":261145,"event":"status","to_position":1,"seq":8,"status":"Delivered","hops":1,"latency_ms":1139}
+{"t_ms":262873,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":264895,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":270006,"event":"send","to_position":2,"seq":9,"bytes":1024,"hops":2}
+{"t_ms":270156,"event":"link_sample","position":2,"bytes_sent":24026,"bytes_received":23675,"credits_granted":80,"credited_records":75}
+{"t_ms":270158,"event":"link_sample","position":1,"bytes_sent":23379,"bytes_received":23298,"credits_granted":76,"credited_records":72}
+{"t_ms":270161,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":1,"held":3,"frames_sent":50,"frames_relayed":16}
+{"t_ms":271065,"event":"status","to_position":2,"seq":9,"status":"Delivered","hops":2,"latency_ms":1059}
+{"t_ms":274903,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":276922,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":280006,"event":"send","to_position":1,"seq":10,"bytes":1024,"hops":1}
+{"t_ms":280761,"event":"received","from_position":2,"seq":10,"broadcast":false,"bytes":1024,"intact":true}
+{"t_ms":280781,"event":"received","from_position":1,"seq":10,"broadcast":false,"bytes":1024,"intact":true}
+{"t_ms":280846,"event":"status","to_position":1,"seq":10,"status":"Delivered","hops":1,"latency_ms":840}
+{"t_ms":286933,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":288959,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":290007,"event":"send","to_position":2,"seq":11,"bytes":1024,"hops":2}
+{"t_ms":290678,"event":"status","to_position":2,"seq":11,"status":"Delivered","hops":2,"latency_ms":671}
+{"t_ms":298964,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":300166,"event":"link_sample","position":2,"bytes_sent":29771,"bytes_received":29364,"credits_granted":96,"credited_records":90}
+{"t_ms":300168,"event":"link_sample","position":1,"bytes_sent":29901,"bytes_received":30254,"credits_granted":92,"credited_records":86}
+{"t_ms":300171,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":3,"frames_sent":64,"frames_relayed":23}
+{"t_ms":300989,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":310996,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":313030,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":323038,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":325060,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":330175,"event":"link_sample","position":2,"bytes_sent":30012,"bytes_received":29605,"credits_granted":100,"credited_records":95}
+{"t_ms":330178,"event":"link_sample","position":1,"bytes_sent":30033,"bytes_received":30386,"credits_granted":92,"credited_records":89}
+{"t_ms":330181,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":3,"frames_sent":64,"frames_relayed":23}
+{"t_ms":335065,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":337091,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":347099,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":349118,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":359130,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":360187,"event":"link_sample","position":2,"bytes_sent":30100,"bytes_received":29714,"credits_granted":100,"credited_records":97}
+{"t_ms":360189,"event":"link_sample","position":1,"bytes_sent":30339,"bytes_received":30692,"credits_granted":100,"credited_records":95}
+{"t_ms":360192,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":3,"frames_sent":64,"frames_relayed":23}
+{"t_ms":361149,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":371152,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":373186,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":383197,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":385229,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":390198,"event":"link_sample","position":2,"bytes_sent":30386,"bytes_received":29971,"credits_granted":108,"credited_records":102}
+{"t_ms":390201,"event":"link_sample","position":1,"bytes_sent":30620,"bytes_received":31017,"credits_granted":104,"credited_records":101}
+{"t_ms":390206,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":3,"frames_sent":64,"frames_relayed":23}
+{"t_ms":395233,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":397259,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":399262,"event":"diagnostic","code":"ML3003","detail":"ML3003 ConnectFailed(link=link-7, reason=PeerUnreachable, attempt=1) x1"}
+{"t_ms":407264,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":409293,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":419300,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":420211,"event":"link_sample","position":2,"bytes_sent":30542,"bytes_received":30148,"credits_granted":108,"credited_records":105}
+{"t_ms":420213,"event":"link_sample","position":1,"bytes_sent":30797,"bytes_received":31194,"credits_granted":108,"credited_records":104}
+{"t_ms":420216,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":3,"frames_sent":64,"frames_relayed":23}
+{"t_ms":421330,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":431335,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":433371,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":443375,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":445399,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":450220,"event":"link_sample","position":2,"bytes_sent":30896,"bytes_received":30429,"credits_granted":116,"credited_records":110}
+{"t_ms":450223,"event":"link_sample","position":1,"bytes_sent":31203,"bytes_received":31548,"credits_granted":116,"credited_records":110}
+{"t_ms":450226,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":3,"frames_sent":64,"frames_relayed":23}
+{"t_ms":455404,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":457436,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":467440,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":467834,"event":"diagnostic","code":"ML3003","detail":"ML3003 ConnectFailed(link=link-8, reason=Transient, attempt=1, platformCode=147) x1"}
+{"t_ms":469462,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":477839,"event":"diagnostic","code":"ML3003","detail":"ML3003 ConnectFailed(link=link-8, reason=Transient, attempt=4, platformCode=147) x3"}
+{"t_ms":479468,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":480230,"event":"link_sample","position":2,"bytes_sent":31193,"bytes_received":30762,"credits_granted":120,"credited_records":116}
+{"t_ms":480232,"event":"link_sample","position":1,"bytes_sent":31440,"bytes_received":31785,"credits_granted":120,"credited_records":114}
+{"t_ms":480236,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":3,"frames_sent":64,"frames_relayed":23}
+{"t_ms":481502,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":491505,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":493532,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":503536,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":505570,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":510241,"event":"link_sample","position":2,"bytes_sent":31394,"bytes_received":30939,"credits_granted":124,"credited_records":119}
+{"t_ms":510243,"event":"link_sample","position":1,"bytes_sent":31701,"bytes_received":32046,"credits_granted":124,"credited_records":118}
+{"t_ms":510247,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":3,"frames_sent":64,"frames_relayed":23}
+{"t_ms":515573,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":517600,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":527604,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":529641,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":539645,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":540251,"event":"link_sample","position":2,"bytes_sent":31595,"bytes_received":31116,"credits_granted":128,"credited_records":122}
+{"t_ms":540252,"event":"link_sample","position":1,"bytes_sent":31962,"bytes_received":32307,"credits_granted":128,"credited_records":122}
+{"t_ms":540255,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":3,"frames_sent":64,"frames_relayed":23}
+{"t_ms":541672,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":551678,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":553712,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":563714,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":565747,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":570260,"event":"link_sample","position":2,"bytes_sent":31655,"bytes_received":31168,"credits_granted":128,"credited_records":123}
+{"t_ms":570263,"event":"link_sample","position":1,"bytes_sent":32223,"bytes_received":32568,"credits_granted":132,"credited_records":126}
+{"t_ms":570266,"event":"node_sample","direct":2,"routed":0,"links":2,"outgoing":0,"held":3,"frames_sent":64,"frames_relayed":23}
+{"t_ms":575753,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":577786,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":585170,"event":"fleet_links","most_links":2}
+{"t_ms":587795,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":589813,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":599820,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":600057,"event":"done","result":"pass","failures":[]}
+{"event": "app_failures", "crashes": 0, "anrs": 0}

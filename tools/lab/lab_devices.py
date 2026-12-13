@@ -163,6 +163,14 @@ class Lab:
         failed = "Error" in result.stdout or "Error" in result.stderr
         return result.returncode == 0 and not failed and destination.exists() and destination.stat().st_size > 0
 
+    def local_time(self, device):
+        """An Android `device`'s wall clock as `YYYY-MM-DD HH:MM:SS` in its own zone, as `dropbox` writes times."""
+        return self.adb(device, "shell", "date", "'+%Y-%m-%d %H:%M:%S'", quiet=True).stdout.strip()
+
+    def dropbox(self, device, tag):
+        """An Android `device`'s `dropbox` entries of one `tag`, printed in full."""
+        return self.adb(device, "shell", "dumpsys", "dropbox", "--print", tag, quiet=True).stdout
+
     def snoop_mode(self, device):
         return self.adb(device, "shell", "getprop", "persist.bluetooth.btsnooplogmode", quiet=True).stdout.strip()
 

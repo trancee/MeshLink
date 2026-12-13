@@ -40,10 +40,10 @@ import link_trace
 from lab_config import ROOT, RESULTS, LabError, config_dir, load_config, load_key, log, resolve, split_list
 from lab_devices import Lab, command, require_worktree
 from lab_evidence import evidence
-from lab_plan import (BEARERS, DEFAULT_DURATIONS_S, DURATION_S, LINK_COC, LINK_PHY, MESH_LINES, PAIRED, PROFILES,
-                      SCENARIOS, WHOAMI, cues, default_run_id, dropper_problem, expected_bearer, hidden_keys, method,
+from lab_plan import (BEARERS, DEFAULT_DURATIONS_S, DURATION_S, FLEET_SMOKE, LINK_COC, LINK_PHY, NODE_LISTS, PAIRED,
+                      PROFILES, SCENARIOS, WHOAMI, cues, default_run_id, dropper_problem, expected_bearer, hidden_keys, method,
                       plan)
-from lab_results import first, last, node_ids, outcome, records, summary
+from lab_results import app_failures, first, last, node_ids, outcome, records, summary
 
 DONE_GRACE_S = 120
 POLL_S = 10
@@ -154,7 +154,7 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
     if problem := dropper_problem(scenario, [device["platform"] for device in devices]):
         raise LabError(problem)
     # A mesh line learns its NodeIds after the install; this checks every other argument first.
-    line = [f"{index:064x}" for index in range(len(aliases))] if scenario in MESH_LINES else None
+    line = [f"{index:064x}" for index in range(len(aliases))] if scenario in NODE_LISTS else None
     launches = plan(aliases, roles, scenario, profile, run_id, duration_s, mesh, bearer=bearer, expect=expect,
                     line=line)
     out_dir = RESULTS / run_id
@@ -196,6 +196,8 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
     }
     out_dir.mkdir(parents=True)
     (out_dir / "run.json").write_text(json.dumps(meta, indent=2) + "\n")
+    android = [device for device in devices if device["platform"] == "android"] if scenario == FLEET_SMOKE else []
+    launched = {device["alias"]: lab.local_time(device) for device in android}
     started = time.time()
     for device in devices:
         lab.launch(device, launches[device["alias"]])
@@ -205,8 +207,9 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
     for device in devices:
         lab.stop(device)
     text, passed = summary(results, expect_link=mesh != "mismatched")
+    traces, crashed = record_app_failures(lab, android, launched, out_dir, results)
+    passed &= not crashed
     traced = traced_devices(scenario, devices, hci_snoop, results)
-    traces = []
     if hci_snoop and scenario == LINK_PHY and not traced:
         passed = False
         traces.append("  no Android phone was the central; nothing to trace")
@@ -235,6 +238,23 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
     log(f"run {run_id} at {commit[:12]}; results in {out_dir.relative_to(ROOT)}")
     print(traced_summary(text, traces, passed))
     return passed
+
+
+def record_app_failures(lab, devices, launched, out_dir, results):
+    """Reads each Android phone's crashes and ANRs of the lab app since `launched` (alias to its clock's time) and
+    appends them as an `app_failures` record to its results; returns a line per phone and whether any failed."""
+    lines, crashed = [], False
+    for device in devices:
+        alias = device["alias"]
+        found = app_failures(lab, device, launched[alias])
+        results[alias].append(found)
+        with (out_dir / f"{alias}.jsonl").open("a") as file:
+            file.write(json.dumps(found) + "\n")
+        failed = found["crashes"] + found["anrs"] > 0
+        crashed |= failed
+        lines.append(f"  {alias:10} app: {found['crashes']} crashes, {found['anrs']} ANRs" if failed else
+                     f"  {alias:10} app: no crash or ANR")
+    return lines, crashed
 
 
 def grant_report(output):

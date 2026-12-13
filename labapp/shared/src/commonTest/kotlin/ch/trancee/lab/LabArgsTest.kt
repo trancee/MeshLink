@@ -162,6 +162,23 @@ class LabArgsTest {
     }
 
     @Test
+    fun aFleetReadsUpToSixtyFourPhonesButNoMore() {
+        val phones = List(64) { it.toString(16).padStart(64, '0') }
+
+        val args = LabArgs.parse(fleet(phones, position = 63))
+
+        assertEquals(phones, args.line)
+        assertEquals(63, args.position)
+        assertFailsWith<LabArgsException> { LabArgs.parse(fleet(phones + "f".repeat(64), position = 0)) }
+        assertFailsWith<LabArgsException> { LabArgs.parse(listOf("scenario=fleet-smoke", "run=r")) }
+    }
+
+    private fun fleet(
+        phones: List<String>,
+        position: Int,
+    ) = listOf("scenario=fleet-smoke", "run=r", "line=${phones.joinToString("-")}", "position=$position")
+
+    @Test
     fun runIdIsReadEvenWhenOtherArgumentsAreInvalid() {
         assertEquals("r", LabArgs.runId(listOf("run=r", "scenario=broadcast")))
         assertNull(LabArgs.runId(listOf("run=a/b")))

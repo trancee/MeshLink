@@ -2,7 +2,7 @@
 
 Status: ready-for-human
 Type: HITL
-Blocked by: 62
+Blocked by: 135, 136, 137, 138, 139, 140
 
 ## Behavior
 
@@ -19,14 +19,14 @@ Every reachable lab phone, at least 15, runs the 0.1.0 build together and carrie
 ## Acceptance criteria
 
 - [ ] An agent runs `tools/lab/` from a dedicated worktree at the same commit as ticket 62's run, or records why the commit changed and reruns ticket 62's failed scenarios.
-- [ ] Before the fleet run, `tools/lab/` gains scenarios for the device checks that ticket 62's run doesn't cover (owner, 2026-12-12, option A). Each passes on a pair in both roles under `Classical` and `PostQuantum`, and the evidence record lists it:
+- [ ] Before the fleet run, `tools/lab/` gains scenarios for the device checks that ticket 62's run doesn't cover (owner, 2026-12-12, option A; tickets 136 to 140). Each passes on a pair in both roles under `Classical` and `PostQuantum`, and the evidence record lists it:
   - `stop()` during a stalled write reaches `Stopped` within about 5 s. A cancelled `stop()` followed by `start()` runs again. A loop of 20 or more stop/restart cycles with GATT and CoC links leaves no stuck node. An Android 8 central with an iPhone peripheral whose notify queue is full also stops (#257).
   - An iOS CoC upgrade interrupted by `stop()`, a link drop, a Bluetooth toggle or backgrounding, in both roles, leaves no stray L2CAP channel or published PSM (#265).
   - A secured and a post-quantum inbox fills to 1,024 messages or 256 KiB per sender. A drain before the first retry ends `Delivered` through the re-sealed retry; a drain between retries also ends `Delivered` (#262).
   - A Swift host app collects `receivedMessages` and dismisses its SwiftUI `.task` while messages arrive, repeatedly. Every message the sender sees `Delivered` reaches the app (#267, #272).
   - A link break during fragments puts the message back once, an expired broadcast is not written, and a CoC switch wakes a writer waiting for credits (#266).
 - [ ] Every phone on ticket 61's reachable list takes part, at least 15, by alias. Missing phones are listed with the reason.
-- [ ] The run lasts at least 10 minutes of traffic under `Classical`, with the traffic mix of the fleet scenario that `tools/lab/` defines, recorded in the evidence record. If `tools/lab/` has no fleet scenario, the ticket stops and an AFK ticket adds one first.
+- [ ] The run lasts at least 10 minutes of traffic under `Classical`, with the traffic mix of the fleet scenario that `tools/lab/` defines, recorded in the evidence record. The fleet scenario is `fleet-smoke` (ticket 135).
 - [ ] **Pass:** every message is delivered within its lifetime, exactly once and intact, receipts match, and no phone crashes or shows an ANR during the run. A miss blocks the release unless the record root-causes it to an external fault. A product bug becomes a new ticket with a `VirtualAir` regression case.
 - [ ] Per-phone delivery counts, crashes, ANRs, the diagnostic codes seen (from `diagnostics.platformLog`) and link counts are in the record.
 - [ ] `python3 tools/lab/lab.py evidence --run <dir>` writes the record with every T9 field, pseudonymized Bluetooth addresses and aliases only. The record says that density bands are simulator evidence and that background behavior is unverified.
@@ -35,7 +35,7 @@ Every reachable lab phone, at least 15, runs the 0.1.0 build together and carrie
 ## Proof commands
 
 ```sh
-python3 tools/lab/lab.py run --scenario <fleet-scenario> --devices <alias>,<alias>
+python3 tools/lab/lab.py run --scenario fleet-smoke --profile classical --devices <alias>,<alias>
 python3 tools/lab/lab.py evidence --run <dir>
 python3 tools/check_private.py
 npx --yes markdownlint-cli2@0.24.1 "**/*.md"
@@ -43,7 +43,7 @@ typos
 lychee --offline .
 ```
 
-`--devices` lists every reachable alias from ticket 61, at least 15. `<fleet-scenario>` is the name ticket 16 defines.
+`--devices` lists every reachable alias from ticket 61, at least 15.
 
 ## Docs to update
 
