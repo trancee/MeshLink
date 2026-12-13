@@ -39,17 +39,21 @@ internal sealed interface Reply {
 
 /**
  * A delivery or read receipt ready to route from [origin] to [destination], framed with [frame] for the
- * current epoch.
+ * current epoch. Each link that takes it tells [settled] how it went.
  */
 internal class Outgoing(
     val destination: ByteArray,
     val origin: ByteArray,
     val messageId: ByteArray,
+    val settled: (Settled) -> Unit = {},
     val frame: (hopLimit: Int) -> ByteArray,
 ) {
-    /** The read receipt [draft], tagged for the [epoch] of now and framed for the epoch it is written in. */
-    constructor(draft: ReadDraft, epoch: () -> UInt) :
-        this(draft.destination(epoch()), draft.source(epoch()), draft.messageId, { draft.frame(epoch(), it) })
+    /**
+     * The read receipt [draft], tagged for the [epoch] of now and framed for the epoch it is written in;
+     * each link that takes it tells [settled] how it went.
+     */
+    constructor(draft: ReadDraft, epoch: () -> UInt, settled: (Settled) -> Unit) :
+        this(draft.destination(epoch()), draft.source(epoch()), draft.messageId, settled, { draft.frame(epoch(), it) })
 }
 
 /**
@@ -279,11 +283,13 @@ internal class SecuredEnd(
          * in the current session with [to] if confirmed, else as a first message to its certificate; none
          * without either, or before this node has keys. A session is confirmed once this node initiated
          * it or opened a frame of [to]'s in it: before that, [to] may never have had the answer that opens it.
+         * Each link that takes it tells [settled] how it went.
          */
         fun readReceipt(
             to: NodeId,
             messageIds: List<ByteArray>,
             expiry: UInt,
+            settled: (Settled) -> Unit,
         ) {
             val confirmed = sessions.current(to, clock.wallClockSeconds())?.takeIf { it.initiator || it.received > 0 }
             val session = confirmed?.readReceipt(messageIds, expiry)
@@ -291,7 +297,7 @@ internal class SecuredEnd(
                 session ?: keys.current()?.let { codec ->
                     lookups.certificate(to)?.let { codec.readReceipt(it, messageIds, expiry) }
                 }
-            draft?.let { hooks.read(Outgoing(it, clock::epoch)) }
+            draft?.let { hooks.read(Outgoing(it, clock::epoch, settled)) }
         }
 
         /**

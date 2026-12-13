@@ -62,6 +62,13 @@ Feature: Read receipts
     When Eve's receipts get through again
     Then Alice's next copy of "Hello" made it Delivered and then Read, and Alice received 1 read receipt
 
+  Scenario: A read receipt that found no link goes once a link opens again
+    Given Alice to Eve are running in a classical line, where Alice asks for read receipts by default and every node sends them
+    And Alice's message "Hello" to Eve was Delivered
+    When Eve marks "Hello" read and loses her link to Dave before her read receipt goes
+    And Eve is back in reach of Dave 10 seconds later
+    Then 60 seconds later Alice's message "Hello" is Read, and Alice received 1 read receipt
+
   Scenario: A message marked read after its lifetime still becomes Read
     Given Alice to Eve are running in a classical line, where Alice asks for read receipts by default and every node sends them
     And Alice's message "Hello" to Eve was Delivered

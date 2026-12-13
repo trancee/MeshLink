@@ -715,6 +715,14 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Consequences:** a sealed message is resent only by its retry schedule. On a slow link a large message no longer doubles its own backlog.
 - **Alternatives:** none; sending a sealed message again on a certificate it already used was not intended.
 
+### D-88 A read receipt no link wrote goes again once a link opens
+
+- **Question:** the ticket 62 loop run `d62b-4` (Huawei P10 lite to iPhone 12 mini, unsecured) left the message `Delivered`: both ends reached `Delivered` and the recipient's only link dropped 1.1 s later, inside the 2 s read-receipt batch. The batch went out with no link, so no frame carried it. [D-84](#d-84-a-later-copy-of-a-read-message-is-listed-in-a-read-receipt-again) cannot repair this: the sender stops retrying at `Delivered`, so no later copy comes. Should a read receipt that never left survive the link drop?
+- **Decision:** A, yes. The recipient keeps the messages of each read receipt until a link writes a frame carrying it. A read receipt that found no link, sat in a queue whose link closed, or could not be sealed (no confirmed session and no certificate) stays unwritten. Whenever a link opens, the recipient lists each unwritten message it still remembers as read (until its expiry plus the clock skew) in its sender's next read receipt again, batched as before. It keeps at most 4,096 such messages, the oldest dropped first, and none across a stop. Owner decision 2026-12-13 (0.1.0 ticket 134).
+- **Evidence:** the Gherkin scenario "A read receipt that found no link goes once a link opens again" (classical) drops Eve's only link right after she marks the message read: without the change Alice's message stays `Delivered` 70 s later; with it, it is `Read` with one read receipt. `ReadsTest` covers a written receipt, a forgotten message and the bound. Every other host and Gherkin test passes unchanged.
+- **Consequences:** a read receipt lost before its first hop is repaired by the next link, with no new frame and no wire change. A read receipt written to a neighbor and lost further on is still lost unless a later copy of the message arrives (D-84). A link that opens and closes before the batch goes resends it again on the link after.
+- **Alternatives:** acknowledged read receipts (ADR 0013 rejected them); retrying the sender until `Read` (costs every message that is never read a retry per schedule); holding the batch while no link is open (misses frames queued on a link that then closes).
+
 ## Conflicts resolved
 
 Each entry names the ADR text and the problem found while writing the specification, and how the owner resolved it on 2026-11-08.

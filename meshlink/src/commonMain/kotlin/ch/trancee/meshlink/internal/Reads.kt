@@ -16,23 +16,28 @@ import kotlinx.coroutines.launch
  * message in its sender's next read receipt. Batches one receipt per sender and [send]s it once it lists
  * `read-receipt-batch-max` messages or `read-receipt-batch-delay` after its first. Lists a read message
  * [again] when a later copy of it arrives while it is remembered, since nothing acknowledges a read receipt
- * (D-84). Hands the read receipts that arrive for this node's messages to [arrived].
+ * (D-84). Keeps the messages of each read receipt no link wrote, and lists those still remembered again
+ * once a link opens (D-88). Hands the read receipts that arrive for this node's messages to [arrived].
  *
  * Runs on [scope]'s serial dispatcher, except the [ReceivedMessage.markRead] it hands out.
  */
 internal class Reads(
     private val scope: CoroutineScope,
     private val allowed: Boolean,
-    send: (to: NodeId, messageIds: List<ByteArray>) -> Unit,
+    private val send: (to: NodeId, messageIds: List<ByteArray>, settled: (Settled) -> Unit) -> Unit,
     private val arrived: (from: NodeId, messageIds: List<ByteArray>) -> Unit,
 ) {
     private val run = RunScope(scope)
-    private val batches = Batches(run, BATCH_DELAY_MILLIS, ReadReceipt.IDS_MAX, send)
+    private val batches = Batches(run, BATCH_DELAY_MILLIS, ReadReceipt.IDS_MAX, ::sendBatch)
     private var readIds = MessageIds()
+
+    // Each read message of a read receipt no link wrote yet, by its hex message_id: oldest first.
+    private val unsent = LinkedHashMap<String, Unsent>()
 
     /** Starts a run of the node: nothing is batched or read yet. */
     fun begin() {
         batches.clear()
+        unsent.clear()
         readIds = MessageIds()
         run.begin()
     }
@@ -72,6 +77,36 @@ internal class Reads(
     ) {
         if (readIds.has(messageId, nowMillis)) batches.add(sender, messageId)
     }
+
+    /**
+     * A link opened at [nowMillis]: each message whose read receipt no link wrote is listed in its
+     * sender's next read receipt again while it is remembered.
+     */
+    fun linked(nowMillis: Long) {
+        val waiting = unsent.values.toList()
+        unsent.clear()
+        waiting
+            .filter { readIds.has(it.messageId, nowMillis) }
+            .forEach { batches.add(it.sender, it.messageId) }
+    }
+
+    private fun sendBatch(
+        to: NodeId,
+        messageIds: List<ByteArray>,
+    ) {
+        val keys = messageIds.map { it.toHexString() }
+        keys.zip(messageIds).forEach { (key, messageId) ->
+            unsent -= key
+            unsent[key] = Unsent(to, messageId)
+            if (unsent.size > MessageIds.CAPACITY) unsent -= unsent.keys.first()
+        }
+        send(to, messageIds) { if (it == Settled.SENT) keys.forEach { key -> unsent -= key } }
+    }
+
+    private class Unsent(
+        val sender: NodeId,
+        val messageId: ByteArray,
+    )
 
     private fun read(
         sender: NodeId,

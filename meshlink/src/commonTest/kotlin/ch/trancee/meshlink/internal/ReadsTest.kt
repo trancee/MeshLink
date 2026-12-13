@@ -16,11 +16,13 @@ import kotlin.test.assertTrue
 class ReadsTest {
     private val sent = mutableListOf<Triple<Long, NodeId, List<Int>>>()
     private val arrived = mutableListOf<Pair<NodeId, Int>>()
+    private val settles = mutableListOf<(Settled) -> Unit>()
 
     private fun TestScope.reads(allowed: Boolean = true): Reads {
         val reads =
-            Reads(backgroundScope, allowed, { to, ids ->
+            Reads(backgroundScope, allowed, { to, ids, settled ->
                 sent += Triple(testScheduler.currentTime, to, ids.map { it[0].toInt() })
+                settles += settled
             }) { from, ids -> arrived += from to ids.size }
         reads.begin()
         return reads
@@ -134,6 +136,63 @@ class ReadsTest {
         }
 
     @Test
+    fun aReadReceiptNoLinkWroteOrThePeerRefusedIsListedAgainOnceALinkOpensAndAWrittenOneIsNot() =
+        runTest {
+            // Arrange
+            val reads = reads()
+            val (refused, written) = reads.message(PEER, delivery(1)) to reads.message(OTHER, delivery(2))
+            refused.markRead()
+            written.markRead()
+            advanceTimeBy(2_001)
+            settles.first().invoke(Settled.BUSY)
+            settles.last().invoke(Settled.SENT)
+            sent.clear()
+
+            // Act
+            reads.linked(0)
+            advanceTimeBy(2_001)
+
+            // Assert
+            assertEquals(listOf(Triple(4_001L, PEER, listOf(1))), sent)
+        }
+
+    @Test
+    fun aReadReceiptNoLinkWroteIsDroppedOnceItsMessageIsForgotten() =
+        runTest {
+            // Arrange
+            val reads = reads()
+            reads.message(PEER, delivery(1)).markRead()
+            advanceTimeBy(2_001)
+            sent.clear()
+
+            // Act
+            reads.linked(remembered(0))
+            reads.linked(0)
+            advanceTimeBy(2_001)
+
+            // Assert
+            assertEquals(emptyList(), sent)
+        }
+
+    @Test
+    fun atMostAsManyMessagesAsRememberedWaitForALink() =
+        runTest {
+            // Arrange
+            val reads = reads()
+            val messages = List(MessageIds.CAPACITY + 1) { reads.message(PEER, delivery(it)) }
+            messages.forEach { it.markRead() }
+            advanceTimeBy(2_001)
+            sent.clear()
+
+            // Act
+            reads.linked(0)
+            advanceTimeBy(2_001)
+
+            // Assert
+            assertEquals(MessageIds.CAPACITY, sent.sumOf { it.third.size })
+        }
+
+    @Test
     fun aReadReceiptThatArrivedIsHandedOn() =
         runTest {
             // Arrange
@@ -150,6 +209,6 @@ class ReadsTest {
         val PEER = nodeId(1)
         val OTHER = nodeId(2)
 
-        fun id(index: Int): ByteArray = ByteArray(12) { index.toByte() }
+        fun id(index: Int): ByteArray = ByteArray(12) { (index shr (8 * (it % 2))).toByte() }
     }
 }

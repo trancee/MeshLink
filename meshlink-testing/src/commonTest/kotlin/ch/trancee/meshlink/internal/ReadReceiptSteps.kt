@@ -22,6 +22,7 @@ internal fun StepsBuilder.readReceiptSteps(line: SecuredLine) {
     readWhens(line)
     readThens(line)
     batchThens(line)
+    linkDropSteps(line)
 }
 
 private fun StepsBuilder.readGivens(line: SecuredLine) {
@@ -157,6 +158,31 @@ private fun StepsBuilder.readThens(line: SecuredLine) {
             evicted.messageId.toList(),
         )
         assertEquals(DeliveryStatus.Delivered, line.latestOf("Message 1"))
+    }
+}
+
+// A read receipt whose batch goes while Eve has no link (D-88).
+private fun StepsBuilder.linkDropSteps(line: SecuredLine) {
+    whenever("Eve marks {string} read and loses her link to Dave before her read receipt goes") { text: String ->
+        line.read(text)
+        line.reach(DAVE, EVE, reachable = false)
+        line.settle(READ_MILLIS)
+        assertTrue(line.reads(ALICE).isEmpty())
+    }
+
+    whenever("Eve is back in reach of Dave {int} seconds later") { seconds: Int ->
+        line.settle(seconds * MILLIS_PER_SECOND - READ_MILLIS)
+        line.reach(DAVE, EVE, reachable = true)
+    }
+
+    then("{int} seconds later Alice's message {string} is Read, and Alice received {int} read receipt") {
+        seconds: Int,
+        text: String,
+        count: Int,
+        ->
+        line.settle(seconds * MILLIS_PER_SECOND)
+        assertEquals(DeliveryStatus.Read, line.latestOf(text))
+        assertEquals(count, line.reads(ALICE).size)
     }
 }
 

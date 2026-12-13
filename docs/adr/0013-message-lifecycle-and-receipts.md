@@ -1,6 +1,6 @@
 # 0013: Message lifecycle and receipts
 
-Status: accepted (2026-11-02; ticket "What are the message lifecycle and receipt semantics?"). Version: 9 (amended 2026-11-03, ADR 0014; 2026-11-08, ADRs 0016 and 0018; 2026-11-13, errata; 2026-11-23, delivery receipts built and read receipts built; 2026-11-24, store-and-forward built; 2026-12-12, read receipts again on later copies).
+Status: accepted (2026-11-02; ticket "What are the message lifecycle and receipt semantics?"). Version: 10 (amended 2026-11-03, ADR 0014; 2026-11-08, ADRs 0016 and 0018; 2026-11-13, errata; 2026-11-23, delivery receipts built and read receipts built; 2026-11-24, store-and-forward built; 2026-12-12, read receipts again on later copies; 2026-12-13, unwritten read receipts kept).
 
 ## Context
 
@@ -112,3 +112,7 @@ Status: accepted (2026-11-02; ticket "What are the message lifecycle and receipt
 2026-12-12, read receipts again on later copies (0.1.0 ticket 62):
 
 - **Read receipts (decision 4; [D-84](../spec/decisions.md#d-84-a-later-copy-of-a-read-message-is-listed-in-a-read-receipt-again)):** a recipient lists a message it marked read in a read receipt again whenever a later copy of it arrives while the message is remembered, as it acknowledges the copy again. Read receipts stay unacknowledged.
+
+2026-12-13, unwritten read receipts kept (0.1.0 ticket 134):
+
+- **Read receipts (decision 4; [D-88](../spec/decisions.md#d-88-a-read-receipt-no-link-wrote-goes-again-once-a-link-opens)):** a recipient keeps the messages of a read receipt that no link wrote, at most 4,096, and lists those it still remembers as read in its next read receipt again once a link opens. A read receipt lost after its first hop still relies on a later copy (D-84). Read receipts stay unacknowledged.
