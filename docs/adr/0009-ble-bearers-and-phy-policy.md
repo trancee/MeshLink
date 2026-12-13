@@ -1,6 +1,6 @@
 # 0009: BLE bearers, PHY policy and link rules
 
-Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 23 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues; 2026-12-06, chunk size; 2026-12-07, closed iOS CoC channels; 2026-12-07, Android peripheral link hold; 2026-12-09, Android connect timeout; 2026-12-09, record credits; 2026-12-11, refusals by identifier; 2026-12-11, abandoned connection attempts; 2026-12-11, negotiation timeout; 2026-12-11, answer timeout; 2026-12-12, Android 8 write timeout; 2026-12-13, channel credits).
+Status: accepted (2026-11-02; ticket "Which BLE bearer(s) and PHY policy should MeshLink use?"). Version: 24 (amended 2026-11-02, ADR 0010; 2026-11-08, protocol spec; 2026-11-14, Android adapter; 2026-11-15, iOS adapter; 2026-11-16, link limits and flow control; 2026-11-18, bearer switch; 2026-11-18, Android CoC adapter; 2026-11-18, iOS CoC adapter; 2026-11-25, central-only nodes; 2026-12-03, platform adapter rules; 2026-12-04, bounded queues; 2026-12-06, chunk size; 2026-12-07, closed iOS CoC channels; 2026-12-07, Android peripheral link hold; 2026-12-09, Android connect timeout; 2026-12-09, record credits; 2026-12-11, refusals by identifier; 2026-12-11, abandoned connection attempts; 2026-12-11, negotiation timeout; 2026-12-11, answer timeout; 2026-12-12, Android 8 write timeout; 2026-12-13, channel credits; 2026-12-13, Android 8 setup timeout).
 
 ## Context
 
@@ -243,6 +243,12 @@ Measured, medians unless noted:
 - **Finding:** the P10 lite's (Android 8) `GattService` dropped its open link to an iPhone from its connection map. Writes were then refused without a callback (`writeCharacteristic() - No connection for`), so each one held the link for the full 30 s `answer-timeout`.
 - **Rule (decision 4):** on Android before 9, a central's write without response waits at most `legacy-write-answer-timeout` (5 s) for its callback; then the link closes as a transient loss, as under D-81.
 - **Cost:** an Android 8 write whose callback takes longer than 5 s closes its link; the margin is not yet measured on Android 8.
+
+2026-12-13, Android 8 setup timeout (ticket 133; found by the ticket 62 diagnosis loop `d62b-*`, owner decision A; [D-87](../spec/decisions.md#d-87-an-android-8-central-bounds-the-mtu-exchange-and-service-discovery-by-5-s)):
+
+- **Finding:** right after reporting a connection, the P10 lite's (Android 8) `GattService` sometimes dropped it from its connection map and ignored the MTU request (`configureMTU() - No connection for`), so the attempt waited the full 30 s `negotiate-timeout`.
+- **Rule (decision 4):** on Android before 9, a central's MTU exchange and service discovery each wait at most `legacy-negotiate-answer-timeout` (5 s) for their callback; then the attempt fails as transient and the central dials again.
+- **Cost:** an answered MTU exchange slower than 5 s (about 3 % on the P10 lite) costs a reconnect.
 
 2026-12-13, channel credits (ticket 132; found by the 0.1.0 ticket 62 run `t62-pixel6-se2016-1-frag-coc`, owner decision; [D-85](../spec/decisions.md#d-85-an-l2cap-coc-link-keeps-record-credits)):
 

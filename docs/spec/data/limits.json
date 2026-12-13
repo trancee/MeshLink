@@ -834,6 +834,13 @@
       "unit": "ms",
       "decision": "D-82",
       "source": "ADR 0009 amendment 2026-12-12"
+    },
+    {
+      "name": "legacy-negotiate-answer-timeout",
+      "value": 5000,
+      "unit": "ms",
+      "decision": "D-87",
+      "source": "ADR 0009 amendment 2026-12-13"
     }
   ]
 }

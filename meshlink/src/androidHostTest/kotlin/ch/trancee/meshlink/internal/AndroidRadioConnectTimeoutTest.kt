@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 /**
  * The Android central's own bounds on a connection attempt the stack never answers (ticket 125): the
  * timeout, and abandoning the attempt once its peer is heard advertising again (D-78); and on the
- * MTU exchange and service discovery after it (D-80).
+ * MTU exchange and service discovery after it (D-80), which Android 8 bounds more tightly (D-87).
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -128,12 +128,13 @@ class AndroidRadioConnectTimeoutTest {
         }
 
     @Test
+    @Config(sdk = [37])
     fun aConnectedLinkWhoseMtuExchangeIsNeverAnsweredFailsAsTransientAfterTheNegotiationTimeout() =
         runTest {
             // Arrange
             ShadowMeshDevice.connectOnRequest = true
             ShadowMeshGatt.answerMtu = false
-            val result = connectAndWaitJustShortOfTheNegotiationTimeout()
+            val result = connectAndWaitJustShortOf(NEGOTIATE_TIMEOUT_MILLIS)
 
             // Act
             advanceTimeBy(1)
@@ -144,12 +145,13 @@ class AndroidRadioConnectTimeoutTest {
         }
 
     @Test
+    @Config(sdk = [37])
     fun aConnectedLinkWhoseServiceDiscoveryIsNeverAnsweredFailsAsTransientAfterTheNegotiationTimeout() =
         runTest {
             // Arrange
             ShadowMeshDevice.connectOnRequest = true
             ShadowMeshGatt.answerDiscovery = false
-            val result = connectAndWaitJustShortOfTheNegotiationTimeout()
+            val result = connectAndWaitJustShortOf(NEGOTIATE_TIMEOUT_MILLIS)
 
             // Act
             advanceTimeBy(1)
@@ -159,9 +161,43 @@ class AndroidRadioConnectTimeoutTest {
             assertNegotiationTimedOut(result)
         }
 
-    private fun TestScope.connectAndWaitJustShortOfTheNegotiationTimeout() =
+    @Test
+    @Config(sdk = [26])
+    fun anAndroid8LinkWhoseMtuExchangeIsNeverAnsweredFailsAsTransientAfterTheLegacyNegotiationTimeout() =
+        runTest {
+            // Arrange
+            ShadowMeshDevice.connectOnRequest = true
+            ShadowMeshGatt.answerMtu = false
+            val result = connectAndWaitJustShortOf(LEGACY_NEGOTIATE_ANSWER_TIMEOUT_MILLIS)
+
+            // Act
+            advanceTimeBy(1)
+            runCurrent()
+
+            // Assert
+            assertNegotiationTimedOut(result)
+        }
+
+    @Test
+    @Config(sdk = [26])
+    fun anAndroid8LinkWhoseServiceDiscoveryIsNeverAnsweredFailsAsTransientAfterTheLegacyNegotiationTimeout() =
+        runTest {
+            // Arrange
+            ShadowMeshDevice.connectOnRequest = true
+            ShadowMeshGatt.answerDiscovery = false
+            val result = connectAndWaitJustShortOf(LEGACY_NEGOTIATE_ANSWER_TIMEOUT_MILLIS)
+
+            // Act
+            advanceTimeBy(1)
+            runCurrent()
+
+            // Assert
+            assertNegotiationTimedOut(result)
+        }
+
+    private fun TestScope.connectAndWaitJustShortOf(timeoutMillis: Long) =
         async { AndroidRadio(context, manager, adapter, backgroundScope).connect(peer) }.also { result ->
-            advanceTimeBy(NEGOTIATE_TIMEOUT_MILLIS - 1)
+            advanceTimeBy(timeoutMillis - 1)
             runCurrent()
             assertFalse(result.isCompleted)
         }
