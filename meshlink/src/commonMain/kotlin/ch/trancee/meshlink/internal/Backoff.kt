@@ -5,8 +5,8 @@ package ch.trancee.meshlink.internal
  * peer"): one whose dial failed for [FIRST_BACKOFF_MILLIS], or [REPEATED_BACKOFF_MILLIS] after an
  * earlier failure until a kept link clears its failures; one whose dial failed only transiently
  * for [FIRST_BACKOFF_MILLIS] every time, without counting a failure [D-79]; and one whose peer
- * closed its kept link or whose link the node freed for [COOL_DOWN_MILLIS]. Not thread-safe: [Views]
- * calls it on the node's serial dispatcher.
+ * closed its kept link, unless it was shutting down [D-89], or whose link the node freed for
+ * [COOL_DOWN_MILLIS]. Not thread-safe: [Views] calls it on the node's serial dispatcher.
  */
 internal class Backoff(
     private val clock: Clock,

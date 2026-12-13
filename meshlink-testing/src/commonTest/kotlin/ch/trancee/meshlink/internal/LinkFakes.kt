@@ -207,3 +207,17 @@ internal fun lastGap(platform: VirtualPlatform): Long? =
         .zipWithNext()
         .lastOrNull { (stop, start) -> !stop.second && start.second }
         ?.let { (stop, start) -> start.first - stop.first }
+
+/** A raw radio advertising [MESH] with [identifier], whose capability record offers [versions]. */
+internal fun TestScope.advertiser(
+    air: VirtualAir,
+    identifier: ByteArray,
+    versions: List<Int> = listOf(1),
+): VirtualRadio {
+    val radio = air.radio()
+    val discovery = Discovery(SodiumCryptoProvider, MESH.encodeToByteArray(), WireProfile.UNSECURED)
+    val epoch = Derivations.epoch(TestClock(testScheduler).wallClockMillis() / 1_000L)
+    radio.serveCapability(CapabilityRecord.of(versions, ByteArray(RadioPort.ADVERTISEMENT_LENGTH)).encode())
+    radio.startAdvertising(discovery.advertisement(epoch, identifier = identifier))
+    return radio
+}

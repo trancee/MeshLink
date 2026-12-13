@@ -20,8 +20,9 @@ import kotlin.time.Duration.Companion.seconds
  * The `link-stop` scenario (ticket 136): both phones keep the link loaded with 4,096-byte messages.
  * The phone launched with `leaves=1` writes a burst, then stops and restarts its node
  * [StopRules.CYCLES] times; every fourth `stop()` call it cancels after [CANCEL_AFTER]. Each cycle is
- * recorded as `stop_cycle` and must pass [StopRules]. The other phone passes if the peer is direct
- * again at the check. Messages caught by a stop may be lost, so delivery is not checked.
+ * recorded as `stop_cycle` and must pass [StopRules]. After its cycles it keeps sending like the
+ * other phone, which passes if the peer is direct again at the check. Messages caught by a stop may
+ * be lost, so delivery is not checked.
  */
 internal class LinkStop(
     node: MeshLink,
@@ -32,12 +33,15 @@ internal class LinkStop(
     private var sequence = 0
 
     override suspend fun CoroutineScope.exercise(peer: NodeId) {
-        if (!args.leaves) {
-            while (true) {
-                if (direct(peer)) load(peer, 1)
-                delay(STAYER_GAP)
-            }
+        if (args.leaves) cycles(peer)
+        // The stopper keeps its node running and loaded too, so the peer's check sees it.
+        while (true) {
+            if (direct(peer)) load(peer, 1)
+            delay(LOAD_GAP)
         }
+    }
+
+    private suspend fun CoroutineScope.cycles(peer: NodeId) {
         repeat(StopRules.CYCLES) { index ->
             load(peer, BURST)
             delay(SETTLE)
@@ -115,7 +119,7 @@ internal class LinkStop(
         const val BURST = 8
         val SETTLE = 500.milliseconds
         val CANCEL_AFTER = 50.milliseconds
-        val STAYER_GAP = 1.seconds
+        val LOAD_GAP = 1.seconds
         val CAPACITY_WAIT: Duration = 5.seconds
     }
 }

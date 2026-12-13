@@ -415,8 +415,10 @@ internal class Links(
             mail.unlinked(id)
             neighbors.unlinked(id)
             neighbors.changed()
-            // A peer that closed its kept link isn't dialed again for a while, whatever the reason.
-            if (connection.received != null) views.backoff.coolDown(connection.link.peer)
+            // A peer that closed its kept link isn't dialed again for a while, unless it was only
+            // shutting down: a restarted peer is dialed under the usual backoff (D-84).
+            val reason = connection.received
+            if (reason != null && reason != CloseReason.SHUTTING_DOWN) views.backoff.coolDown(connection.link.peer)
             if (connection.received == CloseReason.DUPLICATE_LINK) kept[id] = connection.toPeer(id, proximities.of(id))
             proximities.unlinked(id)
         }

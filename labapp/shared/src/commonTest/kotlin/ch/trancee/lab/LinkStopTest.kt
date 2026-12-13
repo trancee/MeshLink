@@ -28,7 +28,8 @@ class LinkStopTest {
                         val arguments = listOf("scenario=link-stop", "run=r", "duration=1200", "leaves=$index")
                         val args = LabArgs.parse(arguments)
                         val recorder = Recorder(records[index]::add, testScheduler.timeSource.markNow())
-                        async { LinkStop(node, args, recorder).run() }
+                        // The host app stops the node once the scenario returns.
+                        async { LinkStop(node, args, recorder).run().also { node.stop() } }
                     }.awaitAll()
             nodes.forEach {
                 it.stop()

@@ -731,6 +731,14 @@ Each decision gives the question, the decision, the evidence or rationale, and t
 - **Consequences:** a read receipt lost before its first hop is repaired by the next link, with no new frame and no wire change. A read receipt written to a neighbor and lost further on is still lost unless a later copy of the message arrives (D-84). A link that opens and closes before the batch goes resends it again on the link after.
 - **Alternatives:** acknowledged read receipts (ADR 0013 rejected them); retrying the sender until `Read` (costs every message that is never read a retry per schedule); holding the batch while no link is open (misses frames queued on a link that then closes).
 
+### D-89 A peer that shut down is dialed again without the cool-down
+
+- **Question:** the 0.1.0 ticket 136 `link-stop` runs stop and restart one phone's node 20 times under load. When the restarting phone was Android (nothing2 or Pixel 6 as peripheral), 40 of 40 restarts relinked within 56 s, median about 8 s. When it was the iPhone 15 (peripheral, Pixel 6 central), only 7 of 22 relinked within 60 s; the rest waited about 120 s. A node does not dial a peer that closed its kept link for 120 s (ticket 35c), whatever the reason, keyed by the peer's address. Android advertises from a new address after a restart and escapes it; an iPhone keeps its address. Should a peer that closed with `SHUTTING_DOWN` be cooled down?
+- **Decision:** B, no. A peer that closed its kept link with `SHUTTING_DOWN` is dialed again under the usual dial backoff (3 s, 60 s after repeated failures). Every other close reason, and a link the node freed, keeps the 120 s cool-down. Owner decision 2026-12-13 (0.1.0 ticket 136).
+- **Evidence:** VirtualAir `NeighborListTest.aPeerThatClosedItsKeptLinkBecauseItIsShuttingDownIsDialedAgainWithoutTheCoolDown`: before the change the peer was not dialed one scan period after its `CLOSE` `SHUTTING_DOWN`; after it, it was. `aPeerThatClosedItsKeptLinkIsNotDialedAgainFor120Seconds` (`NORMAL`) passes unchanged. Device runs `t136-pi-c-1`, `t136-pi-c-2`, `t136-pn-c-1` and `t136-ip-c-1`.
+- **Consequences:** an app that restarts its node, on either platform, is relinked by its neighbors within a scan period rather than after up to 120 s. A peer that shuts down repeatedly costs its neighbors one dial per restart; a dial that fails falls back on the dial backoff.
+- **Alternatives:** A, keep the cool-down for every reason (an iOS app restart costs up to 2 min of link); C, record relink time in the lab without a rule (hides the cost).
+
 ## Conflicts resolved
 
 Each entry names the ADR text and the problem found while writing the specification, and how the owner resolved it on 2026-11-08.

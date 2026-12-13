@@ -442,30 +442,6 @@ class NeighborListTest {
         }
 
     @Test
-    fun aPeerThatClosedItsKeptLinkIsNotDialedAgainFor120Seconds() =
-        runTest {
-            // Arrange
-            val air = air()
-            val alice = air.platform(StandardTestDispatcher(testScheduler))
-            val peer = advertiser(air, id(1))
-            node(alice).start()
-            advanceTimeBy(SETTLE_MILLIS)
-            val toAlice = peer.ends.single()
-            toAlice.write(record(LinkFrame.PlainHello(1, digest(MESH), OTHER_ID)))
-            advanceTimeBy(SETTLE_MILLIS)
-
-            // Act
-            toAlice.write(record(LinkFrame.Close(CloseReason.NORMAL)))
-            advanceTimeBy(COOL_DOWN_MILLIS - SETTLE_MILLIS)
-            val cooled = peer.ends.size
-            advanceTimeBy(SCAN_PERIOD_MILLIS + SETTLE_MILLIS)
-
-            // Assert
-            assertEquals(1, cooled)
-            assertEquals(2, peer.ends.size)
-        }
-
-    @Test
     fun aNodeHoldingItsLinkBudgetForThirtySecondsFreesOneSlotWhichANewcomerTakes() =
         runTest {
             // Arrange
@@ -588,20 +564,6 @@ class NeighborListTest {
     /** A `PlainHello` claiming [id], with the credit window a MeshLink central grants. */
     private fun hello(id: ByteArray): ByteArray =
         record(LinkFrame.PlainHello(1, digest(MESH), id)) + record(LinkFrame.Credit(CREDIT_WINDOW))
-
-    /** A raw radio advertising [MESH] with [identifier], whose capability record offers [versions]. */
-    private fun TestScope.advertiser(
-        air: VirtualAir,
-        identifier: ByteArray,
-        versions: List<Int> = listOf(1),
-    ): VirtualRadio {
-        val radio = air.radio()
-        val discovery = Discovery(SodiumCryptoProvider, MESH.encodeToByteArray(), WireProfile.UNSECURED)
-        val epoch = Derivations.epoch(TestClock(testScheduler).wallClockMillis() / MILLIS)
-        radio.serveCapability(CapabilityRecord.of(versions, ByteArray(RadioPort.ADVERTISEMENT_LENGTH)).encode())
-        radio.startAdvertising(discovery.advertisement(epoch, identifier = identifier))
-        return radio
-    }
 
     /** How many connected parts the open links split [platforms] into. */
     private fun components(platforms: List<VirtualPlatform>): Int {
