@@ -201,6 +201,58 @@ class LargeMessageTest {
             assertEquals(List(2) { listOf(LARGEST.toList()) }, inboxes.map { inbox -> inbox.map { it.toList() } })
         }
 
+    /**
+     * Two peers send each other their largest message at once. Each one's message proves its
+     * certificate again on arrival, which sends nothing again: both messages were sealed before.
+     */
+    @Test
+    fun aCertificateProvedAgainDoesNotSendAMessageAlreadySentAgain() =
+        runTest(timeout = 5.minutes) {
+            // Arrange
+            val air = air(airtimeBytesPerSecond = SLOW_AIRTIME)
+            val platforms = List(2) { air.platform(StandardTestDispatcher(testScheduler)) }
+            val nodes = platforms.map { securedNode(it) }.onEach { it.start() }
+            advanceTimeBy(SETTLE_MILLIS)
+            nodes.forEach { inbox(it) }
+
+            // Act
+            nodes[0].send(nodes[0].peerOn(platforms[1]), LARGEST)
+            nodes[1].send(nodes[1].peerOn(platforms[0]), LARGEST)
+            advanceTimeBy(CROSSING_MILLIS)
+
+            // Assert
+            val written = listOf(bytesWritten(platforms[0], platforms[1]), bytesWritten(platforms[1], platforms[0]))
+            assertTrue(written.all { it in LARGEST.size until 2 * LARGEST.size }, "wrote $written B")
+        }
+
+    /**
+     * Two peers send each other their largest message at once on a slow CoC link. The channel takes
+     * whole writes into a deep buffer at once, as the platforms' sockets do, so each end's records
+     * need credits there too: else its retries pile copies in front of its receipt (ticket 132).
+     */
+    @Test
+    fun peersSendingLargestMessagesToEachOtherOnAChannelSeeThemDeliveredPromptly() =
+        runTest(timeout = 5.minutes) {
+            // Arrange
+            val air = air(airtimeBytesPerSecond = CHANNEL_AIRTIME)
+            val platforms = List(2) { air.platform(StandardTestDispatcher(testScheduler), coc = true) }
+            val nodes = platforms.map { securedNode(it) }.onEach { it.start() }
+            advanceTimeBy(SETTLE_MILLIS)
+            val arrivals = nodes.map { arrivals(it) }
+
+            // Act
+            val delivered =
+                listOf(
+                    deliveredAt(nodes[0].send(nodes[0].peerOn(platforms[1]), LARGEST)),
+                    deliveredAt(nodes[1].send(nodes[1].peerOn(platforms[0]), LARGEST)),
+                )
+            advanceTimeBy(CHANNEL_CROSSING_MILLIS)
+
+            // Assert
+            val waits = delivered.indices.map { index -> delivered[index].single() - arrivals[1 - index].single() }
+            assertTrue(waits.all { it <= RECEIPT_MILLIS }, "Delivered waited $waits ms after arrival")
+        }
+
     @OptIn(InternalMeshLinkApi::class)
     private fun securedNode(platform: VirtualPlatform): MeshLink =
         MeshLink.create(
@@ -231,6 +283,24 @@ class LargeMessageTest {
         return received
     }
 
+    /** When [node] receives each message from now on, in virtual milliseconds. */
+    private fun TestScope.arrivals(node: MeshLink): List<Long> {
+        val times = mutableListOf<Long>()
+        backgroundScope.launch { node.messages.collect { times += testScheduler.currentTime } }
+        return times
+    }
+
+    /** When the message [result] accepted turns Delivered, in virtual milliseconds. */
+    private fun TestScope.deliveredAt(result: SendResult): List<Long> {
+        val times = mutableListOf<Long>()
+        backgroundScope.launch {
+            assertIs<SendResult.Accepted>(result).message.status.collect {
+                if (it == DeliveryStatus.Delivered) times += testScheduler.currentTime
+            }
+        }
+        return times
+    }
+
     /** Every status of the message [result] accepted from now on. */
     private fun TestScope.statuses(result: SendResult): List<DeliveryStatus> {
         val seen = mutableListOf<DeliveryStatus>()
@@ -247,6 +317,15 @@ class LargeMessageTest {
             .filter { it.remote == to.radio }
             .flatMap { written(it).first }
             .filter { it[0] == MessageFrame.TYPE.toByte() }
+
+    /** The bytes [from] wrote on its links to [to]. */
+    private fun bytesWritten(
+        from: VirtualPlatform,
+        to: VirtualPlatform,
+    ): Int =
+        from.radio.ends
+            .filter { it.remote == to.radio }
+            .sumOf { it.written.size }
 
     /** How many frames of each size, smallest first, are among [frames]. */
     private fun frameCounts(frames: List<ByteArray>): List<Int> =
@@ -298,6 +377,15 @@ class LargeMessageTest {
 
         /** About the airtime the device run's link carried: a burst takes longer than its session lasts. */
         const val SLOW_AIRTIME = 5_500
+
+        /** About the airtime a phone's CoC channel carried each way (device run t62snoop-pixel6-se2016). */
+        const val CHANNEL_AIRTIME = 5_000
+
+        /** Long enough for both largest messages to cross a [CHANNEL_AIRTIME] channel, about 26 s, and retry. */
+        const val CHANNEL_CROSSING_MILLIS = 120_000L
+
+        /** How long after its arrival a message's receipt may take to come back. */
+        const val RECEIPT_MILLIS = 5_000L
 
         /** The device run's burst: messages of [BURST_SIZE] bytes. */
         const val BURST = 20

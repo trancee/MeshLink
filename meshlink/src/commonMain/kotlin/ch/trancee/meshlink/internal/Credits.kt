@@ -35,12 +35,27 @@ internal class Credits {
     }
 
     /**
-     * Ends the need for credits: this end wrote `BEARER_SWITCH`, or received its peer's, which then
-     * grants no more, so this end's records go uncredited from now on (D-49).
+     * Ends the need for credits on GATT: a peripheral received its central's `BEARER_SWITCH`, which
+     * grants no more there, so its records until its own switch go uncredited (D-49).
      */
     fun waive() {
         waived = true
         granted.trySend(Unit)
+    }
+
+    /**
+     * This end wrote `BEARER_SWITCH`: its records on the channel take credits from a fresh [WINDOW],
+     * which its peer grants without a `CREDIT` (D-85).
+     */
+    fun sending() {
+        waived = false
+        available = WINDOW
+        granted.trySend(Unit)
+    }
+
+    /** The peer's `BEARER_SWITCH` arrived: its records on the channel count toward fresh grants (D-85). */
+    fun receiving() {
+        unacknowledged = 0
     }
 
     /** This end's first grant, the full [WINDOW], sent as the link opens. */

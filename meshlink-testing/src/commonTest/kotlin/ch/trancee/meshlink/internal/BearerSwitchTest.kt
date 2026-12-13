@@ -281,6 +281,66 @@ class BearerSwitchTest {
         }
 
     @Test
+    fun aGattCreditArrivingAfterTheCentralsBearerSwitchIsIgnored() =
+        runTest {
+            // Arrange
+            val air = air()
+            val alice = air.platform(StandardTestDispatcher(testScheduler), coc = true)
+            node(alice).start()
+            val peripheral = advertiseFake(air, capability = OFFER, coc = true).also { it.listenForChannels() }
+            advanceTimeBy(SETTLE_MILLIS)
+            val toAlice = peripheral.ends.single()
+            toAlice.write(record(LinkFrame.PlainHello(1, digest(MESH), HIGH_ID)))
+            grantCredits(toAlice, alice.radio.ends.single())
+            advanceTimeBy(SETTLE_MILLIS)
+            val end = alice.radio.ends.single()
+            val switched = frames(end).last()
+
+            // Act
+            toAlice.write(record(LinkFrame.Credit(CREDIT_WINDOW)))
+            advanceTimeBy(SETTLE_MILLIS)
+
+            // Assert
+            // A full window on top of the channel's fresh credits would be above the window (D-85).
+            assertEquals(LinkFrame.BearerSwitch, switched)
+            assertEquals(emptyList(), closes(end))
+            assertTrue(end.open)
+        }
+
+    @Test
+    fun aGattGrantQueuedBehindTheCentralsBearerSwitchIsNotWritten() =
+        runTest {
+            // Arrange
+            val air = VirtualAir(backgroundScope, TestClock(testScheduler), SeededRandom(1), FIXED_LATENCY_MILLIS)
+            val alice = air.platform(StandardTestDispatcher(testScheduler), coc = true)
+            node(alice).start()
+            val peripheral = advertiseFake(air, capability = OFFER, coc = true).also { it.listenForChannels() }
+            advanceTimeBy(SETTLE_MILLIS)
+            val toAlice = peripheral.ends.single()
+            val end = alice.radio.ends.single()
+            end.paced = true
+            val drafts = (1..CREDIT_HALF).fold(ByteArray(0)) { bytes, index -> bytes + record(draft(alice, "$index")) }
+            // Half a window of credited records arrives while the central's BEARER_SWITCH is on the
+            // air: the grant for them waits for the writer behind it.
+            val switch = record(LinkFrame.BearerSwitch)
+            air.onWrite = { radio, bytes ->
+                if (radio === alice.radio && bytes.contentEquals(switch)) end.inbox.trySend(drafts)
+            }
+
+            // Act
+            val hello = record(LinkFrame.PlainHello(1, digest(MESH), HIGH_ID))
+            toAlice.write(hello + record(LinkFrame.Credit(CREDIT_WINDOW)))
+            advanceTimeBy(SETTLE_MILLIS)
+
+            // Assert
+            val onGatt = frames(end)
+            val onChannel = frames(end.channels.single().written)
+            assertEquals(LinkFrame.BearerSwitch, onGatt.last())
+            assertEquals(emptyList(), onChannel.filterIsInstance<LinkFrame.Credit>().map { it.credits })
+            assertTrue(end.open)
+        }
+
+    @Test
     fun aChannelNoLinkWillClaimIsClosed() =
         runTest {
             // Arrange
@@ -421,6 +481,7 @@ class BearerSwitchTest {
         const val LIFETIME_SECONDS = 1_800
         const val MILLIS_PER_SECOND = 1_000L
         const val COC_ACCEPT_TIMEOUT_MILLIS = 5_000L
+        val FIXED_LATENCY_MILLIS = 10..10
         val HIGH_ID = ByteArray(32) { 0xFF.toByte() }
         val OFFER = CapabilityRecord.of(listOf(1), ByteArray(RadioPort.ADVERTISEMENT_LENGTH), VirtualRadio.PSM).encode()
     }
