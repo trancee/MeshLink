@@ -19,8 +19,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 /**
  * The `direct-message` scenario (ticket 16): starts [node], waits for its first peer, sends it one
  * message that asks for a read receipt, and listens for the peer's message until the run's duration
- * ends, marking it read (ticket 62). Records the link, the send, every status change and every message
- * received, each with the role this node linked in.
+ * ends, marking it read (ticket 62). Records the link, the send, every status change, every message
+ * received and every diagnostic, each with the role this node linked in.
  */
 internal class DirectMessage(
     private val node: MeshLink,
@@ -39,6 +39,7 @@ internal class DirectMessage(
         coroutineScope {
             launch { states() }
             launch { inbox() }
+            launch { diagnostics() }
             node.restrictedLinkRole = args.role
             node.start()
             withTimeoutOrNull(args.duration) {
@@ -62,6 +63,11 @@ internal class DirectMessage(
     }
 
     private suspend fun states(): Nothing = node.state.collect { record("state", "state" to it.toString()) }
+
+    private suspend fun diagnostics() =
+        node.diagnostics.events.collect { event ->
+            record("diagnostic", "code" to event.code, "detail" to event.toString())
+        }
 
     private suspend fun inbox() =
         node.messages.collect { message ->

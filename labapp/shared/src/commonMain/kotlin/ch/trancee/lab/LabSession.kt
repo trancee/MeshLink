@@ -107,14 +107,14 @@ public class LabSession internal constructor(
         }
 
     /**
-     * The node of a run: link scenarios also need the debug events (`ML3009`, `ML3010`). Every run
-     * writes its diagnostics to the platform log, so a stalled phone's events can be read there.
+     * The node of a run, with the debug events (`ML3009`, `ML3010`) on: every scenario records them.
+     * Every run writes its diagnostics to the platform log, so a stalled phone's events can be read there.
      */
     private fun node(args: LabArgs): MeshLink {
         val config =
             config(args.mesh, args.profile.securityProfile, args.meshKey) {
                 l2capUpgrade = !args.gattOnly
-                diagnostics.debug = args.scenario != LabArgs.DIRECT_MESSAGE
+                diagnostics.debug = true
                 diagnostics.platformLog = true
             }
         return MeshLink.create(config, platform)
