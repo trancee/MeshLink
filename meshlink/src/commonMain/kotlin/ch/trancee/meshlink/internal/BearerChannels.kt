@@ -73,6 +73,7 @@ internal class BearerChannels(
             }
         if (ready) {
             bearer.moved = true
+            connection.credits.receiving()
             diagnostics.report(DiagnosticEvent.BearerSwitched(diagnostics.peer(peer)))
         } else {
             connection.close(CloseReason.PROTOCOL_ERROR)
@@ -107,8 +108,9 @@ internal class BearerChannels(
         opened.value -= handle
     }
 
-    // A peripheral's switch: the central wrote its BEARER_SWITCH and grants no more, so this
-    // end's own records until its switch go uncredited (D-49).
+    // A peripheral's switch: the central wrote its BEARER_SWITCH and grants no more on GATT, so
+    // this end's own records until its switch go uncredited (D-49); its switch starts the channel's
+    // credits (D-85).
     private suspend fun claim(connection: LinkConnection): Boolean {
         connection.credits.waive()
         val handle = connection.link.peer

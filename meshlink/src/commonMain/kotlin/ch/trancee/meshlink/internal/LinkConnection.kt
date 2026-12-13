@@ -108,9 +108,14 @@ internal class LinkConnection(
     /**
      * Writes control [frame] as one record, or as `FRAGMENT`s of a new stream if it is longer
      * than a record's frame: `PostQuantum` handshake messages in cleartext, and a long
-     * `CATCH_UP` once secured, whose sealed records also carry the AEAD tag.
+     * `CATCH_UP` once secured, whose sealed records also carry the AEAD tag. A record is skipped
+     * once [current] is `false` when its turn to be written comes: a GATT `CREDIT` after this
+     * end's own `BEARER_SWITCH` (D-85).
      */
-    suspend fun send(frame: LinkFrame) {
+    suspend fun send(
+        frame: LinkFrame,
+        current: () -> Boolean = { true },
+    ) {
         val bytes = frame.encode()
         val pieces =
             if (bytes.size <= plainMax) {
@@ -120,7 +125,7 @@ internal class LinkConnection(
                 LinkFrame.Fragment.split(stream(), bytes, dataMax).map { it.encode() }
             }
         for (piece in pieces) {
-            if (record(Credits.credited(piece), frame) { piece } != Settled.SENT) return
+            if (record(Credits.credited(piece), frame, current) { piece } != Settled.SENT) return
         }
     }
 
@@ -166,10 +171,10 @@ internal class LinkConnection(
         val record = if (secured == null) LinkRecord.encode(frame) else secured.seal(frame)
         if (record == null || bearer.write(record) !is RadioResult.Ok) return Settled.FAILED
         bytesWritten += record.size
-        // This end wrote BEARER_SWITCH: its later records go on the channel, uncredited (D-49).
+        // This end wrote BEARER_SWITCH: its later records go on the channel, on fresh credits (D-85).
         if (control == LinkFrame.BearerSwitch) {
             bearer.switched()
-            credits.waive()
+            credits.sending()
         }
         return Settled.SENT
     }
@@ -233,11 +238,13 @@ internal class LinkConnection(
     private suspend fun record(
         takesCredit: Boolean,
         control: LinkFrame? = null,
+        current: () -> Boolean = { true },
         piece: () -> ByteArray?,
     ): Settled {
         suspend fun putUnlessClosing(credited: Boolean): Settled =
             writing.withLock {
                 if (closing && control !is LinkFrame.Close) return@withLock Settled.FAILED
+                if (!current()) return@withLock Settled.SKIPPED
                 val bytes = piece() ?: return@withLock Settled.SKIPPED
                 if (credited) credits.spend()
                 put(bytes, control)

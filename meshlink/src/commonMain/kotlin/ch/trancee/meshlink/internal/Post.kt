@@ -459,10 +459,12 @@ private class Releases(
         }
     }
 
-    // A certificate of [peer] arrived: the messages waiting for it are sealed and sent at once.
+    // A certificate of [peer] arrived: the messages waiting for it are sealed and sent at once. One
+    // already sealed waits for nothing: a peer's message proves its certificate again on every first
+    // message of a session, which would otherwise send its every message again (ticket 132).
     fun arrived(peer: NodeId) {
         routed.update()
-        outbox.found(0) { it.to == peer }
+        outbox.found(0) { it.to == peer && it.draft == null }
     }
 
     private companion object {
