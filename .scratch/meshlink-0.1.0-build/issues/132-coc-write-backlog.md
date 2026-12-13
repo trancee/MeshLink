@@ -1,6 +1,6 @@
 # Large messages on an L2CAP CoC link are delivered late
 
-Status: in-progress
+Status: done
 Type: AFK
 
 ## Behavior
@@ -31,7 +31,7 @@ The verdict is 8 (`gatt-credit-window`): throughput is flat above it, and receip
 - [x] `LargeMessageTest.aCertificateProvedAgainDoesNotSendAMessageAlreadySentAgain`: red before (271 kB written each way, two copies), green after.
 - [x] Unit tests cover the stale-grant cases: a GATT-era grant arriving after the switch is ignored (`BearerSwitchTest.aGattCreditArrivingAfterTheCentralsBearerSwitchIsIgnored`: red without the check, the link closed), and a grant written after this end's switch is dropped (`BearerSwitchTest.aGattGrantQueuedBehindTheCentralsBearerSwitchIsNotWritten`: red with the skip removed, `CREDIT` 4 written on the channel).
 - [x] Full gate `./gradlew check koverVerify` passes (100 % line and branch coverage).
-- [ ] Device: `link-fragments` CoC `pixel6,se2016` passes at the fixed commit (ticket 62 rerun).
+- [x] Device: `link-fragments` CoC `pixel6,se2016` passes at the fixed commit (ticket 62 rerun). At `4be04fe8`, runs `t62-pixel6-se2016-1-frag-coc-132-1`, `-132-2`, `t62-pixel6-se2016-2-frag-coc-132-1` and `-132-2` passed in both roles, 4 of 4. The SE (2016)'s largest `Delivered` came 58 to 75 s after sending, against 164 to 208 s before. Arrival times did not change (about 2.4 kB/s each way on this pair), so what remains is the pair's link rate, not a backlog.
 
 ## Proof commands
 

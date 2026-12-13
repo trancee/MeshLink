@@ -1,0 +1,41 @@
+{
+  "run": "t62f-p10lite-ip12mini-1-dm-post-quantum",
+  "scenario": "direct-message",
+  "profile": "post-quantum",
+  "mesh": "open",
+  "duration_s": 60,
+  "commit": "4be04fe80b437d8f7e1eb61801c5a5d1450efaa2",
+  "date": "2026-12-13T10:21:17+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario direct-message --devices p10lite,ip12mini --profile post-quantum --roles central,peripheral --run-id t62f-p10lite-ip12mini-1-dm-post-quantum --no-build",
+  "xcode": "Xcode 27.2",
+  "devices": {
+    "p10lite": {
+      "platform": "android",
+      "model": "WAS-LX1A",
+      "os": "Android 8.0.0 (API 26)",
+      "args": [
+        "scenario=direct-message",
+        "role=central",
+        "peer=ip12mini",
+        "mesh=lab-t62f-p10lite-ip12mini-1-dm-post-quantum",
+        "profile=post-quantum",
+        "run=t62f-p10lite-ip12mini-1-dm-post-quantum",
+        "duration=60"
+      ]
+    },
+    "ip12mini": {
+      "platform": "ios",
+      "model": "iPhone13,1",
+      "os": "iOS 27.2.1",
+      "args": [
+        "scenario=direct-message",
+        "role=peripheral",
+        "peer=p10lite",
+        "mesh=lab-t62f-p10lite-ip12mini-1-dm-post-quantum",
+        "profile=post-quantum",
+        "run=t62f-p10lite-ip12mini-1-dm-post-quantum",
+        "duration=60"
+      ]
+    }
+  }
+}

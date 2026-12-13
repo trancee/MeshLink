@@ -1,0 +1,12 @@
+{"t_ms":0,"event":"start","scenario":"direct-message","run":"t62f-p10lite-ip12mini-1-dm-unsecured","role":"peripheral","peer":"p10lite","mesh":"lab-t62f-p10lite-ip12mini-1-dm-unsecured","profile":"unsecured","gated":false,"bearer":"any","duration_s":60}
+{"t_ms":1,"event":"state","state":"Stopped","role":null}
+{"t_ms":1,"event":"state","state":"Starting","role":null}
+{"t_ms":22,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":50463,"event":"link","peer_node":"cc1195b2ac49c1b5","role":"peripheral"}
+{"t_ms":50465,"event":"send","to":"cc1195b2ac49c1b5","bytes":111,"sha256":"613dc6732beb6e9eb54d76aad5ecbf6837eb0335e9d03237d865451869eb4650","role":"peripheral"}
+{"t_ms":50467,"event":"status","status":"Queued","role":"peripheral"}
+{"t_ms":50565,"event":"status","status":"Sent","role":"peripheral"}
+{"t_ms":50761,"event":"received","from":"cc1195b2ac49c1b5","bytes":112,"sha256":"0c9a507a44a2ce094f262c6a858d7c45d3d30ab509d893e1a0bf4ec4ee84b755","intact":true,"read_receipt":true,"role":"peripheral"}
+{"t_ms":51362,"event":"status","status":"Delivered","role":"peripheral"}
+{"t_ms":52958,"event":"status","status":"Read","role":"peripheral"}
+{"t_ms":60051,"event":"done","result":"pass","failures":[]}

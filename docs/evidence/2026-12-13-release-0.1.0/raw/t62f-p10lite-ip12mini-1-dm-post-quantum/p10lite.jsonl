@@ -1,0 +1,12 @@
+{"t_ms":5,"event":"start","scenario":"direct-message","run":"t62f-p10lite-ip12mini-1-dm-post-quantum","role":"central","peer":"ip12mini","mesh":"lab-t62f-p10lite-ip12mini-1-dm-post-quantum","profile":"post-quantum","gated":false,"bearer":"any","duration_s":60}
+{"t_ms":59,"event":"state","state":"Stopped","role":null}
+{"t_ms":67,"event":"state","state":"Starting","role":null}
+{"t_ms":148,"event":"state","state":"Running(limitations=[CentralOnly(reason=LegacyUuidBug)])","role":null}
+{"t_ms":17104,"event":"link","peer_node":"dd64e167f1f78232","role":"central"}
+{"t_ms":17110,"event":"send","to":"dd64e167f1f78232","bytes":115,"sha256":"4957b34417bf0e2963ac4a1824bbd2963afa1620e3fb01d6f2c78c4fdccc4e99","role":"central"}
+{"t_ms":17116,"event":"status","status":"Queued","role":"central"}
+{"t_ms":17202,"event":"status","status":"Sent","role":"central"}
+{"t_ms":18380,"event":"received","from":"dd64e167f1f78232","bytes":114,"sha256":"f685bdd61767aaa7bc54e219f8ee423a2b45e3522fa9f81d1b2e03ee8aa8c744","intact":true,"read_receipt":true,"role":"central"}
+{"t_ms":19134,"event":"status","status":"Delivered","role":"central"}
+{"t_ms":20960,"event":"status","status":"Read","role":"central"}
+{"t_ms":60233,"event":"done","result":"pass","failures":[]}

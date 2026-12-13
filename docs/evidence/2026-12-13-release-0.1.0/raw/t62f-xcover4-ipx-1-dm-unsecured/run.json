@@ -1,0 +1,41 @@
+{
+  "run": "t62f-xcover4-ipx-1-dm-unsecured",
+  "scenario": "direct-message",
+  "profile": "unsecured",
+  "mesh": "open",
+  "duration_s": 60,
+  "commit": "4be04fe80b437d8f7e1eb61801c5a5d1450efaa2",
+  "date": "2026-12-13T11:00:09+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario direct-message --devices xcover4,ipx --profile unsecured --roles central,peripheral --run-id t62f-xcover4-ipx-1-dm-unsecured --no-build",
+  "xcode": "Xcode 27.2",
+  "devices": {
+    "xcover4": {
+      "platform": "android",
+      "model": "SM-G390F",
+      "os": "Android 9 (API 28)",
+      "args": [
+        "scenario=direct-message",
+        "role=central",
+        "peer=ipx",
+        "mesh=lab-t62f-xcover4-ipx-1-dm-unsecured",
+        "profile=unsecured",
+        "run=t62f-xcover4-ipx-1-dm-unsecured",
+        "duration=60"
+      ]
+    },
+    "ipx": {
+      "platform": "ios",
+      "model": "iPhone10,6",
+      "os": "iOS 16.7.16",
+      "args": [
+        "scenario=direct-message",
+        "role=peripheral",
+        "peer=xcover4",
+        "mesh=lab-t62f-xcover4-ipx-1-dm-unsecured",
+        "profile=unsecured",
+        "run=t62f-xcover4-ipx-1-dm-unsecured",
+        "duration=60"
+      ]
+    }
+  }
+}

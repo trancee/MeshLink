@@ -20,6 +20,7 @@ MeshLink 0.1.0 is published to Maven Central and through `meshlink-swift`, with 
 ## Acceptance criteria
 
 - [ ] **Readiness:** `main` is green; the evidence records of tickets 62 and 63 are linked from `CHANGELOG.md`; a release dry run passes on the release commit; the owner confirms that the 0.1.0 scope from the map is met.
+- [ ] **Review follow-ups (PRs #258, #268):** the first weekly fuzz run completes its 20 targets within its 115 min step limit, and the release dry run reports "No earlier release: the 0.1.0 dump is the baseline".
 - [ ] **Release PR:** a PR renames "Unreleased" to `[0.1.0] - <date>`, sets the version to `0.1.0`, and updates `docs/reference/compatibility.md` if needed. The owner approves the merge.
 - [ ] **Owner approval 1:** the owner approves pushing tag `v0.1.0` on the merged commit. The agent pushes it, or the owner does.
 - [ ] **Owner approval 2:** the owner approves the `release` environment gate after the gate jobs pass.

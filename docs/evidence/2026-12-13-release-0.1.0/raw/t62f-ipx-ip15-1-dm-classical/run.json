@@ -1,0 +1,41 @@
+{
+  "run": "t62f-ipx-ip15-1-dm-classical",
+  "scenario": "direct-message",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 60,
+  "commit": "4be04fe80b437d8f7e1eb61801c5a5d1450efaa2",
+  "date": "2026-12-13T12:08:40+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario direct-message --devices ipx,ip15 --profile classical --roles central,peripheral --run-id t62f-ipx-ip15-1-dm-classical --no-build",
+  "xcode": "Xcode 27.2",
+  "devices": {
+    "ipx": {
+      "platform": "ios",
+      "model": "iPhone10,6",
+      "os": "iOS 16.7.16",
+      "args": [
+        "scenario=direct-message",
+        "role=central",
+        "peer=ip15",
+        "mesh=lab-t62f-ipx-ip15-1-dm-classical",
+        "profile=classical",
+        "run=t62f-ipx-ip15-1-dm-classical",
+        "duration=60"
+      ]
+    },
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=direct-message",
+        "role=peripheral",
+        "peer=ipx",
+        "mesh=lab-t62f-ipx-ip15-1-dm-classical",
+        "profile=classical",
+        "run=t62f-ipx-ip15-1-dm-classical",
+        "duration=60"
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{"t_ms":0,"event":"start","scenario":"direct-message","run":"t62f-ipx-ip15-1-dm-classical","role":"central","peer":"ip15","mesh":"lab-t62f-ipx-ip15-1-dm-classical","profile":"classical","gated":false,"bearer":"any","duration_s":60}
+{"t_ms":5,"event":"state","state":"Stopped","role":null}
+{"t_ms":5,"event":"state","state":"Starting","role":null}
+{"t_ms":26,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":1855,"event":"link","peer_node":"58e7d1351c54870d","role":"central"}
+{"t_ms":1857,"event":"send","to":"58e7d1351c54870d","bytes":100,"sha256":"a49cbe6c16ccb74bac6138abca2c8eaba3b6710e3eddefe7bc666a349d814da5","role":"central"}
+{"t_ms":1859,"event":"status","status":"Queued","role":"central"}
+{"t_ms":1862,"event":"status","status":"Sent","role":"central"}
+{"t_ms":1953,"event":"received","from":"58e7d1351c54870d","bytes":99,"sha256":"a382ca4477f74a5d7bb19700c62f0e3b0c4c1d12da9dba1b0e6fe00b9269374d","intact":true,"read_receipt":true,"role":"central"}
+{"t_ms":1957,"event":"status","status":"Delivered","role":"central"}
+{"t_ms":3929,"event":"status","status":"Read","role":"central"}
+{"t_ms":60058,"event":"done","result":"pass","failures":[]}

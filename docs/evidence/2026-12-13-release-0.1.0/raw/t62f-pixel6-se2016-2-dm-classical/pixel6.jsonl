@@ -1,0 +1,12 @@
+{"t_ms":1,"event":"start","scenario":"direct-message","run":"t62f-pixel6-se2016-2-dm-classical","role":"peripheral","peer":"se2016","mesh":"lab-t62f-pixel6-se2016-2-dm-classical","profile":"classical","gated":false,"bearer":"any","duration_s":60}
+{"t_ms":31,"event":"state","state":"Stopped","role":null}
+{"t_ms":33,"event":"state","state":"Starting","role":null}
+{"t_ms":113,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":2330,"event":"link","peer_node":"b763df2b3c763e22","role":"peripheral"}
+{"t_ms":2335,"event":"send","to":"b763df2b3c763e22","bytes":107,"sha256":"fce88ba269f39c2290140cb1aab953772a8a4987c129d6d9700adebe82cd805c","role":"peripheral"}
+{"t_ms":2340,"event":"status","status":"Queued","role":"peripheral"}
+{"t_ms":2396,"event":"status","status":"Sent","role":"peripheral"}
+{"t_ms":2523,"event":"received","from":"b763df2b3c763e22","bytes":107,"sha256":"584a891fcd0897875e3a0a25a8826fc3033ca4f1c4c01534714840613f32364f","intact":true,"read_receipt":true,"role":"peripheral"}
+{"t_ms":2615,"event":"status","status":"Delivered","role":"peripheral"}
+{"t_ms":4681,"event":"status","status":"Read","role":"peripheral"}
+{"t_ms":60228,"event":"done","result":"pass","failures":[]}

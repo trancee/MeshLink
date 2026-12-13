@@ -1,0 +1,12 @@
+{"t_ms":1,"event":"start","scenario":"direct-message","run":"t62f-pixel6-se2016-1-dm-post-quantum","role":"central","peer":"se2016","mesh":"lab-t62f-pixel6-se2016-1-dm-post-quantum","profile":"post-quantum","gated":false,"bearer":"any","duration_s":60}
+{"t_ms":30,"event":"state","state":"Stopped","role":null}
+{"t_ms":32,"event":"state","state":"Starting","role":null}
+{"t_ms":111,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":3426,"event":"link","peer_node":"b763df2b3c763e22","role":"central"}
+{"t_ms":3428,"event":"send","to":"b763df2b3c763e22","bytes":110,"sha256":"2e149c5827b19fb9225d1f638826c89ea5ff18846d3573b284aaa23169ff5c5c","role":"central"}
+{"t_ms":3429,"event":"status","status":"Queued","role":"central"}
+{"t_ms":3497,"event":"status","status":"Sent","role":"central"}
+{"t_ms":4491,"event":"received","from":"b763df2b3c763e22","bytes":110,"sha256":"5e885ef7310ee82fa1d40cd2d29bdfdda076c52723512a0c994dde606a89de66","intact":true,"read_receipt":true,"role":"central"}
+{"t_ms":4846,"event":"status","status":"Delivered","role":"central"}
+{"t_ms":7296,"event":"status","status":"Read","role":"central"}
+{"t_ms":60286,"event":"done","result":"pass","failures":[]}
