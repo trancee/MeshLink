@@ -1,0 +1,12 @@
+{"t_ms":21,"event":"start","scenario":"direct-message","run":"t62f-xcover4-ipx-2-dm-post-quantum","role":"peripheral","peer":"ipx","mesh":"lab-t62f-xcover4-ipx-2-dm-post-quantum","profile":"post-quantum","gated":false,"bearer":"any","duration_s":60}
+{"t_ms":255,"event":"state","state":"Stopped","role":null}
+{"t_ms":271,"event":"state","state":"Starting","role":null}
+{"t_ms":366,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":5849,"event":"link","peer_node":"05a64e1ea55e4072","role":"peripheral"}
+{"t_ms":5857,"event":"send","to":"05a64e1ea55e4072","bytes":105,"sha256":"0e0d6a4c3850cea311d9ce5e72097e25c2d40abf914d905826815cc07da02ecf","role":"peripheral"}
+{"t_ms":5867,"event":"status","status":"Queued","role":"peripheral"}
+{"t_ms":5995,"event":"status","status":"Sent","role":"peripheral"}
+{"t_ms":6520,"event":"received","from":"05a64e1ea55e4072","bytes":109,"sha256":"945bf9509dbecc0457f29f1fd744f4f1c93024e2b4356214cdc56fc322c9e103","intact":true,"read_receipt":true,"role":"peripheral"}
+{"t_ms":6786,"event":"status","status":"Delivered","role":"peripheral"}
+{"t_ms":8646,"event":"status","status":"Read","role":"peripheral"}
+{"t_ms":60610,"event":"done","result":"pass","failures":[]}

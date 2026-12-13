@@ -1,6 +1,6 @@
 # Pass the 8-phone release evidence run
 
-Status: ready-for-human
+Status: done
 Type: HITL
 Blocked by: 43, 57, 61
 
@@ -41,7 +41,7 @@ Owner, 2026-12-12:
 
 5. Every message reaches every phone in the 8-phone line at `76a50e92` (D-83). Run `l62-unicast-253-1` at `4a17b7b8` failed with 200 of 280: the P10 lite got status 133 on every connect until a reboot. `l62-unicast-253-2` delivered 260 of 280, cut at the XCover 4, which logged `ML2002 ScanFailed` every window and relinked slowly; median latency was 1 s at 1 hop, 146 s at 3 and 344 s at 7. `-253-3` was stopped early for a thread dump of the XCover 4, which showed no blocked thread. `-253-4` delivered 260 of 280: the Nothing Phone (2) lost both CoC links at once and dialed each peer twice (single redial, PR #254), and one of its links stayed open and silent after the iPhone X forgot it (D-83; idle loss is ticket 130). `l62-unicast-256-1` at `76a50e92` passed on all 8 phones, 280 of 280, with median latency 0.8 s at 1 hop, 47 s at 3 and 92 s at 7.
 6. The pairwise and mesh matrix at `76a50e92` passed 66 of 71 runs, including all 4 mesh scenarios; each of the 5 failures passed on 2 reruns.
-   - `t62-p10lite-pixel6-2-dm-post-quantum` and its rerun `-r6` (one of 5 more) left one message `Delivered`, not `Read`: a link drop within the 2 s read-receipt batch lost the read receipt, and a read receipt was sent once. A recipient now lists a read message in a read receipt again whenever a later copy arrives (D-84, PR #270). The drops were a supervision timeout (platform code 8) and a `ProtocolError` close that 20 probe runs did not reproduce (ticket 131).
+   - `t62-p10lite-pixel6-2-dm-post-quantum` and its rerun `-r6` (one of 5 more) left one message `Delivered`, not `Read`: a link drop within the 2 s read-receipt batch lost the read receipt, and a read receipt was sent once. A recipient now lists a read message in a read receipt again whenever a later copy arrives (D-84, PR #270). That repairs only a read receipt lost together with its delivery receipt, because the sender stops retrying at `Delivered`; a read receipt lost alone needed D-88 (decision 8). The drops were a supervision timeout (platform code 8) and a `ProtocolError` close that 20 probe runs did not reproduce (ticket 131).
    - `pixel6`–`se2016` runs `1-dm-unsecured` and `2-dm-classical` never linked, and `2-frag-coc` lost its link 4 times. All three fell between 21:05 and 21:35 and passed twice each on rerun: a radio-environment window.
    - `1-frag-coc` acknowledged fragments 106 to 175 s late. It failed again at `eb71e5e1` (`t62rc-pixel6-se2016-1-frag-coc` and both reruns), so it was a product bug: CoC records went uncredited, and timed retries queued more 131 kB copies in the OS socket buffer. A proved certificate also resent messages already sealed. Ticket 132 fixed both (D-85, D-86, PR #273).
 
@@ -54,16 +54,23 @@ Owner, 2026-12-12:
 
    The checks no scenario covers yet move to ticket 63.
 
+8. Owner, 2026-12-13, option A: the record is the matrix at `4be04fe8`, plus a 32-run delta loop at `ddd8821b` for the two fixes merged after it. The `t62f` matrix passed 71 of 76 runs on its first pass; the 5 misses passed on rerun (`-r2`). The mesh misses came from the P10 lite's Bluetooth stack degrading over the long matrix: before a reboot, `link-credit` runs with `ip15` linked after 80 and 130 s, after it within 5 and 15 s. To diagnose the 2 direct-message misses, the loop `d62b` (32 runs: `xcover4`–`nothing2` and `p10lite`–`ip12mini`, unsecured and classical, roles swapped) passed 29. All 3 misses were `p10lite`–`ip12mini` runs, and the P10 lite's logcat showed 3 faults:
+   - its `GattService` threw a `ConcurrentModificationException` in Huawei's `BluetoothFreeze` inside `clientConnect`, so the connect never started (external);
+   - its MTU callback never came after `configureMTU() - No connection for`, so the attempt waited the 30 s negotiate bound. An Android 8 central now bounds the MTU exchange and service discovery by 5 s (D-87, PR #275, ticket 133);
+   - in `d62b-4` both ends reached `Delivered` and the link dropped 1.1 s later, inside the read-receipt batch. No link carried the batch, and D-84 can't help after `Delivered`. A recipient now keeps a read receipt no link wrote and sends it on the next link (D-88, PR #276, ticket 134).
+
+   The loop again at `ddd8821b` (`d62c`) passed 31 of 32, all 16 `p10lite`–`ip12mini` runs included. Its one miss, `xcover4`–`nothing2` with no link (`d62c-3-xcover4-1-unsecured`), ended every one of `xcover4`'s connects with HCI reason `0x3E` (connection failed to be established): the Nothing Phone (2)'s controller never completed the connection, an external fault the library retried as designed (owner: external, no ticket).
+
 ## Acceptance criteria
 
-- [ ] An agent runs `tools/lab/` from a dedicated worktree at the release candidate commit on `main`, and records that commit. The owner is on call for physical faults.
-- [ ] **Pairwise:** each pair runs twice, roles swapped. The plan covers Android↔Android (`p10lite`–`pixel6`, `xcover4`–`nothing2`), Android↔iOS (`p10lite`–`ip12mini`, `pixel6`–`se2016`, `xcover4`–`ipx`, `nothing2`–`ip15`) and iOS↔iOS (`se2016`–`ip12mini`, `ipx`–`ip15`), so every pairing includes the oldest and the newest OS on each side.
-- [ ] Each pair runs discovery, handshake, direct unicast with delivery and read receipts, and a 128 KiB message over GATT, plus over L2CAP CoC where both phones support it. Direct unicast runs under `Unsecured`, `Classical` and `PostQuantum`; the other scenarios run under `Classical`.
-- [ ] **Mesh:** the 8 phones form a mixed-platform line of at least 3 hops, forced by the lab-only topology filter from ticket 43. Routed unicast, signed broadcast, store-and-forward (a relay goes offline and returns) and link churn each pass under `Classical`.
-- [ ] **Pass:** every message is delivered within its lifetime, exactly once and intact, receipts match, and no phone crashes or shows an ANR. A miss blocks the release unless the record root-causes it to an external fault. A product bug becomes a new ticket with a `VirtualAir` regression case, and the run repeats after its fix.
-- [ ] **Baseline (P4):** the record holds latency, throughput and connect time per scenario and pair, with the environment metadata of T11, marked as the 0.1.0 baseline.
-- [ ] `python3 tools/lab/lab.py evidence --run <dir>` writes the record with every T9 field. Bluetooth addresses are pseudonymized, and only aliases appear. Density stays simulator evidence and background behavior is marked unverified.
-- [ ] The `CHANGELOG.md` "Unreleased" section links the record. `python3 tools/check_private.py` and the docs checks pass.
+- [x] An agent runs `tools/lab/` from a dedicated worktree at the release candidate commit on `main`, and records that commit. The owner is on call for physical faults.
+- [x] **Pairwise:** each pair runs twice, roles swapped. The plan covers Android↔Android (`p10lite`–`pixel6`, `xcover4`–`nothing2`), Android↔iOS (`p10lite`–`ip12mini`, `pixel6`–`se2016`, `xcover4`–`ipx`, `nothing2`–`ip15`) and iOS↔iOS (`se2016`–`ip12mini`, `ipx`–`ip15`), so every pairing includes the oldest and the newest OS on each side.
+- [x] Each pair runs discovery, handshake, direct unicast with delivery and read receipts, and a 128 KiB message over GATT, plus over L2CAP CoC where both phones support it. Direct unicast runs under `Unsecured`, `Classical` and `PostQuantum`; the other scenarios run under `Classical`.
+- [x] **Mesh:** the 8 phones form a mixed-platform line of at least 3 hops, forced by the lab-only topology filter from ticket 43. Routed unicast, signed broadcast, store-and-forward (a relay goes offline and returns) and link churn each pass under `Classical`.
+- [x] **Pass:** every message is delivered within its lifetime, exactly once and intact, receipts match, and no phone crashes or shows an ANR. A miss blocks the release unless the record root-causes it to an external fault. A product bug becomes a new ticket with a `VirtualAir` regression case, and the run repeats after its fix.
+- [x] **Baseline (P4):** the record holds latency, throughput and connect time per scenario and pair, with the environment metadata of T11, marked as the 0.1.0 baseline.
+- [x] `python3 tools/lab/lab.py evidence --run <dir>` writes the record with every T9 field. Bluetooth addresses are pseudonymized, and only aliases appear. Density stays simulator evidence and background behavior is marked unverified.
+- [x] The `CHANGELOG.md` "Unreleased" section links the record. `python3 tools/check_private.py` and the docs checks pass.
 
 ## Proof commands
 

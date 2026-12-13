@@ -1,0 +1,12 @@
+{"t_ms":0,"event":"start","scenario":"direct-message","run":"t62f-nothing2-ip15-1-dm-classical","role":"peripheral","peer":"nothing2","mesh":"lab-t62f-nothing2-ip15-1-dm-classical","profile":"classical","gated":false,"bearer":"any","duration_s":60}
+{"t_ms":1,"event":"state","state":"Stopped","role":null}
+{"t_ms":2,"event":"state","state":"Starting","role":null}
+{"t_ms":36,"event":"state","state":"Running(limitations=[])","role":null}
+{"t_ms":5805,"event":"link","peer_node":"b1114649dab98256","role":"peripheral"}
+{"t_ms":5806,"event":"send","to":"b1114649dab98256","bytes":109,"sha256":"88a7d31944a04aa8f224b83319f0ef8fdebdead2d4ada9950e110351f6600ad1","role":"peripheral"}
+{"t_ms":5807,"event":"status","status":"Queued","role":"peripheral"}
+{"t_ms":5900,"event":"status","status":"Sent","role":"peripheral"}
+{"t_ms":5959,"event":"received","from":"b1114649dab98256","bytes":105,"sha256":"fc0d4b070ad7cfe5cd1a481368b90b080a70c40b8057ca7141f8e5503a78c670","intact":true,"read_receipt":true,"role":"peripheral"}
+{"t_ms":6075,"event":"status","status":"Delivered","role":"peripheral"}
+{"t_ms":8083,"event":"status","status":"Read","role":"peripheral"}
+{"t_ms":60056,"event":"done","result":"pass","failures":[]}

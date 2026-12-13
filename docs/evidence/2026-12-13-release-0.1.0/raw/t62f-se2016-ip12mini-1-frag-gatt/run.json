@@ -1,0 +1,43 @@
+{
+  "run": "t62f-se2016-ip12mini-1-frag-gatt",
+  "scenario": "link-fragments",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 240,
+  "commit": "4be04fe80b437d8f7e1eb61801c5a5d1450efaa2",
+  "date": "2026-12-13T11:46:19+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-fragments --devices se2016,ip12mini --profile classical --roles central,peripheral --bearer gatt --run-id t62f-se2016-ip12mini-1-frag-gatt --no-build",
+  "xcode": "Xcode 27.2",
+  "devices": {
+    "se2016": {
+      "platform": "ios",
+      "model": "iPhone8,4",
+      "os": "iOS 15.8.8",
+      "args": [
+        "scenario=link-fragments",
+        "role=central",
+        "peer=ip12mini",
+        "mesh=lab-t62f-se2016-ip12mini-1-frag-gatt",
+        "profile=classical",
+        "run=t62f-se2016-ip12mini-1-frag-gatt",
+        "duration=240",
+        "bearer=gatt"
+      ]
+    },
+    "ip12mini": {
+      "platform": "ios",
+      "model": "iPhone13,1",
+      "os": "iOS 27.2.1",
+      "args": [
+        "scenario=link-fragments",
+        "role=peripheral",
+        "peer=se2016",
+        "mesh=lab-t62f-se2016-ip12mini-1-frag-gatt",
+        "profile=classical",
+        "run=t62f-se2016-ip12mini-1-frag-gatt",
+        "duration=240",
+        "bearer=gatt"
+      ]
+    }
+  }
+}

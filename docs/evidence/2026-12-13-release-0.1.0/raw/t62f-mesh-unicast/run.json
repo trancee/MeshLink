@@ -1,0 +1,141 @@
+{
+  "run": "t62f-mesh-unicast",
+  "scenario": "mesh-line-unicast",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 600,
+  "commit": "4be04fe80b437d8f7e1eb61801c5a5d1450efaa2",
+  "date": "2026-12-13T12:33:09+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario mesh-line-unicast --devices p10lite,ip15,xcover4,se2016,pixel6,ipx,nothing2,ip12mini --profile classical --run-id t62f-mesh-unicast --no-build",
+  "xcode": "Xcode 27.2",
+  "devices": {
+    "p10lite": {
+      "platform": "android",
+      "model": "WAS-LX1A",
+      "os": "Android 8.0.0 (API 26)",
+      "args": [
+        "scenario=mesh-line-unicast",
+        "role=any",
+        "peer=line",
+        "mesh=lab-t62f-mesh-unicast",
+        "profile=classical",
+        "run=t62f-mesh-unicast",
+        "duration=600",
+        "line=cc1195b2ac49c1b5031c04abfc7ef7b3f0a33e1205badd2e8d481354ede1852a-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a-edde26466d02539745444aee032ce1ee6bde38452fbe57d817a9ef8a4b1763f7-b763df2b3c763e2292e41ab7b69b9b56e2c9400ce324d8aae1baccfe2e065c8b-4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-05a64e1ea55e4072b1cf30f22db68ab2ffeb1f31f9698c9bb8078275d4ec7b6a-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad",
+        "position=0"
+      ]
+    },
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=mesh-line-unicast",
+        "role=any",
+        "peer=line",
+        "mesh=lab-t62f-mesh-unicast",
+        "profile=classical",
+        "run=t62f-mesh-unicast",
+        "duration=600",
+        "line=cc1195b2ac49c1b5031c04abfc7ef7b3f0a33e1205badd2e8d481354ede1852a-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a-edde26466d02539745444aee032ce1ee6bde38452fbe57d817a9ef8a4b1763f7-b763df2b3c763e2292e41ab7b69b9b56e2c9400ce324d8aae1baccfe2e065c8b-4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-05a64e1ea55e4072b1cf30f22db68ab2ffeb1f31f9698c9bb8078275d4ec7b6a-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad",
+        "position=1"
+      ]
+    },
+    "xcover4": {
+      "platform": "android",
+      "model": "SM-G390F",
+      "os": "Android 9 (API 28)",
+      "args": [
+        "scenario=mesh-line-unicast",
+        "role=any",
+        "peer=line",
+        "mesh=lab-t62f-mesh-unicast",
+        "profile=classical",
+        "run=t62f-mesh-unicast",
+        "duration=600",
+        "line=cc1195b2ac49c1b5031c04abfc7ef7b3f0a33e1205badd2e8d481354ede1852a-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a-edde26466d02539745444aee032ce1ee6bde38452fbe57d817a9ef8a4b1763f7-b763df2b3c763e2292e41ab7b69b9b56e2c9400ce324d8aae1baccfe2e065c8b-4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-05a64e1ea55e4072b1cf30f22db68ab2ffeb1f31f9698c9bb8078275d4ec7b6a-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad",
+        "position=2"
+      ]
+    },
+    "se2016": {
+      "platform": "ios",
+      "model": "iPhone8,4",
+      "os": "iOS 15.8.8",
+      "args": [
+        "scenario=mesh-line-unicast",
+        "role=any",
+        "peer=line",
+        "mesh=lab-t62f-mesh-unicast",
+        "profile=classical",
+        "run=t62f-mesh-unicast",
+        "duration=600",
+        "line=cc1195b2ac49c1b5031c04abfc7ef7b3f0a33e1205badd2e8d481354ede1852a-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a-edde26466d02539745444aee032ce1ee6bde38452fbe57d817a9ef8a4b1763f7-b763df2b3c763e2292e41ab7b69b9b56e2c9400ce324d8aae1baccfe2e065c8b-4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-05a64e1ea55e4072b1cf30f22db68ab2ffeb1f31f9698c9bb8078275d4ec7b6a-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad",
+        "position=3"
+      ]
+    },
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=mesh-line-unicast",
+        "role=any",
+        "peer=line",
+        "mesh=lab-t62f-mesh-unicast",
+        "profile=classical",
+        "run=t62f-mesh-unicast",
+        "duration=600",
+        "line=cc1195b2ac49c1b5031c04abfc7ef7b3f0a33e1205badd2e8d481354ede1852a-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a-edde26466d02539745444aee032ce1ee6bde38452fbe57d817a9ef8a4b1763f7-b763df2b3c763e2292e41ab7b69b9b56e2c9400ce324d8aae1baccfe2e065c8b-4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-05a64e1ea55e4072b1cf30f22db68ab2ffeb1f31f9698c9bb8078275d4ec7b6a-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad",
+        "position=4"
+      ]
+    },
+    "ipx": {
+      "platform": "ios",
+      "model": "iPhone10,6",
+      "os": "iOS 16.7.16",
+      "args": [
+        "scenario=mesh-line-unicast",
+        "role=any",
+        "peer=line",
+        "mesh=lab-t62f-mesh-unicast",
+        "profile=classical",
+        "run=t62f-mesh-unicast",
+        "duration=600",
+        "line=cc1195b2ac49c1b5031c04abfc7ef7b3f0a33e1205badd2e8d481354ede1852a-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a-edde26466d02539745444aee032ce1ee6bde38452fbe57d817a9ef8a4b1763f7-b763df2b3c763e2292e41ab7b69b9b56e2c9400ce324d8aae1baccfe2e065c8b-4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-05a64e1ea55e4072b1cf30f22db68ab2ffeb1f31f9698c9bb8078275d4ec7b6a-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad",
+        "position=5"
+      ]
+    },
+    "nothing2": {
+      "platform": "android",
+      "model": "A065",
+      "os": "Android 16 (API 36)",
+      "args": [
+        "scenario=mesh-line-unicast",
+        "role=any",
+        "peer=line",
+        "mesh=lab-t62f-mesh-unicast",
+        "profile=classical",
+        "run=t62f-mesh-unicast",
+        "duration=600",
+        "line=cc1195b2ac49c1b5031c04abfc7ef7b3f0a33e1205badd2e8d481354ede1852a-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a-edde26466d02539745444aee032ce1ee6bde38452fbe57d817a9ef8a4b1763f7-b763df2b3c763e2292e41ab7b69b9b56e2c9400ce324d8aae1baccfe2e065c8b-4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-05a64e1ea55e4072b1cf30f22db68ab2ffeb1f31f9698c9bb8078275d4ec7b6a-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad",
+        "position=6"
+      ]
+    },
+    "ip12mini": {
+      "platform": "ios",
+      "model": "iPhone13,1",
+      "os": "iOS 27.2.1",
+      "args": [
+        "scenario=mesh-line-unicast",
+        "role=any",
+        "peer=line",
+        "mesh=lab-t62f-mesh-unicast",
+        "profile=classical",
+        "run=t62f-mesh-unicast",
+        "duration=600",
+        "line=cc1195b2ac49c1b5031c04abfc7ef7b3f0a33e1205badd2e8d481354ede1852a-58e7d1351c54870d32d3d837e878bb68733588eff3e26fe469c7f8fd82401f8a-edde26466d02539745444aee032ce1ee6bde38452fbe57d817a9ef8a4b1763f7-b763df2b3c763e2292e41ab7b69b9b56e2c9400ce324d8aae1baccfe2e065c8b-4568b8b286e5f544bbde58537271a78eda5f8e7d2fd5789dabfd71baa0e52f2c-05a64e1ea55e4072b1cf30f22db68ab2ffeb1f31f9698c9bb8078275d4ec7b6a-b1114649dab98256938bef804f85d154201ae89de80205d8a5fa0209448f7421-dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad",
+        "position=7"
+      ]
+    }
+  }
+}

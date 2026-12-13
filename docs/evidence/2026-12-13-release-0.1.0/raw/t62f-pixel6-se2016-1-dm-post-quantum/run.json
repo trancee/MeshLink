@@ -1,0 +1,41 @@
+{
+  "run": "t62f-pixel6-se2016-1-dm-post-quantum",
+  "scenario": "direct-message",
+  "profile": "post-quantum",
+  "mesh": "open",
+  "duration_s": 60,
+  "commit": "4be04fe80b437d8f7e1eb61801c5a5d1450efaa2",
+  "date": "2026-12-13T10:37:49+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario direct-message --devices pixel6,se2016 --profile post-quantum --roles central,peripheral --run-id t62f-pixel6-se2016-1-dm-post-quantum --no-build",
+  "xcode": "Xcode 27.2",
+  "devices": {
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=direct-message",
+        "role=central",
+        "peer=se2016",
+        "mesh=lab-t62f-pixel6-se2016-1-dm-post-quantum",
+        "profile=post-quantum",
+        "run=t62f-pixel6-se2016-1-dm-post-quantum",
+        "duration=60"
+      ]
+    },
+    "se2016": {
+      "platform": "ios",
+      "model": "iPhone8,4",
+      "os": "iOS 15.8.8",
+      "args": [
+        "scenario=direct-message",
+        "role=peripheral",
+        "peer=pixel6",
+        "mesh=lab-t62f-pixel6-se2016-1-dm-post-quantum",
+        "profile=post-quantum",
+        "run=t62f-pixel6-se2016-1-dm-post-quantum",
+        "duration=60"
+      ]
+    }
+  }
+}

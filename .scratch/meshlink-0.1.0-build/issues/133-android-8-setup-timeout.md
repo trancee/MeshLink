@@ -18,4 +18,4 @@ The other connect faults in the same logs stay external and are not changed here
 
 - [x] `AndroidRadioConnectTimeoutTest.anAndroid8LinkWhoseMtuExchangeIsNeverAnsweredFailsAsTransientAfterTheLegacyNegotiationTimeout` and `anAndroid8LinkWhoseServiceDiscoveryIsNeverAnsweredFailsAsTransientAfterTheLegacyNegotiationTimeout` (API 26): red before (still pending at 5 s), green after; the D-80 tests run on API 37 and still wait 30 s.
 - [x] D-87, `link.md` limit, `limits.json`, ADR 0009 amendment (version 24), CHANGELOG.
-- [ ] Device check: the ticket 62 diagnosis loop for P10 lite and iPhone 12 mini, rerun after the merge (recorded in ticket 62).
+- [x] Device check: the ticket 62 diagnosis loop for P10 lite and iPhone 12 mini, rerun after the merge (recorded in ticket 62). `d62c` at `ddd8821b`: 16 of 16 `p10lite`–`ip12mini` runs passed (3 of 16 failed in `d62b`).

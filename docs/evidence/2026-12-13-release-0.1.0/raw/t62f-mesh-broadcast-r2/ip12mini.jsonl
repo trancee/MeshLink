@@ -1,0 +1,672 @@
+{"t_ms":0,"event":"start","scenario":"mesh-line-broadcast","run":"t62f-mesh-broadcast-r2","role":"any","peer":"line","mesh":"lab-t62f-mesh-broadcast-r2","profile":"classical","gated":false,"bearer":"any","duration_s":600}
+{"t_ms":1,"event":"peers","direct":[],"routed":0}
+{"t_ms":1,"event":"diagnostic","code":"ML1001","detail":"ML1001 Started(profile=Classical, preset=OfflineChat) x1"}
+{"t_ms":25,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":5006,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":7183,"event":"diagnostic","code":"ML3001","detail":"ML3001 LinkOpened(peer=peer-05532881, role=Central, mtu=515) x1"}
+{"t_ms":7185,"event":"peers","direct":[6],"routed":0}
+{"t_ms":7188,"event":"line","position":7,"node_id":"dd64e167f1f78232330a0879d14dbf26ef579e8cdec2fe075ab0563bcf4a62ad","linked":true}
+{"t_ms":7254,"event":"peers","direct":[6],"routed":0}
+{"t_ms":7303,"event":"diagnostic","code":"ML3010","detail":"ML3010 BearerSwitched(peer=peer-05532881) x1"}
+{"t_ms":7305,"event":"peers","direct":[6],"routed":0}
+{"t_ms":8397,"event":"peers","direct":[6],"routed":0}
+{"t_ms":8402,"event":"peers","direct":[6],"routed":0}
+{"t_ms":8895,"event":"peers","direct":[6],"routed":0}
+{"t_ms":9025,"event":"peers","direct":[6],"routed":0}
+{"t_ms":9196,"event":"peers","direct":[6],"routed":0}
+{"t_ms":9941,"event":"peers","direct":[6],"routed":0}
+{"t_ms":10011,"event":"link_sample","position":6,"bytes_sent":392,"bytes_received":387,"credits_granted":8,"credited_records":1}
+{"t_ms":10013,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":10025,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":10065,"event":"peers","direct":[6],"routed":0}
+{"t_ms":10638,"event":"peers","direct":[6],"routed":0}
+{"t_ms":11043,"event":"peers","direct":[6],"routed":0}
+{"t_ms":11667,"event":"peers","direct":[6],"routed":0}
+{"t_ms":12032,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":13073,"event":"peers","direct":[6],"routed":0}
+{"t_ms":15016,"event":"link_sample","position":6,"bytes_sent":512,"bytes_received":507,"credits_granted":8,"credited_records":3}
+{"t_ms":15018,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":16236,"event":"peers","direct":[6],"routed":0}
+{"t_ms":16916,"event":"peers","direct":[6],"routed":0}
+{"t_ms":17191,"event":"peers","direct":[6],"routed":0}
+{"t_ms":19105,"event":"peers","direct":[6],"routed":0}
+{"t_ms":20025,"event":"link_sample","position":6,"bytes_sent":572,"bytes_received":507,"credits_granted":8,"credited_records":3}
+{"t_ms":20028,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":20084,"event":"peers","direct":[6],"routed":0}
+{"t_ms":20086,"event":"peers","direct":[6],"routed":0}
+{"t_ms":20114,"event":"peers","direct":[6],"routed":0}
+{"t_ms":21952,"event":"peers","direct":[6],"routed":0}
+{"t_ms":22037,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":24038,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":25030,"event":"link_sample","position":6,"bytes_sent":653,"bytes_received":648,"credits_granted":12,"credited_records":5}
+{"t_ms":25032,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":26248,"event":"peers","direct":[6],"routed":0}
+{"t_ms":27203,"event":"peers","direct":[6],"routed":0}
+{"t_ms":28186,"event":"peers","direct":[6],"routed":0}
+{"t_ms":28364,"event":"peers","direct":[6],"routed":0}
+{"t_ms":29529,"event":"peers","direct":[6],"routed":0}
+{"t_ms":30036,"event":"link_sample","position":6,"bytes_sent":713,"bytes_received":692,"credits_granted":12,"credited_records":6}
+{"t_ms":30039,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":30095,"event":"peers","direct":[6],"routed":0}
+{"t_ms":30097,"event":"peers","direct":[6],"routed":0}
+{"t_ms":30153,"event":"peers","direct":[6],"routed":0}
+{"t_ms":32190,"event":"peers","direct":[6],"routed":0}
+{"t_ms":32509,"event":"peers","direct":[6],"routed":0}
+{"t_ms":33038,"event":"peers","direct":[6],"routed":0}
+{"t_ms":33713,"event":"peers","direct":[6],"routed":0}
+{"t_ms":33745,"event":"peers","direct":[6],"routed":0}
+{"t_ms":34043,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":34480,"event":"peers","direct":[6],"routed":0}
+{"t_ms":34617,"event":"peers","direct":[6],"routed":0}
+{"t_ms":35043,"event":"link_sample","position":6,"bytes_sent":794,"bytes_received":916,"credits_granted":16,"credited_records":10}
+{"t_ms":35045,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":36049,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":37209,"event":"peers","direct":[6],"routed":0}
+{"t_ms":40053,"event":"link_sample","position":6,"bytes_sent":854,"bytes_received":916,"credits_granted":16,"credited_records":10}
+{"t_ms":40055,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":40087,"event":"peers","direct":[6],"routed":0}
+{"t_ms":40088,"event":"peers","direct":[6],"routed":0}
+{"t_ms":42413,"event":"peers","direct":[6],"routed":0}
+{"t_ms":42549,"event":"peers","direct":[6],"routed":0}
+{"t_ms":45061,"event":"link_sample","position":6,"bytes_sent":935,"bytes_received":1057,"credits_granted":20,"credited_records":12}
+{"t_ms":45064,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":46050,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":47216,"event":"peers","direct":[6],"routed":0}
+{"t_ms":48062,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":49999,"event":"peers","direct":[6],"routed":0}
+{"t_ms":50069,"event":"link_sample","position":6,"bytes_sent":995,"bytes_received":1057,"credits_granted":20,"credited_records":12}
+{"t_ms":50071,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":50077,"event":"peers","direct":[6],"routed":0}
+{"t_ms":50137,"event":"peers","direct":[6],"routed":0}
+{"t_ms":50142,"event":"peers","direct":[6],"routed":0}
+{"t_ms":52449,"event":"peers","direct":[6],"routed":0}
+{"t_ms":55079,"event":"link_sample","position":6,"bytes_sent":1055,"bytes_received":1177,"credits_granted":20,"credited_records":14}
+{"t_ms":55081,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":57221,"event":"peers","direct":[6],"routed":0}
+{"t_ms":58064,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":58546,"event":"peers","direct":[6],"routed":0}
+{"t_ms":59786,"event":"peers","direct":[6],"routed":0}
+{"t_ms":60069,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":60086,"event":"link_sample","position":6,"bytes_sent":1115,"bytes_received":1177,"credits_granted":20,"credited_records":14}
+{"t_ms":60088,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":60089,"event":"peers","direct":[6],"routed":0}
+{"t_ms":60091,"event":"peers","direct":[6],"routed":0}
+{"t_ms":64900,"event":"peers","direct":[6],"routed":0}
+{"t_ms":65089,"event":"link_sample","position":6,"bytes_sent":1115,"bytes_received":1258,"credits_granted":20,"credited_records":15}
+{"t_ms":65092,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":65418,"event":"peers","direct":[6],"routed":0}
+{"t_ms":66924,"event":"peers","direct":[6],"routed":0}
+{"t_ms":67202,"event":"peers","direct":[6],"routed":0}
+{"t_ms":67228,"event":"peers","direct":[6],"routed":0}
+{"t_ms":70072,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":70099,"event":"link_sample","position":6,"bytes_sent":1175,"bytes_received":1258,"credits_granted":20,"credited_records":15}
+{"t_ms":70101,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":70120,"event":"peers","direct":[6],"routed":0}
+{"t_ms":72081,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":75105,"event":"link_sample","position":6,"bytes_sent":1196,"bytes_received":1318,"credits_granted":24,"credited_records":16}
+{"t_ms":75106,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":77240,"event":"peers","direct":[6],"routed":0}
+{"t_ms":80109,"event":"link_sample","position":6,"bytes_sent":1256,"bytes_received":1318,"credits_granted":24,"credited_records":16}
+{"t_ms":80112,"event":"peers","direct":[6],"routed":0}
+{"t_ms":80114,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":82085,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":84095,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":85118,"event":"link_sample","position":6,"bytes_sent":1316,"bytes_received":1438,"credits_granted":24,"credited_records":18}
+{"t_ms":85120,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":87251,"event":"peers","direct":[6],"routed":0}
+{"t_ms":90126,"event":"link_sample","position":6,"bytes_sent":1376,"bytes_received":1438,"credits_granted":24,"credited_records":18}
+{"t_ms":90129,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":90132,"event":"peers","direct":[6],"routed":0}
+{"t_ms":94101,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":95133,"event":"link_sample","position":6,"bytes_sent":1376,"bytes_received":1519,"credits_granted":24,"credited_records":19}
+{"t_ms":95135,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":96102,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":97259,"event":"peers","direct":[6],"routed":0}
+{"t_ms":98852,"event":"peers","direct":[6],"routed":0}
+{"t_ms":99390,"event":"peers","direct":[6],"routed":0}
+{"t_ms":100067,"event":"peers","direct":[6],"routed":0}
+{"t_ms":100122,"event":"peers","direct":[6],"routed":0}
+{"t_ms":100138,"event":"link_sample","position":6,"bytes_sent":1457,"bytes_received":1579,"credits_granted":28,"credited_records":20}
+{"t_ms":100140,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":100151,"event":"peers","direct":[6],"routed":0}
+{"t_ms":105146,"event":"link_sample","position":6,"bytes_sent":1517,"bytes_received":1639,"credits_granted":28,"credited_records":21}
+{"t_ms":105149,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":105549,"event":"peers","direct":[6],"routed":0}
+{"t_ms":106106,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":107161,"event":"peers","direct":[6],"routed":0}
+{"t_ms":107267,"event":"peers","direct":[6],"routed":0}
+{"t_ms":108106,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":110110,"event":"peers","direct":[6],"routed":0}
+{"t_ms":110151,"event":"link_sample","position":6,"bytes_sent":1577,"bytes_received":1699,"credits_granted":28,"credited_records":22}
+{"t_ms":110154,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":110169,"event":"peers","direct":[6],"routed":0}
+{"t_ms":110229,"event":"peers","direct":[6],"routed":0}
+{"t_ms":113708,"event":"peers","direct":[6],"routed":0}
+{"t_ms":114117,"event":"peers","direct":[6],"routed":0}
+{"t_ms":115156,"event":"link_sample","position":6,"bytes_sent":1637,"bytes_received":1780,"credits_granted":28,"credited_records":23}
+{"t_ms":115159,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":117277,"event":"peers","direct":[6],"routed":0}
+{"t_ms":118111,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":120121,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":120132,"event":"peers","direct":[6],"routed":0}
+{"t_ms":120161,"event":"link_sample","position":6,"bytes_sent":1718,"bytes_received":1840,"credits_granted":32,"credited_records":24}
+{"t_ms":120163,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":122004,"event":"peers","direct":[6],"routed":0}
+{"t_ms":122007,"event":"peers","direct":[6],"routed":0}
+{"t_ms":125164,"event":"link_sample","position":6,"bytes_sent":1718,"bytes_received":1840,"credits_granted":32,"credited_records":24}
+{"t_ms":125167,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":127285,"event":"peers","direct":[6],"routed":0}
+{"t_ms":127390,"event":"peers","direct":[6],"routed":0}
+{"t_ms":129373,"event":"peers","direct":[6],"routed":0}
+{"t_ms":130031,"event":"peers","direct":[6],"routed":0}
+{"t_ms":130121,"event":"peers","direct":[6],"routed":0}
+{"t_ms":130125,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":130171,"event":"link_sample","position":6,"bytes_sent":1822,"bytes_received":2004,"credits_granted":32,"credited_records":27}
+{"t_ms":130174,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":131864,"event":"peers","direct":[6],"routed":0}
+{"t_ms":132136,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":135176,"event":"link_sample","position":6,"bytes_sent":1822,"bytes_received":2004,"credits_granted":32,"credited_records":27}
+{"t_ms":135178,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":136673,"event":"peers","direct":[6],"routed":0}
+{"t_ms":137083,"event":"peers","direct":[6],"routed":0}
+{"t_ms":137295,"event":"peers","direct":[6],"routed":0}
+{"t_ms":140110,"event":"peers","direct":[6],"routed":0}
+{"t_ms":140143,"event":"peers","direct":[6],"routed":0}
+{"t_ms":140181,"event":"link_sample","position":6,"bytes_sent":1903,"bytes_received":2085,"credits_granted":36,"credited_records":28}
+{"t_ms":140183,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":142137,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":144153,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":145190,"event":"link_sample","position":6,"bytes_sent":1903,"bytes_received":2085,"credits_granted":36,"credited_records":28}
+{"t_ms":145192,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":146104,"event":"peers","direct":[6],"routed":0}
+{"t_ms":147178,"event":"peers","direct":[6],"routed":0}
+{"t_ms":147303,"event":"peers","direct":[6],"routed":0}
+{"t_ms":150099,"event":"peers","direct":[6],"routed":0}
+{"t_ms":150198,"event":"link_sample","position":6,"bytes_sent":1963,"bytes_received":2145,"credits_granted":36,"credited_records":29}
+{"t_ms":150201,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":154153,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":155203,"event":"link_sample","position":6,"bytes_sent":1963,"bytes_received":2145,"credits_granted":36,"credited_records":29}
+{"t_ms":155206,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":156160,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":157316,"event":"peers","direct":[6],"routed":0}
+{"t_ms":160120,"event":"peers","direct":[6],"routed":0}
+{"t_ms":160212,"event":"link_sample","position":6,"bytes_sent":2023,"bytes_received":2205,"credits_granted":36,"credited_records":30}
+{"t_ms":160214,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":165220,"event":"link_sample","position":6,"bytes_sent":2023,"bytes_received":2205,"credits_granted":36,"credited_records":30}
+{"t_ms":165222,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":166163,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":167324,"event":"peers","direct":[6],"routed":0}
+{"t_ms":168165,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":170112,"event":"peers","direct":[6],"routed":0}
+{"t_ms":170227,"event":"link_sample","position":6,"bytes_sent":2083,"bytes_received":2265,"credits_granted":36,"credited_records":31}
+{"t_ms":170229,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":171098,"event":"peers","direct":[6],"routed":0}
+{"t_ms":171245,"event":"peers","direct":[6],"routed":0}
+{"t_ms":171503,"event":"peers","direct":[6],"routed":0}
+{"t_ms":171635,"event":"peers","direct":[6],"routed":0}
+{"t_ms":175234,"event":"link_sample","position":6,"bytes_sent":2083,"bytes_received":2265,"credits_granted":36,"credited_records":31}
+{"t_ms":175236,"event":"node_sample","outgoing":0,"held":0,"frames_sent":0,"frames_relayed":0}
+{"t_ms":177335,"event":"peers","direct":[6],"routed":0}
+{"t_ms":178167,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":178964,"event":"received","from_position":0,"seq":0,"broadcast":true,"bytes":256,"intact":true}
+{"t_ms":178966,"event":"peers","direct":[6],"routed":0}
+{"t_ms":180002,"event":"broadcast","seq":0,"bytes":256}
+{"t_ms":180133,"event":"peers","direct":[6],"routed":0}
+{"t_ms":180176,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":180192,"event":"peers","direct":[6],"routed":0}
+{"t_ms":180243,"event":"link_sample","position":6,"bytes_sent":2555,"bytes_received":2737,"credits_granted":40,"credited_records":33}
+{"t_ms":180246,"event":"node_sample","outgoing":0,"held":1,"frames_sent":1,"frames_relayed":0}
+{"t_ms":181451,"event":"received","from_position":0,"seq":1,"broadcast":true,"bytes":256,"intact":true}
+{"t_ms":181453,"event":"peers","direct":[6],"routed":0}
+{"t_ms":182008,"event":"broadcast","seq":1,"bytes":256}
+{"t_ms":183160,"event":"received","from_position":0,"seq":2,"broadcast":true,"bytes":256,"intact":true}
+{"t_ms":183163,"event":"peers","direct":[6],"routed":0}
+{"t_ms":184015,"event":"broadcast","seq":2,"bytes":256}
+{"t_ms":185252,"event":"link_sample","position":6,"bytes_sent":3337,"bytes_received":3519,"credits_granted":40,"credited_records":35}
+{"t_ms":185255,"event":"node_sample","outgoing":0,"held":3,"frames_sent":3,"frames_relayed":0}
+{"t_ms":185262,"event":"received","from_position":0,"seq":3,"broadcast":true,"bytes":256,"intact":true}
+{"t_ms":185264,"event":"peers","direct":[6],"routed":0}
+{"t_ms":185946,"event":"peers","direct":[6],"routed":0}
+{"t_ms":185949,"event":"peers","direct":[6],"routed":0}
+{"t_ms":186023,"event":"broadcast","seq":3,"bytes":256}
+{"t_ms":186223,"event":"peers","direct":[6],"routed":0}
+{"t_ms":187304,"event":"received","from_position":0,"seq":4,"broadcast":true,"bytes":256,"intact":true}
+{"t_ms":187306,"event":"peers","direct":[6],"routed":0}
+{"t_ms":187324,"event":"peers","direct":[6],"routed":0}
+{"t_ms":187325,"event":"peers","direct":[6],"routed":0}
+{"t_ms":187340,"event":"peers","direct":[6],"routed":0}
+{"t_ms":188025,"event":"broadcast","seq":4,"bytes":256}
+{"t_ms":189043,"event":"received","from_position":0,"seq":5,"broadcast":true,"bytes":256,"intact":true}
+{"t_ms":189046,"event":"peers","direct":[6],"routed":0}
+{"t_ms":190033,"event":"broadcast","seq":5,"bytes":256}
+{"t_ms":190180,"event":"peers","direct":[6],"routed":0}
+{"t_ms":190182,"event":"peers","direct":[6],"routed":0}
+{"t_ms":190184,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":190259,"event":"link_sample","position":6,"bytes_sent":4672,"bytes_received":4833,"credits_granted":48,"credited_records":40}
+{"t_ms":190261,"event":"node_sample","outgoing":0,"held":6,"frames_sent":6,"frames_relayed":0}
+{"t_ms":190300,"event":"peers","direct":[6],"routed":0}
+{"t_ms":191621,"event":"received","from_position":0,"seq":6,"broadcast":true,"bytes":256,"intact":true}
+{"t_ms":191623,"event":"peers","direct":[6],"routed":0}
+{"t_ms":192038,"event":"broadcast","seq":6,"bytes":256}
+{"t_ms":192188,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":193363,"event":"received","from_position":0,"seq":7,"broadcast":true,"bytes":256,"intact":true}
+{"t_ms":193366,"event":"peers","direct":[6],"routed":0}
+{"t_ms":194040,"event":"broadcast","seq":7,"bytes":256}
+{"t_ms":195266,"event":"link_sample","position":6,"bytes_sent":5454,"bytes_received":5636,"credits_granted":48,"credited_records":42}
+{"t_ms":195269,"event":"node_sample","outgoing":0,"held":8,"frames_sent":8,"frames_relayed":0}
+{"t_ms":195343,"event":"received","from_position":0,"seq":8,"broadcast":true,"bytes":256,"intact":true}
+{"t_ms":195345,"event":"peers","direct":[6],"routed":0}
+{"t_ms":196048,"event":"broadcast","seq":8,"bytes":256}
+{"t_ms":197263,"event":"received","from_position":0,"seq":9,"broadcast":true,"bytes":256,"intact":true}
+{"t_ms":197266,"event":"peers","direct":[6],"routed":0}
+{"t_ms":197350,"event":"peers","direct":[6],"routed":0}
+{"t_ms":198054,"event":"broadcast","seq":9,"bytes":256}
+{"t_ms":198130,"event":"peers","direct":[6],"routed":0}
+{"t_ms":200139,"event":"peers","direct":[6],"routed":0}
+{"t_ms":200276,"event":"link_sample","position":6,"bytes_sent":6317,"bytes_received":6499,"credits_granted":52,"credited_records":45}
+{"t_ms":200278,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":202194,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":203693,"event":"peers","direct":[6],"routed":0}
+{"t_ms":204195,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":205283,"event":"link_sample","position":6,"bytes_sent":6317,"bytes_received":6499,"credits_granted":52,"credited_records":45}
+{"t_ms":205285,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":207361,"event":"peers","direct":[6],"routed":0}
+{"t_ms":210132,"event":"peers","direct":[6],"routed":0}
+{"t_ms":210162,"event":"peers","direct":[6],"routed":0}
+{"t_ms":210288,"event":"link_sample","position":6,"bytes_sent":6437,"bytes_received":6619,"credits_granted":52,"credited_records":47}
+{"t_ms":210291,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":214198,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":215293,"event":"link_sample","position":6,"bytes_sent":6437,"bytes_received":6619,"credits_granted":52,"credited_records":47}
+{"t_ms":215296,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":216209,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":217372,"event":"peers","direct":[6],"routed":0}
+{"t_ms":219470,"event":"peers","direct":[6],"routed":0}
+{"t_ms":220180,"event":"peers","direct":[6],"routed":0}
+{"t_ms":220183,"event":"peers","direct":[6],"routed":0}
+{"t_ms":220298,"event":"link_sample","position":6,"bytes_sent":6518,"bytes_received":6700,"credits_granted":56,"credited_records":48}
+{"t_ms":220301,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":225308,"event":"link_sample","position":6,"bytes_sent":6562,"bytes_received":6700,"credits_granted":56,"credited_records":48}
+{"t_ms":225317,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":226210,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":226661,"event":"peers","direct":[6],"routed":0}
+{"t_ms":226934,"event":"peers","direct":[6],"routed":0}
+{"t_ms":226953,"event":"peers","direct":[6],"routed":0}
+{"t_ms":227378,"event":"peers","direct":[6],"routed":0}
+{"t_ms":228219,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":230295,"event":"peers","direct":[6],"routed":0}
+{"t_ms":230324,"event":"link_sample","position":6,"bytes_sent":6726,"bytes_received":6812,"credits_granted":56,"credited_records":50}
+{"t_ms":230327,"event":"peers","direct":[6],"routed":0}
+{"t_ms":230328,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":230383,"event":"peers","direct":[6],"routed":0}
+{"t_ms":230725,"event":"peers","direct":[6],"routed":0}
+{"t_ms":233235,"event":"peers","direct":[6],"routed":0}
+{"t_ms":233507,"event":"peers","direct":[6],"routed":0}
+{"t_ms":234462,"event":"peers","direct":[6],"routed":0}
+{"t_ms":235131,"event":"peers","direct":[6],"routed":0}
+{"t_ms":235133,"event":"peers","direct":[6],"routed":0}
+{"t_ms":235334,"event":"link_sample","position":6,"bytes_sent":6726,"bytes_received":6893,"credits_granted":56,"credited_records":51}
+{"t_ms":235337,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":237383,"event":"peers","direct":[6],"routed":0}
+{"t_ms":237797,"event":"peers","direct":[6],"routed":0}
+{"t_ms":238221,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":240127,"event":"peers","direct":[6],"routed":0}
+{"t_ms":240234,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":240339,"event":"link_sample","position":6,"bytes_sent":6807,"bytes_received":6953,"credits_granted":60,"credited_records":52}
+{"t_ms":240342,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":242907,"event":"peers","direct":[6],"routed":0}
+{"t_ms":243175,"event":"peers","direct":[6],"routed":0}
+{"t_ms":244936,"event":"peers","direct":[6],"routed":0}
+{"t_ms":245349,"event":"link_sample","position":6,"bytes_sent":6807,"bytes_received":6953,"credits_granted":60,"credited_records":52}
+{"t_ms":245352,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":247390,"event":"peers","direct":[6],"routed":0}
+{"t_ms":250179,"event":"peers","direct":[6],"routed":0}
+{"t_ms":250239,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":250355,"event":"link_sample","position":6,"bytes_sent":6867,"bytes_received":7013,"credits_granted":60,"credited_records":53}
+{"t_ms":250358,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":252250,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":255363,"event":"link_sample","position":6,"bytes_sent":6867,"bytes_received":7013,"credits_granted":60,"credited_records":53}
+{"t_ms":255366,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":257401,"event":"peers","direct":[6],"routed":0}
+{"t_ms":260139,"event":"peers","direct":[6],"routed":0}
+{"t_ms":260368,"event":"link_sample","position":6,"bytes_sent":6927,"bytes_received":7073,"credits_granted":60,"credited_records":54}
+{"t_ms":260370,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":262253,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":263896,"event":"peers","direct":[6],"routed":0}
+{"t_ms":264265,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":265377,"event":"link_sample","position":6,"bytes_sent":6927,"bytes_received":7073,"credits_granted":60,"credited_records":54}
+{"t_ms":265380,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":267409,"event":"peers","direct":[6],"routed":0}
+{"t_ms":270138,"event":"peers","direct":[6],"routed":0}
+{"t_ms":270140,"event":"peers","direct":[6],"routed":0}
+{"t_ms":270170,"event":"peers","direct":[6],"routed":0}
+{"t_ms":270387,"event":"link_sample","position":6,"bytes_sent":7068,"bytes_received":7214,"credits_granted":64,"credited_records":56}
+{"t_ms":270388,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":274267,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":275395,"event":"link_sample","position":6,"bytes_sent":7068,"bytes_received":7214,"credits_granted":64,"credited_records":56}
+{"t_ms":275397,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":276277,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":277422,"event":"peers","direct":[6],"routed":0}
+{"t_ms":280158,"event":"peers","direct":[6],"routed":0}
+{"t_ms":280187,"event":"peers","direct":[6],"routed":0}
+{"t_ms":280402,"event":"link_sample","position":6,"bytes_sent":7188,"bytes_received":7334,"credits_granted":64,"credited_records":58}
+{"t_ms":280404,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":285406,"event":"link_sample","position":6,"bytes_sent":7188,"bytes_received":7334,"credits_granted":64,"credited_records":58}
+{"t_ms":285409,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":286282,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":287433,"event":"peers","direct":[6],"routed":0}
+{"t_ms":288293,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":290180,"event":"peers","direct":[6],"routed":0}
+{"t_ms":290413,"event":"link_sample","position":6,"bytes_sent":7248,"bytes_received":7415,"credits_granted":64,"credited_records":59}
+{"t_ms":290415,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":295422,"event":"link_sample","position":6,"bytes_sent":7248,"bytes_received":7415,"credits_granted":64,"credited_records":59}
+{"t_ms":295425,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":297439,"event":"peers","direct":[6],"routed":0}
+{"t_ms":298294,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":299397,"event":"peers","direct":[6],"routed":0}
+{"t_ms":300170,"event":"peers","direct":[6],"routed":0}
+{"t_ms":300306,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":300430,"event":"link_sample","position":6,"bytes_sent":7329,"bytes_received":7475,"credits_granted":68,"credited_records":60}
+{"t_ms":300432,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":305439,"event":"link_sample","position":6,"bytes_sent":7329,"bytes_received":7475,"credits_granted":68,"credited_records":60}
+{"t_ms":305442,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":307451,"event":"peers","direct":[6],"routed":0}
+{"t_ms":310188,"event":"peers","direct":[6],"routed":0}
+{"t_ms":310278,"event":"peers","direct":[6],"routed":0}
+{"t_ms":310306,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":310449,"event":"link_sample","position":6,"bytes_sent":7449,"bytes_received":7595,"credits_granted":68,"credited_records":62}
+{"t_ms":310450,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":312320,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":314921,"event":"peers","direct":[6],"routed":0}
+{"t_ms":315065,"event":"peers","direct":[6],"routed":0}
+{"t_ms":315457,"event":"link_sample","position":6,"bytes_sent":7449,"bytes_received":7595,"credits_granted":68,"credited_records":62}
+{"t_ms":315460,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":317462,"event":"peers","direct":[6],"routed":0}
+{"t_ms":320178,"event":"peers","direct":[6],"routed":0}
+{"t_ms":320210,"event":"peers","direct":[6],"routed":0}
+{"t_ms":320467,"event":"link_sample","position":6,"bytes_sent":7509,"bytes_received":7676,"credits_granted":68,"credited_records":63}
+{"t_ms":320470,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":322322,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":324326,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":325473,"event":"link_sample","position":6,"bytes_sent":7509,"bytes_received":7676,"credits_granted":68,"credited_records":63}
+{"t_ms":325476,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":327473,"event":"peers","direct":[6],"routed":0}
+{"t_ms":330170,"event":"peers","direct":[6],"routed":0}
+{"t_ms":330198,"event":"peers","direct":[6],"routed":0}
+{"t_ms":330481,"event":"link_sample","position":6,"bytes_sent":7650,"bytes_received":7796,"credits_granted":72,"credited_records":65}
+{"t_ms":330484,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":331037,"event":"peers","direct":[6],"routed":0}
+{"t_ms":332128,"event":"peers","direct":[6],"routed":0}
+{"t_ms":332260,"event":"peers","direct":[6],"routed":0}
+{"t_ms":332359,"event":"peers","direct":[6],"routed":0}
+{"t_ms":334327,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":335488,"event":"link_sample","position":6,"bytes_sent":7650,"bytes_received":7848,"credits_granted":72,"credited_records":66}
+{"t_ms":335490,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":336334,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":337482,"event":"peers","direct":[6],"routed":0}
+{"t_ms":337873,"event":"peers","direct":[6],"routed":0}
+{"t_ms":340183,"event":"peers","direct":[6],"routed":0}
+{"t_ms":340212,"event":"peers","direct":[6],"routed":0}
+{"t_ms":340274,"event":"peers","direct":[6],"routed":0}
+{"t_ms":340494,"event":"link_sample","position":6,"bytes_sent":7791,"bytes_received":7989,"credits_granted":76,"credited_records":68}
+{"t_ms":340497,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":345501,"event":"link_sample","position":6,"bytes_sent":7791,"bytes_received":7989,"credits_granted":76,"credited_records":68}
+{"t_ms":345504,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":346335,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":347489,"event":"peers","direct":[6],"routed":0}
+{"t_ms":348345,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":350178,"event":"peers","direct":[6],"routed":0}
+{"t_ms":350210,"event":"peers","direct":[6],"routed":0}
+{"t_ms":350508,"event":"link_sample","position":6,"bytes_sent":7911,"bytes_received":8109,"credits_granted":76,"credited_records":70}
+{"t_ms":350510,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":355512,"event":"link_sample","position":6,"bytes_sent":7911,"bytes_received":8109,"credits_granted":76,"credited_records":70}
+{"t_ms":355515,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":357498,"event":"peers","direct":[6],"routed":0}
+{"t_ms":358351,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":360228,"event":"peers","direct":[6],"routed":0}
+{"t_ms":360231,"event":"peers","direct":[6],"routed":0}
+{"t_ms":360287,"event":"peers","direct":[6],"routed":0}
+{"t_ms":360354,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":360519,"event":"link_sample","position":6,"bytes_sent":8052,"bytes_received":8250,"credits_granted":80,"credited_records":72}
+{"t_ms":360521,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":365525,"event":"link_sample","position":6,"bytes_sent":8052,"bytes_received":8250,"credits_granted":80,"credited_records":72}
+{"t_ms":365528,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":367508,"event":"peers","direct":[6],"routed":0}
+{"t_ms":370191,"event":"peers","direct":[6],"routed":0}
+{"t_ms":370357,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":370533,"event":"link_sample","position":6,"bytes_sent":8112,"bytes_received":8310,"credits_granted":80,"credited_records":73}
+{"t_ms":370536,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":372367,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":375543,"event":"link_sample","position":6,"bytes_sent":8112,"bytes_received":8310,"credits_granted":80,"credited_records":73}
+{"t_ms":375544,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":377513,"event":"peers","direct":[6],"routed":0}
+{"t_ms":380210,"event":"peers","direct":[6],"routed":0}
+{"t_ms":380550,"event":"link_sample","position":6,"bytes_sent":8232,"bytes_received":8430,"credits_granted":80,"credited_records":75}
+{"t_ms":380552,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":382372,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":384381,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":385559,"event":"link_sample","position":6,"bytes_sent":8232,"bytes_received":8430,"credits_granted":80,"credited_records":75}
+{"t_ms":385562,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":387522,"event":"peers","direct":[6],"routed":0}
+{"t_ms":390198,"event":"peers","direct":[6],"routed":0}
+{"t_ms":390200,"event":"peers","direct":[6],"routed":0}
+{"t_ms":390230,"event":"peers","direct":[6],"routed":0}
+{"t_ms":390566,"event":"link_sample","position":6,"bytes_sent":8373,"bytes_received":8571,"credits_granted":84,"credited_records":77}
+{"t_ms":390568,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":394382,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":394455,"event":"peers","direct":[6],"routed":0}
+{"t_ms":394732,"event":"peers","direct":[6],"routed":0}
+{"t_ms":395574,"event":"link_sample","position":6,"bytes_sent":8373,"bytes_received":8571,"credits_granted":84,"credited_records":77}
+{"t_ms":395577,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":396393,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":397534,"event":"peers","direct":[6],"routed":0}
+{"t_ms":400188,"event":"peers","direct":[6],"routed":0}
+{"t_ms":400584,"event":"link_sample","position":6,"bytes_sent":8433,"bytes_received":8631,"credits_granted":84,"credited_records":78}
+{"t_ms":400586,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":403919,"event":"peers","direct":[6],"routed":0}
+{"t_ms":404055,"event":"peers","direct":[6],"routed":0}
+{"t_ms":405593,"event":"link_sample","position":6,"bytes_sent":8433,"bytes_received":8631,"credits_granted":84,"credited_records":78}
+{"t_ms":405596,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":406395,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":407545,"event":"peers","direct":[6],"routed":0}
+{"t_ms":408406,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":410209,"event":"peers","direct":[6],"routed":0}
+{"t_ms":410269,"event":"peers","direct":[6],"routed":0}
+{"t_ms":410602,"event":"link_sample","position":6,"bytes_sent":8574,"bytes_received":8772,"credits_granted":88,"credited_records":80}
+{"t_ms":410603,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":412395,"event":"peers","direct":[6],"routed":0}
+{"t_ms":412397,"event":"peers","direct":[6],"routed":0}
+{"t_ms":415609,"event":"link_sample","position":6,"bytes_sent":8574,"bytes_received":8772,"credits_granted":88,"credited_records":80}
+{"t_ms":415612,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":417551,"event":"peers","direct":[6],"routed":0}
+{"t_ms":418411,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":420230,"event":"peers","direct":[6],"routed":0}
+{"t_ms":420412,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":420619,"event":"link_sample","position":6,"bytes_sent":8694,"bytes_received":8892,"credits_granted":88,"credited_records":82}
+{"t_ms":420622,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":425627,"event":"link_sample","position":6,"bytes_sent":8694,"bytes_received":8892,"credits_granted":88,"credited_records":82}
+{"t_ms":425631,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":427400,"event":"peers","direct":[6],"routed":0}
+{"t_ms":427556,"event":"peers","direct":[6],"routed":0}
+{"t_ms":429378,"event":"peers","direct":[6],"routed":0}
+{"t_ms":430218,"event":"peers","direct":[6],"routed":0}
+{"t_ms":430221,"event":"peers","direct":[6],"routed":0}
+{"t_ms":430414,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":430637,"event":"link_sample","position":6,"bytes_sent":8819,"bytes_received":9077,"credits_granted":92,"credited_records":85}
+{"t_ms":430640,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":432425,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":435647,"event":"link_sample","position":6,"bytes_sent":8819,"bytes_received":9077,"credits_granted":92,"credited_records":85}
+{"t_ms":435649,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":437566,"event":"peers","direct":[6],"routed":0}
+{"t_ms":440207,"event":"peers","direct":[6],"routed":0}
+{"t_ms":440652,"event":"link_sample","position":6,"bytes_sent":8879,"bytes_received":9137,"credits_granted":92,"credited_records":86}
+{"t_ms":440654,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":442429,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":444440,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":445658,"event":"link_sample","position":6,"bytes_sent":8879,"bytes_received":9137,"credits_granted":92,"credited_records":86}
+{"t_ms":445660,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":447577,"event":"peers","direct":[6],"routed":0}
+{"t_ms":450200,"event":"peers","direct":[6],"routed":0}
+{"t_ms":450229,"event":"peers","direct":[6],"routed":0}
+{"t_ms":450667,"event":"link_sample","position":6,"bytes_sent":9020,"bytes_received":9257,"credits_granted":96,"credited_records":88}
+{"t_ms":450670,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":454441,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":455677,"event":"link_sample","position":6,"bytes_sent":9020,"bytes_received":9257,"credits_granted":96,"credited_records":88}
+{"t_ms":455680,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":456452,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":457557,"event":"peers","direct":[6],"routed":0}
+{"t_ms":457586,"event":"peers","direct":[6],"routed":0}
+{"t_ms":460250,"event":"peers","direct":[6],"routed":0}
+{"t_ms":460683,"event":"link_sample","position":6,"bytes_sent":9080,"bytes_received":9338,"credits_granted":96,"credited_records":89}
+{"t_ms":460686,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":465689,"event":"link_sample","position":6,"bytes_sent":9080,"bytes_received":9338,"credits_granted":96,"credited_records":89}
+{"t_ms":465692,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":466457,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":466858,"event":"peers","direct":[6],"routed":0}
+{"t_ms":467134,"event":"peers","direct":[6],"routed":0}
+{"t_ms":467265,"event":"peers","direct":[6],"routed":0}
+{"t_ms":467596,"event":"peers","direct":[6],"routed":0}
+{"t_ms":467680,"event":"peers","direct":[6],"routed":0}
+{"t_ms":467940,"event":"peers","direct":[6],"routed":0}
+{"t_ms":468462,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":470207,"event":"peers","direct":[6],"routed":0}
+{"t_ms":470236,"event":"peers","direct":[6],"routed":0}
+{"t_ms":470696,"event":"link_sample","position":6,"bytes_sent":9200,"bytes_received":9458,"credits_granted":96,"credited_records":91}
+{"t_ms":470698,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":475706,"event":"link_sample","position":6,"bytes_sent":9200,"bytes_received":9458,"credits_granted":96,"credited_records":91}
+{"t_ms":475709,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":477607,"event":"peers","direct":[6],"routed":0}
+{"t_ms":478467,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":480258,"event":"peers","direct":[6],"routed":0}
+{"t_ms":480260,"event":"peers","direct":[6],"routed":0}
+{"t_ms":480377,"event":"peers","direct":[6],"routed":0}
+{"t_ms":480476,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":480714,"event":"link_sample","position":6,"bytes_sent":9341,"bytes_received":9599,"credits_granted":100,"credited_records":93}
+{"t_ms":480716,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":483232,"event":"peers","direct":[6],"routed":0}
+{"t_ms":483367,"event":"peers","direct":[6],"routed":0}
+{"t_ms":485721,"event":"link_sample","position":6,"bytes_sent":9341,"bytes_received":9599,"credits_granted":100,"credited_records":93}
+{"t_ms":485723,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":487615,"event":"peers","direct":[6],"routed":0}
+{"t_ms":490220,"event":"peers","direct":[6],"routed":0}
+{"t_ms":490249,"event":"peers","direct":[6],"routed":0}
+{"t_ms":490477,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":490727,"event":"link_sample","position":6,"bytes_sent":9461,"bytes_received":9719,"credits_granted":100,"credited_records":95}
+{"t_ms":490730,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":492488,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":495737,"event":"link_sample","position":6,"bytes_sent":9461,"bytes_received":9719,"credits_granted":100,"credited_records":95}
+{"t_ms":495740,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":497624,"event":"peers","direct":[6],"routed":0}
+{"t_ms":499498,"event":"peers","direct":[6],"routed":0}
+{"t_ms":500043,"event":"peers","direct":[6],"routed":0}
+{"t_ms":500269,"event":"peers","direct":[6],"routed":0}
+{"t_ms":500357,"event":"peers","direct":[6],"routed":0}
+{"t_ms":500744,"event":"link_sample","position":6,"bytes_sent":9602,"bytes_received":9860,"credits_granted":104,"credited_records":97}
+{"t_ms":500746,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":502489,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":504496,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":505748,"event":"link_sample","position":6,"bytes_sent":9602,"bytes_received":9860,"credits_granted":104,"credited_records":97}
+{"t_ms":505751,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":507632,"event":"peers","direct":[6],"routed":0}
+{"t_ms":510227,"event":"peers","direct":[6],"routed":0}
+{"t_ms":510259,"event":"peers","direct":[6],"routed":0}
+{"t_ms":510753,"event":"link_sample","position":6,"bytes_sent":9722,"bytes_received":9980,"credits_granted":104,"credited_records":99}
+{"t_ms":510756,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":514500,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":515758,"event":"link_sample","position":6,"bytes_sent":9722,"bytes_received":9980,"credits_granted":104,"credited_records":99}
+{"t_ms":515760,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":516505,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":517641,"event":"peers","direct":[6],"routed":0}
+{"t_ms":520308,"event":"peers","direct":[6],"routed":0}
+{"t_ms":520767,"event":"link_sample","position":6,"bytes_sent":9803,"bytes_received":10040,"credits_granted":108,"credited_records":100}
+{"t_ms":520770,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":523755,"event":"peers","direct":[6],"routed":0}
+{"t_ms":524309,"event":"peers","direct":[6],"routed":0}
+{"t_ms":524898,"event":"peers","direct":[6],"routed":0}
+{"t_ms":525773,"event":"link_sample","position":6,"bytes_sent":9847,"bytes_received":10061,"credits_granted":108,"credited_records":100}
+{"t_ms":525776,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":526507,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":526910,"event":"peers","direct":[6],"routed":0}
+{"t_ms":527664,"event":"peers","direct":[6],"routed":0}
+{"t_ms":528088,"event":"peers","direct":[6],"routed":0}
+{"t_ms":528098,"event":"peers","direct":[6],"routed":0}
+{"t_ms":528517,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":529478,"event":"peers","direct":[6],"routed":0}
+{"t_ms":530257,"event":"peers","direct":[6],"routed":0}
+{"t_ms":530778,"event":"link_sample","position":6,"bytes_sent":9951,"bytes_received":10173,"credits_granted":108,"credited_records":102}
+{"t_ms":530780,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":535788,"event":"link_sample","position":6,"bytes_sent":9951,"bytes_received":10173,"credits_granted":108,"credited_records":102}
+{"t_ms":535790,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":537671,"event":"peers","direct":[6],"routed":0}
+{"t_ms":538518,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":540368,"event":"peers","direct":[6],"routed":0}
+{"t_ms":540487,"event":"peers","direct":[6],"routed":0}
+{"t_ms":540525,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":540797,"event":"link_sample","position":6,"bytes_sent":10092,"bytes_received":10314,"credits_granted":112,"credited_records":104}
+{"t_ms":540800,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":544974,"event":"peers","direct":[6],"routed":0}
+{"t_ms":545807,"event":"link_sample","position":6,"bytes_sent":10092,"bytes_received":10314,"credits_granted":112,"credited_records":104}
+{"t_ms":545809,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":547680,"event":"peers","direct":[6],"routed":0}
+{"t_ms":550245,"event":"peers","direct":[6],"routed":0}
+{"t_ms":550274,"event":"peers","direct":[6],"routed":0}
+{"t_ms":550526,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":550812,"event":"link_sample","position":6,"bytes_sent":10212,"bytes_received":10434,"credits_granted":112,"credited_records":106}
+{"t_ms":550814,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":550987,"event":"diagnostic","code":"ML3003","detail":"ML3003 ConnectFailed(link=link-37, reason=PeerUnreachable, attempt=1) x1"}
+{"t_ms":552538,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":552926,"event":"peers","direct":[6],"routed":0}
+{"t_ms":555252,"event":"peers","direct":[6],"routed":0}
+{"t_ms":555818,"event":"link_sample","position":6,"bytes_sent":10212,"bytes_received":10434,"credits_granted":112,"credited_records":106}
+{"t_ms":555821,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":556340,"event":"peers","direct":[6],"routed":0}
+{"t_ms":556715,"event":"peers","direct":[6],"routed":0}
+{"t_ms":557689,"event":"peers","direct":[6],"routed":0}
+{"t_ms":560235,"event":"peers","direct":[6],"routed":0}
+{"t_ms":560268,"event":"peers","direct":[6],"routed":0}
+{"t_ms":560357,"event":"peers","direct":[6],"routed":0}
+{"t_ms":560827,"event":"link_sample","position":6,"bytes_sent":10353,"bytes_received":10575,"credits_granted":116,"credited_records":108}
+{"t_ms":560829,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":562543,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":563697,"event":"peers","direct":[6],"routed":0}
+{"t_ms":564545,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":565837,"event":"link_sample","position":6,"bytes_sent":10353,"bytes_received":10575,"credits_granted":116,"credited_records":108}
+{"t_ms":565839,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":567694,"event":"peers","direct":[6],"routed":0}
+{"t_ms":570172,"event":"peers","direct":[6],"routed":0}
+{"t_ms":570237,"event":"peers","direct":[6],"routed":0}
+{"t_ms":570841,"event":"link_sample","position":6,"bytes_sent":10413,"bytes_received":10635,"credits_granted":116,"credited_records":109}
+{"t_ms":570844,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":574549,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":575851,"event":"link_sample","position":6,"bytes_sent":10413,"bytes_received":10635,"credits_granted":116,"credited_records":109}
+{"t_ms":575854,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":576562,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x1"}
+{"t_ms":577705,"event":"peers","direct":[6],"routed":0}
+{"t_ms":580257,"event":"peers","direct":[6],"routed":0}
+{"t_ms":580860,"event":"link_sample","position":6,"bytes_sent":10473,"bytes_received":10695,"credits_granted":116,"credited_records":110}
+{"t_ms":580863,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":585026,"event":"refusal","position":1,"count":5,"slowest_ms":152}
+{"t_ms":585029,"event":"refusal","position":5,"count":6,"slowest_ms":123}
+{"t_ms":585030,"event":"refusal","position":2,"count":5,"slowest_ms":190}
+{"t_ms":585032,"event":"refusal","position":3,"count":6,"slowest_ms":1410}
+{"t_ms":585033,"event":"refusal","position":4,"count":6,"slowest_ms":150}
+{"t_ms":585033,"event":"refusal","position":0,"count":3,"slowest_ms":551}
+{"t_ms":585866,"event":"link_sample","position":6,"bytes_sent":10473,"bytes_received":10695,"credits_granted":116,"credited_records":110}
+{"t_ms":585869,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":586566,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Started) x2"}
+{"t_ms":586726,"event":"diagnostic","code":"ML3003","detail":"ML3003 ConnectFailed(link=link-46, reason=PeerUnreachable, attempt=1) x1"}
+{"t_ms":587711,"event":"peers","direct":[6],"routed":0}
+{"t_ms":587738,"event":"peers","direct":[6],"routed":0}
+{"t_ms":588564,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x1"}
+{"t_ms":590277,"event":"peers","direct":[6],"routed":0}
+{"t_ms":590280,"event":"peers","direct":[6],"routed":0}
+{"t_ms":590396,"event":"peers","direct":[6],"routed":0}
+{"t_ms":590872,"event":"link_sample","position":6,"bytes_sent":10614,"bytes_received":10836,"credits_granted":120,"credited_records":112}
+{"t_ms":590875,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":595881,"event":"link_sample","position":6,"bytes_sent":10614,"bytes_received":10836,"credits_granted":120,"credited_records":112}
+{"t_ms":595884,"event":"node_sample","outgoing":0,"held":10,"frames_sent":10,"frames_relayed":0}
+{"t_ms":597722,"event":"peers","direct":[6],"routed":0}
+{"t_ms":598566,"event":"diagnostic","code":"ML2001","detail":"ML2001 ScanWindow(phase=Stopped) x2"}
+{"t_ms":599158,"event":"peers","direct":[6],"routed":0}
+{"t_ms":599997,"event":"diagnostic","code":"ML3002","detail":"ML3002 LinkClosed(peer=peer-05532881, reason=ConnectionLost, byPeer=false) x1"}
+{"t_ms":600000,"event":"peers","direct":[],"routed":0}
+{"t_ms":600036,"event":"done","result":"pass","failures":[]}
