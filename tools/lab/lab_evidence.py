@@ -7,7 +7,7 @@ import shutil
 import bench_evidence
 import lab_config
 from lab_config import LabError, pseudonymize
-from lab_plan import BENCH, LINK_SCENARIOS, MESH_LINES
+from lab_plan import BENCH, LINK_SCENARIOS, MESH_LINES, NODE_LISTS
 from lab_results import details, first, hop_latencies, identities, outcome, summary, timings
 
 GZIP_ABOVE_BYTES = 64 * 1024
@@ -81,9 +81,10 @@ On-device vectors:
 
 {bench_evidence.vector_lines(results)}
 """
-        link_details = "" if meta["scenario"] not in (*LINK_SCENARIOS, *MESH_LINES) else "\nLink details:\n\n" + "\n".join(
+        link_details = "" if meta["scenario"] not in (*LINK_SCENARIOS, *NODE_LISTS) else "\nLink details:\n\n" + "\n".join(
             f"- `{alias}`: {details(meta['scenario'], records_) or 'none'}" for alias, records_ in results.items()) + "\n"
-        link_details += latency_table(results)
+        # A fleet's phones are not in a line, so its `hops` are no hop counts.
+        link_details += latency_table(results) if meta["scenario"] in MESH_LINES else ""
         sections.append(f"""### `{meta['run']}`
 
 - **Date:** {meta['date']}

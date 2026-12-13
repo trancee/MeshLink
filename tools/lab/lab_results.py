@@ -2,10 +2,11 @@
 
 import json
 import math
+import re
 
-from lab_config import LabError
-from lab_plan import (LINK_COC, LINK_CREDIT, LINK_FRAGMENTS, LINK_PHY, LINK_PROXIMITY, LINK_REKEY, LINK_ROTATION,
-                      MESH_LINE_CHURN, MESH_LINE_STORE, MESH_LINES)
+from lab_config import ANDROID_PACKAGE, LabError
+from lab_plan import (FLEET_SMOKE, LINK_COC, LINK_CREDIT, LINK_FRAGMENTS, LINK_PHY, LINK_PROXIMITY, LINK_REKEY,
+                      LINK_ROTATION, MESH_LINE_CHURN, MESH_LINE_STORE, MESH_LINES)
 
 # The record whose fields sum up a link scenario on one phone; the last one written counts.
 DETAIL_EVENTS = {
@@ -17,6 +18,9 @@ DETAIL_EVENTS = {
     LINK_PROXIMITY: "phases",
 }
 DELIVERED = ("Delivered", "Read")
+# The `dropbox` tags of an app's crashes and ANRs, by the field a fleet phone's `app_failures` record counts them in.
+APP_FAILURE_TAGS = {"crashes": "data_app_crash", "anrs": "data_app_anr"}
+DROPBOX_ENTRY = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) \S+ \(", re.MULTILINE)
 
 
 def records(path):
@@ -143,6 +147,23 @@ def rekey_times(rows):
     return times
 
 
+def dropbox_entries(output, package, since):
+    """How many entries of `dumpsys dropbox --print <tag>` output name `package` as their process and were
+    written at or after `since`, a `YYYY-MM-DD HH:MM:SS` time on the phone's clock."""
+    starts = list(DROPBOX_ENTRY.finditer(output))
+    bodies = [output[start.end():end.start() if end else len(output)]
+              for start, end in zip(starts, [*starts[1:], None])]
+    return sum(1 for start, body in zip(starts, bodies)
+               if start.group(1) >= since and re.search(rf"^Process: {re.escape(package)}$", body, re.MULTILINE))
+
+
+def app_failures(lab, device, since):
+    """The lab app's crashes and ANRs on an Android `device` since `since` (its clock), as an `app_failures`
+    record; `lab.dropbox` returns `dumpsys dropbox --print` output for one tag (several tags must all match)."""
+    return {"event": "app_failures", **{field: dropbox_entries(lab.dropbox(device, tag), ANDROID_PACKAGE, since)
+                                        for field, tag in APP_FAILURE_TAGS.items()}}
+
+
 def details(scenario, rows):
     """The numbers of a link scenario on one phone, as `key=value` text; empty for other scenarios."""
     fields = {}
@@ -164,8 +185,25 @@ def details(scenario, rows):
         if refusals:
             fields["refused"] = ",".join(f"{row.get('position')}:{row.get('count')}/{row.get('slowest_ms')}ms"
                                          for row in refusals)
+    if scenario == FLEET_SMOKE:
+        fields.update(fleet_details(rows))
     if scenario in (MESH_LINE_CHURN, MESH_LINE_STORE):
         relinks = [row for row in rows if row.get("event") in ("drop", "outage")]
         if relinks:
             fields["relinked_after_ms"] = [row.get("relinked_after_ms") for row in relinks]
     return " ".join(f"{key}={value}" for key, value in fields.items())
+
+
+def fleet_details(rows):
+    """A fleet phone's position, traffic, crashes and ANRs, diagnostic codes and most links at once."""
+    failures = last(rows, "app_failures") or {}
+    return {
+        "position": (first(rows, "fleet") or {}).get("position"),
+        "sent": sum(1 for row in rows if row.get("event") in ("send", "broadcast")),
+        "delivered": sum(1 for row in rows if row.get("event") == "status" and row.get("status") in DELIVERED),
+        "received": sum(1 for row in rows if row.get("event") == "received"),
+        "crashes": failures.get("crashes"),
+        "anrs": failures.get("anrs"),
+        "codes": ",".join(sorted({row["code"] for row in rows if row.get("event") == "diagnostic"})) or None,
+        "most_links": (last(rows, "fleet_links") or {}).get("most_links"),
+    }

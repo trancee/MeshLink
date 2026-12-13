@@ -103,6 +103,7 @@ public class LabSession internal constructor(
             LabArgs.LINK_PROXIMITY -> LinkProximity(node, args, recorder).run()
             LabArgs.WHOAMI -> whoami(node, args.duration, recorder)
             in LabArgs.MESH_LINES -> MeshLine(node, args, recorder).run()
+            LabArgs.FLEET_SMOKE -> FleetSmoke(node, args, recorder).run()
             else -> DirectMessage(node, args, recorder).run()
         }
 
