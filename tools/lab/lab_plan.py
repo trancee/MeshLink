@@ -14,7 +14,9 @@ LINK_COC = "link-coc"
 LINK_PHY = "link-phy"
 LINK_CREDIT = "link-credit"
 LINK_PROXIMITY = "link-proximity"
-LINK_SCENARIOS = (LINK_ROTATION, LINK_FRAGMENTS, LINK_REKEY, LINK_COC, LINK_PHY, LINK_CREDIT, LINK_PROXIMITY)
+LINK_STOP = "link-stop"
+LINK_SCENARIOS = (LINK_ROTATION, LINK_FRAGMENTS, LINK_REKEY, LINK_COC, LINK_PHY, LINK_CREDIT, LINK_PROXIMITY,
+                  LINK_STOP)
 WHOAMI = "whoami"
 MESH_LINE_UNICAST = "mesh-line-unicast"
 MESH_LINE_BROADCAST = "mesh-line-broadcast"
@@ -36,6 +38,8 @@ DEFAULT_DURATIONS_S = {
     LINK_PHY: 120,
     LINK_CREDIT: 180,
     LINK_PROXIMITY: 320,
+    # 20 stop cycles of at most 10 s stop plus 60 s relink each fit with room to spare.
+    LINK_STOP: 1200,
     WHOAMI: 60,
     MESH_LINE_UNICAST: 600,
     MESH_LINE_BROADCAST: 600,
@@ -139,7 +143,7 @@ def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", ran
          bearer=None, expect=None, line=None):
     """Launch arguments per alias. A `crypto-bench` phone runs alone. In a paired run each phone's peer is
     the other phone and both share one mesh ID; `mesh` picks no key, one random key or two. In
-    `link-proximity` the second phone leaves after the last phase; `link-coc` needs the `expect`ed bearer.
+    `link-proximity` the second phone leaves after the last phase, in `link-stop` it stops and restarts; `link-coc` needs the `expect`ed bearer.
     A `whoami` phone records its NodeId alone; a mesh line or a fleet needs the phones' NodeIds in alias order
     (`line`)."""
     if mesh not in MESHES:
@@ -169,7 +173,7 @@ def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", ran
     keys = [random_bytes(KEY_BYTES).hex() if mesh == "mismatched" else shared for _ in aliases]
     return {
         alias: launch_args(scenario, role, aliases[1 - index], mesh_id, profile, run_id, duration_s, keys[index],
-                           bearer=bearer, expect=expect, leaves=scenario == LINK_PROXIMITY and index == 1)
+                           bearer=bearer, expect=expect, leaves=scenario in (LINK_PROXIMITY, LINK_STOP) and index == 1)
         for index, (alias, role) in enumerate(zip(aliases, roles))
     }
 

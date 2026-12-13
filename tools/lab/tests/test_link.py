@@ -81,6 +81,15 @@ class LinkPlanTest(unittest.TestCase):
         self.assertIn("bearer=gatt", credit["pixel6"])
         self.assertNotIn("bearer=gatt", coc["pixel6"])
 
+    def test_the_second_phone_of_a_stop_run_is_the_stopper(self):
+        stop = lab_plan.plan(["p10lite", "ip15"], ["central", "peripheral"], "link-stop", "post-quantum", "r", 1200,
+                             bearer="gatt")
+
+        self.assertNotIn("leaves=1", stop["p10lite"])
+        self.assertIn("leaves=1", stop["ip15"])
+        self.assertIn("bearer=gatt", stop["ip15"])
+        self.assertEqual(1200, lab_plan.DEFAULT_DURATIONS_S["link-stop"])
+
     def test_link_plans_refuse_a_bearer_or_expectation_where_it_does_not_belong(self):
         invalid = [
             ("direct-message", "gatt", None),
@@ -302,6 +311,20 @@ class LinkDetailTest(unittest.TestCase):
 
         self.assertEqual("rssi=['-61.7', '-69.5', '-83.6'] buckets=['Near', 'Near', 'Far'] peer_left_after_ms=12000",
                          lab_results.details("link-proximity", rows))
+
+
+class StopDetailsTest(unittest.TestCase):
+    def test_a_stopper_reports_its_cycles_and_slowest_stop_and_relink(self):
+        rows = [{"t_ms": 1, "event": "stop_cycle", "cycle": 0, "cancelled": True, "stop_ms": 5_200,
+                 "running": True, "relinked_after_ms": 9_000},
+                {"t_ms": 2, "event": "stop_cycle", "cycle": 1, "cancelled": False, "stop_ms": 1_100,
+                 "running": True, "relinked_after_ms": 21_000},
+                {"t_ms": 3, "event": "stop_cycle", "cycle": 2, "cancelled": False, "stop_ms": None,
+                 "running": False, "relinked_after_ms": None}]
+
+        self.assertEqual("cycles=3 cancelled=1 slowest_stop_ms=5200 slowest_relink_ms=21000 never_stopped=1",
+                         lab_results.details("link-stop", rows))
+        self.assertEqual("", lab_results.details("link-stop", [{"t_ms": 1, "event": "load"}]))
 
 
 class WaitTest(unittest.TestCase):
