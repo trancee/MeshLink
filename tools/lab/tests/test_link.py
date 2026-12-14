@@ -3,6 +3,7 @@
 import base64
 import io
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -367,6 +368,29 @@ class WaitTest(unittest.TestCase):
 
         self.assertEqual("incomplete", lab_results.outcome(results["a"])[0])
         self.assertEqual(5, fake.polls["a"])
+
+    def test_a_poll_whose_copy_times_out_is_retried_next_cycle(self):
+        now = [0.0]
+        printed = []
+        fake = self.FakeLab({"a": 3})
+        fetch = fake.fetch
+
+        def stalling(device, run_id, destination):
+            if fake.polls.get(device["alias"]) == 1:
+                fake.polls[device["alias"]] += 1
+                raise subprocess.TimeoutExpired(["xcrun", "devicectl"], 120)
+            return fetch(device, run_id, destination)
+
+        fake.fetch = stalling
+
+        def sleep(seconds):
+            now[0] += seconds
+
+        with tempfile.TemporaryDirectory() as folder, unittest.mock.patch.object(lab, "log", printed.append):
+            results = lab.wait(fake, [{"alias": "a"}], "r", Path(folder), 100, [], 0, clock=lambda: now[0], sleep=sleep)
+
+        self.assertEqual("pass", lab_results.outcome(results["a"])[0])
+        self.assertEqual(["a: copying the results timed out after 120 s; polling again"], printed)
 
 
 class HeldResultsTest(unittest.TestCase):
