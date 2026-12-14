@@ -1,0 +1,42 @@
+{
+  "run": "t136q-p10i-classical-r3",
+  "scenario": "link-stop",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 1200,
+  "commit": "4fa96babce3293480c30964d95c538bcd5090df8",
+  "date": "2026-12-14T11:36:40+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-stop --devices p10lite,ip15 --profile classical --roles central,peripheral --run-id t136q-p10i-classical-r3 --no-build",
+  "xcode": "Xcode 27.2",
+  "devices": {
+    "p10lite": {
+      "platform": "android",
+      "model": "WAS-LX1A",
+      "os": "Android 8.0.0 (API 26)",
+      "args": [
+        "scenario=link-stop",
+        "role=central",
+        "peer=ip15",
+        "mesh=lab-t136q-p10i-classical-r3",
+        "profile=classical",
+        "run=t136q-p10i-classical-r3",
+        "duration=1200"
+      ]
+    },
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=link-stop",
+        "role=peripheral",
+        "peer=p10lite",
+        "mesh=lab-t136q-p10i-classical-r3",
+        "profile=classical",
+        "run=t136q-p10i-classical-r3",
+        "duration=1200",
+        "leaves=1"
+      ]
+    }
+  }
+}

@@ -66,6 +66,7 @@ internal class Views<T>(
     ): PeerHandle? {
         val now = clock.monotonicMillis()
         backoff.update(candidates.keys, now)
+        candidates.forEach { (handle, candidate) -> backoff.heard(handle, candidate.heard) }
         val ready =
             dialable.filter { handle ->
                 val candidate = candidates.getValue(handle)

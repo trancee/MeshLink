@@ -1,0 +1,42 @@
+{
+  "run": "t136q-np-pc-pq",
+  "scenario": "link-stop",
+  "profile": "post-quantum",
+  "mesh": "open",
+  "duration_s": 1200,
+  "commit": "b2029a53fcbd935eb5a2a8734b4ebaff1be525a6",
+  "date": "2026-12-14T10:16:32+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-stop --devices nothing2,pixel6 --profile post-quantum --roles peripheral,central --run-id t136q-np-pc-pq --no-build",
+  "xcode": null,
+  "devices": {
+    "nothing2": {
+      "platform": "android",
+      "model": "A065",
+      "os": "Android 16 (API 36)",
+      "args": [
+        "scenario=link-stop",
+        "role=peripheral",
+        "peer=pixel6",
+        "mesh=lab-t136q-np-pc-pq",
+        "profile=post-quantum",
+        "run=t136q-np-pc-pq",
+        "duration=1200"
+      ]
+    },
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=link-stop",
+        "role=central",
+        "peer=nothing2",
+        "mesh=lab-t136q-np-pc-pq",
+        "profile=post-quantum",
+        "run=t136q-np-pc-pq",
+        "duration=1200",
+        "leaves=1"
+      ]
+    }
+  }
+}

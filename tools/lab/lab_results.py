@@ -6,7 +6,7 @@ import re
 
 from lab_config import ANDROID_PACKAGE, LabError
 from lab_plan import (FLEET_SMOKE, LINK_COC, LINK_CREDIT, LINK_FRAGMENTS, LINK_PHY, LINK_PROXIMITY, LINK_REKEY,
-                      LINK_ROTATION, MESH_LINE_CHURN, MESH_LINE_STORE, MESH_LINES)
+                      LINK_ROTATION, LINK_STOP, MESH_LINE_CHURN, MESH_LINE_STORE, MESH_LINES)
 
 # The record whose fields sum up a link scenario on one phone; the last one written counts.
 DETAIL_EVENTS = {
@@ -176,6 +176,8 @@ def details(scenario, rows):
         fields["rekeys_at_s"] = rekey_times(rows)
     if scenario == LINK_PROXIMITY and (left := last(rows, "peer_left")):
         fields["peer_left_after_ms"] = left.get("after_ms")
+    if scenario == LINK_STOP:
+        fields.update(stop_details(rows))
     if scenario in MESH_LINES:
         line = first(rows, "line") or {}
         fields["position"] = line.get("position")
@@ -192,6 +194,19 @@ def details(scenario, rows):
         if relinks:
             fields["relinked_after_ms"] = [row.get("relinked_after_ms") for row in relinks]
     return " ".join(f"{key}={value}" for key, value in fields.items())
+
+
+def stop_details(rows):
+    """A `link-stop` stopper's cycles: how many, how many cancelled, its slowest stop and relink, and the stops
+    that never reached Stopped; nothing for the phone that stays."""
+    cycles = [row for row in rows if row.get("event") == "stop_cycle"]
+    if not cycles:
+        return {}
+    stops = [row["stop_ms"] for row in cycles if row.get("stop_ms") is not None]
+    relinks = [row["relinked_after_ms"] for row in cycles if row.get("relinked_after_ms") is not None]
+    return {"cycles": len(cycles), "cancelled": sum(1 for row in cycles if row.get("cancelled")),
+            "slowest_stop_ms": max(stops, default=None), "slowest_relink_ms": max(relinks, default=None),
+            "never_stopped": len(cycles) - len(stops)}
 
 
 def fleet_details(rows):

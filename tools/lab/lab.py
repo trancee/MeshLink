@@ -29,6 +29,7 @@ import argparse
 import datetime
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import time
@@ -66,7 +67,13 @@ def wait(lab, devices, run_id, out_dir, deadline, cue_list, started, clock=time.
             log(f"cue: {cue_list.pop(0)[1]}")
         for device in list(pending):
             destination = out_dir / f"{device['alias']}.jsonl"
-            if lab.fetch(device, run_id, destination) and outcome(records(destination))[0] != "incomplete":
+            try:
+                fetched = lab.fetch(device, run_id, destination)
+            except subprocess.TimeoutExpired as stall:
+                # devicectl copies stalled for minutes during ticket 136; the next cycle copies again.
+                log(f"{device['alias']}: copying the results timed out after {stall.timeout:g} s; polling again")
+                continue
+            if fetched and outcome(records(destination))[0] != "incomplete":
                 pending.remove(device)
         if not pending or clock() > deadline:
             break
