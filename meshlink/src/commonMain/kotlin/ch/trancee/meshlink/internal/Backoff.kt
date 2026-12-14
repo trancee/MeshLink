@@ -5,8 +5,9 @@ package ch.trancee.meshlink.internal
  * peer"): one whose dial failed for [FIRST_BACKOFF_MILLIS], or [REPEATED_BACKOFF_MILLIS] after an
  * earlier failure until a kept link clears its failures; one whose dial failed only transiently
  * for [FIRST_BACKOFF_MILLIS] every time, without counting a failure [D-79]; and one whose peer
- * closed its kept link, unless it was shutting down [D-89], or whose link the node freed for
- * [COOL_DOWN_MILLIS]. Not thread-safe: [Views] calls it on the node's serial dispatcher.
+ * closed its kept link or whose link the node freed for [COOL_DOWN_MILLIS], except that a peer
+ * that closed because it was shutting down is dialable again once heard at its address after the
+ * close [D-89]. Not thread-safe: [Views] calls it on the node's serial dispatcher.
  */
 internal class Backoff(
     private val clock: Clock,
@@ -15,6 +16,9 @@ internal class Backoff(
     private val failures = mutableMapOf<PeerHandle, Int>()
     private val until = mutableMapOf<PeerHandle, Long>()
 
+    // When each cooled-down handle's peer closed its kept link because it was shutting down.
+    private val shutDown = mutableMapOf<PeerHandle, Long>()
+
     /** Ends every backoff due at [now] and forgets the failures of handles not among [candidates]. */
     fun update(
         candidates: Set<PeerHandle>,
@@ -22,6 +26,22 @@ internal class Backoff(
     ) {
         failures.keys.retainAll(candidates)
         until.values.removeAll { it <= now }
+        shutDown.keys.retainAll(until.keys)
+    }
+
+    /**
+     * [handle] was last heard [at] on the monotonic clock: if its peer shut down earlier, its address
+     * is alive again, so its cool-down ends.
+     */
+    fun heard(
+        handle: PeerHandle,
+        at: Long,
+    ) {
+        val closed = shutDown[handle] ?: return
+        if (at > closed) {
+            shutDown.remove(handle)
+            until.remove(handle)
+        }
     }
 
     /** Whether [handle] is backed off or cooled down, as of the last [update]. */
@@ -56,6 +76,17 @@ internal class Backoff(
     /** Keeps [handle] undialed for [COOL_DOWN_MILLIS]: its peer closed its kept link, or the node freed it. */
     fun coolDown(handle: PeerHandle) {
         until[handle] = clock.monotonicMillis() + COOL_DOWN_MILLIS
+        shutDown.remove(handle)
+    }
+
+    /**
+     * Keeps [handle] undialed: its peer closed its kept link because it was shutting down. Until
+     * [heard] there again after now, the address may be one the restarted peer no longer uses.
+     */
+    fun shutDown(handle: PeerHandle) {
+        val now = clock.monotonicMillis()
+        until[handle] = now + COOL_DOWN_MILLIS
+        shutDown[handle] = now
     }
 
     companion object {
