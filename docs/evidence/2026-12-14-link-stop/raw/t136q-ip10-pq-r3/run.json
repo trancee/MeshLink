@@ -1,0 +1,42 @@
+{
+  "run": "t136q-ip10-pq-r3",
+  "scenario": "link-stop",
+  "profile": "post-quantum",
+  "mesh": "open",
+  "duration_s": 1200,
+  "commit": "4fa96babce3293480c30964d95c538bcd5090df8",
+  "date": "2026-12-14T11:56:57+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-stop --devices ip15,p10lite --profile post-quantum --roles peripheral,central --run-id t136q-ip10-pq-r3 --no-build",
+  "xcode": "Xcode 27.2",
+  "devices": {
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=link-stop",
+        "role=peripheral",
+        "peer=p10lite",
+        "mesh=lab-t136q-ip10-pq-r3",
+        "profile=post-quantum",
+        "run=t136q-ip10-pq-r3",
+        "duration=1200"
+      ]
+    },
+    "p10lite": {
+      "platform": "android",
+      "model": "WAS-LX1A",
+      "os": "Android 8.0.0 (API 26)",
+      "args": [
+        "scenario=link-stop",
+        "role=central",
+        "peer=ip15",
+        "mesh=lab-t136q-ip10-pq-r3",
+        "profile=post-quantum",
+        "run=t136q-ip10-pq-r3",
+        "duration=1200",
+        "leaves=1"
+      ]
+    }
+  }
+}
