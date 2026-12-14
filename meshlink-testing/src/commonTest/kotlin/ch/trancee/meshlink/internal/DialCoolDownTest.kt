@@ -36,7 +36,7 @@ class DialCoolDownTest {
         }
 
     @Test
-    fun aPeerThatClosedItsKeptLinkBecauseItIsShuttingDownIsDialedAgainWithoutTheCoolDown() =
+    fun aPeerThatShutDownIsDialedAgainOnceHeardAtItsAddressTenSecondsAfterTheClose() =
         runTest {
             // Arrange
             val air = air()
@@ -50,14 +50,14 @@ class DialCoolDownTest {
 
             // Act: the peer's app stops its node, then starts it again at the same address.
             toAlice.write(record(LinkFrame.Close(CloseReason.SHUTTING_DOWN)))
-            advanceTimeBy(SCAN_PERIOD_MILLIS + SETTLE_MILLIS)
+            advanceTimeBy(QUIET_MILLIS + SCAN_PERIOD_MILLIS + SETTLE_MILLIS)
 
             // Assert
             assertEquals(2, peer.ends.size)
         }
 
     @Test
-    fun aPeerThatShutDownIsNotDialedAtItsAddressUntilHeardThereAfterTheClose() =
+    fun aPeerThatShutDownIsNotDialedAtItsAddressWhenHeardThereOnlyWithinTenSecondsOfTheClose() =
         runTest {
             // Arrange
             val air = air()
@@ -76,15 +76,14 @@ class DialCoolDownTest {
             val toAlice = peer.ends.single()
             toAlice.write(record(LinkFrame.PlainHello(1, digest(MESH), OTHER_ID)))
             advanceTimeBy(SETTLE_MILLIS)
-            while (!alice.radio.scanning) advanceTimeBy(STEP_MILLIS)
-            advanceTimeBy(STEP_MILLIS)
             val before = dials
 
-            // Act: just after Alice heard it, the peer's app stops its node, which never advertises at
-            // that address again.
-            peer.stopAdvertising()
+            // Act: the peer's app stops its node, whose address is still heard for a few seconds
+            // and never again.
             toAlice.write(record(LinkFrame.Close(CloseReason.SHUTTING_DOWN)))
-            advanceTimeBy(SCAN_PERIOD_MILLIS + SETTLE_MILLIS)
+            advanceTimeBy(LATE_MILLIS)
+            peer.stopAdvertising()
+            advanceTimeBy(QUIET_MILLIS + SCAN_PERIOD_MILLIS)
 
             // Assert
             assertEquals(before, dials)
@@ -93,7 +92,8 @@ class DialCoolDownTest {
     private companion object {
         const val COOL_DOWN_MILLIS = 120_000L
         const val SCAN_PERIOD_MILLIS = 8_000L
-        const val STEP_MILLIS = 100L
+        const val QUIET_MILLIS = 10_000L
+        const val LATE_MILLIS = 7_000L
         val OTHER_ID = ByteArray(32) { 0x7E }
         val IDENTIFIER = ByteArray(Advertisement.RESOLVABLE_TAG_LENGTH) { 1 }
     }

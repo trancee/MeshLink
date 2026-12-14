@@ -6,8 +6,8 @@ package ch.trancee.meshlink.internal
  * earlier failure until a kept link clears its failures; one whose dial failed only transiently
  * for [FIRST_BACKOFF_MILLIS] every time, without counting a failure [D-79]; and one whose peer
  * closed its kept link or whose link the node freed for [COOL_DOWN_MILLIS], except that a peer
- * that closed because it was shutting down is dialable again once heard at its address after the
- * close [D-89]. Not thread-safe: [Views] calls it on the node's serial dispatcher.
+ * that closed because it was shutting down is dialable again once heard at its address more than
+ * [QUIET_MILLIS] after the close [D-89]. Not thread-safe: [Views] calls it on the node's serial dispatcher.
  */
 internal class Backoff(
     private val clock: Clock,
@@ -30,15 +30,15 @@ internal class Backoff(
     }
 
     /**
-     * [handle] was last heard [at] on the monotonic clock: if its peer shut down earlier, its address
-     * is alive again, so its cool-down ends.
+     * [handle] was last heard [at] on the monotonic clock: if its peer shut down more than
+     * [QUIET_MILLIS] earlier, its address is alive again, so its cool-down ends.
      */
     fun heard(
         handle: PeerHandle,
         at: Long,
     ) {
         val closed = shutDown[handle] ?: return
-        if (at > closed) {
+        if (at > closed + QUIET_MILLIS) {
             shutDown.remove(handle)
             until.remove(handle)
         }
@@ -81,7 +81,8 @@ internal class Backoff(
 
     /**
      * Keeps [handle] undialed: its peer closed its kept link because it was shutting down. Until
-     * [heard] there again after now, the address may be one the restarted peer no longer uses.
+     * [heard] there more than [QUIET_MILLIS] after now, the address may be one the restarted peer no
+     * longer uses: a stopping advertiser is still heard for a few seconds.
      */
     fun shutDown(handle: PeerHandle) {
         val now = clock.monotonicMillis()
@@ -98,6 +99,9 @@ internal class Backoff(
 
         /** How long a candidate stays undialed after its peer closed its kept link or the node freed it. */
         const val COOL_DOWN_MILLIS: Long = 120_000
+
+        /** How long after a shutdown close a sighting of the peer's address does not end its cool-down. */
+        const val QUIET_MILLIS: Long = 10_000
     }
 }
 
