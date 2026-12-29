@@ -132,6 +132,7 @@ Device evidence: the [release 0.1.0 lab record](docs/evidence/2026-12-13-release
 
 ### Fixed
 
+- A central that lost a link the peripheral still held links again at once. The peripheral kept the older of two links from the same central and closed the new one as `DUPLICATE_LINK`, so the central waited out the 120 s cool-down; it now keeps the newer one (D-90, ADR 0009 amendment of 2026-12-29, ticket 137). SemVer impact: none (no public API change).
 - An iPhone peripheral links again after Bluetooth is switched off and on. iOS keeps a peripheral manager's services and L2CAP PSMs while Bluetooth is off, and MeshLink published a second copy of each, so centrals' handshakes timed out and their CoC channels were refused (ADR 0009 amendment of 2026-12-29, ticket 137). SemVer impact: none.
 - A peer that closes its kept link with `SHUTTING_DOWN` is dialed again under the usual dial backoff once its address is heard advertising more than 10 s after the close, not after the 120 s cool-down (D-89, ticket 136). An iPhone that restarted its node kept its address and waited about 120 s for a link. SemVer impact: none (no public API change).
 

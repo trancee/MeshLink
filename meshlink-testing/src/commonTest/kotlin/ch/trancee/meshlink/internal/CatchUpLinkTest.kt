@@ -12,7 +12,7 @@ import kotlin.test.assertEquals
 @OptIn(ExperimentalCoroutinesApi::class, InternalMeshLinkApi::class)
 class CatchUpLinkTest {
     @Test
-    fun aSecondLinkClosedAsDuplicateAddsNoCatchUpToTheKeptLink() =
+    fun aLinkReplacedByANewerOneFromTheSameCentralSendsNoCatchUp() =
         runTest {
             // Arrange
             val air = air()
@@ -27,10 +27,11 @@ class CatchUpLinkTest {
             second.write(record(LinkFrame.PlainHello(1, digest(MESH), FAKE_ID)))
             advanceTimeBy(SETTLE_MILLIS)
             grantCredits(first, alice.radio.ends[0])
+            grantCredits(second, alice.radio.ends[1])
             advanceTimeBy(SETTLE_MILLIS)
 
             // Assert
-            assertEquals(listOf(1, 0), alice.radio.ends.map { end -> clearFrames(end).count { it[0] == CATCH_UP } })
+            assertEquals(listOf(0, 1), alice.radio.ends.map { end -> clearFrames(end).count { it[0] == CATCH_UP } })
         }
 
     @Test

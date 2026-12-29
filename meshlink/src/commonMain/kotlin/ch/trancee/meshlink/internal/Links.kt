@@ -357,9 +357,10 @@ internal class Links(
         opening--
         kept.remove(id)
         val other = table[id]
-        // Both ends keep the link whose central has the lower NodeId; same direction keeps the first.
+        // Both ends keep the link whose central has the lower NodeId. Two links in the same direction mean the
+        // central lost the older one, which this end may not have noticed yet: both ends keep the newer link.
         val ownCentral = policy.keepsOwnCentral(id.toByteArray())
-        val keepNew = other == null || (other.central != connection.central && connection.central == ownCentral)
+        val keepNew = other == null || other.central == connection.central || connection.central == ownCentral
         if (keepNew) {
             table[id] = connection
             proximities.linked(id, connection.link.peer, (connection.link as? CentralLink)?.let { it::readRssi })

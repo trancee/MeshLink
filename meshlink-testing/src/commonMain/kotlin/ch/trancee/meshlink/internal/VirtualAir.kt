@@ -625,6 +625,14 @@ internal open class VirtualLinkEnd(
         opposite.close(true)
     }
 
+    /**
+     * Closes only this end as a transient loss, as a central's platform reports a lost link while the
+     * peripheral's platform has not noticed yet: the other end stays open and its writes go nowhere.
+     */
+    fun dropHere() {
+        close(true)
+    }
+
     private fun close(transient: Boolean) {
         if (closed) return
         closed = true

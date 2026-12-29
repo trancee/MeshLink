@@ -477,7 +477,7 @@ class UnsecuredLinkTest {
         }
 
     @Test
-    fun secondLinkFromTheSameCentralNodeIdIsClosedAsDuplicate() =
+    fun secondLinkFromTheSameCentralNodeIdReplacesTheFirst() =
         runTest {
             // Arrange
             val air = air()
@@ -494,8 +494,8 @@ class UnsecuredLinkTest {
 
             // Assert
             val ends = alice.radio.ends
-            assertEquals(listOf(true, false), ends.map { it.open })
-            assertEquals(listOf(CloseReason.DUPLICATE_LINK), closes(ends[1]))
+            assertEquals(listOf(false, true), ends.map { it.open })
+            assertEquals(listOf(CloseReason.DUPLICATE_LINK), closes(ends[0]))
             assertContentEquals(
                 FAKE_ID,
                 node.peers.value
