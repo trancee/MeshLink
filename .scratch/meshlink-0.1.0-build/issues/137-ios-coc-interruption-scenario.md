@@ -1,6 +1,6 @@
 # Add the lab scenario for an interrupted iOS CoC upgrade (#265)
 
-Status: ready-for-agent
+Status: in-progress
 Type: AFK
 
 ## Behavior
@@ -9,9 +9,18 @@ Ticket 63 needs a scenario for #265: an iOS L2CAP CoC upgrade interrupted by `st
 
 ## Acceptance criteria
 
-- [ ] The scenario's pass rules are unit-tested in `labapp`.
+- [x] The scenario's pass rules are unit-tested in `labapp`.
 - [ ] It passes on an iPhone pair and an iPhone–Android pair in both roles under `Classical` and `PostQuantum`.
-- [ ] `tools/lab/README.md` names it and its cues.
+- [x] `tools/lab/README.md` names it and its cues.
+
+## Decisions
+
+Owner, 2026-12-29 ("proceed", recommendations A):
+
+1. Observe channels with a lab-only count: `LinkLab.channels()` returns `LinkChannels(open, published)` through the optional `CountsChannels` radio interface in `meshlink-core`; `RadioPort` stays unchanged (ADR 0007, 2026-12-29 lab channel counts).
+2. The app interrupts the upgrade itself at a fresh `LinkOpened`: drops as central, `stop()` in either role. Diagnostics coalesce `LinkOpened` per peer for 10 s, so each cycle waits 11 s quiet and arms a fresh link first. Bluetooth off/on and backgrounding are owner cues after the cycles; the interrupter must hold nothing while Bluetooth is off, and both phones end with one channel.
+
+`VirtualMesh` has no CoC, so like `link-coc` the scenario loop itself is proven on phones only; `LinkLabTest` proves `channels()` on `VirtualAir` with CoC.
 
 ## Blocked by
 

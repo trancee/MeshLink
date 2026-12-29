@@ -73,7 +73,10 @@ internal class LabArgs private constructor(
             name
         }
 
-    /** Whether this phone is the one that stops: after the last `link-proximity` phase, or 20 times in `link-stop`. */
+    /**
+     * Whether this phone is the one that stops: after the last `link-proximity` phase, 20 times in
+     * `link-stop`, or the one that interrupts the CoC upgrade in `link-coc-interrupt`.
+     */
     val leaves: Boolean =
         (values["leaves"] ?: "0").let { flag ->
             argument(flag in FLAGS) { "leaves must be one of $FLAGS, not $flag" }
@@ -126,6 +129,7 @@ internal class LabArgs private constructor(
         const val LINK_CREDIT = "link-credit"
         const val LINK_PROXIMITY = "link-proximity"
         const val LINK_STOP = "link-stop"
+        const val LINK_COC_INTERRUPT = "link-coc-interrupt"
         const val WHOAMI = "whoami"
         const val MESH_LINE_UNICAST = "mesh-line-unicast"
         const val MESH_LINE_BROADCAST = "mesh-line-broadcast"
@@ -147,6 +151,7 @@ internal class LabArgs private constructor(
                 LINK_CREDIT,
                 LINK_PROXIMITY,
                 LINK_STOP,
+                LINK_COC_INTERRUPT,
                 WHOAMI,
             ) + MESH_LINES + FLEET_SMOKE
         private val BEARERS = listOf("any", GATT)

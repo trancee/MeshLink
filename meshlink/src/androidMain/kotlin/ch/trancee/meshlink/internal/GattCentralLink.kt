@@ -10,7 +10,6 @@ import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.os.Build
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
@@ -44,19 +43,18 @@ import kotlinx.coroutines.withTimeoutOrNull
  * notification credits. A connect the stack
  * ends with a status worth retrying fails as [RadioFailure.TRANSIENT], and the stack closing the open
  * link with one is a transient [RadioEvent.Disconnected] ([AndroidGatt.losesTransiently]).
- * [openChannel] opens L2CAP CoC channels on [io] through [CocChannels]; they close with the link.
+ * [openChannel] opens L2CAP CoC channels through [channels]; they close with the link.
  */
 internal class GattCentralLink(
     private val context: Context,
     private val device: BluetoothDevice,
     private val le2M: Boolean,
-    io: CoroutineDispatcher,
     private val heard: Flow<PeerHandle>,
+    private val channels: CocChannels,
     emit: (RadioEvent) -> Unit,
 ) : CentralStreamLink(AndroidPeer(device), emit) {
     private val exchange = GattExchange(emit)
     private val callback = Callback()
-    private val channels = CocChannels(device, io)
 
     @Volatile private var gatt: BluetoothGatt? = null
 

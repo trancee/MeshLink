@@ -27,7 +27,8 @@ internal class AndroidRadio(
     scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     time: TimeSource.WithComparableMarks = TimeSource.Monotonic,
-) : RadioPort {
+) : RadioPort,
+    CountsChannels {
     private val app = context.applicationContext
     private val inbox = RadioEvents()
     private val advertiser = BleAdvertiser(adapter, inbox::emit)
@@ -41,7 +42,11 @@ internal class AndroidRadio(
             inbox.emit(event)
         }
     private val server = GattServerHost(app, manager, scope, { supportsLe2MPhy }, inbox::emit)
-    private val listener = CocListener(adapter, scope, io, inbox::emit)
+    private val openChannels = OpenChannels()
+    private val listener = CocListener(adapter, scope, io, openChannels, inbox::emit)
+
+    override val channels: RadioChannels
+        get() = RadioChannels(openChannels.open, if (listener.listening) 1 else 0)
 
     // Ticket 31 maps the platform's cap, if any; none until then.
     override val peripheralLinkCap: Int? = null
@@ -71,8 +76,20 @@ internal class AndroidRadio(
 
     override suspend fun connect(peer: PeerHandle): RadioResult<CentralLink> =
         when (peer) {
-            is AndroidPeer -> GattCentralLink(app, peer.device, supportsLe2MPhy, io, heard, inbox::emit).open()
-            else -> RadioResult.Failed(RadioFailure.INVALID_ARGUMENT)
+            is AndroidPeer -> {
+                GattCentralLink(
+                    app,
+                    peer.device,
+                    supportsLe2MPhy,
+                    heard,
+                    CocChannels(peer.device, io, openChannels),
+                    inbox::emit,
+                ).open()
+            }
+
+            else -> {
+                RadioResult.Failed(RadioFailure.INVALID_ARGUMENT)
+            }
         }
 
     /**

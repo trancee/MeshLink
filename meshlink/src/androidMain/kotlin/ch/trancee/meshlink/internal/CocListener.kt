@@ -22,11 +22,15 @@ internal class CocListener(
     private val adapter: BluetoothAdapter,
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher,
+    private val openChannels: OpenChannels,
     private val emit: (RadioEvent) -> Unit,
 ) {
     private val lock = Any()
-    private var listening: Listening? = null
+    private var current: Listening? = null
     private val accepted = ConcurrentHashMap<CocChannel, Listening>()
+
+    /** Whether a server listens now. */
+    val listening: Boolean get() = synchronized(lock) { current != null }
 
     /**
      * Listens on an unencrypted server (library rule R2) and returns its PSM, the same one if
@@ -35,9 +39,9 @@ internal class CocListener(
     fun listen(): RadioResult<Int> =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             synchronized(lock) {
-                val opened = if (listening == null) runCatching { adapter.listenUsingInsecureL2capChannel() } else null
+                val opened = if (current == null) runCatching { adapter.listenUsingInsecureL2capChannel() } else null
                 opened?.getOrNull()?.let { start(it, it.psm) }
-                listening?.let { RadioResult.Ok(it.psm) } ?: RadioResult.Failed(RadioFailure.RADIO_ERROR)
+                current?.let { RadioResult.Ok(it.psm) } ?: RadioResult.Failed(RadioFailure.RADIO_ERROR)
             }
         } else {
             RadioResult.Failed(RadioFailure.UNSUPPORTED)
@@ -57,14 +61,14 @@ internal class CocListener(
     }
 
     private fun stopCurrent() {
-        val stopped = listening ?: return
-        listening = null
+        val stopped = current ?: return
+        current = null
         runCatching { stopped.server.close() }
     }
 
     private fun retire(expected: Listening) {
         synchronized(lock) {
-            if (listening !== expected) return
+            if (current !== expected) return
             stopCurrent()
             accepted.forEach { (channel, owner) -> if (owner === expected) channel.disconnect() }
         }
@@ -75,7 +79,7 @@ internal class CocListener(
         psm: Int,
     ) {
         val started = Listening(server, psm)
-        listening = started
+        current = started
         // Install cancellation cleanup before this listener can be stopped or the scope cancelled.
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             val accepting = launch(io) { accept(started) }
@@ -93,9 +97,14 @@ internal class CocListener(
     private fun accept(started: Listening) {
         var socket = runCatching { started.server.accept() }.getOrNull()
         while (socket != null) {
-            val channel = CocChannel(AndroidPeer(socket.remoteDevice), socket, io, accepted::remove)
+            openChannels.opened()
+            val channel =
+                CocChannel(AndroidPeer(socket.remoteDevice), socket, io) {
+                    accepted.remove(it)
+                    openChannels.closed()
+                }
             synchronized(lock) {
-                if (listening === started) {
+                if (current === started) {
                     accepted[channel] = started
                     emit(RadioEvent.ChannelOpened(channel))
                 } else {

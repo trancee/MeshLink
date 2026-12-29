@@ -4,7 +4,6 @@ package ch.trancee.meshlink.internal
 
 import ch.trancee.meshlink.NODE_ID_BYTES
 import ch.trancee.meshlink.NodeId
-import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
@@ -13,17 +12,18 @@ import kotlin.native.HiddenFromObjC
 
 /**
  * What the lab apps read and force on a node's links (ticket 33): link-layer events the public
- * diagnostics don't show. It reads the running session's [links] on the node's serial [dispatcher].
+ * diagnostics don't show. It reads the running session's [links] on the node's [port] dispatcher.
  */
 @HiddenFromObjC
 public class LinkLab internal constructor(
-    private val dispatcher: CoroutineDispatcher,
-    private val clock: Clock,
+    private val port: PlatformPort,
     private val links: StateFlow<Links?>,
     private val scanner: Scanner,
     private val identity: () -> NodeId?,
     private val allowlist: LinkAllowlist,
 ) {
+    private val dispatcher = port.dispatcher
+
     /** Wakes the node's resolving-key announcer after [hastenResolvingKey]. */
     internal val hastened = Channel<Unit>(Channel.CONFLATED)
 
@@ -54,7 +54,7 @@ public class LinkLab internal constructor(
     public suspend fun hastenResolvingKey(): Boolean =
         withContext(dispatcher) {
             val keys = links.value?.keys
-            keys?.hasten(clock.wallClockMillis())
+            keys?.hasten(port.clock.wallClockMillis())
             hastened.trySend(Unit)
             keys != null
         }
@@ -95,6 +95,17 @@ public class LinkLab internal constructor(
         }
 
     /**
+     * The L2CAP CoC channels and PSMs this node's radio holds now (ticket 137), whether or not the
+     * node runs; all zero on a radio that doesn't count them.
+     */
+    public suspend fun channels(): LinkChannels =
+        withContext(dispatcher) {
+            val radio = port.radio
+            val channels = if (radio is CountsChannels) radio.channels else RadioChannels.NONE
+            LinkChannels(channels.open, channels.published)
+        }
+
+    /**
      * Disconnects the L2CAP CoC channel of the kept link to [peer], as if the radio lost it (spec
      * "Bearer switch"). Returns `false` if there is no such link or it doesn't run on a channel.
      */
@@ -130,6 +141,15 @@ public data class LinkCounts(
     public val resolvingKeysAnnounced: Int,
     public val resolvingKeysLearned: Int,
     public val refusals: Map<NodeId, LinkRefusals>,
+)
+
+/**
+ * The L2CAP CoC resources a node's radio holds (ticket 137): [open] channels the platform opened or
+ * accepted and nobody closed yet, and [published] PSMs it assigned and nobody withdrew.
+ */
+public data class LinkChannels(
+    public val open: Int,
+    public val published: Int,
 )
 
 /**

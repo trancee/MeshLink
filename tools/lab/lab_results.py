@@ -5,8 +5,8 @@ import math
 import re
 
 from lab_config import ANDROID_PACKAGE, LabError
-from lab_plan import (FLEET_SMOKE, LINK_COC, LINK_CREDIT, LINK_FRAGMENTS, LINK_PHY, LINK_PROXIMITY, LINK_REKEY,
-                      LINK_ROTATION, LINK_STOP, MESH_LINE_CHURN, MESH_LINE_STORE, MESH_LINES)
+from lab_plan import (FLEET_SMOKE, LINK_COC, LINK_COC_INTERRUPT, LINK_CREDIT, LINK_FRAGMENTS, LINK_PHY, LINK_PROXIMITY,
+                      LINK_REKEY, LINK_ROTATION, LINK_STOP, MESH_LINE_CHURN, MESH_LINE_STORE, MESH_LINES)
 
 # The record whose fields sum up a link scenario on one phone; the last one written counts.
 DETAIL_EVENTS = {
@@ -178,6 +178,8 @@ def details(scenario, rows):
         fields["peer_left_after_ms"] = left.get("after_ms")
     if scenario == LINK_STOP:
         fields.update(stop_details(rows))
+    if scenario == LINK_COC_INTERRUPT:
+        fields.update(interrupt_details(rows))
     if scenario in MESH_LINES:
         line = first(rows, "line") or {}
         fields["position"] = line.get("position")
@@ -207,6 +209,22 @@ def stop_details(rows):
     return {"cycles": len(cycles), "cancelled": sum(1 for row in cycles if row.get("cancelled")),
             "slowest_stop_ms": max(stops, default=None), "slowest_relink_ms": max(relinks, default=None),
             "never_stopped": len(cycles) - len(stops)}
+
+
+def interrupt_details(rows):
+    """A `link-coc-interrupt` phone's cycles, if it interrupted: how many dropped and stopped, how many hit the
+    upgrade before its channel opened, the slowest clear and relink; and the channels it held at the check."""
+    cycles = [row for row in rows if row.get("event") == "interrupt_cycle"]
+    fields = {}
+    if cycles:
+        clears = [row["cleared_ms"] for row in cycles if row.get("cleared_ms") is not None]
+        relinks = [row["relinked_after_ms"] for row in cycles if row.get("relinked_after_ms") is not None]
+        fields = {"cycles": len(cycles), "drops": sum(1 for row in cycles if row.get("interruption") == "drop"),
+                  "before_channel": sum(1 for row in cycles if row.get("open_at_interrupt") == 0),
+                  "slowest_clear_ms": max(clears, default=None), "slowest_relink_ms": max(relinks, default=None)}
+    if check := last(rows, "channels_check"):
+        fields["channels"] = f"{check.get('open')}/{check.get('published')}"
+    return fields
 
 
 def fleet_details(rows):

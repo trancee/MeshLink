@@ -18,8 +18,11 @@ import kotlinx.coroutines.flow.flow
 internal class AppleRadio(
     private val bluetooth: CoreBluetooth,
     collectGarbage: () -> Unit,
-) : RadioPort {
+) : RadioPort,
+    CountsChannels {
     private val inbox = RadioEvents()
+
+    override val channels: RadioChannels get() = RadioChannels(retired.open, listener.published)
 
     /** The session's closed channels, kept until [stopListening]. */
     val retired = RetiredChannels(collectGarbage)
@@ -27,12 +30,12 @@ internal class AppleRadio(
     private val central = AppleCentral(bluetooth, retired) { inbox.emit(it) }
 
     private val host: ApplePeripheralHost =
-        ApplePeripheralHost(bluetooth, onPowerLoss = { channels.powerLost() }) { inbox.emit(it) }
+        ApplePeripheralHost(bluetooth, onPowerLoss = { listener.powerLost() }) { inbox.emit(it) }
 
-    private val channels = AppleChannelListener(bluetooth, host.managerState, retired) { inbox.emit(it) }
+    private val listener = AppleChannelListener(bluetooth, host.managerState, retired) { inbox.emit(it) }
 
     /** Where the thin layer passes CoreBluetooth's callbacks on. */
-    val delegates = CoreBluetoothDelegates(central, central.links, host, channels)
+    val delegates = CoreBluetoothDelegates(central, central.links, host, listener)
 
     private var opened = false
 
@@ -99,14 +102,14 @@ internal class AppleRadio(
 
     override fun serveCapability(record: ByteArray): RadioResult<Unit> = host.serve(record)
 
-    override suspend fun listenForChannels(): RadioResult<Int> = channels.listen()
+    override suspend fun listenForChannels(): RadioResult<Int> = listener.listen()
 
     /**
      * Unpublishes the channel and ends the radio session, freeing its closed channels (ADR 0009
      * amendment of 2026-12-07).
      */
     override fun stopListening() {
-        channels.stop()
+        listener.stop()
         retired.release()
     }
 

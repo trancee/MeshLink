@@ -25,6 +25,10 @@ internal class AppleChannelListener(
     private var pending: AppleChannelRequest<Int>? = null
     private var psm: Int? = null
     private val accepted = mutableSetOf<AppleChannel>()
+    private val publishedPsms = mutableSetOf<Int>()
+
+    /** The PSMs CoreBluetooth published and this listener has not withdrawn, for the lab (ticket 137). */
+    val published: Int get() = publishedPsms.size
 
     /** Publishes the channel unless it is published; its PSM, or [RadioFailure.RADIO_ERROR]. */
     suspend fun listen(): RadioResult<Int> =
@@ -36,13 +40,14 @@ internal class AppleChannelListener(
 
     /** Unpublishes the channel, if it is published; accepted channels stay open. */
     fun stop() {
-        psm?.let { bluetooth.unpublishChannel(it) }
+        unpublish(psm)
         psm = null
     }
 
     /** The peripheral manager is off: its channel and connections are gone. */
     fun powerLost() {
         psm = null
+        publishedPsms.clear()
         // The manager already removed any PSM reported before the waiter could claim it.
         pending?.take()
         pending?.complete(null)
@@ -50,16 +55,18 @@ internal class AppleChannelListener(
     }
 
     override fun channelPublished(psm: Int?) {
+        psm?.let { publishedPsms += it }
         val waiting = pending
         if (waiting != null) {
             waiting.complete(psm)
         } else {
-            unpublishUnclaimed(psm)
+            unpublish(psm)
         }
     }
 
     override fun channelOpened(channel: CoreBluetoothChannel?) {
         if (channel != null) {
+            retired.received()
             val stream =
                 AppleChannel(AppleCentralPeer(channel.peerId), channel) {
                     accepted -= it
@@ -82,11 +89,14 @@ internal class AppleChannelListener(
             return answer.take()
         } finally {
             pending = null
-            unpublishUnclaimed(answer.take())
+            unpublish(answer.take())
         }
     }
 
-    private fun unpublishUnclaimed(psm: Int?) {
-        psm?.let(bluetooth::unpublishChannel)
+    private fun unpublish(psm: Int?) {
+        if (psm != null) {
+            bluetooth.unpublishChannel(psm)
+            publishedPsms -= psm
+        }
     }
 }
