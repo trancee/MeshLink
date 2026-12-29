@@ -25,6 +25,11 @@ Owner, 2026-12-29 ("proceed", recommendations A):
 
 `VirtualMesh` has no CoC, so like `link-coc` the scenario loop itself is proven on phones only; `LinkLabTest` proves `channels()` on `VirtualAir` with CoC.
 
+## Findings
+
+- 2026-12-29, run `-4` (3 of 8 pass). An iPhone peripheral never relinked after its Bluetooth power cycle (`ii-per-*`): iOS keeps the peripheral manager's services and PSMs while Bluetooth is off, and the radio published second copies. Fixed (ADR 0009 amendment of 2026-12-29); a power-cycle probe then relinked on CoC 5–9 s after Bluetooth returned with an iPhone and an Android central.
+- Still open: the iPhone 15 (iOS 17.6.1) as interrupter (`p6i`, `n2i`): its Settings switch flips under the UI test but Bluetooth stays on, so `lab.py` must not report `done`. And `ip6-cen-classical-4`: no CoC relink within 1 min in cycle 4, before the cues.
+
 ## Blocked by
 
 None.

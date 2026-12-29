@@ -52,6 +52,10 @@ internal class FakeCoreBluetooth : CoreBluetooth {
         calls += "stopAdvertising"
     }
 
+    override fun removeServices() {
+        calls += "removeServices"
+    }
+
     override fun addService(service: GattService) {
         // `CBMutableService` asserts `UUID.data.length == 2 || UUID.data.length == 16`.
         check(service.uuid.size == 2 || service.uuid.size == 16) {

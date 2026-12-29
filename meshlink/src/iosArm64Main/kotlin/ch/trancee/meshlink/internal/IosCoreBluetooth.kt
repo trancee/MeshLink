@@ -198,6 +198,8 @@ private class IosPeripheralManagerCalls(
 
     override fun stopAdvertising() = managers.peripheralManager.stopAdvertising()
 
+    override fun removeServices() = managers.peripheralManager.removeAllServices()
+
     override fun addService(service: GattService) {
         val notify =
             CBMutableCharacteristic(

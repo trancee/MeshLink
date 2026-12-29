@@ -64,7 +64,7 @@ class AppleRadioPeripheralTest {
 
         // Assert
         assertIs<RadioResult.Ok<Unit>>(result)
-        assertEquals(listOf("addService 4d4553484d4c4e4b8000000000000000"), bluetooth.calls)
+        assertEquals(listOf("removeServices", "addService 4d4553484d4c4e4b8000000000000000"), bluetooth.calls)
         val service = bluetooth.service!!
         assertContentEquals(AppleGatt.CAPABILITY, service.capability)
         assertContentEquals(AppleGatt.TO_PERIPHERAL, service.toPeripheral)
@@ -339,7 +339,7 @@ class AppleRadioPeripheralTest {
         }
 
     @Test
-    fun aPeripheralManagerThatStopsClosesEveryLinkAndForgetsTheService() =
+    fun aPeripheralManagerThatStopsClosesEveryLinkAndRepublishesTheServiceInPlaceOfTheKeptOne() =
         runTest {
             // Arrange
             val (link, seen) = linked()
@@ -353,7 +353,11 @@ class AppleRadioPeripheralTest {
             // Assert
             assertSame(link, assertIs<RadioEvent.Disconnected>(seen.last()).link)
             assertEquals(2, seen.size)
-            assertEquals(2, bluetooth.calls.count { it.startsWith("addService") })
+            val service = "addService ${AppleGatt.SERVICE.toHexString()}"
+            assertEquals(
+                listOf("removeServices", service, "removeServices", service),
+                bluetooth.calls.filter { it == "removeServices" || it.startsWith("addService") },
+            )
         }
 
     @Test

@@ -165,7 +165,7 @@ class AppleRadioChannelTest {
         }
 
     @Test
-    fun aChannelPublishedBeforePowerLossIsNotClaimedOrUnpublished() =
+    fun aChannelPublishedBeforePowerLossIsNotClaimed() =
         runTest {
             // Arrange
             bluetooth.events.peripheralState(CoreBluetoothState.POWERED_ON)
@@ -203,7 +203,7 @@ class AppleRadioChannelTest {
         }
 
     @Test
-    fun bluetoothTurningOffForgetsThePsmAndClosesAcceptedChannels() =
+    fun bluetoothTurningOffClosesAcceptedChannelsAndTheNextListenUnpublishesTheKeptPsmFirst() =
         runTest {
             // Arrange
             val stream = accepted()
@@ -218,7 +218,22 @@ class AppleRadioChannelTest {
             assertTrue(chunks.await().isEmpty())
             assertEquals(1, channel.closed)
             assertEquals(PSM, psm)
-            assertEquals(listOf("publishChannel", "publishChannel"), bluetooth.calls)
+            assertEquals(listOf("publishChannel", "unpublishChannel $PSM", "publishChannel"), bluetooth.calls)
+        }
+
+    @Test
+    fun stoppingAfterBluetoothReturnsUnpublishesThePsmKeptThroughPowerLoss() =
+        runTest {
+            // Arrange
+            listening()
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_OFF)
+            bluetooth.events.peripheralState(CoreBluetoothState.POWERED_ON)
+
+            // Act
+            radio.stopListening()
+
+            // Assert
+            assertEquals(listOf("publishChannel", "unpublishChannel $PSM"), bluetooth.calls)
         }
 
     @Test

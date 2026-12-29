@@ -39,6 +39,8 @@ internal class ApplePeripheralHost(
         this.record = record.copyOf()
         if (!published) {
             published = true
+            // A peripheral manager keeps its services through power loss; a second copy would split the subscriptions.
+            bluetooth.removeServices()
             bluetooth.addService(
                 GattService(
                     uuid = AppleGatt.SERVICE,
