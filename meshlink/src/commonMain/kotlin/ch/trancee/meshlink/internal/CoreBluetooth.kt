@@ -94,6 +94,12 @@ internal interface PeripheralManagerCalls {
     /** Stops advertising. */
     fun stopAdvertising()
 
+    /**
+     * Removes every service this peripheral manager published. A manager that powers off keeps
+     * them, so each publish removes the previous one first (ticket 137).
+     */
+    fun removeServices()
+
     /** Publishes [service] as a primary service; see [GattService]. */
     fun addService(service: GattService)
 

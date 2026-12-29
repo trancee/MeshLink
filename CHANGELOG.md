@@ -132,6 +132,7 @@ Device evidence: the [release 0.1.0 lab record](docs/evidence/2026-12-13-release
 
 ### Fixed
 
+- An iPhone peripheral links again after Bluetooth is switched off and on. iOS keeps a peripheral manager's services and L2CAP PSMs while Bluetooth is off, and MeshLink published a second copy of each, so centrals' handshakes timed out and their CoC channels were refused (ADR 0009 amendment of 2026-12-29, ticket 137). SemVer impact: none.
 - A peer that closes its kept link with `SHUTTING_DOWN` is dialed again under the usual dial backoff once its address is heard advertising more than 10 s after the close, not after the 120 s cool-down (D-89, ticket 136). An iPhone that restarted its node kept its address and waited about 120 s for a link. SemVer impact: none (no public API change).
 
 - Large messages on an L2CAP CoC link no longer hold back delivery receipts for minutes. The channel went uncredited, and a CoC write returns once the platform's socket buffer holds it, so retries of a 131,072 B message piled whole copies into that buffer ahead of the receipts (106–175 s late between a Pixel 6 and an iPhone SE (2016)). The channel now keeps record credits like GATT, with a fresh window of 8 from each end's own `BEARER_SWITCH` (D-85). SemVer impact: patch (no API or wire change).
