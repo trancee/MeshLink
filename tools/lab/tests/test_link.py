@@ -129,12 +129,8 @@ class LinkPlanTest(unittest.TestCase):
         self.assertIn("ip15 stops", cues[-1][1])
         self.assertEqual([], lab_plan.cues("link-coc", ["pixel6", "ip15"]))
 
-    def test_coc_interrupt_cues_toggle_bluetooth_on_the_interrupter_then_background_the_other(self):
-        cues = lab_plan.cues("link-coc-interrupt", ["pixel6", "ip15"])
-
-        self.assertEqual([650, 660, 680, 690, 710, 720, 770, 780], [at_s for at_s, _ in cues])
-        self.assertEqual("now: turn Bluetooth off on ip15", cues[1][1])
-        self.assertEqual("now: send the lab app on pixel6 to the background", cues[5][1])
+    def test_coc_interrupt_cues_are_automated_actions_not_printed_cues(self):
+        self.assertEqual([], lab_plan.cues("link-coc-interrupt", ["pixel6", "ip15"]))
 
     def test_the_method_names_a_chosen_bearer(self):
         method = lab_plan.method("link-fragments", ["a", "b"], "classical", None, "r", build=True, bearer="gatt")

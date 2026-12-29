@@ -18,6 +18,30 @@ def android_permissions(api):
     return ("ACCESS_FINE_LOCATION",)
 
 
+ANDROID_CUES = {
+    "bluetooth_off": ["cmd", "bluetooth_manager", "disable"],
+    "bluetooth_on": ["cmd", "bluetooth_manager", "enable"],
+    "background": ["input", "keyevent", "KEYCODE_HOME"],
+}
+IOS_CUE_TESTS = {"bluetooth_off": "testBluetoothOff", "bluetooth_on": "testBluetoothOn",
+                 "background": "testBackground", "foreground": "testForeground"}
+
+
+def runner_command(xctestrun, udid, test):
+    """Runs one test class or method of the lab's UI-test runner (`labapp/ios/UITests`) on an iPhone."""
+    return ["xcodebuild", "test-without-building", "-xctestrun", str(xctestrun), "-destination", f"id={udid}",
+            f"-only-testing:LabGrantUITests/{test}"]
+
+
+def cue_command(device, action, bundle, xctestrun):
+    """The host command that performs a cue action on a phone (ticket 137 decision 3). On an iPhone the UI-test
+    runner's `LabCueTests` switches Bluetooth in Settings; Control Center leaves the radio on for apps."""
+    if device["platform"] == "android":
+        shell = ANDROID_CUES.get(action) or ["monkey", "-p", bundle, "-c", "android.intent.category.LAUNCHER", "1"]
+        return ["adb", "-s", device["serial"], "shell", *shell]
+    return runner_command(xctestrun, device["udid"], f"LabCueTests/{IOS_CUE_TESTS[action]}")
+
+
 def git(*args):
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, check=True).stdout.strip()
 
@@ -126,6 +150,21 @@ class Lab:
             if process.get("executable", "").endswith(IOS_EXECUTABLE):
                 command(["xcrun", "devicectl", "device", "process", "terminate", "--device", device["udid"],
                          "--pid", str(process["processIdentifier"]), "-q"], timeout=60, check=False, quiet=True)
+
+    def cue(self, device, action, output):
+        """Starts a cue action without waiting for it; its output goes to `output`."""
+        xctestrun = None
+        if device["platform"] == "ios":
+            found = sorted(self.products(device).glob("*.xctestrun"))
+            if not found:
+                raise LabError(f"no .xctestrun in {self.products(device)}; build with `lab.py run` first")
+            xctestrun = found[0]
+        environment = dict(os.environ)
+        if self.config.get("adb_server"):
+            environment["ADB_SERVER_SOCKET"] = self.config["adb_server"]
+        with output.open("w") as sink:
+            return subprocess.Popen(cue_command(device, action, bundle_id(self.config, device), xctestrun),
+                                    stdout=sink, stderr=subprocess.STDOUT, env=environment)
 
     def devicectl_json(self, device, *args):
         """The `result` object of a `devicectl device` command's JSON output; empty if it failed."""

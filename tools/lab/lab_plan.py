@@ -73,9 +73,14 @@ DURATION_S = range(5, 7201)
 PROXIMITY_PHASES = (("0.3 m", 0), ("2 m", 90), ("8 m", 180))
 PROXIMITY_END_S = 270
 # When the owner acts in a `link-coc-interrupt` run; the lab app's CocInterruptRules holds the same times.
-INTERRUPT_CUES = ((660, "turn Bluetooth off on {interrupter}"), (690, "turn Bluetooth on again on {interrupter}"),
-                  (720, "send the lab app on {other} to the background"),
-                  (780, "bring the lab app on {other} to the foreground"))
+# `lab.py` performs these itself (ticket 137 decision 3): (seconds since launch, action, phone, what it does).
+INTERRUPT_CUES = ((660, "bluetooth_off", "interrupter", "turn Bluetooth off on {interrupter}"),
+                  (690, "bluetooth_on", "interrupter", "turn Bluetooth on again on {interrupter}"),
+                  (720, "background", "other", "send the lab app on {other} to the background"),
+                  (780, "foreground", "other", "bring the lab app on {other} to the foreground"))
+# An iPhone's UI-test runner needs 4-6 s to start and about 20 s to switch Bluetooth in Settings (2026-12-29), so
+# its actions start that much ahead. Bluetooth on never starts early: a channel back before 690 s fails the rule.
+IOS_LEAD_S = {"bluetooth_off": 20, "background": 5, "foreground": 5}
 CUE_WARNING_S = 10
 
 
@@ -227,14 +232,8 @@ def coc_problem(scenario, apis):
 
 
 def cues(scenario, aliases):
-    """What the owner does when, in seconds since launch, each announced 10 s ahead: `link-proximity` moves
-    the phones apart in three phases, then the second phone stops by itself; `link-coc-interrupt` turns
-    Bluetooth off and on on the second phone, the interrupter, then backgrounds the first."""
-    if scenario == LINK_COC_INTERRUPT:
-        names = {"interrupter": aliases[1], "other": aliases[0]}
-        return [cue for at_s, action in INTERRUPT_CUES
-                for cue in ((at_s - CUE_WARNING_S, f"in {CUE_WARNING_S} s: {action.format(**names)}"),
-                            (at_s, f"now: {action.format(**names)}"))]
+    """What a person at the phones does when, in seconds since launch, each announced 10 s ahead:
+    `link-proximity` moves the phones apart in three phases, then the second phone stops by itself."""
     if scenario != LINK_PROXIMITY:
         return []
     out = []
@@ -244,6 +243,30 @@ def cues(scenario, aliases):
         out.append((at_s, f"now: hold the phones {distance} apart"))
     out.append((PROXIMITY_END_S, f"phases over: {aliases[1]} stops by itself; keep {aliases[0]} running"))
     return out
+
+
+def attended_problem(scenario, attended):
+    """Why a run can't start unattended: its cues need a person at the phones."""
+    if scenario == LINK_PROXIMITY and not attended:
+        return (f"{scenario} needs a person to move the phones when the printed cues say so; "
+                "rerun with --attended once someone is at the phones")
+    return None
+
+
+def cue_actions(scenario, devices):
+    """The actions `lab.py` performs during the run: (start s, due s, action, alias, description), by start.
+    `link-coc-interrupt` turns Bluetooth off and on on the second phone, the interrupter, then backgrounds
+    the first and brings it back."""
+    if scenario != LINK_COC_INTERRUPT:
+        return []
+    phones = {"interrupter": devices[1], "other": devices[0]}
+    names = {role: device["alias"] for role, device in phones.items()}
+    actions = []
+    for at_s, action, role, text in INTERRUPT_CUES:
+        device = phones[role]
+        lead_s = IOS_LEAD_S.get(action, 0) if device["platform"] == "ios" else 0
+        actions.append((at_s - lead_s, at_s, action, device["alias"], text.format(**names)))
+    return sorted(actions)
 
 
 def default_run_id(scenario, now):
