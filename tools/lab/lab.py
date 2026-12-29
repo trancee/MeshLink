@@ -5,7 +5,8 @@
 `key=value` launch arguments, waits for every phone's `done` record, pulls the JSON Lines results into
 `build/lab/<run>/` and prints a pass or fail summary. `evidence` turns a run folder into a T9 record under
 `docs/evidence/`. The `link-*` scenarios prove the link layer on two phones (ticket 33); `link-proximity`
-prints when to move the phones. The `mesh-line-*` scenarios force 2-8 phones into a line in `--devices` order
+prints when to move the phones and needs `--attended`; `link-coc-interrupt` toggles Bluetooth and backgrounds a
+phone itself and prints `HUMAN NEEDED` when it can't. The `mesh-line-*` scenarios force 2-8 phones into a line in `--devices` order
 and send across it (ticket 43); a `whoami` step first records every phone's NodeId. `grant` accepts the iOS Bluetooth alert through the UI-test runner; `stop` stops the app. `clock` checks
 each phone's clock against the host's and repairs an Android phone's; `run` does the same before it installs.
 
@@ -39,11 +40,11 @@ import hci_trace
 import lab_clock
 import link_trace
 from lab_config import ROOT, RESULTS, LabError, config_dir, load_config, load_key, log, resolve, split_list
-from lab_devices import Lab, command, require_worktree
+from lab_devices import Lab, command, require_worktree, runner_command
 from lab_evidence import evidence
 from lab_plan import (BEARERS, DEFAULT_DURATIONS_S, DURATION_S, FLEET_SMOKE, LINK_COC, LINK_PHY, NODE_LISTS, PAIRED,
-                      PROFILES, SCENARIOS, WHOAMI, coc_problem, cues, default_run_id, dropper_problem, expected_bearer,
-                      hidden_keys, method, plan)
+                      PROFILES, SCENARIOS, WHOAMI, attended_problem, coc_problem, cue_actions, cues, default_run_id,
+                      dropper_problem, expected_bearer, hidden_keys, method, plan)
 from lab_results import app_failures, first, last, node_ids, outcome, records, summary
 
 DONE_GRACE_S = 120
@@ -58,13 +59,21 @@ def require_snoop_mode(alias, mode):
         raise LabError(problem)
 
 
-def wait(lab, devices, run_id, out_dir, deadline, cue_list, started, clock=time.time, sleep=time.sleep):
+def wait(lab, devices, run_id, out_dir, deadline, cue_list, started, actions=(), clock=time.time, sleep=time.sleep):
     """Polls every phone each cycle until each has a `done` record or the deadline passes; prints each cue
-    when its time comes. Returns the records per alias."""
-    pending, results, cue_list = list(devices), {}, list(cue_list)
+    when its time comes and starts each action (`cue_actions`) at its start time. An action that fails asks
+    for a person. Returns the records per alias."""
+    pending, results, cue_list, actions = list(devices), {}, list(cue_list), list(actions)
+    by_alias, running = {device["alias"]: device for device in devices}, []
     while True:
         while cue_list and clock() - started >= cue_list[0][0]:
             log(f"cue: {cue_list.pop(0)[1]}")
+        while actions and clock() - started >= actions[0][0]:
+            _, due_s, action, alias, text = actions.pop(0)
+            output = out_dir / f"cue-{alias}-{action}.log"
+            log(f"automated: {text}")
+            running.append((lab.cue(by_alias[alias], action, output), due_s, text, output))
+        running = [entry for entry in running if not finished(*entry)]
         for device in list(pending):
             destination = out_dir / f"{device['alias']}.jsonl"
             try:
@@ -77,11 +86,28 @@ def wait(lab, devices, run_id, out_dir, deadline, cue_list, started, clock=time.
                 pending.remove(device)
         if not pending or clock() > deadline:
             break
-        next_cue = cue_list[0][0] + started - clock() if cue_list else POLL_S
+        next_at = [cue_list[0][0]] if cue_list else []
+        next_at += [actions[0][0]] if actions else []
+        next_cue = min(next_at) + started - clock() if next_at else POLL_S
         sleep(max(1, min(POLL_S, next_cue)))
+    for process, _, text, output in running:
+        process.terminate()
+        log(f"HUMAN NEEDED: {text} never finished before the run ended; see {output.name}")
     for device in devices:
         results[device["alias"]] = records(out_dir / f"{device['alias']}.jsonl")
     return results
+
+
+def finished(process, due_s, text, output):
+    """Reports a finished cue action; a failed one asks for a person to do it now."""
+    code = process.poll()
+    if code is None:
+        return False
+    if code == 0:
+        log(f"done: {text}")
+    else:
+        log(f"HUMAN NEEDED: {text} now (due at {due_s} s); the automation exited {code}, see {output.name}\a")
+    return True
 
 
 def stale_builds(devices, commit, stamp):
@@ -145,10 +171,12 @@ def identify(lab, devices, run_id, profile):
 
 
 def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh="open", hci_snoop=False,
-        bearer=None):
+        bearer=None, attended=False):
     """Runs one scenario on `devices`; returns whether every phone passed. With `hci_snoop` each Android phone's
     HCI trace is pulled after the run: `direct-message` searches it for the message body
     (`hci_trace.failure`), `link-phy` and `link-coc` check its commands and requests (`link_trace`)."""
+    if problem := attended_problem(scenario, attended):
+        raise LabError(problem)
     commit = require_worktree()
     aliases = [device["alias"] for device in devices]
     default_s = DEFAULT_DURATIONS_S[scenario]
@@ -211,7 +239,7 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
     for device in devices:
         lab.launch(device, launches[device["alias"]])
     results = wait(lab, devices, run_id, out_dir, started + duration_s + DONE_GRACE_S, cues(scenario, aliases),
-                   started)
+                   started, cue_actions(scenario, devices))
     ended = time.time()
     for device in devices:
         lab.stop(device)
@@ -291,8 +319,7 @@ def grant(lab, device):
         lab.stop(device)
         lab.launch(device, ["grant=1"])
         time.sleep(3)
-    result = command(["xcodebuild", "test-without-building", "-xctestrun", str(xctestrun[0]),
-                      "-destination", f"id={device['udid']}", "-allowProvisioningUpdates"],
+    result = command([*runner_command(xctestrun[0], device["udid"], "GrantBluetoothTests"), "-allowProvisioningUpdates"],
                      timeout=600, check=False, environment=environment)
     output = result.stdout + result.stderr
     for line in grant_report(output):
@@ -324,6 +351,8 @@ def parser():
     run.add_argument("--hci-snoop", action="store_true",
                      help="check each Android phone's HCI snoop log after the run: the message body"
                      " (direct-message), the PHY commands (link-phy) or the CoC requests (link-coc)")
+    run.add_argument("--attended", action="store_true",
+                     help="a person is at the phones to follow printed cues (link-proximity needs one)")
     run.add_argument("--run-id", help="defaults to <scenario>-<date>-<time>")
     run.add_argument("--no-build", action="store_true", help="install the apps already built in this worktree at its commit")
     evidence = subparsers.add_parser("evidence", help="write a T9 record under docs/evidence/ from a run folder")
@@ -353,7 +382,7 @@ def main(argv=None):
         if args.command == "run":
             run_id = args.run_id or default_run_id(args.scenario, datetime.datetime.now())
             passed = run(lab, devices, args.roles, args.scenario, args.profile, args.duration, run_id,
-                         not args.no_build, args.mesh, args.hci_snoop, args.bearer)
+                         not args.no_build, args.mesh, args.hci_snoop, args.bearer, args.attended)
             return 0 if passed else 2
         if args.command == "grant":
             return 0 if all([grant(lab, device) for device in devices]) else 2
