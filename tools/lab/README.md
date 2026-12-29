@@ -113,7 +113,7 @@ A scenario that interrupts a phone mid-run, such as `link-coc-interrupt`, has `l
 
 | Action | Android (adb shell) | iPhone (UI-test runner, `LabCueTests`) |
 |---|---|---|
-| Bluetooth off / on | `cmd bluetooth_manager disable` / `enable` | Switches Bluetooth in Settings, then brings the lab app back. Control Center's button keeps the radio on for apps. Starts 20 s early; on never starts early. |
+| Bluetooth off / on | `cmd bluetooth_manager disable` / `enable` | Switches Bluetooth in Settings, reopens Settings to check the switch held, then brings the lab app back. Control Center's button keeps the radio on for apps. Starts 20 s early; on never starts early. |
 | Background | `input keyevent KEYCODE_HOME` | Presses Home. Starts 5 s early. |
 | Foreground | `monkey -p ch.trancee.lab.host -c android.intent.category.LAUNCHER 1` | Activates the lab app. Starts 5 s early. |
 
