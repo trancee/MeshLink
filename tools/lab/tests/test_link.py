@@ -91,6 +91,21 @@ class LinkPlanTest(unittest.TestCase):
         self.assertIn("bearer=gatt", stop["ip15"])
         self.assertEqual(1200, lab_plan.DEFAULT_DURATIONS_S["link-stop"])
 
+    def test_the_second_phone_of_a_coc_interrupt_run_interrupts_on_any_bearer_only(self):
+        interrupt = lab_plan.plan(["pixel6", "ip15"], ["central", "peripheral"], "link-coc-interrupt", "classical",
+                                  "r", 900)
+
+        self.assertNotIn("leaves=1", interrupt["pixel6"])
+        self.assertIn("leaves=1", interrupt["ip15"])
+        self.assertNotIn("bearer=gatt", interrupt["ip15"])
+        with self.assertRaises(LabError):
+            lab_plan.plan(["pixel6", "ip15"], None, "link-coc-interrupt", "classical", "r", 900, bearer="gatt")
+
+    def test_a_coc_interrupt_run_needs_coc_on_both_phones(self):
+        self.assertIsNone(lab_plan.coc_problem("link-coc-interrupt", [None, 29]))
+        self.assertIn("L2CAP CoC", lab_plan.coc_problem("link-coc-interrupt", [26, None]))
+        self.assertIsNone(lab_plan.coc_problem("link-coc", [26, None]))
+
     def test_link_plans_refuse_a_bearer_or_expectation_where_it_does_not_belong(self):
         invalid = [
             ("direct-message", "gatt", None),
@@ -113,6 +128,13 @@ class LinkPlanTest(unittest.TestCase):
         self.assertEqual([0, 80, 90, 170, 180, 270], [at_s for at_s, _ in cues])
         self.assertIn("ip15 stops", cues[-1][1])
         self.assertEqual([], lab_plan.cues("link-coc", ["pixel6", "ip15"]))
+
+    def test_coc_interrupt_cues_toggle_bluetooth_on_the_interrupter_then_background_the_other(self):
+        cues = lab_plan.cues("link-coc-interrupt", ["pixel6", "ip15"])
+
+        self.assertEqual([650, 660, 680, 690, 710, 720, 770, 780], [at_s for at_s, _ in cues])
+        self.assertEqual("now: turn Bluetooth off on ip15", cues[1][1])
+        self.assertEqual("now: send the lab app on pixel6 to the background", cues[5][1])
 
     def test_the_method_names_a_chosen_bearer(self):
         method = lab_plan.method("link-fragments", ["a", "b"], "classical", None, "r", build=True, bearer="gatt")
@@ -312,6 +334,20 @@ class LinkDetailTest(unittest.TestCase):
 
         self.assertEqual("rssi=['-61.7', '-69.5', '-83.6'] buckets=['Near', 'Near', 'Far'] peer_left_after_ms=12000",
                          lab_results.details("link-proximity", rows))
+
+
+class InterruptDetailsTest(unittest.TestCase):
+    def test_the_interrupter_reports_its_cycles_and_both_phones_their_channels_at_the_check(self):
+        rows = [{"t_ms": 1, "event": "interrupt_cycle", "interruption": "drop", "open_at_interrupt": 0,
+                 "cleared_ms": 120, "relinked_after_ms": 9_000},
+                {"t_ms": 2, "event": "interrupt_cycle", "interruption": "stop", "open_at_interrupt": 1,
+                 "cleared_ms": 1_400, "relinked_after_ms": 21_000},
+                {"t_ms": 3, "event": "channels_check", "open": 1, "published": 0}]
+
+        self.assertEqual("cycles=2 drops=1 before_channel=1 slowest_clear_ms=1400 slowest_relink_ms=21000 channels=1/0",
+                         lab_results.details("link-coc-interrupt", rows))
+        self.assertEqual("channels=1/1", lab_results.details(
+            "link-coc-interrupt", [{"t_ms": 1, "event": "channels_check", "open": 1, "published": 1}]))
 
 
 class StopDetailsTest(unittest.TestCase):

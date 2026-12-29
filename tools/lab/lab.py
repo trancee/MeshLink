@@ -42,8 +42,8 @@ from lab_config import ROOT, RESULTS, LabError, config_dir, load_config, load_ke
 from lab_devices import Lab, command, require_worktree
 from lab_evidence import evidence
 from lab_plan import (BEARERS, DEFAULT_DURATIONS_S, DURATION_S, FLEET_SMOKE, LINK_COC, LINK_PHY, NODE_LISTS, PAIRED,
-                      PROFILES, SCENARIOS, WHOAMI, cues, default_run_id, dropper_problem, expected_bearer, hidden_keys, method,
-                      plan)
+                      PROFILES, SCENARIOS, WHOAMI, coc_problem, cues, default_run_id, dropper_problem, expected_bearer,
+                      hidden_keys, method, plan)
 from lab_results import app_failures, first, last, node_ids, outcome, records, summary
 
 DONE_GRACE_S = 120
@@ -159,6 +159,8 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
     apis = {device["alias"]: lab.api(device) for device in devices}
     expect = expected_bearer(apis.values()) if scenario == LINK_COC else None
     if problem := dropper_problem(scenario, [device["platform"] for device in devices]):
+        raise LabError(problem)
+    if problem := coc_problem(scenario, apis.values()):
         raise LabError(problem)
     # A mesh line learns its NodeIds after the install; this checks every other argument first.
     line = [f"{index:064x}" for index in range(len(aliases))] if scenario in NODE_LISTS else None

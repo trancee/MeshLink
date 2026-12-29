@@ -136,6 +136,27 @@ class LinkLabTest {
         }
 
     @Test
+    fun aStoppedNodeHoldsNoChannelOrPsmAndItsPeerClosesItsChannel() =
+        runTest {
+            // Arrange
+            val air = air()
+            val platforms = List(2) { air.platform(StandardTestDispatcher(testScheduler), coc = true) }
+            val nodes = platforms.map { node(it) }
+            nodes.forEach { it.start() }
+            advanceTimeBy(SETTLE_MILLIS)
+            val linked = nodes.map { it.linkLab.channels() }
+
+            // Act
+            nodes[0].stop()
+            advanceTimeBy(SETTLE_MILLIS)
+
+            // Assert
+            assertEquals(List(2) { LinkChannels(open = 1, published = 1) }, linked)
+            assertEquals(LinkChannels(open = 0, published = 0), nodes[0].linkLab.channels())
+            assertEquals(LinkChannels(open = 0, published = 1), nodes[1].linkLab.channels())
+        }
+
+    @Test
     fun aLinkWithoutCocHasNoChannelToClose() =
         runTest {
             // Arrange

@@ -50,6 +50,7 @@ internal class AppleChannelOpener(
 
     /** `didOpen` an L2CAP channel, or null on an error; a channel nobody waits for is closed. */
     fun opened(channel: CoreBluetoothChannel?) {
+        if (channel != null) retired.received()
         val waiting = pending
         if (waiting == null || !waiting.complete(channel)) closeUnclaimed(channel)
     }

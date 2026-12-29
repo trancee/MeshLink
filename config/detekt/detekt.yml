@@ -51,6 +51,10 @@ potential-bugs:
   UnsafeCallOnNullableType:
     excludes: ['**/test/**', '**/*Test/**']
 style:
+  # ktlint (Spotless, ktlint_official style) wraps at 140 and rejoins shorter wrapped lines, so detekt
+  # must accept the same length or the two tools fight over every line between 121 and 140.
+  MaxLineLength:
+    maxLineLength: 140
   MagicNumber:
     excludes: ['**/test/**', '**/*Test/**']
   # Common code is deterministic: nothing in commonMain reads ambient time or randomness, except

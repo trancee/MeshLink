@@ -30,7 +30,7 @@ class GattCentralLinkTest {
 
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val device = context.getSystemService(BluetoothManager::class.java).adapter.getRemoteDevice(ADDRESS)
-    private val link = GattCentralLink(context, device, false, Dispatchers.IO, emptyFlow()) {}
+    private val link = GattCentralLink(context, device, false, emptyFlow(), CocChannels(device, Dispatchers.IO, OpenChannels())) {}
 
     @Before
     fun resetShadows() = resetRadioShadows()
@@ -62,7 +62,8 @@ class GattCentralLinkTest {
         runTest {
             val events = RadioEvents()
             val peer = AndroidPeer(device)
-            val link = GattCentralLink(context, device, false, Dispatchers.IO, emptyFlow(), events::emit)
+            val link =
+                GattCentralLink(context, device, false, emptyFlow(), CocChannels(device, Dispatchers.IO, OpenChannels()), events::emit)
             ShadowMeshDevice.discoverable += MeshGatt.service()
             assertIs<RadioResult.Ok<CentralLink>>(link.open())
             val gatt = ShadowMeshDevice.gatts.single()

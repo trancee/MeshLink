@@ -349,14 +349,7 @@ public class MeshLink private constructor(
     @InternalMeshLinkApi
     @HiddenFromObjC
     public val linkLab: LinkLab =
-        LinkLab(
-            port.dispatcher,
-            port.clock,
-            links,
-            scanner,
-            { loadedNodeId },
-            allowlist,
-        )
+        LinkLab(port, links, scanner, { loadedNodeId }, allowlist)
 
     /** Why the radio last refused to serve the capability record, or `null`; for `meshlink-testing`. */
     @InternalMeshLinkApi

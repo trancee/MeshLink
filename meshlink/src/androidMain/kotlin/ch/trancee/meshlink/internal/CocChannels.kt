@@ -14,6 +14,7 @@ import java.util.concurrent.ConcurrentHashMap
 internal class CocChannels(
     private val device: BluetoothDevice,
     private val io: CoroutineDispatcher,
+    private val openChannels: OpenChannels,
 ) {
     private val open = ConcurrentHashMap.newKeySet<CocChannel>()
 
@@ -37,9 +38,20 @@ internal class CocChannels(
         open.forEach { it.disconnect() }
     }
 
+    private fun opened(socket: BluetoothSocket): CocChannel {
+        openChannels.opened()
+        val channel =
+            CocChannel(AndroidPeer(device), socket, io) {
+                open.remove(it)
+                openChannels.closed()
+            }
+        open.add(channel)
+        return channel
+    }
+
     /** Connects [socket], or fails if there is none because the link closed or the stack refused it. */
     private suspend fun connect(socket: BluetoothSocket?): RadioResult<RadioStream> {
-        val channel = socket?.let { CocChannel(AndroidPeer(device), it, io, open::remove).also(open::add) }
+        val channel = socket?.let { opened(it) }
         // A link that closed while the socket was created left the channel to close here.
         if (closed) channel?.disconnect()
         val ready = channel?.takeIf { it.connect() }

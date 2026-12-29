@@ -291,7 +291,8 @@ internal class VirtualRadio(
     override val peripheralLinkCap: Int? = null,
     val coc: Boolean = false,
     override val supportsLe2MPhy: Boolean = false,
-) : RadioPort {
+) : RadioPort,
+    CountsChannels {
     /** The radio's current address; each [startAdvertising] replaces it unless the radio is [background]. */
     var handle: VirtualPeer = VirtualPeer()
         private set
@@ -380,6 +381,11 @@ internal class VirtualRadio(
     /** Whether the radio accepts channels; see [listenForChannels]. */
     internal var listening: Boolean = false
         private set
+
+    /** How many of this radio's channel ends are open now; see [VirtualChannelEnd]. */
+    internal var openChannels: Int = 0
+
+    override val channels: RadioChannels get() = RadioChannels(openChannels, if (listening) 1 else 0)
 
     /** Whether the radio refuses every channel opened to it, as a platform out of channels does. */
     var refuseChannels: Boolean = false
@@ -480,6 +486,10 @@ internal class VirtualChannelEnd(
 
     override val incoming: Flow<ByteArray> = inbox.receiveAsFlow()
 
+    init {
+        local.openChannels++
+    }
+
     override suspend fun write(bytes: ByteArray): RadioResult<Unit> {
         if (closed) return RadioResult.Failed(RadioFailure.LINK_CLOSED)
         air.onWrite(local, bytes)
@@ -504,6 +514,7 @@ internal class VirtualChannelEnd(
     }
 
     internal fun close() {
+        if (!closed) local.openChannels--
         closed = true
         inbox.close()
     }

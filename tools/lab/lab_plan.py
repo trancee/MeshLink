@@ -15,8 +15,11 @@ LINK_PHY = "link-phy"
 LINK_CREDIT = "link-credit"
 LINK_PROXIMITY = "link-proximity"
 LINK_STOP = "link-stop"
+LINK_COC_INTERRUPT = "link-coc-interrupt"
 LINK_SCENARIOS = (LINK_ROTATION, LINK_FRAGMENTS, LINK_REKEY, LINK_COC, LINK_PHY, LINK_CREDIT, LINK_PROXIMITY,
-                  LINK_STOP)
+                  LINK_STOP, LINK_COC_INTERRUPT)
+# The scenarios whose second phone gets `leaves=1`.
+LEAVING = (LINK_PROXIMITY, LINK_STOP, LINK_COC_INTERRUPT)
 WHOAMI = "whoami"
 MESH_LINE_UNICAST = "mesh-line-unicast"
 MESH_LINE_BROADCAST = "mesh-line-broadcast"
@@ -40,6 +43,8 @@ DEFAULT_DURATIONS_S = {
     LINK_PROXIMITY: 320,
     # 20 stop cycles of at most 10 s stop plus 60 s relink each fit with room to spare.
     LINK_STOP: 1200,
+    # 6 interrupt cycles until 600 s, then the owner's cues until 780 s (CocInterruptRules in the lab app).
+    LINK_COC_INTERRUPT: 900,
     WHOAMI: 60,
     MESH_LINE_UNICAST: 600,
     MESH_LINE_BROADCAST: 600,
@@ -67,6 +72,10 @@ RUN_ID = re.compile(r"[A-Za-z0-9._-]{1,64}")
 DURATION_S = range(5, 7201)
 PROXIMITY_PHASES = (("0.3 m", 0), ("2 m", 90), ("8 m", 180))
 PROXIMITY_END_S = 270
+# When the owner acts in a `link-coc-interrupt` run; the lab app's CocInterruptRules holds the same times.
+INTERRUPT_CUES = ((660, "turn Bluetooth off on {interrupter}"), (690, "turn Bluetooth on again on {interrupter}"),
+                  (720, "send the lab app on {other} to the background"),
+                  (780, "bring the lab app on {other} to the foreground"))
 CUE_WARNING_S = 10
 
 
@@ -143,7 +152,8 @@ def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", ran
          bearer=None, expect=None, line=None):
     """Launch arguments per alias. A `crypto-bench` phone runs alone. In a paired run each phone's peer is
     the other phone and both share one mesh ID; `mesh` picks no key, one random key or two. In
-    `link-proximity` the second phone leaves after the last phase, in `link-stop` it stops and restarts; `link-coc` needs the `expect`ed bearer.
+    `link-proximity` the second phone leaves after the last phase, in `link-stop` it stops and restarts, in
+    `link-coc-interrupt` it interrupts the CoC upgrade; `link-coc` needs the `expect`ed bearer.
     A `whoami` phone records its NodeId alone; a mesh line or a fleet needs the phones' NodeIds in alias order
     (`line`)."""
     if mesh not in MESHES:
@@ -161,6 +171,8 @@ def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", ran
     bearer = bearer or default_bearer(scenario)
     if scenario == LINK_CREDIT and bearer != "gatt":
         raise LabError(f"{LINK_CREDIT} proves GATT flow control; it runs on --bearer gatt only")
+    if scenario == LINK_COC_INTERRUPT and bearer != "any":
+        raise LabError(f"{LINK_COC_INTERRUPT} interrupts the L2CAP CoC upgrade; it can't run on --bearer gatt")
     if (scenario == LINK_COC) != (expect is not None):
         raise LabError(f"an expected bearer goes with {LINK_COC} only")
     if len(aliases) != 2:
@@ -173,7 +185,7 @@ def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", ran
     keys = [random_bytes(KEY_BYTES).hex() if mesh == "mismatched" else shared for _ in aliases]
     return {
         alias: launch_args(scenario, role, aliases[1 - index], mesh_id, profile, run_id, duration_s, keys[index],
-                           bearer=bearer, expect=expect, leaves=scenario in (LINK_PROXIMITY, LINK_STOP) and index == 1)
+                           bearer=bearer, expect=expect, leaves=scenario in LEAVING and index == 1)
         for index, (alias, role) in enumerate(zip(aliases, roles))
     }
 
@@ -206,9 +218,23 @@ def dropper_problem(scenario, platforms):
     return None
 
 
+def coc_problem(scenario, apis):
+    """Why `link-coc-interrupt` can't run on phones of these Android API levels (`None` for an iPhone), or
+    `None`: both phones must open L2CAP CoC channels."""
+    if scenario != LINK_COC_INTERRUPT or expected_bearer(apis) == "coc":
+        return None
+    return f"{LINK_COC_INTERRUPT} needs L2CAP CoC on both phones: Android API {COC_API} or later, or an iPhone"
+
+
 def cues(scenario, aliases):
-    """What the owner does when, in seconds since launch: `link-proximity` moves the phones apart in three
-    phases, each announced 10 s ahead, then the second phone stops by itself."""
+    """What the owner does when, in seconds since launch, each announced 10 s ahead: `link-proximity` moves
+    the phones apart in three phases, then the second phone stops by itself; `link-coc-interrupt` turns
+    Bluetooth off and on on the second phone, the interrupter, then backgrounds the first."""
+    if scenario == LINK_COC_INTERRUPT:
+        names = {"interrupter": aliases[1], "other": aliases[0]}
+        return [cue for at_s, action in INTERRUPT_CUES
+                for cue in ((at_s - CUE_WARNING_S, f"in {CUE_WARNING_S} s: {action.format(**names)}"),
+                            (at_s, f"now: {action.format(**names)}"))]
     if scenario != LINK_PROXIMITY:
         return []
     out = []

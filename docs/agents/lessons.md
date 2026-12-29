@@ -248,7 +248,7 @@ Read this before any radio, device-lab, crypto-choice, gate or proof work (see [
 ## Kotlin quality gates
 
 - Plain `./gradlew detekt` analyzes no Kotlin Multiplatform source set and passes vacuously. Only `check` runs the per-source-set tasks (`detektCommonTestSourceSet`, `detektAndroidMainSourceSet`, `detektIosMainSourceSet`, …); prove detekt with `check` (2026-11-15).
-- ktlint (Spotless, no `.editorconfig`) allows 140 characters and rejoins wrapped lines up to that length, which detekt's `MaxLineLength` 120 then rejects; it also turns block bodies back into expression bodies. Shorten identifiers or extract locals instead of wrapping by hand.
+- ktlint (Spotless, no `.editorconfig`) allows 140 characters and rejoins wrapped lines up to that length; it also turns block bodies back into expression bodies. detekt's `MaxLineLength` defaulted to 120 and rejected the rejoined lines, so `config/detekt/detekt.yml` sets it to 140 to match (2026-12-29). Lowering ktlint to 120 instead reformatted about 400 files and left 3 lines it can't wrap.
 - detekt's `TooManyFunctions` counts top-level functions per file, and members per object, class or interface. Split by cohesive family (as `SodiumCryptoProvider` delegates to `SodiumHashing`, `SodiumClassical`, `SodiumKems`), never suppress (Q2).
 - detekt's `LargeClass` (600 lines) also applies to test classes; `SecuredLinkTest` sits at the limit, so move shared steps into `SecuredFakes.kt` helpers before adding tests there.
 - A chain like `keys?.own(now)?.key` with a non-null `own` compiles to a second null check that never fails, which leaves a Kover branch uncovered. Write `keys?.let { it.own(now).key }` (2026-11-18).
