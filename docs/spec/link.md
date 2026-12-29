@@ -181,9 +181,9 @@ Total: 67 B. A node that receives a different `mesh_id_digest` sends `CLOSE` wit
 
 ## Keep one link per neighbor
 
-(ADR 0009 decision 5; [D-22].)
+(ADR 0009 decision 5; [D-22], [D-90].)
 
-Two nodes may connect to each other in both directions at once. When a node has two completed links to the same NodeId, it keeps the link whose central has the lower NodeId (bytewise comparison) and sends `CLOSE` with `DUPLICATE_LINK` on the other. Both sides reach the same result without coordination. Frames already received on the closed link are processed normally; frames still queued on it are moved to the kept link.
+Two nodes may connect to each other in both directions at once. When a node has two completed links to the same NodeId, it keeps the link whose central has the lower NodeId (bytewise comparison) and sends `CLOSE` with `DUPLICATE_LINK` on the other. When both links have the same central, it keeps the newer one ([D-90]): a central never dials a peer it holds a link to, so its second link means it lost the first, which the peripheral may still hold. Both sides reach the same result without coordination. Frames already received on the closed link are processed normally; frames still queued on it are moved to the kept link.
 
 The losing link drains: after its `CLOSE` it writes nothing more, but keeps reading and processing the peer's frames until the peer's `CLOSE` arrives, the bearer drops, or `duplicate-drain-timeout` passes; then it disconnects. A peer may have written frames on that link before it saw the duplicate, and the drain delivers them instead of dropping them.
 

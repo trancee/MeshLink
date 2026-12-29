@@ -29,7 +29,7 @@ Owner, 2026-12-29 ("proceed", recommendations A):
 
 - 2026-12-29, run `-4` (3 of 8 pass). An iPhone peripheral never relinked after its Bluetooth power cycle (`ii-per-*`): iOS keeps the peripheral manager's services and PSMs while Bluetooth is off, and the radio published second copies. Fixed (ADR 0009 amendment of 2026-12-29); a power-cycle probe then relinked on CoC 5–9 s after Bluetooth returned with an iPhone and an Android central.
 - iPhone 15 (iOS 17.6.1) as interrupter (`p6i`, `n2i`): the Settings switch flips under the UI test but Bluetooth stays on, and the switch reads on again after Settings relaunches; a hand toggle holds. `LabCueTests` now reopens Settings and fails on a reverted switch, so `lab.py` prints `HUMAN NEEDED` (owner chose to do both): the rerun interrupts from ip12mini (`p6m`, `n2m`) instead.
-- Still open: `ip6-cen-classical-4`: no CoC relink within 1 min in cycle 4, before the cues. Pixel 6 dropped its link at 74.7 s, reopened at 76.8 s with an immediate `BearerFallback(LinkClosed)`, lost that link to the iPhone's `DuplicateLink` close at 84.7 s, then had no link until 200.0 s.
+- `ip6-cen-classical-4`: no CoC relink within 1 min in cycle 4, before the cues. Pixel 6 dropped its link at 74.7 s, reopened at 76.8 s with an immediate `BearerFallback(LinkClosed)`, lost that link to the iPhone's `DuplicateLink` close at 84.7 s, then had no link until 200.0 s. The iPhone still held the old link, dead at the Pixel 6's end, and kept the first of two links from the same central; the Pixel 6 then cooled it down for 120 s. Fixed: two links from the same central keep the newer one (D-90, owner chose A over a keepalive or skipping the cool-down); `HalfOpenLinkTest` red before, green after.
 
 ## Blocked by
 

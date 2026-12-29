@@ -98,17 +98,13 @@ class NeighborListTest {
             val radios = listOf(id(2), id(4), id(7), id(6), id(9)).map { advertiser(air, it) }
             advanceTimeBy(SETTLE_MILLIS)
 
-            // Assert
-            assertEquals(radios.drop(2).map { it.handle }.toSet(), node.linkCandidates())
+            // Assert: the newer link from the same central replaced `other`, whose list no longer counts.
+            assertEquals(listOf(1, 2, 4).map { radios[it].handle }.toSet(), node.linkCandidates())
             advanceTimeBy(EPOCH_MILLIS)
             val latest = lists(alice.radio.ends.first()).last().second
-            assertEquals(setOf(id(1), id(3)).map { it.toList() }.toSet(), latest.neighbors.map { it.toList() }.toSet())
-            assertEquals(listOf(CloseReason.DUPLICATE_LINK), closes(alice.radio.ends[DUPLICATE]))
-            assertTrue(
-                alice.radio.ends
-                    .take(2)
-                    .all { it.open },
-            )
+            assertEquals(setOf(id(1), id(5)).map { it.toList() }.toSet(), latest.neighbors.map { it.toList() }.toSet())
+            assertEquals(listOf(CloseReason.DUPLICATE_LINK), closes(alice.radio.ends[REPLACED]))
+            assertEquals(listOf(true, false, false, true), List(FAKE_LINKS) { alice.radio.ends[it].open })
         }
 
     @Test
@@ -625,7 +621,8 @@ class NeighborListTest {
         const val NODE_ID = 32
         const val SHUFFLE: Byte = 0x08
         const val SHUFFLE_OVER: Byte = 6
-        const val DUPLICATE = 3
+        const val REPLACED = 1
+        const val FAKE_LINKS = 4
         const val UNSUPPORTED_VERSION = 99
         const val FIRST_BACKOFF_MILLIS = 3_000L
         const val REPEATED_BACKOFF_MILLIS = 60_000L
