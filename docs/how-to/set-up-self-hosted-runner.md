@@ -147,7 +147,7 @@ The permission belongs to `gh-runner`'s account only. Gatekeeper stays on for ev
 | `svc.sh start`: "Load failed: 5: Input/output error", status "Stopped" | `gh-runner` has no login session | Log in as `gh-runner` through Fast User Switching, then start again |
 | "Load failed: 5" but status "Started" with a PID | The agent was already loaded at login | Nothing to do |
 | `buildLibsodiumAndroid`: "C compiler cannot create executables" | Owner-only NDK executables | Step 3.2 |
-| A job hangs in `buildLibsodiumApple`; the system log shows `ASP: Security policy would not allow process … conftest` | No Developer Tools permission | Step 7 |
+| A job hangs in `buildLibsodiumApple`; the system log shows `ASP: Security policy would not allow process … conftest`, and `/Library/Logs/DiagnosticReports/` may hold `syspolicyd-*.ips` crash reports from the same minute | No Developer Tools permission, or it no longer takes effect | Step 7; if `/bin/bash` is already listed, also add `gh-runner`'s `~/actions-runner/bin/Runner.Listener` and restart the service |
 | `EACCES … stat '/Users/<owner>/…'` lines in job logs | `.path` copied from another user's shell | Step 5 |
 | A job fails with "The runner has received a shutdown signal" | The runner was stopped or restarted mid-job | Re-run the job |
 | After a restart, the runner shows busy with a job that no longer runs | GitHub hasn't released the lost job yet | Wait until GitHub marks the job failed, then re-run it |
