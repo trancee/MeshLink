@@ -90,7 +90,7 @@ class RequireAppleJobsTest(unittest.TestCase):
         )
         self.assertIn(
             f"DEVELOPER_DIR: ${{{{ {fork} && '/Applications/Xcode_26.4.1.app/Contents/Developer'"
-            " || '/Applications/Xcode-27.2.0.app/Contents/Developer' }}",
+            " || '/Applications/Xcode-27.3.0.app/Contents/Developer' }}",
             apple,
         )
 
