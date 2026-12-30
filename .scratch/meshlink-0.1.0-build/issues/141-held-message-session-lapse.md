@@ -1,6 +1,6 @@
 # Keep a secured session alive while the recipient's inbox holds a message
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 
 ## Behavior
@@ -13,11 +13,19 @@ Found by ticket 138's `inbox-full` lab run on Pixel 6 ↔ iPhone 12 mini (CoC, a
 
 ## Acceptance criteria
 
-- [ ] A `VirtualAir` test with airtime at 11,000 B/s fails before the fix: under `Classical` and `PostQuantum`, a held message ends no session and does not block later messages to the peer; a message sent after the hold reaches the recipient (or its `ML7003 InboxFull` refusal reaches the sender) without waiting for the drain.
-- [ ] The spec (`end-to-end.md` Sessions and receipts, wire format and vectors) and ADR 0013 (amendment, version bump) define the held signal: its frame, when it is sent, how often, and what the sender does on it (retry timers, session).
-- [ ] A recipient that really lost its session state still triggers **Failure** (existing tests stay green).
-- [ ] `Unsecured` is unchanged or its behavior is stated.
-- [ ] CHANGELOG, GLOSSARY (if a term is added) and the decision log are updated.
+- [x] A `VirtualAir` test with airtime at 11,000 B/s fails before the fix: under `Classical` and `PostQuantum`, a held message ends no session and does not block later messages to the peer; a message sent after the hold reaches the recipient (or its `ML7003 InboxFull` refusal reaches the sender) without waiting for the drain.
+- [x] The spec (`end-to-end.md` Sessions and receipts, wire format and vectors) and ADR 0013 (amendment, version bump) define the held signal: its frame, when it is sent, how often, and what the sender does on it (retry timers, session).
+- [x] A recipient that really lost its session state still triggers **Failure** (existing tests stay green).
+- [x] `Unsecured` is unchanged or its behavior is stated.
+- [x] CHANGELOG, GLOSSARY (if a term is added) and the decision log are updated.
+
+## Decisions
+
+1. Owner 2026-12-30: the signal is the **not-taken notice**, a new routed frame `NOT_TAKEN` (`0x45`): unicast header and a session container (kind `0x03` only; corrected during implementation, a notice always rides an open session) whose plaintext lists `MESSAGE_IDS`. It carries no tombstones, so it neither releases the sender's outbox nor deletes relay copies. "Held" is not used: it is already the status of a message its own node holds for lack of a route (ADR 0007).
+2. It covers a message the inbox holds untaken and one the full inbox refused (`ML7003`): both are opened in the session but not taken.
+3. The sender only keeps the session: a notice answers every send written before it. Retries and the status (`Sent`) are unchanged.
+4. A held or refused first message stays out of scope: no session exists to keep. It still blocks later messages to that peer until the app takes it (ticket 138 decision 2's warm-up); recorded as a known limitation.
+5. Owner 2026-12-30, after the 11 kB/s airtime loop still lapsed 64 sessions per run with decision 3 alone (24 fillers still queued at their second retry, 39 with one copy written, first notice at 26.5 s): A, count only sends whose copy left this node; then A2, a send counts only once its copy was written before the message's previous send began. A copy waits in its link's buffers too (4 s at 4,000 B/s), so a `retry-min` grace was not enough. A lost session now ends at the third timed retry at the earliest.
 
 ## Blocked by
 

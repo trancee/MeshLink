@@ -90,10 +90,13 @@ internal class UnsecuredEnd(
             codec.acknowledged(frame, nowSeconds)?.let { receipts.arrived(NodeId(it.sender), it.messageIds) }
         }
 
-        override fun read(
+        // An unsecured mesh carries no NOT_TAKEN: it has no session container.
+        override fun listed(
             frame: ByteArray,
             nowSeconds: Long,
+            listing: Listing,
         ) {
+            if (listing != Listing.READ_RECEIPT) return
             codec.read(frame, nowSeconds)?.let { receipts.reads.arrived(NodeId(it.sender), it.messageIds) }
         }
 

@@ -48,10 +48,14 @@ internal interface Acknowledger {
         nowSeconds: Long,
     )
 
-    /** Takes a `READ_RECEIPT` [frame] for this node. */
-    fun read(
+    /**
+     * Takes a `READ_RECEIPT` or `NOT_TAKEN` [frame] for this node, as its [listing] says (spec "Not-taken
+     * notices"); an `unsecured` node ignores a `NOT_TAKEN`.
+     */
+    fun listed(
         frame: ByteArray,
         nowSeconds: Long,
+        listing: Listing,
     )
 }
 
@@ -319,7 +323,7 @@ internal class Router(
         ) : Relay
     }
 
-    // A MESSAGE, DELIVERY_RECEIPT or READ_RECEIPT must decode and carry a container kind the profile allows, a
+    // A MESSAGE, DELIVERY_RECEIPT, READ_RECEIPT or NOT_TAKEN must decode and carry a container kind the profile allows, a
     // ROUTE_REPLY must decode, and so must a secured node's LOOKUP_REPLY; other unicast types pass by header.
     private fun carried(
         type: Int,
@@ -341,6 +345,11 @@ internal class Router(
                 read is Decoded.Valid && endpoint.carries(read.value.container.kind)
             }
 
+            NotTaken.TYPE -> {
+                val notice = NotTaken.decode(bytes)
+                notice is Decoded.Valid && endpoint.carries(notice.value.container.kind)
+            }
+
             RouteReply.TYPE -> {
                 RouteReply.decode(bytes) is Decoded.Valid
             }
@@ -356,7 +365,7 @@ internal class Router(
 
     // A destination learns the reverse route to each frame's source, which its receipts go back on;
     // takes each MESSAGE once while it is timely and every later copy as a repeat; takes its
-    // DELIVERY_RECEIPTs and READ_RECEIPTs; and learns the route each ROUTE_REPLY found. Other types come later.
+    // DELIVERY_RECEIPTs, READ_RECEIPTs and NOT_TAKEN notices; and learns the route each ROUTE_REPLY found. Other types come later.
     private fun accept(
         peer: NodeId,
         frame: UnicastFrame,
@@ -376,8 +385,8 @@ internal class Router(
                 endpoint.acknowledger.acknowledged(bytes, nowSeconds)
             }
 
-            ReadReceipt.TYPE -> {
-                endpoint.acknowledger.read(bytes, nowSeconds)
+            else -> {
+                Listing.of(frame.type)?.let { endpoint.acknowledger.listed(bytes, nowSeconds, it) }
             }
         }
     }
@@ -430,7 +439,14 @@ internal class Router(
 
         // The unicast types this version knows.
         private val UNICAST_TYPES =
-            setOf(MessageFrame.TYPE, DeliveryReceipt.TYPE, ReadReceipt.TYPE, RouteReply.TYPE, LookupReply.TYPE)
+            setOf(
+                MessageFrame.TYPE,
+                DeliveryReceipt.TYPE,
+                ReadReceipt.TYPE,
+                NotTaken.TYPE,
+                RouteReply.TYPE,
+                LookupReply.TYPE,
+            )
     }
 }
 

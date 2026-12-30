@@ -14,6 +14,7 @@ import ch.trancee.meshlink.internal.LookupReply
 import ch.trancee.meshlink.internal.LookupRequest
 import ch.trancee.meshlink.internal.MessageContent
 import ch.trancee.meshlink.internal.MessageFrame
+import ch.trancee.meshlink.internal.NotTaken
 import ch.trancee.meshlink.internal.Placement
 import ch.trancee.meshlink.internal.ReadReceipt
 import ch.trancee.meshlink.internal.ReceiptContent
@@ -110,6 +111,11 @@ object DeliveryReceiptFuzzer {
 object ReadReceiptFuzzer {
     @JvmStatic
     fun fuzzerTestOneInput(data: ByteArray): Unit = roundTrip(data, ReadReceipt.decode(data)) { it.encode() }
+}
+
+object NotTakenFuzzer {
+    @JvmStatic
+    fun fuzzerTestOneInput(data: ByteArray): Unit = roundTrip(data, NotTaken.decode(data)) { it.encode() }
 }
 
 object LookupRequestFuzzer {

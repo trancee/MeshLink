@@ -473,8 +473,8 @@ class RouteDiscoveryTest {
                     lanes,
                     DiagnosticsHub(backgroundScope, debug = true, crypto = SodiumCryptoProvider),
                 )
-            val receipts = Receipts<Reply>(clock, backgroundScope, { _, _, _ -> }, { _, _ -> }, reads())
-            val hooks = SecuredHooks({}, {}, {}, {}) {}
+            val receipts = Receipts<Reply>(clock, backgroundScope, receiptSender { _, _, _ -> }, { _, _ -> }, reads())
+            val hooks = SecuredHooks({}, {}, {}, {}, {}) { _, _ -> }
             val end = SecuredEnd(SodiumCryptoProvider, clock, Inbox(), lookups, receipts, hooks)
             val keys = securedKeys(clock, seed = 3)
             end.keys.certify(keys)

@@ -92,7 +92,8 @@
         "DELIVERY_RECEIPT 0x04",
         "READ_RECEIPT 0x01",
         "READ_RECEIPT 0x03",
-        "READ_RECEIPT 0x04"
+        "READ_RECEIPT 0x04",
+        "NOT_TAKEN 0x03"
       ],
       "decision": "D-31",
       "source": "ADR 0013 decisions 2 and 4"

@@ -15,7 +15,8 @@ import kotlin.test.assertTrue
 
 /**
  * A secured node of [keys]: its end, the lanes and inbox it uses, whom it heard from, the peers it opened
- * sessions with, the receipts it sent, and the delivery and read receipts that arrived for its messages.
+ * sessions with, the receipts it sent, and the delivery and read receipts and not-taken notices that arrived
+ * for its messages.
  */
 internal class SecuredNode(
     val keys: SecuredKeys,
@@ -29,6 +30,7 @@ internal class SecuredNode(
     val replies = mutableListOf<Outgoing>()
     val arrived = mutableListOf<Pair<NodeId, List<List<Byte>>>>()
     val read = mutableListOf<Pair<NodeId, List<List<Byte>>>>()
+    val noticed = mutableListOf<Pair<NodeId, List<List<Byte>>>>()
     val nodeId = NodeId(keys.nodeId)
 }
 
@@ -54,14 +56,21 @@ internal fun TestScope.securedNode(
     node.lookups.begin {}
     val read = { from: NodeId, ids: List<ByteArray> -> node.read += from to ids.map { it.toList() } }
     val receipts =
-        Receipts<Reply>(clock, backgroundScope, { reply, tombstones, expiry ->
-            node.end.acknowledger.reply(reply, tombstones, expiry)
-        }, { from, ids -> node.arrived += from to ids.map { it.toList() } }, reads(arrived = read)) {
-            it is Reply.First
-        }
+        Receipts<Reply>(
+            clock,
+            backgroundScope,
+            receiptSender({ it is Reply.First }) { reply, tombstones, expiry ->
+                node.end.acknowledger.reply(reply, tombstones, expiry)
+            },
+            { from, ids -> node.arrived += from to ids.map { it.toList() } },
+            reads(arrived = read),
+        )
     receipts.begin()
     val reply: (Outgoing) -> Unit = { node.replies += it }
-    val hooks = SecuredHooks({ node.heard += it }, {}, { node.opened += it }, reply, reply)
+    val hooks =
+        SecuredHooks({ node.heard += it }, {}, { node.opened += it }, reply, reply) { from, ids ->
+            node.noticed += from to ids.map { it.toList() }
+        }
     node.end = SecuredEnd(crypto, clock, node.inbox, node.lookups, receipts, hooks)
     if (certified) node.end.keys.certify(node.keys)
     return node

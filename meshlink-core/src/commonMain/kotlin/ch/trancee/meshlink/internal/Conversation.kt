@@ -157,19 +157,22 @@ public class Conversation(
     }
 
     /**
-     * A `READ_RECEIPT` to [peer] listing [messageIds] in the order they were read, with a fresh
-     * `message_id` and the latest [expiry] of the listed messages; `null` once the nonces run out.
+     * A [listing] to [peer] listing [messageIds], with a fresh `message_id` and the latest [expiry] of the
+     * listed messages; `null` once the nonces run out. A `READ_RECEIPT` lists them in the order they were
+     * read; a `NOT_TAKEN` notice lists messages this end opened in this session but its app hasn't taken
+     * (spec "Not-taken notices").
      *
-     * @param messageIds 1 to [ReadReceipt.IDS_MAX] message IDs.
+     * @param messageIds 1 to [Listing.idsMax] message IDs.
      */
-    public fun readReceipt(
+    public fun listing(
         messageIds: List<ByteArray>,
         expiry: UInt,
+        listing: Listing = Listing.READ_RECEIPT,
     ): ReadDraft? {
         val messageId = crypto.randomBytes(MESSAGE_ID_LENGTH)
-        val plaintext = readPlaintext(messageId, expiry, messageIds, emptyList(), secured = true)
+        val plaintext = readPlaintext(messageId, expiry, messageIds, emptyList(), listing.placement)
         val sealed = session.seal(plaintext)?.also { sent++ }
-        return sealed?.let { ReadDraft(messageId, expiry, it, ::destination, ::source) }
+        return sealed?.let { ReadDraft(messageId, expiry, it, ::destination, ::source, listing) }
     }
 
     /** The destination tag of this end's frames for [epoch]. */
@@ -206,19 +209,21 @@ public class Conversation(
     }
 
     /**
-     * The IDs the peer's `READ_RECEIPT` in [bytes] reports read, or `null` to ignore it. It must
-     * decode, carry one of the tags [owns] at [nowSeconds], open as a kind `0x03` frame, and hold a
-     * read receipt plaintext as [readIds] checks.
+     * The IDs the peer's [listing] in [bytes] lists, or `null` to ignore it: the messages a
+     * `READ_RECEIPT` reports read, or those a `NOT_TAKEN` notice reports not taken. It must decode,
+     * carry one of the tags [owns] at [nowSeconds], open as a kind `0x03` frame, and hold a receipt
+     * plaintext as [readIds] checks, with at most [Listing.idsMax] IDs.
      */
-    public fun read(
+    public fun listed(
         bytes: ByteArray,
         nowSeconds: Long,
+        listing: Listing = Listing.READ_RECEIPT,
     ): List<ByteArray>? {
-        val frame = (ReadReceipt.decode(bytes) as? Decoded.Valid)?.value
-        val owned = frame?.takeIf { owns(it.header.destinationTag, nowSeconds) } ?: return null
-        val plaintext = open(owned.container)
-        val content = plaintext?.let { (ReceiptContent.decode(it, Placement.READ_TRANSPORT) as? Decoded.Valid)?.value }
-        return content?.let { readIds(owned.header, it, nowSeconds) }
+        val (header, container) =
+            listing.decode(bytes)?.takeIf { owns(it.first.destinationTag, nowSeconds) } ?: return null
+        val plaintext = open(container)
+        val content = plaintext?.let { (ReceiptContent.decode(it, listing.placement) as? Decoded.Valid)?.value }
+        return content?.let { readIds(header, it, nowSeconds, listing.idsMax) }
     }
 
     /**

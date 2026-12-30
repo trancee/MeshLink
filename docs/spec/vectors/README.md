@@ -19,10 +19,10 @@ Tier 1 covers every byte layout (encode and decode) and every hash-only derivati
 | [certificate.json](certificate.json) | 13 | Certificate layouts |
 | [handshake-payload.json](handshake-payload.json) | 8 | Link handshake payload TLVs |
 | [link-frames.json](link-frames.json) | 75 | Every link-local frame |
-| [routed-frames.json](routed-frames.json) | 59 | Every routed frame, containers, unknown routed types |
-| [inner-plaintext.json](inner-plaintext.json) | 32 | End-to-end plaintext, extensions, their placement and padding |
+| [routed-frames.json](routed-frames.json) | 64 | Every routed frame, containers, unknown routed types |
+| [inner-plaintext.json](inner-plaintext.json) | 34 | End-to-end plaintext, extensions, their placement and padding |
 
-Total: 278 tests.
+Total: 285 tests.
 
 Layouts that contain signatures, keys, Noise messages or ciphertexts use fixed placeholder bytes. Those tests carry the flag `Placeholder` and test only the framing.
 

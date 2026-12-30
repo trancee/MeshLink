@@ -56,14 +56,14 @@ class RouterDiagnosticsTest {
             val body = messageBody(Container.Unsecured(ByteArray(32), byteArrayOf()), ByteArray(16))
 
             // Act
-            router.received(alice, unicast(0x45, 5, messageId(1), nowSeconds(), tag(9), tag(8)))
+            router.received(alice, unicast(UNKNOWN_TYPE, 5, messageId(1), nowSeconds(), tag(9), tag(8)))
             router.received(alice, unicast(0x46, 5, messageId(2), nowSeconds(), OWN, tag(8)))
             router.received(alice, unicast(0x47, 1, messageId(3), nowSeconds(), tag(9), tag(8)))
             router.received(alice, unicast(message, 5, messageId(4), nowSeconds() + 60, tag(9), tag(8), body))
 
             // Assert
             assertEquals(2, relayedTo(bob))
-            assertEquals(listOf("ML5003 UnknownRoutedFrameRelayed(type=69) x1"), diagnosed.map { it.toString() })
+            assertEquals(listOf("ML5003 UnknownRoutedFrameRelayed(type=78) x1"), diagnosed.map { it.toString() })
         }
 
     private companion object {

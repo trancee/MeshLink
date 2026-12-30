@@ -571,28 +571,20 @@ def gen_routed_frames():
     assert len(route_request) == 18 + 25 and len(encoded["LOOKUP_REQUEST"]) == 18 + 48
     add_ok(file, group, "unknown unicast type 0x7E: relayed by header, not delivered",
            mlspec.encode_frame(unicast_header(0x7E, body="0102")), ["UnknownType"], expect="acceptable")
-    add_ok(file, group, "unknown flood type 0xBF: relayed by header, not delivered",
-           mlspec.encode_frame(flood_header(0xBF, body="")), ["UnknownType"], expect="acceptable")
-    add_bad(file, group, "unknown unicast type with cut header", b"\x7e\x05" + bytes(10), "truncated",
-            ["UnknownType", "Truncated"])
+    add_ok(file, group, "unknown flood type 0xBF: relayed by header, not delivered", mlspec.encode_frame(flood_header(0xBF, body="")), ["UnknownType"], expect="acceptable")
+    add_bad(file, group, "unknown unicast type with cut header", b"\x7e\x05" + bytes(10), "truncated", ["UnknownType", "Truncated"])
     message = encoded["MESSAGE, transport container"]
     add_bad(file, group, "hop limit 0", message[:1] + b"\x00" + message[2:], "out-of-range")
     add_bad(file, group, "MESSAGE container kind 0x05", message[:51] + b"\x05" + message[52:], "unknown-kind")
     add_bad(file, group, "MESSAGE container kind 0x00", message[:51] + b"\x00" + message[52:], "unknown-kind")
-    add_bad(file, group, "MESSAGE with IK responder container", message[:51] + b"\x02" + mlspec.u32(4) + bytes(4),
-            "unknown-kind")
+    add_bad(file, group, "MESSAGE with IK responder container", message[:51] + b"\x02" + mlspec.u32(4) + bytes(4), "unknown-kind")
     read_receipt = encoded["READ_RECEIPT, transport"]
-    add_bad(file, group, "READ_RECEIPT with IK responder container", read_receipt[:35] + b"\x02" + mlspec.u32(4) + bytes(4),
-            "unknown-kind")
+    add_bad(file, group, "READ_RECEIPT with IK responder container", read_receipt[:35] + b"\x02" + mlspec.u32(4) + bytes(4), "unknown-kind")
     delivery_receipt = encoded["DELIVERY_RECEIPT, one tombstone, transport"]
-    add_bad(file, group, "DELIVERY_RECEIPT with IK initiator container", delivery_receipt[:64] + b"\x01" + mlspec.u32(4) + bytes(4),
-            "unknown-kind")
-    add_bad(file, group, "DELIVERY_RECEIPT with zero tombstones", delivery_receipt[:35] + b"\x00" + delivery_receipt[64:], "out-of-range",
-            ["BadLength"])
-    add_bad(file, group, "DELIVERY_RECEIPT with 33 tombstones", delivery_receipt[:35] + b"\x21" + bytes(28 * 33) + delivery_receipt[64:],
-            "out-of-range", ["BadLength"])
-    add_bad(file, group, "transport ciphertext shorter than the AEAD tag", message[:52] + mlspec.u64(1) + mlspec.u32(16) + bytes(16),
-            "out-of-range", ["BadLength"])
+    add_bad(file, group, "DELIVERY_RECEIPT with IK initiator container", delivery_receipt[:64] + b"\x01" + mlspec.u32(4) + bytes(4), "unknown-kind")
+    add_bad(file, group, "DELIVERY_RECEIPT with zero tombstones", delivery_receipt[:35] + b"\x00" + delivery_receipt[64:], "out-of-range", ["BadLength"])
+    add_bad(file, group, "DELIVERY_RECEIPT with 33 tombstones", delivery_receipt[:35] + b"\x21" + bytes(28 * 33) + delivery_receipt[64:], "out-of-range", ["BadLength"])
+    add_bad(file, group, "transport ciphertext shorter than the AEAD tag", message[:52] + mlspec.u64(1) + mlspec.u32(16) + bytes(16), "out-of-range", ["BadLength"])
     add_bad(file, group, "ciphertext length says 80, 79 present", message[:-1], "truncated", ["Truncated"])
     broadcast = sample_broadcast_signed()
     big = flood_header(0x80, container={"kind": "0x04", "sender_node_id": deterministic_hex("nid", 32), "plaintext": "00" * 1025})
@@ -600,8 +592,13 @@ def gen_routed_frames():
     add_bad(file, group, "BROADCAST container kind 0x03", broadcast[:18] + b"\x03" + broadcast[19:], "unknown-kind")
     add_bad(file, group, "ROUTE_REQUEST origin sequence 0", route_request[:34] + mlspec.u32(0) + route_request[38:], "out-of-range")
     lookup_reply = encoded["LOOKUP_REPLY, classical certificate"]
-    add_bad(file, group, "LOOKUP_REPLY sealed certificate of 153 B", lookup_reply[:67] + mlspec.u16(153) + bytes(153), "out-of-range",
-            ["BadLength"])
+    add_bad(file, group, "LOOKUP_REPLY sealed certificate of 153 B", lookup_reply[:67] + mlspec.u16(153) + bytes(153), "out-of-range", ["BadLength"])
+    # Frames added after protocol 1's first vectors go last, so earlier tcIds stay stable.
+    container = {"kind": "0x03", "nonce": 12, "ciphertext": deterministic_hex("ct-nt", 48)}
+    not_taken = add_ok(file, group, "NOT_TAKEN, transport", mlspec.encode_frame(unicast_header(0x45, container=container)), [PLACEHOLDER])
+    auto_mutations(file, group, "NOT_TAKEN, transport", not_taken)
+    for kind, name in ((b"\x01", "IK initiator"), (b"\x04", "unsecured")):
+        add_bad(file, group, f"NOT_TAKEN with {name} container", not_taken[:35] + kind + mlspec.u32(4) + bytes(4), "unknown-kind")
     file.write()
     return file
 
@@ -653,7 +650,7 @@ def gen_inner():
     add_bad(file, group, "conversation seed in a session message",
             mlspec.encode_inner(dict(message, extensions=[read_receipt_request, seed]), "MESSAGE 0x03"), "unknown-critical-tlv", ["Placement"])
     for placement in ("DELIVERY_RECEIPT 0x02", "DELIVERY_RECEIPT 0x03", "DELIVERY_RECEIPT 0x04",
-                      "READ_RECEIPT 0x01", "READ_RECEIPT 0x03", "READ_RECEIPT 0x04"):
+                      "READ_RECEIPT 0x01", "READ_RECEIPT 0x03", "READ_RECEIPT 0x04", "NOT_TAKEN 0x03"):
         secured = not placement.endswith("0x04")
         group = file.group(layout="inner-receipt", placement=placement)
         receipt = {"message_id": MESSAGE_IDS[2], "expiry": EXPIRY, "extensions": [ids]}
@@ -674,6 +671,9 @@ def gen_inner():
             add_bad(file, group, "conversation seed in a session read receipt",
                     mlspec.encode_inner(dict(receipt, extensions=[seed, ids]), placement), "unknown-critical-tlv",
                     ["Placement"])
+        if placement == "NOT_TAKEN 0x03":
+            add_bad(file, group, "conversation seed in a not-taken notice", mlspec.encode_inner(dict(receipt, extensions=[seed, ids]), placement),
+                    "unknown-critical-tlv", ["Placement"])
         if placement in ("DELIVERY_RECEIPT 0x03", "READ_RECEIPT 0x04"):
             body = mlspec.encode_fields(receipt, mlspec.INNER["receipt"]) + b"\x00"
             raw = mlspec.u32(len(body)) + body

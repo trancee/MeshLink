@@ -125,7 +125,7 @@ Vectors: `inner-plaintext.json`.
 | 0x01 | SENDER_CERTIFICATE | no | variable | `MESSAGE 0x01`, `DELIVERY_RECEIPT 0x02`, `DELIVERY_RECEIPT 0x03`, `READ_RECEIPT 0x01` |
 | 0x04 | READ_RECEIPT_REQUESTED | no | 0 | `MESSAGE 0x01`, `MESSAGE 0x03`, `MESSAGE 0x04` |
 | 0x82 | CONVERSATION_SEED | yes | 32 | `MESSAGE 0x01`, `READ_RECEIPT 0x01` |
-| 0x83 | MESSAGE_IDS | yes | variable | `DELIVERY_RECEIPT 0x02`, `DELIVERY_RECEIPT 0x03`, `DELIVERY_RECEIPT 0x04`, `READ_RECEIPT 0x01`, `READ_RECEIPT 0x03`, `READ_RECEIPT 0x04` |
+| 0x83 | MESSAGE_IDS | yes | variable | `DELIVERY_RECEIPT 0x02`, `DELIVERY_RECEIPT 0x03`, `DELIVERY_RECEIPT 0x04`, `READ_RECEIPT 0x01`, `READ_RECEIPT 0x03`, `READ_RECEIPT 0x04`, `NOT_TAKEN 0x03` |
 
 A placement is the frame and the container kind that carry the plaintext. A TLV is known only in its placements; anywhere else it counts as unknown ([README](README.md#tlvs), [D-69]). So a misplaced `CONVERSATION_SEED` or `MESSAGE_IDS` fails the plaintext (`unknown-critical-tlv`), and the receiver MUST drop the frame; a misplaced `SENDER_CERTIFICATE` or `READ_RECEIPT_REQUESTED` is ignored, whatever its length.
 
@@ -174,7 +174,7 @@ Vectors: `derivations.json`, derivation `hpke-info`; tier 2 `hpke-seal.json` and
 - **Crossed sessions.** If two sessions with one peer open (both sides sent a first message), both sides send with the session whose initiator has the lower NodeId (bytewise). The other ends, but the peer may have sealed frames with it before it learned of the crossing: each side keeps opening the peer's frames in it until `message-lifetime-max` plus `clock-skew` after the crossing, and longer while its own frames sealed with it wait for their receipts [D-74]. If both sessions have the same initiator, the later one stays and the earlier one is dropped once its outstanding frames are answered.
 - **Ending.** A session ends after `e2e-session-max-age` or after `e2e-session-max-messages` frames in either direction, or when evicted from the local session cache. The next message is a first message. The first message and its message 2 don't count toward `e2e-session-max-messages`. An ended session seals no new messages, but it still opens the peer's frames and seals their receipts until each message it sealed is answered or expires.
 - **Timed retry.** On the first timed retry of a transport `MESSAGE`, if its session is still current, the sender seals the message again in that session at the next nonce. The new frame keeps the original `message_id`, expiry, `k` and commitment [D-51]. Authenticated transport consumes its nonce even if the destination's inbox refuses the message; a fresh seal lets the existing retry recover without reopening the spent nonce or saving the refused plaintext. The destination still deduplicates messages by `message_id` as in [Unicast forwarding](routing.md#unicast-forwarding).
-- **Failure.** If a frame sent with a session gets no receipt by its second retry, the sender ends the session and seals the message again: with another current session to that peer if one exists, otherwise as a first message. The responder may have lost its session state. The new frame keeps the message's `message_id`, `k` and commitment, so a destination that did take the earlier frame, perhaps from a relay that held it, drops the new one as a duplicate and acknowledges it again instead of delivering it twice [D-51]. A receipt for either frame delivers the message, also one that arrives while the new frame waits to be sent.
+- **Failure.** A send of a message sealed with a session is unanswered once its copy was written to a link before the message's previous send began and no receipt or [not-taken notice](#not-taken-notices) listing the message arrived after that write; a copy still queued on the sender or in its link had no time to be answered and doesn't count [D-91]. When a send finds two of the message's sends unanswered, at the third timed retry at the earliest, the sender ends the session and seals the message again: with another current session to that peer if one exists, otherwise as a first message. The responder may have lost its session state. The new frame keeps the message's `message_id`, `k` and commitment, so a destination that did take the earlier frame, perhaps from a relay that held it, drops the new one as a duplicate and acknowledges it again instead of delivering it twice [D-51]. A receipt for either frame delivers the message, also one that arrives while the new frame waits to be sent.
 
 <!-- data: limits.json -->
 
@@ -214,7 +214,7 @@ Vectors: `derivations.json`, derivations `conversation-secret` and `conversation
 
 ## Delivery receipts
 
-(ADR 0013 decisions 1 and 2 and amendments; ADR 0014 decision 8; [D-38].)
+(ADR 0013 decisions 1 and 2 and amendments; ADR 0014 decision 8; [D-38]. A message the app hasn't taken gets a [not-taken notice](#not-taken-notices) instead.)
 
 | Offset | Size | Name | Encoding | Notes |
 |---|---|---|---|---|
@@ -259,6 +259,27 @@ Vectors: `derivations.json`, derivations `conversation-secret` and `conversation
 | read-tracking | 1,000 | entries | - |
 
 `read-tracking` bounds how many sent messages a node tracks while waiting for `Read` (ADR 0013 decision 6); it is local.
+
+## Not-taken notices
+
+(ADR 0013 amendment of 2026-12-30; [D-91].)
+
+| Offset | Size | Name | Encoding | Notes |
+|---|---|---|---|---|
+| 0 | 35 | header | unicast header | Type `0x45` |
+| 35 | var | container | container | Kind `0x03` |
+
+A not-taken notice tells a sender that its session still works although the recipient's app hasn't taken a message. Without it, a message the recipient's inbox holds or refuses gets no receipt, and the sender ends a working session at the second retry ([Sessions](#sessions), **Failure**).
+
+- Sent only in a secured profile, with the session the message came in. A recipient lists a session message in a notice when a later copy of it arrives while its inbox holds it untaken, and each time its inbox refuses a copy because it is full.
+- The plaintext is a receipt plaintext whose `MESSAGE_IDS` lists the messages. A notice has no tombstones: it delivers nothing and stops no retry.
+- A notice lists up to `receipt-batch-max` messages from one sender in one session. A recipient waits at most `receipt-batch-delay` to fill a batch. Its routing header has its own fresh `message_id` and the latest expiry of the listed messages.
+- The sender ignores a notice that fails to open. For each listed message it still sends with that session, a notice answers every send written before it arrived, so only later sends count toward the **Failure** rule. The message stays `Sent`, and its retries go on.
+- Nothing acknowledges a notice, and relays don't hold it ([Holding](routing.md#holding)).
+- A first message (kind `0x01`) gets no notice: a held or refused first message still lets its sender end the session that message 2 would open, as before [D-91].
+- `unsecured` has no sessions; a node drops every `NOT_TAKEN` there.
+
+Vectors: `routed-frames.json` (placeholder ciphertext), `inner-plaintext.json` placement `NOT_TAKEN 0x03`.
 
 ## Tombstones
 

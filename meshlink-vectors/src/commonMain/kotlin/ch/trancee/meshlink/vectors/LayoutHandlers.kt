@@ -16,6 +16,7 @@ import ch.trancee.meshlink.internal.LookupReply
 import ch.trancee.meshlink.internal.LookupRequest
 import ch.trancee.meshlink.internal.MessageContent
 import ch.trancee.meshlink.internal.MessageFrame
+import ch.trancee.meshlink.internal.NotTaken
 import ch.trancee.meshlink.internal.Placement
 import ch.trancee.meshlink.internal.ReadReceipt
 import ch.trancee.meshlink.internal.ReceiptContent
@@ -257,6 +258,17 @@ internal val readReceipt: Handler =
         assertContainer(decoded["container"], frame.container)
     }
 
+internal val notTaken: Handler =
+    layout({ _, bytes -> NotTaken.decode(bytes) }, { _, frame -> frame.encode() }) { decoded, frame ->
+        assertEquals(decoded["type"].code(), NotTaken.TYPE, "type")
+        assertEquals(decoded["hop_limit"].int, frame.header.hopLimit, "hop_limit")
+        assertEquals(decoded["message_id"].string, frame.header.messageId.hex(), "message_id")
+        assertEquals(decoded["expiry"].uInt, frame.header.expiry, "expiry")
+        assertEquals(decoded["destination_tag"].string, frame.header.destinationTag.hex(), "destination_tag")
+        assertEquals(decoded["source_tag"].string, frame.header.sourceTag.hex(), "source_tag")
+        assertContainer(decoded["container"], frame.container)
+    }
+
 internal val broadcastFrame: Handler =
     layout({ _, bytes -> BroadcastFrame.decode(bytes) }, { _, frame -> frame.encode() }) { decoded, frame ->
         assertEquals(decoded["type"].code(), BroadcastFrame.TYPE, "type")
@@ -389,6 +401,7 @@ private fun placement(name: String): Placement =
         "READ_RECEIPT 0x01" -> Placement.READ_FIRST
         "READ_RECEIPT 0x03" -> Placement.READ_TRANSPORT
         "READ_RECEIPT 0x04" -> Placement.READ_UNSECURED
+        "NOT_TAKEN 0x03" -> Placement.NOT_TAKEN_TRANSPORT
         else -> fail("unknown placement $name")
     }
 

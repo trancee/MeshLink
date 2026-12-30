@@ -171,6 +171,14 @@
       "source": "ADR 0018 decision 5"
     },
     {
+      "code": "0x45",
+      "name": "NOT_TAKEN",
+      "class": "unicast",
+      "section": "end-to-end.md",
+      "decision": "D-91",
+      "source": "ADR 0013 amendment of 2026-12-30"
+    },
+    {
       "code": "0x80",
       "name": "BROADCAST",
       "class": "flood",

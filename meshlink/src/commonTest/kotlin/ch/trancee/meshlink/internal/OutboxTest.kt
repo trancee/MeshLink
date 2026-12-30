@@ -137,7 +137,7 @@ class OutboxTest {
             capacity.reserve(Capacity.LIMIT.toInt())
             val entry = entry(size = Capacity.LIMIT.toInt(), lifetimeMillis = 20_000)
             outbox.add(entry)
-            entry.sent()
+            entry.sent(retry = 0, nowMillis = 0)
 
             // Act
             advanceTimeBy(19_999)
@@ -220,7 +220,7 @@ class OutboxTest {
             val (queued, sent) = entry() to entry()
             outbox.add(queued)
             outbox.add(sent)
-            sent.sent()
+            sent.sent(retry = 0, nowMillis = 0)
 
             // Act
             outbox.unreachable()
@@ -228,7 +228,7 @@ class OutboxTest {
             // Assert
             assertEquals(DeliveryStatus.Held, queued.status.value)
             assertEquals(DeliveryStatus.Sent, sent.status.value)
-            queued.sent()
+            queued.sent(retry = 0, nowMillis = 0)
             assertEquals(DeliveryStatus.Sent, queued.status.value)
         }
 
@@ -242,7 +242,7 @@ class OutboxTest {
 
             // Act
             outbox.end()
-            entry.sent()
+            entry.sent(retry = 0, nowMillis = 0)
             entry.hold()
 
             // Assert
@@ -316,7 +316,7 @@ class OutboxTest {
             listOf(listed, unlisted, other, undrafted).forEach(outbox::add)
 
             // Act
-            outbox.delivered(PEER, listOf(listed.draft!!.messageId, other.draft!!.messageId, ByteArray(12)))
+            outbox.answered(PEER, listOf(listed.draft!!.messageId, other.draft!!.messageId, ByteArray(12)))
 
             // Assert
             assertEquals(DeliveryStatus.Delivered, listed.status.value)
@@ -346,7 +346,7 @@ class OutboxTest {
             outbox.linked(PEER)
             outbox.found(0) { true }
             advanceTimeBy(29_999)
-            outbox.delivered(PEER, listOf(late.draft!!.messageId))
+            outbox.answered(PEER, listOf(late.draft!!.messageId))
             advanceTimeBy(1)
             runCurrent()
 
@@ -365,12 +365,12 @@ class OutboxTest {
             outbox.add(requested)
             outbox.add(unrequested)
             val ids = listOf(requested.draft!!.messageId, unrequested.draft!!.messageId)
-            outbox.delivered(PEER, ids)
+            outbox.answered(PEER, ids)
 
             // Act
-            outbox.delivered(OTHER, ids, read = true)
+            outbox.answered(OTHER, ids, Outbox.Answer.READ)
             val before = requested.status.value
-            outbox.delivered(PEER, ids, read = true)
+            outbox.answered(PEER, ids, Outbox.Answer.READ)
 
             // Assert
             assertEquals(DeliveryStatus.Delivered, before)
@@ -387,10 +387,10 @@ class OutboxTest {
             val (requested, unrequested) = drafted(entry(readReceipt = true)) to drafted(entry())
             outbox.add(requested)
             outbox.add(unrequested)
-            requested.sent()
+            requested.sent(retry = 0, nowMillis = 0)
 
             // Act
-            outbox.delivered(PEER, listOf(requested.draft!!.messageId, unrequested.draft!!.messageId), read = true)
+            outbox.answered(PEER, listOf(requested.draft!!.messageId, unrequested.draft!!.messageId), Outbox.Answer.READ)
 
             // Assert
             assertEquals(DeliveryStatus.Read, requested.status.value)
@@ -399,6 +399,31 @@ class OutboxTest {
             attempts.clear()
             times(5_000)
             assertEquals(1, attempts.size)
+        }
+
+    @Test
+    fun aSendCountsAsUnansweredOnlyOnceWrittenBeforeThePreviousSendAndANoticeAnswersEveryEarlierSend() =
+        runTest {
+            // Arrange
+            val outbox = outbox()
+            val entry = drafted(entry())
+            outbox.add(entry)
+            entry.retried(nowMillis = 0)
+            entry.sent(retry = 0, nowMillis = 100)
+            entry.retried(nowMillis = 2_000)
+            entry.sent(retry = 1, nowMillis = 5_900)
+
+            // Act
+            entry.retried(nowMillis = 6_000)
+            val atSecondRetry = entry.unansweredSends
+            entry.retried(nowMillis = 14_000)
+            val atThirdRetry = entry.unansweredSends
+            outbox.answered(PEER, listOf(entry.draft!!.messageId), Outbox.Answer.NOT_TAKEN)
+
+            // Assert
+            assertEquals(1, atSecondRetry)
+            assertEquals(2, atThirdRetry)
+            assertEquals(0, entry.unansweredSends)
         }
 
     @Test

@@ -115,7 +115,7 @@ KEYS = {"limits.json": ("name",), "frame-types.json": ("code",), "tlv-types.json
 
 # Each end-to-end placement: a frame and a container kind it allows (end-to-end.md "Containers").
 PLACEMENTS = {"MESSAGE 0x01", "MESSAGE 0x03", "MESSAGE 0x04", "DELIVERY_RECEIPT 0x02", "DELIVERY_RECEIPT 0x03",
-              "DELIVERY_RECEIPT 0x04", "READ_RECEIPT 0x01", "READ_RECEIPT 0x03", "READ_RECEIPT 0x04"}
+              "DELIVERY_RECEIPT 0x04", "READ_RECEIPT 0x01", "READ_RECEIPT 0x03", "READ_RECEIPT 0x04", "NOT_TAKEN 0x03"}
 
 
 def entries(name):

@@ -400,8 +400,8 @@ def frame_layouts():
         _frame_type("DELIVERY_RECEIPT"): UNICAST_HEADER + [
             ("list", "tombstones", 1, 1, limit("receipt-batch-max"), TOMBSTONE),
             ("union", "container", _containers([2, 3, 4], frame_max))],
-        _frame_type("READ_RECEIPT"): UNICAST_HEADER + [
-            ("union", "container", _containers([1, 3, 4], frame_max))],
+        _frame_type("READ_RECEIPT"): UNICAST_HEADER + [("union", "container", _containers([1, 3, 4], frame_max))],
+        _frame_type("NOT_TAKEN"): UNICAST_HEADER + [("union", "container", _containers([3], frame_max))],
         _frame_type("ROUTE_REPLY"): UNICAST_HEADER + [
             ("bytes", "target_tag", 8), ("u32", "target_sequence", 1, None), ("u8", "hop_count")],
         _frame_type("LOOKUP_REPLY"): UNICAST_HEADER + [

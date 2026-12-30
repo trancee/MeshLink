@@ -86,15 +86,30 @@ internal class Post(
         Receipts(
             clock,
             scope,
-            { to, tombstones, expiry ->
-                val acknowledger = unsecuredEnd.acknowledger
-                val receipt = acknowledger.receipt(to, tombstones, expiry)
-                val reach = Reach.receipt(density())
-                router.originate(acknowledger.destination(receipt), unsecuredEnd.tag(), reach, false) {
-                    acknowledger.parcel(receipt, it)
+            object : ReceiptSender<NodeId> {
+                override fun receipt(
+                    key: NodeId,
+                    tombstones: List<Tombstone>,
+                    expiry: UInt,
+                ) {
+                    val acknowledger = unsecuredEnd.acknowledger
+                    val receipt = acknowledger.receipt(key, tombstones, expiry)
+                    val reach = Reach.receipt(density())
+                    router.originate(acknowledger.destination(receipt), unsecuredEnd.tag(), reach, false) {
+                        acknowledger.parcel(receipt, it)
+                    }
                 }
+
+                override fun prompt(key: NodeId): Boolean = false
+
+                // An unsecured node has no session to keep.
+                override fun notTaken(
+                    key: NodeId,
+                    messageIds: List<ByteArray>,
+                    expiry: UInt,
+                ) = Unit
             },
-            outbox::delivered,
+            outbox::answered,
             posting.reads { to, ids, expiry, settled ->
                 posting.originate(unsecuredEnd.acknowledger.readReceipt(to, ids, expiry, settled))
             },
@@ -107,16 +122,26 @@ internal class Post(
         Receipts(
             clock,
             scope,
-            { reply, tombstones, expiry ->
-                securedEnd.acknowledger.reply(reply, tombstones, expiry)
+            object : ReceiptSender<Reply> {
+                override fun receipt(
+                    key: Reply,
+                    tombstones: List<Tombstone>,
+                    expiry: UInt,
+                ) = securedEnd.acknowledger.reply(key, tombstones, expiry)
+
+                override fun prompt(key: Reply): Boolean = key is Reply.First
+
+                override fun notTaken(
+                    key: Reply,
+                    messageIds: List<ByteArray>,
+                    expiry: UInt,
+                ) = securedEnd.acknowledger.notice(key.conversation, messageIds, expiry)
             },
-            outbox::delivered,
+            outbox::answered,
             posting.reads { to, ids, expiry, settled ->
                 securedEnd.acknowledger.readReceipt(to, ids, expiry, settled)
             },
-        ) {
-            it is Reply.First
-        }
+        )
     internal val securedEnd: SecuredEnd =
         SecuredEnd(
             crypto,
@@ -124,7 +149,14 @@ internal class Post(
             inbox,
             certificates,
             securedReceipts,
-            SecuredHooks(routed::heard, releases::found, releases::arrived, posting::receipt, posting::originate),
+            SecuredHooks(
+                routed::heard,
+                releases::found,
+                releases::arrived,
+                posting::receipt,
+                posting::originate,
+                { from, messageIds -> outbox.answered(from, messageIds, Outbox.Answer.NOT_TAKEN) },
+            ),
         )
     private val end: Origin = if (secured) securedEnd else unsecuredEnd
     private val codec = BroadcastCodec(crypto, secured, diagnostics::report)
@@ -287,7 +319,7 @@ internal class Post(
         router.received(peer, frame)
     }
 
-    // A timed retry reseals a transport draft once before the second timed retry lapses it.
+    // A timed retry reseals a transport draft until two unanswered sends lapse it.
     // [origins] tags each copy for its send epoch and can resend it by a new search.
     private fun transmit(
         entry: Outbox.Entry,
@@ -295,7 +327,9 @@ internal class Post(
         retry: Boolean = false,
     ) {
         // Only a secured draft lapses: an `unsecured` one has no session to end.
-        val draft = entry.drafted(end) { secured && securedEnd.lapsed(it, entry.retries - entry.draftedAt) }
+        // A send counts toward a lapse once its copy had a whole retry interval to be answered; a
+        // not-taken notice answers every send before it (spec "Not-taken notices").
+        val draft = entry.drafted(end) { secured && securedEnd.lapsed(it, entry.unansweredSends) }
         val reachable = if (entry.directOnly) entry.to in lanes.peers else lanes.peers.isNotEmpty()
         if (!reachable) return entry.held()
         // A copy still being written makes another one pointless (D-57); one still waiting is replaced.
@@ -339,6 +373,7 @@ private class Origins(
         resend: () -> Unit,
     ) {
         val lifetime = Parcel.Lifetime(reserved = true, validUntil = entry.expiry * Clock.MILLIS_PER_SECOND)
+        val retry = entry.retries
         val parcel = { hopLimit: Int ->
             Parcel(
                 sealed.messageId,
@@ -347,7 +382,7 @@ private class Origins(
                 kind = Parcel.Kind.MESSAGE,
                 lifetime = lifetime,
             ) {
-                if (it == Settled.SENT) entry.sent()
+                if (it == Settled.SENT) entry.sent(retry, clock.monotonicMillis())
             }
         }
         // A direct-only message goes only to its destination's lane, which no node relays (ADR 0013
@@ -434,46 +469,10 @@ private class ReceiptPost(
     /** This node's read receipts, each of which [send] sends to its node for its messages with its expiry. */
     fun reads(send: (NodeId, List<ByteArray>, expiry: UInt, settled: (Settled) -> Unit) -> Unit): Reads =
         Reads(scope, config.readReceipts.send, { to, ids, settled -> send(to, ids, expiry(), settled) }) { from, ids ->
-            outbox.delivered(from, ids, read = true)
+            outbox.answered(from, ids, Outbox.Answer.READ)
         }
 
     private fun expiry(): UInt = (clock.wallClockSeconds() + config.messageLifetimeSeconds).toUInt()
-}
-
-/**
- * Releases the messages waiting in [outbox] as soon as what they wait for arrives: a route to their
- * [destination], or their destination's certificate. Either also updates the [routed] peers.
- */
-private class Releases(
-    private val outbox: Outbox,
-    private val routed: RoutedPeers,
-    private val density: () -> DensityClass,
-    private val destination: (Draft) -> ByteArray,
-) {
-    // A found route takes the messages waiting for its destination at once; in the low class, which
-    // floods small messages, only the large ones. One already placed on a route or link is not sent
-    // again: a second route reply would otherwise duplicate a message still crossing (D-61).
-    fun found(tag: ByteArray) {
-        routed.update()
-        val low = density() == DensityClass.Low
-        outbox.found(FLUSH_GAP_MILLIS) { entry ->
-            !entry.placed && (entry.large || !low) && entry.draft?.let { destination(it).contentEquals(tag) } == true
-        }
-    }
-
-    // A certificate of [peer] arrived: the messages waiting for it are sealed and sent at once. One
-    // already sealed waits for nothing: a peer's message proves its certificate again on every first
-    // message of a session, which would otherwise send its every message again (ticket 132).
-    fun arrived(peer: NodeId) {
-        routed.update()
-        outbox.found(0) { it.to == peer && it.draft == null }
-    }
-
-    private companion object {
-        // route-flush-gap: a message sent on a route just found waits until its earlier flooded copy
-        // has settled (D-61).
-        const val FLUSH_GAP_MILLIS = 1_200L
-    }
 }
 
 // resend-per-hop.
@@ -490,6 +489,7 @@ private fun Outbox.Entry.drafted(
     return draft ?: end.draft(this)?.also {
         draft = it
         draftedAt = retries
+        answered()
     }
 }
 
