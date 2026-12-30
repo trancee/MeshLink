@@ -1,0 +1,42 @@
+{
+  "run": "t137-ii-cen-pq-5",
+  "scenario": "link-coc-interrupt",
+  "profile": "post-quantum",
+  "mesh": "open",
+  "duration_s": 900,
+  "commit": "76782ea3575252ac3981cf9ae8a97d4e35ed28cf",
+  "date": "2026-12-30T00:50:31+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc-interrupt --devices ip15,ip12mini --profile post-quantum --roles peripheral,central --run-id t137-ii-cen-pq-5",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=link-coc-interrupt",
+        "role=peripheral",
+        "peer=ip12mini",
+        "mesh=lab-t137-ii-cen-pq-5",
+        "profile=post-quantum",
+        "run=t137-ii-cen-pq-5",
+        "duration=900"
+      ]
+    },
+    "ip12mini": {
+      "platform": "ios",
+      "model": "iPhone13,1",
+      "os": "iOS 27.2.1",
+      "args": [
+        "scenario=link-coc-interrupt",
+        "role=central",
+        "peer=ip15",
+        "mesh=lab-t137-ii-cen-pq-5",
+        "profile=post-quantum",
+        "run=t137-ii-cen-pq-5",
+        "duration=900",
+        "leaves=1"
+      ]
+    }
+  }
+}
