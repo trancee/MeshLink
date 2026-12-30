@@ -16,10 +16,11 @@ LINK_CREDIT = "link-credit"
 LINK_PROXIMITY = "link-proximity"
 LINK_STOP = "link-stop"
 LINK_COC_INTERRUPT = "link-coc-interrupt"
+INBOX_FULL = "inbox-full"
 LINK_SCENARIOS = (LINK_ROTATION, LINK_FRAGMENTS, LINK_REKEY, LINK_COC, LINK_PHY, LINK_CREDIT, LINK_PROXIMITY,
-                  LINK_STOP, LINK_COC_INTERRUPT)
+                  LINK_STOP, LINK_COC_INTERRUPT, INBOX_FULL)
 # The scenarios whose second phone gets `leaves=1`.
-LEAVING = (LINK_PROXIMITY, LINK_STOP, LINK_COC_INTERRUPT)
+LEAVING = (LINK_PROXIMITY, LINK_STOP, LINK_COC_INTERRUPT, INBOX_FULL)
 WHOAMI = "whoami"
 MESH_LINE_UNICAST = "mesh-line-unicast"
 MESH_LINE_BROADCAST = "mesh-line-broadcast"
@@ -45,6 +46,8 @@ DEFAULT_DURATIONS_S = {
     LINK_STOP: 1200,
     # 6 interrupt cycles until 600 s, then the owner's cues until 780 s (CocInterruptRules in the lab app).
     LINK_COC_INTERRUPT: 900,
+    # 4 fills of 256 KiB, each up to 3 min on a slow GATT link plus 1 min to settle (InboxRules in the lab app).
+    INBOX_FULL: 900,
     WHOAMI: 60,
     MESH_LINE_UNICAST: 600,
     MESH_LINE_BROADCAST: 600,
@@ -158,7 +161,8 @@ def plan(aliases, roles, scenario, profile, run_id, duration_s, mesh="open", ran
     """Launch arguments per alias. A `crypto-bench` phone runs alone. In a paired run each phone's peer is
     the other phone and both share one mesh ID; `mesh` picks no key, one random key or two. In
     `link-proximity` the second phone leaves after the last phase, in `link-stop` it stops and restarts, in
-    `link-coc-interrupt` it interrupts the CoC upgrade; `link-coc` needs the `expect`ed bearer.
+    `link-coc-interrupt` it interrupts the CoC upgrade, in `inbox-full` it receives and drains only at
+    refusals; `link-coc` needs the `expect`ed bearer.
     A `whoami` phone records its NodeId alone; a mesh line or a fleet needs the phones' NodeIds in alias order
     (`line`)."""
     if mesh not in MESHES:
