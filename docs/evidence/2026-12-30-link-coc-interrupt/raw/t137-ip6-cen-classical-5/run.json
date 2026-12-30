@@ -1,0 +1,42 @@
+{
+  "run": "t137-ip6-cen-classical-5",
+  "scenario": "link-coc-interrupt",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 900,
+  "commit": "76782ea3575252ac3981cf9ae8a97d4e35ed28cf",
+  "date": "2026-12-30T01:21:47+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc-interrupt --devices ip15,pixel6 --profile classical --roles peripheral,central --run-id t137-ip6-cen-classical-5",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=link-coc-interrupt",
+        "role=peripheral",
+        "peer=pixel6",
+        "mesh=lab-t137-ip6-cen-classical-5",
+        "profile=classical",
+        "run=t137-ip6-cen-classical-5",
+        "duration=900"
+      ]
+    },
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=link-coc-interrupt",
+        "role=central",
+        "peer=ip15",
+        "mesh=lab-t137-ip6-cen-classical-5",
+        "profile=classical",
+        "run=t137-ip6-cen-classical-5",
+        "duration=900",
+        "leaves=1"
+      ]
+    }
+  }
+}

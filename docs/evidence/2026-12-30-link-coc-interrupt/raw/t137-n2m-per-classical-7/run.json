@@ -1,0 +1,42 @@
+{
+  "run": "t137-n2m-per-classical-7",
+  "scenario": "link-coc-interrupt",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 900,
+  "commit": "76782ea3575252ac3981cf9ae8a97d4e35ed28cf",
+  "date": "2026-12-30T09:11:19+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc-interrupt --devices nothing2,ip12mini --profile classical --roles central,peripheral --run-id t137-n2m-per-classical-7",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "nothing2": {
+      "platform": "android",
+      "model": "A065",
+      "os": "Android 16 (API 36)",
+      "args": [
+        "scenario=link-coc-interrupt",
+        "role=central",
+        "peer=ip12mini",
+        "mesh=lab-t137-n2m-per-classical-7",
+        "profile=classical",
+        "run=t137-n2m-per-classical-7",
+        "duration=900"
+      ]
+    },
+    "ip12mini": {
+      "platform": "ios",
+      "model": "iPhone13,1",
+      "os": "iOS 27.2.1",
+      "args": [
+        "scenario=link-coc-interrupt",
+        "role=peripheral",
+        "peer=nothing2",
+        "mesh=lab-t137-n2m-per-classical-7",
+        "profile=classical",
+        "run=t137-n2m-per-classical-7",
+        "duration=900",
+        "leaves=1"
+      ]
+    }
+  }
+}

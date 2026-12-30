@@ -4,7 +4,7 @@ All notable changes to MeshLink are recorded here, in the [Keep a Changelog](htt
 
 ## [Unreleased]
 
-Device evidence: the [release 0.1.0 lab record](docs/evidence/2026-12-13-release-0.1.0/README.md) (ticket 62: 8 phones, 76 runs, plus a 32-run delta after D-87 and D-88). Medium and high density are simulator evidence only, and background behavior is unverified.
+Device evidence: the [release 0.1.0 lab record](docs/evidence/2026-12-13-release-0.1.0/README.md) (ticket 62: 8 phones, 76 runs, plus a 32-run delta after D-87 and D-88). Medium and high density are simulator evidence only, and background behavior is unverified. The [`link-coc-interrupt` lab record](docs/evidence/2026-12-30-link-coc-interrupt/README.md) (ticket 137: 10 runs on iPhone and iPhone–Android pairs, both roles, `Classical` and `PostQuantum`) shows an interrupted iOS CoC upgrade leaves no stray L2CAP channel or published PSM.
 
 ### Added
 
