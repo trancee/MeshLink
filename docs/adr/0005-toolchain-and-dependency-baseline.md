@@ -1,6 +1,6 @@
 # 0005: Toolchain and dependency baseline
 
-Status: accepted (2026-11-01; ticket "What is the toolchain and dependency baseline?"). Version: 15 (amended 2026-11-08, ADRs 0017 and 0019; 2026-11-13, toolchain refresh; 2026-11-14, quality gates; 2026-11-14, Robolectric proof; 2026-11-14, libsodium build; 2026-11-14, lifecycle opt-ins; 2026-11-15, lab apps; 2026-11-16, Rust reference; 2026-11-21, self-hosted runner; 2026-11-22, Fedora runners; 2026-11-24, security floors; 2026-11-27, dependency refresh; 2026-12-07, release hold).
+Status: accepted (2026-11-01; ticket "What is the toolchain and dependency baseline?"). Version: 16 (amended 2026-11-08, ADRs 0017 and 0019; 2026-11-13, toolchain refresh; 2026-11-14, quality gates; 2026-11-14, Robolectric proof; 2026-11-14, libsodium build; 2026-11-14, lifecycle opt-ins; 2026-11-15, lab apps; 2026-11-16, Rust reference; 2026-11-21, self-hosted runner; 2026-11-22, Fedora runners; 2026-11-24, security floors; 2026-11-27, dependency refresh; 2026-12-07, release hold; 2026-12-30, Xcode 27.3).
 
 ## Context
 
@@ -280,3 +280,9 @@ None: greenfield. Scaffolding the build applies this baseline. Bumping the Const
 - **Updated:** the Compose BOM 2026.12.00 (`ui` 1.13.1, `material3` 1.5.0; the lab app only) and `typos` 1.53.0 (a dictionary update).
 - **Held until 0.1.0 ships:** Kotlin 2.5.0 and NDK 31.0.16996043. Tickets 33, 43 and 61–63 prove the library on phones with Kotlin 2.4.21 and the NDK 30 libsodium build. A new compiler or native toolchain would change the code under proof, and Kotlin 2.5 must also be checked against SKIE and against KGP's Gradle and AGP range. Ticket 118 updates both after release 64.
 - **Freshness report:** `tools/check_freshness.py` lists `kotlin` and `android-ndk` as held, so the weekly job no longer fails for them.
+
+2026-12-30, Xcode 27.3 (owner decision, option A: the App Store updated the self-hosted Mac mini's Xcode, and every required Apple phase failed on the missing `/Applications/Xcode-27.2.0.app`):
+
+- **CI Xcode:** the required Apple phases of pushes, same-repository pull requests and manual dispatches select Xcode 27.3 (build 27C47) at `/Applications/Xcode-27.3.0.app`, a symlink to the App Store's `/Applications/Xcode.app`. Local builds use the same Xcode. Fork pull requests keep Xcode 26.4.1 on `macos-26`, and the release workflow is unchanged.
+- **Proof:** the full local gate (`check` with the iOS simulator tests, `checkKotlinAbi`, the doc checks) passed under Xcode 27.3 on the ticket 141 branch.
+- **Rejected:** pointing the old `Xcode-27.2.0.app` name at 27.3 (the pin would then name the wrong version); selecting `/Applications/Xcode.app` directly (every App Store update would change CI's toolchain unannounced).
