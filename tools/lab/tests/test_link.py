@@ -101,6 +101,15 @@ class LinkPlanTest(unittest.TestCase):
         with self.assertRaises(LabError):
             lab_plan.plan(["pixel6", "ip15"], None, "link-coc-interrupt", "classical", "r", 900, bearer="gatt")
 
+    def test_the_second_phone_of_an_inbox_full_run_is_the_receiver_on_any_bearer(self):
+        inbox = lab_plan.plan(["pixel6", "ip12mini"], ["central", "peripheral"], "inbox-full", "post-quantum", "r",
+                              900, bearer="gatt")
+
+        self.assertNotIn("leaves=1", inbox["pixel6"])
+        self.assertIn("leaves=1", inbox["ip12mini"])
+        self.assertIn("bearer=gatt", inbox["ip12mini"])
+        self.assertEqual(900, lab_plan.DEFAULT_DURATIONS_S["inbox-full"])
+
     def test_a_coc_interrupt_run_needs_coc_on_both_phones(self):
         self.assertIsNone(lab_plan.coc_problem("link-coc-interrupt", [None, 29]))
         self.assertIn("L2CAP CoC", lab_plan.coc_problem("link-coc-interrupt", [26, None]))
@@ -344,6 +353,23 @@ class InterruptDetailsTest(unittest.TestCase):
                          lab_results.details("link-coc-interrupt", rows))
         self.assertEqual("channels=1/1", lab_results.details(
             "link-coc-interrupt", [{"t_ms": 1, "event": "channels_check", "open": 1, "published": 1}]))
+
+
+class InboxDetailsTest(unittest.TestCase):
+    def test_the_sender_reports_its_deliveries_and_slowest_early_and_late_cycle(self):
+        rows = [{"t_ms": 1, "event": "warm_up", "status": "Delivered"},
+                {"t_ms": 2, "event": "fill_cycle", "cycle": 0, "early": True, "delivered": 65, "slowest_ms": 5_555},
+                {"t_ms": 3, "event": "fill_cycle", "cycle": 1, "early": False, "delivered": 65, "slowest_ms": 15_050},
+                {"t_ms": 4, "event": "fill_cycle", "cycle": 2, "early": True, "delivered": 64, "slowest_ms": None}]
+
+        self.assertEqual("warm_up=Delivered fills=3 delivered=194/195 slowest_early_ms=5555 slowest_late_ms=15050",
+                         lab_results.details("inbox-full", rows))
+
+    def test_the_receiver_reports_its_refusals_per_drain_and_the_messages_taken(self):
+        rows = [{"t_ms": 1, "event": "drain_cycle", "cycle": 0, "early": True, "refusals": 1, "taken": 65},
+                {"t_ms": 2, "event": "drain_cycle", "cycle": 1, "early": False, "refusals": 2, "taken": 65}]
+
+        self.assertEqual("drains=2 refusals=[1, 2] taken=130", lab_results.details("inbox-full", rows))
 
 
 class StopDetailsTest(unittest.TestCase):

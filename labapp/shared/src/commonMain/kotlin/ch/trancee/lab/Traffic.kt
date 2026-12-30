@@ -3,15 +3,20 @@ package ch.trancee.lab
 import ch.trancee.meshlink.DeliveryStatus
 import ch.trancee.meshlink.MeshLink
 import ch.trancee.meshlink.NodeId
+import ch.trancee.meshlink.OutgoingMessage
+import ch.trancee.meshlink.ReceivedMessage
 import ch.trancee.meshlink.SendResult
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
 
 /**
  * The numbered messages of a link scenario ([Payload.numbered]): sends them and records when each
  * is delivered, and checks the ones the peer sends arrive once each and intact. Collect [inbox]
- * before the node starts.
+ * before the node starts, or [drain] the inbox at chosen times.
  */
 internal class Traffic(
     private val node: MeshLink,
@@ -23,39 +28,66 @@ internal class Traffic(
     private var damaged = 0
     private var sent = 0
 
-    /** Sends message [sequence] of [size] bytes to [peer] and, in [scope], waits for its receipt. */
+    /**
+     * Sends message [sequence] of [size] bytes to [peer] and, in [scope], waits for its receipt;
+     * returns the message, `null` if the node rejected it.
+     */
     fun send(
         scope: CoroutineScope,
         peer: NodeId,
         sequence: Int,
         size: Int,
-    ) {
+    ): OutgoingMessage? {
         val payload = Payload.numbered(sequence, size)
-        when (val result = node.send(peer, payload)) {
+        return when (val result = node.send(peer, payload)) {
             is SendResult.Accepted -> {
                 sent++
                 recorder.record("send", "seq" to sequence, "bytes" to size)
                 scope.launch {
-                    val final = result.message.status.first { it.final() }
+                    val final = settle(result.message)
                     if (final == DeliveryStatus.Delivered || final == DeliveryStatus.Read) delivered += sequence
                     recorder.record("status", "seq" to sequence, "status" to final.toString(), "bytes" to size)
                 }
+                result.message
             }
 
             is SendResult.Rejected -> {
                 rejected += "message $sequence rejected: ${result.reason}"
+                null
             }
         }
     }
 
-    suspend fun inbox() =
-        node.messages.collect { message ->
-            val sequence = Payload.sequence(message.payload)
-            val intact = Payload.intact(message.payload)
-            if (sequence == null || !intact) damaged++
-            if (sequence != null) received[sequence] = (received[sequence] ?: 0) + 1
-            recorder.record("received", "seq" to sequence, "bytes" to message.payload.size, "intact" to intact)
+    /** Waits until [message] reaches a final status and returns it. */
+    suspend fun settle(message: OutgoingMessage): DeliveryStatus = message.status.first { it.final() }
+
+    suspend fun inbox() = node.messages.collect(::receive)
+
+    /**
+     * Takes [count] messages from the inbox, waiting at most [limit], and returns how many it took. It
+     * stops collecting at the last one, so the inbox fills again until the next drain.
+     */
+    suspend fun drain(
+        count: Int,
+        limit: Duration,
+    ): Int {
+        var taken = 0
+        withTimeoutOrNull(limit) {
+            node.messages.take(count).collect { message ->
+                receive(message)
+                taken++
+            }
         }
+        return taken
+    }
+
+    private fun receive(message: ReceivedMessage) {
+        val sequence = Payload.sequence(message.payload)
+        val intact = Payload.intact(message.payload)
+        if (sequence == null || !intact) damaged++
+        if (sequence != null) received[sequence] = (received[sequence] ?: 0) + 1
+        recorder.record("received", "seq" to sequence, "bytes" to message.payload.size, "intact" to intact)
+    }
 
     /**
      * Why the traffic failed, empty if it passed: every message this node sent was delivered, and

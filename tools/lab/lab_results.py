@@ -5,8 +5,9 @@ import math
 import re
 
 from lab_config import ANDROID_PACKAGE, LabError
-from lab_plan import (FLEET_SMOKE, LINK_COC, LINK_COC_INTERRUPT, LINK_CREDIT, LINK_FRAGMENTS, LINK_PHY, LINK_PROXIMITY,
-                      LINK_REKEY, LINK_ROTATION, LINK_STOP, MESH_LINE_CHURN, MESH_LINE_STORE, MESH_LINES)
+from lab_plan import (FLEET_SMOKE, INBOX_FULL, LINK_COC, LINK_COC_INTERRUPT, LINK_CREDIT, LINK_FRAGMENTS, LINK_PHY,
+                      LINK_PROXIMITY, LINK_REKEY, LINK_ROTATION, LINK_STOP, MESH_LINE_CHURN, MESH_LINE_STORE,
+                      MESH_LINES)
 
 # The record whose fields sum up a link scenario on one phone; the last one written counts.
 DETAIL_EVENTS = {
@@ -18,6 +19,8 @@ DETAIL_EVENTS = {
     LINK_PROXIMITY: "phases",
 }
 DELIVERED = ("Delivered", "Read")
+# The messages of an `inbox-full` fill: 64 fillers and the probe (InboxRules.MESSAGES in the lab app).
+INBOX_MESSAGES = 65
 # The `dropbox` tags of an app's crashes and ANRs, by the field a fleet phone's `app_failures` record counts them in.
 APP_FAILURE_TAGS = {"crashes": "data_app_crash", "anrs": "data_app_anr"}
 DROPBOX_ENTRY = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) \S+ \(", re.MULTILINE)
@@ -180,6 +183,8 @@ def details(scenario, rows):
         fields.update(stop_details(rows))
     if scenario == LINK_COC_INTERRUPT:
         fields.update(interrupt_details(rows))
+    if scenario == INBOX_FULL:
+        fields.update(inbox_details(rows))
     if scenario in MESH_LINES:
         line = first(rows, "line") or {}
         fields["position"] = line.get("position")
@@ -209,6 +214,24 @@ def stop_details(rows):
     return {"cycles": len(cycles), "cancelled": sum(1 for row in cycles if row.get("cancelled")),
             "slowest_stop_ms": max(stops, default=None), "slowest_relink_ms": max(relinks, default=None),
             "never_stopped": len(cycles) - len(stops)}
+
+
+def inbox_details(rows):
+    """An `inbox-full` phone's cycles: the sender's warm-up, delivered messages and slowest early and late cycle,
+    or the receiver's refusals per drain and the messages it took."""
+    fills = [row for row in rows if row.get("event") == "fill_cycle"]
+    drains = [row for row in rows if row.get("event") == "drain_cycle"]
+    if fills:
+        def slowest(early):
+            times = [row.get("slowest_ms") for row in fills if row.get("early") == early]
+            return max((time for time in times if time is not None), default=None)
+        return {"warm_up": (last(rows, "warm_up") or {}).get("status"), "fills": len(fills),
+                "delivered": f"{sum(row.get('delivered', 0) for row in fills)}/{INBOX_MESSAGES * len(fills)}",
+                "slowest_early_ms": slowest(True), "slowest_late_ms": slowest(False)}
+    if drains:
+        return {"drains": len(drains), "refusals": [row.get("refusals") for row in drains],
+                "taken": sum(row.get("taken", 0) for row in drains)}
+    return {}
 
 
 def interrupt_details(rows):

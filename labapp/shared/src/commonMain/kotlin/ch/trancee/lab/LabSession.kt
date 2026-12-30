@@ -93,16 +93,15 @@ public class LabSession internal constructor(
         args: LabArgs,
         recorder: Recorder,
     ): List<String> =
+        LINK_SCENARIOS[args.scenario]?.invoke(node, args, recorder)?.run()
+            ?: otherScenario(node, args, recorder)
+
+    private suspend fun otherScenario(
+        node: MeshLink,
+        args: LabArgs,
+        recorder: Recorder,
+    ): List<String> =
         when (args.scenario) {
-            LabArgs.LINK_ROTATION -> LinkRotation(node, args, recorder).run()
-            LabArgs.LINK_FRAGMENTS -> LinkFragments(node, args, recorder).run()
-            LabArgs.LINK_REKEY -> LinkRekey(node, args, recorder).run()
-            LabArgs.LINK_COC -> LinkCoc(node, args, recorder).run()
-            LabArgs.LINK_PHY -> LinkPhy(node, args, recorder).run()
-            LabArgs.LINK_CREDIT -> LinkCredit(node, args, recorder).run()
-            LabArgs.LINK_PROXIMITY -> LinkProximity(node, args, recorder).run()
-            LabArgs.LINK_STOP -> LinkStop(node, args, recorder).run()
-            LabArgs.LINK_COC_INTERRUPT -> LinkCocInterrupt(node, args, recorder).run()
             LabArgs.WHOAMI -> whoami(node, args.duration, recorder)
             in LabArgs.MESH_LINES -> MeshLine(node, args, recorder).run()
             LabArgs.FLEET_SMOKE -> FleetSmoke(node, args, recorder).run()
@@ -137,5 +136,19 @@ public class LabSession internal constructor(
     private companion object {
         const val GRANT = "grant=1"
         const val GRANT_MESH = "meshlink-lab-grant"
+
+        val LINK_SCENARIOS: Map<String, (MeshLink, LabArgs, Recorder) -> LinkScenario> =
+            mapOf(
+                LabArgs.LINK_ROTATION to ::LinkRotation,
+                LabArgs.LINK_FRAGMENTS to ::LinkFragments,
+                LabArgs.LINK_REKEY to ::LinkRekey,
+                LabArgs.LINK_COC to ::LinkCoc,
+                LabArgs.LINK_PHY to ::LinkPhy,
+                LabArgs.LINK_CREDIT to ::LinkCredit,
+                LabArgs.LINK_PROXIMITY to ::LinkProximity,
+                LabArgs.LINK_STOP to ::LinkStop,
+                LabArgs.LINK_COC_INTERRUPT to ::LinkCocInterrupt,
+                LabArgs.INBOX_FULL to ::FullInbox,
+            )
     }
 }

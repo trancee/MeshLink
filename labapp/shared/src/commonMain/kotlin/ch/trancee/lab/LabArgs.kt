@@ -75,7 +75,8 @@ internal class LabArgs private constructor(
 
     /**
      * Whether this phone is the one that stops: after the last `link-proximity` phase, 20 times in
-     * `link-stop`, or the one that interrupts the CoC upgrade in `link-coc-interrupt`.
+     * `link-stop`, the one that interrupts the CoC upgrade in `link-coc-interrupt`, or the receiver
+     * that drains its inbox only at refusals in `inbox-full`.
      */
     val leaves: Boolean =
         (values["leaves"] ?: "0").let { flag ->
@@ -130,6 +131,7 @@ internal class LabArgs private constructor(
         const val LINK_PROXIMITY = "link-proximity"
         const val LINK_STOP = "link-stop"
         const val LINK_COC_INTERRUPT = "link-coc-interrupt"
+        const val INBOX_FULL = "inbox-full"
         const val WHOAMI = "whoami"
         const val MESH_LINE_UNICAST = "mesh-line-unicast"
         const val MESH_LINE_BROADCAST = "mesh-line-broadcast"
@@ -152,6 +154,7 @@ internal class LabArgs private constructor(
                 LINK_PROXIMITY,
                 LINK_STOP,
                 LINK_COC_INTERRUPT,
+                INBOX_FULL,
                 WHOAMI,
             ) + MESH_LINES + FLEET_SMOKE
         private val BEARERS = listOf("any", GATT)

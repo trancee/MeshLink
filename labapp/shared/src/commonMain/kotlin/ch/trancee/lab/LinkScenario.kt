@@ -15,8 +15,8 @@ import kotlinx.coroutines.withTimeoutOrNull
  * A link scenario of ticket 33: starts [node], waits for its first peer, then runs [exercise] with
  * it until [LinkRules.checkTime] or until [exercise] returns, and adds the failures [check] finds
  * while the node still runs. If [exercise] ran until the check, the node keeps running to the end
- * of the run, so the peer's check never sees this node stop. [watch] and [traffic] collect from
- * before the start.
+ * of the run, so the peer's check never sees this node stop. [watch] and, unless [collectsInbox] is
+ * false, [traffic] collect from before the start.
  */
 internal abstract class LinkScenario(
     protected val node: MeshLink,
@@ -27,6 +27,9 @@ internal abstract class LinkScenario(
     protected val watch = LinkWatch(node, recorder)
     protected val traffic = Traffic(node, recorder)
 
+    /** Whether [traffic] collects the inbox for the whole run; a scenario that drains it itself says no. */
+    protected open val collectsInbox: Boolean get() = true
+
     /** This node's role on the link, `null` before it opened. */
     protected var role: LinkRole? = null
         private set
@@ -36,7 +39,7 @@ internal abstract class LinkScenario(
         coroutineScope {
             launch { watch.events() }
             launch { watch.peers() }
-            launch { traffic.inbox() }
+            if (collectsInbox) launch { traffic.inbox() }
             node.restrictedLinkRole = args.role
             node.start()
             var peer: NodeId? = null
