@@ -16,22 +16,25 @@ internal data class FillCycle(
 
 /**
  * One drain of an `inbox-full` run, on the receiver: the `ML7003 InboxFull` refusals it saw before
- * it drained, and how many messages it took.
+ * it drained, how many messages it took, and how long after the first refusal it drained, `null`
+ * if none came.
  */
 internal data class DrainCycle(
     val index: Int,
     val early: Boolean,
     val refusals: Int,
     val taken: Int,
+    val waited: Duration?,
 )
 
 /**
  * The pass rules of `inbox-full` (ticket 138). Each of [CYCLES] cycles fills the receiver's
  * per-sender inbox bound with [FILLERS] messages of [SIZE] bytes and sends one more, which the
- * inbox refuses. An [early] cycle drains at the first refusal, before the first retry, so the
- * re-sealed retry delivers it: every message `Delivered` within [SECOND_RETRY] of the probe. A late
- * cycle drains at the coalesced repeat refusal, after the refused first retry and before the second,
- * so the second retry delivers it.
+ * inbox refuses. An [early] cycle drains at the first refusal; a late one waits at least [WINDOW]
+ * after it, for the coalesced repeat that a refused retry brings, so it drains between retries.
+ * Either way a later retry delivers the refused message. The rules judge from the receiver, not by
+ * the time since the probe: `Sent` means a copy was written, and on a slow link the probe's first
+ * copy can reach the receiver after its first retries are due (ticket 138, decision 5).
  */
 internal object InboxRules {
     const val CYCLES = 4
@@ -43,8 +46,8 @@ internal object InboxRules {
     /** The fillers and the probe. */
     const val MESSAGES = FILLERS + 1
 
-    /** When the low density class retries the second time: 5 s, then 10 s later. */
-    val SECOND_RETRY: Duration = 15.seconds
+    /** The window in which the diagnostics coalesce repeated `ML7003 InboxFull` refusals. */
+    val WINDOW: Duration = 10.seconds
 
     /** Whether cycle [index] drains early: every other one, starting with the first. */
     fun early(index: Int): Boolean = index % 2 == 0
@@ -54,15 +57,8 @@ internal object InboxRules {
         buildList {
             cycles.forEach { cycle ->
                 val name = name(cycle.index, cycle.early)
-                val slowest = cycle.slowest
-                when {
-                    cycle.delivered < MESSAGES || slowest == null -> {
-                        add("$name: ${cycle.delivered} of $MESSAGES messages Delivered")
-                    }
-
-                    cycle.early && slowest > SECOND_RETRY -> {
-                        add("$name: its last message was Delivered $slowest after the probe, not within $SECOND_RETRY")
-                    }
+                if (cycle.delivered < MESSAGES || cycle.slowest == null) {
+                    add("$name: ${cycle.delivered} of $MESSAGES messages Delivered")
                 }
             }
             if (cycles.size < CYCLES) add("only ${cycles.size} of $CYCLES fill cycles ran")
@@ -74,9 +70,17 @@ internal object InboxRules {
             cycles.forEach { cycle ->
                 val name = name(cycle.index, cycle.early)
                 when {
-                    cycle.refusals == 0 -> add("$name: the inbox never refused a message")
-                    !cycle.early && cycle.refusals < 2 -> add("$name: the first retry was not refused before the drain")
-                    cycle.taken < MESSAGES -> add("$name: took ${cycle.taken} of $MESSAGES messages")
+                    cycle.refusals == 0 -> {
+                        add("$name: the inbox never refused a message")
+                    }
+
+                    !cycle.early && (cycle.waited ?: Duration.ZERO) < WINDOW -> {
+                        add("$name: it drained ${cycle.waited} after the first refusal, before the $WINDOW coalescing window closed")
+                    }
+
+                    cycle.taken < MESSAGES -> {
+                        add("$name: took ${cycle.taken} of $MESSAGES messages")
+                    }
                 }
             }
             if (cycles.size < CYCLES) add("only ${cycles.size} of $CYCLES drain cycles ran")

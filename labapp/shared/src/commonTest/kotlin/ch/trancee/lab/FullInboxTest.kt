@@ -30,7 +30,7 @@ class FullInboxTest {
             val failures =
                 nodes
                     .mapIndexed { index, node ->
-                        val arguments = listOf("scenario=inbox-full", "run=r", "duration=900", "profile=${profile.label}", "leaves=$index")
+                        val arguments = listOf("scenario=inbox-full", "run=r", "duration=1200", "profile=${profile.label}", "leaves=$index")
                         val args = LabArgs.parse(arguments)
                         val recorder = Recorder(records[index]::add, testScheduler.timeSource.markNow())
                         // The host app stops the node once the scenario returns.
@@ -44,8 +44,9 @@ class FullInboxTest {
             assertEquals(listOf(emptyList(), emptyList()), failures)
             val drains = records[1].filter { "\"event\":\"drain_cycle\"" in it }
             assertEquals(InboxRules.CYCLES, drains.size, drains.joinToString("\n"))
-            // Each late drain waited for the coalesced repeat refusal of the first retry.
-            assertTrue(drains.filter { "\"early\":false" in it }.none { "\"refusals\":1," in it }, drains.joinToString("\n"))
+            // Each late drain waited for the coalescing window to close after its first refusal.
+            val waits = drains.filter { "\"early\":false" in it }.map { Regex("\"waited_ms\":(\\d+)").find(it)!!.groupValues[1].toLong() }
+            assertTrue(waits.all { it >= InboxRules.WINDOW.inWholeMilliseconds }, drains.joinToString("\n"))
             // The fills and the warm-up message.
             assertEquals(InboxRules.CYCLES * InboxRules.MESSAGES + 1, records[1].count { "\"event\":\"received\"" in it })
         }
