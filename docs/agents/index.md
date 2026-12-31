@@ -90,6 +90,7 @@ Every document with its type, its authority and its status. When two documents d
 | [`docs/evidence/2026-12-13-release-0.1.0/README.md`](../evidence/2026-12-13-release-0.1.0/README.md) | Lab record `release-0.1.0`: `direct-message`, `link-fragments`, `mesh-line-broadcast`, `mesh-line-churn`, `mesh-line-store`, `mesh-line-unicast` | evidence | 6 | current |
 | [`docs/evidence/2026-12-14-link-stop/README.md`](../evidence/2026-12-14-link-stop/README.md) | Lab record `link-stop`: `link-stop` | evidence | 6 | current |
 | [`docs/evidence/2026-12-30-link-coc-interrupt/README.md`](../evidence/2026-12-30-link-coc-interrupt/README.md) | Lab record `link-coc-interrupt`: `link-coc-interrupt` | evidence | 6 | current |
+| [`docs/evidence/2026-12-31-inbox-full/README.md`](../evidence/2026-12-31-inbox-full/README.md) | Lab record `inbox-full`: `inbox-full` | evidence | 6 | current |
 | [`docs/evidence/2026-12-hot-path-profile/README.md`](../evidence/2026-12-hot-path-profile/README.md) | Hot-path allocation and CPU profile of a density run: evidence | evidence | 6 | current |
 | [`docs/explanation/background-iphone-discovery.md`](../explanation/background-iphone-discovery.md) | Finding iPhones in the background | explanation | 6 | current |
 | [`docs/explanation/threat-model.md`](../explanation/threat-model.md) | Threat model | explanation | 6 | current |

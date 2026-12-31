@@ -1,0 +1,42 @@
+{
+  "run": "t138-mp6-per-pq-3",
+  "scenario": "inbox-full",
+  "profile": "post-quantum",
+  "mesh": "open",
+  "duration_s": 1200,
+  "commit": "ea9e61eee9bd56ff324bc856cd06b3b10f936bbb",
+  "date": "2026-12-31T15:58:58+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario inbox-full --devices ip12mini,pixel6 --profile post-quantum --roles peripheral,central --run-id t138-mp6-per-pq-3",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "ip12mini": {
+      "platform": "ios",
+      "model": "iPhone13,1",
+      "os": "iOS 27.2.1",
+      "args": [
+        "scenario=inbox-full",
+        "role=peripheral",
+        "peer=pixel6",
+        "mesh=lab-t138-mp6-per-pq-3",
+        "profile=post-quantum",
+        "run=t138-mp6-per-pq-3",
+        "duration=1200"
+      ]
+    },
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=inbox-full",
+        "role=central",
+        "peer=ip12mini",
+        "mesh=lab-t138-mp6-per-pq-3",
+        "profile=post-quantum",
+        "run=t138-mp6-per-pq-3",
+        "duration=1200",
+        "leaves=1"
+      ]
+    }
+  }
+}
