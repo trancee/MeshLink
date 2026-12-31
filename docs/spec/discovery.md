@@ -25,7 +25,7 @@ A gated mesh also has a 32 B random mesh key, distributed out of band.
 
 (ADR 0010 decision 1 and amendment; ADR 0012 decision 10; [D-12].)
 
-A node advertises legacy, connectable, on 1M, with exactly two service UUIDs and nothing else:
+A node advertises legacy, connectable, on 1M, at the highest transmit power its platform lets an app choose (ADR 0010 amendment of 2026-12-31), with exactly two service UUIDs and nothing else:
 
 - the fixed MESH UUID, in its 32-bit form `0x4D455348`;
 - one rotating 128-bit service UUID whose 16 bytes are the advertisement payload below.

@@ -1,6 +1,6 @@
 # Link an iPhone central to an Android peripheral promptly, and relink after a loss
 
-Status: needs-triage
+Status: claimed
 Type: AFK
 
 ## Behavior
@@ -13,10 +13,22 @@ Expected: two members of one mesh in reach link within the discovery and connect
 
 ## Acceptance criteria
 
-- [ ] The cause is found and stated, with the run records or HCI/sysdiagnose evidence that shows it (link layer, discovery, connect or the lab apps).
-- [ ] A test fails before the fix where a seam reaches the cause; if none does, the ticket says so.
-- [ ] A device rerun of the iPhone-central pairing links within the budget and relinks after a forced loss.
+- [x] The cause is found and stated, with the run records or HCI/sysdiagnose evidence that shows it (link layer, discovery, connect or the lab apps).
+- [x] A test fails before the fix where a seam reaches the cause; if none does, the ticket says so.
+- [x] A device rerun of the iPhone-central pairing links within the budget and relinks after a forced loss: at `504c7622`, `link-coc` linked in 42 s and 12 s; `link-stop` relinked after 39 of 40 stops (median 8.9 s and 7.3 s). `t142-fix-stop-2` cycle 8 missed the 60 s limit because the iPhone waited out a 30 s connect to an address that had gone dark; that is ticket 144 ([evidence](../../../docs/evidence/2026-12-31-android-advertising-power/README.md)).
+- [ ] A `link-proximity` run, Pixel 6 advertising at `TX_POWER_HIGH` against an iPhone, still puts each phase in its bucket (ADR 0010 amendment of 2026-12-31, costs).
+
+## Cause
+
+Android advertised at the platform default, `TX_POWER_MEDIUM` (−7 dBm; `BleAdvertiser.PARAMETERS` set no power). With the phones in place, the iPhone 12 mini scanning as central heard the Pixel 6's payload 2 to 13 times in 180 s, at −78 to −86 dBm, and never kept a link (`t142-coc-p6m-per-1` to `-3`). The other way round the Pixel heard the iPhone constantly at about −70 dBm and linked in 13 s (`t142-coc-p6m-cen-1`). With only the power changed to `TX_POWER_HIGH` (+1 dBm) the iPhone heard the Pixel 275 to 411 times at −73 to −76 dBm and linked in 3 to 7 s (`t142-coc-p6m-per-txhigh-1` to `-3`). Evidence came from `[DEBUG-a7c1]` sighting and dial traces on the local throwaway branch `debug/t142-trace` in the lab worktree; the dial logic was not at fault.
+
+A nearby advertiser at −30 dBm carrying the MESH bit without a payload drew the iPhone's first dial in every baseline run; the Pixel's stack logged no connection. iPhones keep their last scan response on air for at least 26 min after the app stops (`docs/agents/lessons.md`), so it was most likely a lab iPhone used earlier. The stale-address rule handled it as designed.
+
+Red test: `AndroidRadioAdvertisingTest.advertisesAtHighTransmitPowerSoIPhoneCentralsHearItAsFarAsItHearsThem` failed on the default power before the fix.
 
 ## Decisions
 
 1. Owner 2026-12-31: opened from ticket 138 (decision 5); ticket 138's rules do not depend on it.
+2. Owner 2026-12-31, option A: Android always advertises at `TX_POWER_HIGH` (ADR 0010 amendment of 2026-12-31). Rejected: tying the power to `Power`, and keeping −7 dBm as placement.
+3. Owner 2026-12-31: choosing the power from the density class is ticket 143 (needs-triage); this ticket ships the fixed power.
+4. Owner 2026-12-31, option A: the dead-address dial in `t142-fix-stop-2` is ticket 144 (needs-triage); this ticket ships the power fix. The `link-proximity` rerun waits for the owner to move the phones.
