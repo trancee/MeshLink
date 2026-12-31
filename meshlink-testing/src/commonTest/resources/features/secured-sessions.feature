@@ -51,7 +51,7 @@ Feature: Secured sessions
     And Dave relayed the first message and the first after the first session ended as first messages, and every other as a session frame
     And the first session ended at its 4096th frame, counting Alice's messages and Eve's receipts
 
-  Scenario: A session Eve forgot is replaced by a first message after the second retry
+  Scenario: A session Eve forgot is replaced by a first message after the third timed retry
     Given Alice to Eve are running in a classical line with links only between neighbors
     And Alice's message "Hello" to Eve was Delivered
     And Eve restarted, forgetting her sessions
@@ -78,6 +78,38 @@ Feature: Secured sessions
     When Dave sends "Waiting for collection" to Eve and the first timed retry passes
     Then Dave's message is not Delivered until Eve's app collects it
     And Eve receives "Waiting for collection" once after resuming collection
+
+  Scenario Outline: A message waiting for the app keeps its session past the second timed retry
+    Given Dave and Eve have an open <profile> session
+    And Eve's app has paused collection
+    When Dave sends "Waiting for collection" to Eve and the second timed retry passes
+    And Dave then sends "Behind it" to Eve
+    Then Dave sent every copy as a session frame, and Eve holds 2 messages for her app
+    And Eve receives "Waiting for collection" and "Behind it" once each after resuming collection
+
+    Examples:
+      | profile      |
+      | classical    |
+      | post-quantum |
+
+  Scenario: A message a full inbox refused keeps its session past the second timed retry
+    Given Dave and Eve have an open classical session
+    And Eve's app has paused collection and Dave's share of her inbox is full
+    When Dave sends "After pressure" to Eve
+    And the second timed retry passes
+    Then Dave sent every copy as a session frame
+    And Eve receives "After pressure" once in a session frame on Dave's third timed retry after resuming collection
+
+  Scenario Outline: A backlog still leaving on a slow link keeps its session past the second timed retry
+    Given Dave and Eve have an open <profile> session
+    And Eve's app has paused collection and the link between Dave and Eve is slow
+    When Dave sends 8 messages of 2048 bytes to Eve and the second timed retry passes
+    Then Dave sent every copy as a session frame once his backlog left, and Eve holds 8 messages for her app
+
+    Examples:
+      | profile      |
+      | classical    |
+      | post-quantum |
 
   Scenario: A timed retry reuses the first message while the app is not collecting
     Given Dave and Eve are linked without an end-to-end session

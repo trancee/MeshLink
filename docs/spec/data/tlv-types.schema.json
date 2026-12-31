@@ -68,7 +68,8 @@
                 "DELIVERY_RECEIPT 0x04",
                 "READ_RECEIPT 0x01",
                 "READ_RECEIPT 0x03",
-                "READ_RECEIPT 0x04"
+                "READ_RECEIPT 0x04",
+                "NOT_TAKEN 0x03"
               ]
             }
           },

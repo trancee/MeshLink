@@ -4,8 +4,8 @@ import ch.trancee.meshlink.NodeId
 
 /**
  * What a secured end tells its node: whom it [heard] from, each route a route discovery [found], each
- * peer a session [opened] with, whose waiting messages go now, each delivery [receipt] and each [read] receipt
- * to send.
+ * peer a session [opened] with, whose waiting messages go now, each delivery [receipt] and not-taken
+ * notice to send, each [read] receipt to send, and each not-taken notice that arrived ([noticed]).
  */
 internal class SecuredHooks(
     val heard: (sender: NodeId) -> Unit,
@@ -13,6 +13,7 @@ internal class SecuredHooks(
     val opened: (peer: NodeId) -> Unit,
     val receipt: (receipt: Outgoing) -> Unit,
     val read: (read: Outgoing) -> Unit,
+    val noticed: (from: NodeId, messageIds: List<ByteArray>) -> Unit,
 )
 
 /** How a delivery receipt goes back to the sender of a message: in the message's [conversation]. */
@@ -146,15 +147,15 @@ internal class SecuredEnd(
     }
 
     /**
-     * Whether [draft], sent [retries] timed retries after it was drafted without a receipt, lapsed: its
-     * message is drafted anew for its next send. A message sealed with a session that got no receipt by
-     * its second retry ends the session (spec "Sessions").
+     * Whether [draft], with [unanswered] sends whose copies left this node and got neither a receipt nor a
+     * not-taken notice in time, lapsed: its message is drafted anew for its next send. A message sealed
+     * with a session whose first two sends went unanswered ends the session (spec "Sessions").
      */
     fun lapsed(
         draft: Draft,
-        retries: Int,
+        unanswered: Int,
     ): Boolean {
-        val conversation = (draft.sealer as? Conversation)?.takeIf { retries >= LAPSE_RETRIES }
+        val conversation = (draft.sealer as? Conversation)?.takeIf { unanswered >= LAPSE_SENDS }
         conversation?.let(sessions::lapsed)
         return conversation != null
     }
@@ -233,7 +234,7 @@ internal class SecuredEnd(
             frame: ByteArray,
             nowSeconds: Long,
         ): Boolean {
-            val delivery = first(frame, nowSeconds) ?: transport(frame, nowSeconds)
+            val delivery = open(frame, nowSeconds)
             return delivery != null && take(delivery.first, delivery.second, nowSeconds)
         }
 
@@ -267,15 +268,21 @@ internal class SecuredEnd(
             }
         }
 
-        override fun read(
+        override fun listed(
             frame: ByteArray,
             nowSeconds: Long,
+            listing: Listing,
         ) {
-            val tag = (ReadReceipt.decode(frame) as? Decoded.Valid)?.let { it.value.header.destinationTag }
+            val tag = listing.decode(frame)?.let { it.first.destinationTag }
             val conversation = tag?.let { sessions.owner(it, nowSeconds) }
-            val session = conversation?.read(frame, nowSeconds)?.let { Acknowledgement(conversation.peer, it) }
-            val read = session ?: keys.read(frame, nowSeconds)
-            read?.let { receipts.reads.arrived(NodeId(it.sender), it.messageIds) }
+            val listed = conversation?.listed(frame, nowSeconds, listing)?.let { Acknowledgement(conversation.peer, it) }
+            if (listing == Listing.NOT_TAKEN) {
+                listed?.let { hooks.noticed(NodeId(it.sender), it.messageIds) }
+            } else {
+                // A read receipt also comes as a first message.
+                val read = listed ?: keys.read(frame, nowSeconds)
+                read?.let { receipts.reads.arrived(NodeId(it.sender), it.messageIds) }
+            }
         }
 
         /**
@@ -292,7 +299,7 @@ internal class SecuredEnd(
             settled: (Settled) -> Unit,
         ) {
             val confirmed = sessions.current(to, clock.wallClockSeconds())?.takeIf { it.initiator || it.received > 0 }
-            val session = confirmed?.readReceipt(messageIds, expiry)
+            val session = confirmed?.listing(messageIds, expiry)
             val draft =
                 session ?: keys.current()?.let { codec ->
                     lookups.certificate(to)?.let { codec.readReceipt(it, messageIds, expiry) }
@@ -338,19 +345,28 @@ internal class SecuredEnd(
             }
         }
 
-        private fun first(
-            frame: ByteArray,
-            nowSeconds: Long,
-        ): Pair<Reply, Delivery>? =
-            keys.accept(frame, nowSeconds)?.let {
-                lookups.linked(NodeId(it.message.sender), it.certificate)
-                Reply.First(it.conversation, it.answer) to it.message
-            }
+        /**
+         * Sends the not-taken notice for [messageIds] with the latest [expiry], sealed in [conversation];
+         * none once its nonces run out (spec "Not-taken notices"). A first message gets none: its answer
+         * is prompt, and [Receipts] batches no notice for a prompt key.
+         */
+        fun notice(
+            conversation: Conversation,
+            messageIds: List<ByteArray>,
+            expiry: UInt,
+        ) {
+            conversation.listing(messageIds, expiry, Listing.NOT_TAKEN)?.let { hooks.receipt(Outgoing(it, clock::epoch) {}) }
+        }
 
-        private fun transport(
+        // A first message, else a message in a session.
+        private fun open(
             frame: ByteArray,
             nowSeconds: Long,
         ): Pair<Reply, Delivery>? {
+            keys.accept(frame, nowSeconds)?.let {
+                lookups.linked(NodeId(it.message.sender), it.certificate)
+                return Reply.First(it.conversation, it.answer) to it.message
+            }
             val tag = (MessageFrame.decode(frame) as? Decoded.Valid)?.let { it.value.header.destinationTag }
             val conversation = tag?.let { sessions.owner(it, nowSeconds) }
             val delivery = conversation?.accept(frame, nowSeconds)
@@ -369,6 +385,7 @@ internal class SecuredEnd(
             val message = receipts.reads.message(sender, delivery)
             val admitted = inbox.offer(message) { receipts.taken(reply, delivery.tombstone, delivery.expiry) }
             if (admitted && reply is Reply.Session) opened.remember(reply, delivery)
+            if (!admitted) receipts.notTaken(reply, delivery.tombstone.messageId, delivery.expiry)
             return admitted
         }
 
@@ -393,8 +410,8 @@ internal class SecuredEnd(
     }
 
     private companion object {
-        // A session message with no receipt by its second retry lapses.
-        const val LAPSE_RETRIES = 2
+        // A session message whose first two sends went unanswered lapses.
+        const val LAPSE_SENDS = 2
     }
 }
 

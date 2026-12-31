@@ -53,6 +53,20 @@ class ReadReceiptTest {
         assertEquals(listOf(DecodeError.UNKNOWN_KIND, DecodeError.UNKNOWN_KIND), refused)
     }
 
+    @Test
+    fun eachListingDecodesOnlyItsOwnFrameAndIsFoundByItsType() {
+        // Arrange
+        val header = receipt(Container.Unsecured(ByteArray(NODE_ID), byteArrayOf())).header
+        val frames = Listing.entries.map { it.encode(header, Container.Transport(7u, ByteArray(TRANSPORT_MINIMUM))) }
+
+        // Act
+        val decodes = Listing.entries.map { listing -> (frames + ByteArray(0)).map { listing.decode(it) != null } }
+
+        // Assert
+        assertEquals(listOf(listOf(true, false, false), listOf(false, true, false)), decodes)
+        assertEquals(Listing.entries + null, (frames + ByteArray(1)).map { Listing.of(it[0].toInt()) })
+    }
+
     private fun receipt(container: Container): ReadReceipt {
         val header =
             UnicastHeader(HOP_LIMIT, ByteArray(MESSAGE_ID) { 9 }, EXPIRY, ByteArray(TAG) { 1 }, ByteArray(TAG) { 2 })

@@ -3,7 +3,7 @@
   "algorithm": "MeshLink/1 end-to-end plaintext",
   "schema": "inner-plaintext.schema.json",
   "generatorVersion": "1",
-  "numberOfTests": 32,
+  "numberOfTests": 34,
   "notes": {
     "Framing": "The plaintext that Noise or HPKE encrypts, or that kind 0x04 carries in clear.",
     "Placement": "A TLV outside its placement counts as unknown: critical fails, other ignored."
@@ -539,6 +539,39 @@
           "result": "invalid",
           "encoded": "0000002ed4f2936eaba3f08c3de05b146b36eed8001b8300188f024f5d07235072ec8b12a457fac0f41ce4572c65194c2e00",
           "error": "trailing-bytes"
+        }
+      ]
+    },
+    {
+      "layout": "inner-receipt",
+      "placement": "NOT_TAKEN 0x03",
+      "tests": [
+        {
+          "tcId": 33,
+          "comment": "receipt listing two message IDs",
+          "flags": [],
+          "result": "valid",
+          "encoded": "0000002dd4f2936eaba3f08c3de05b146b36eed8001b8300188f024f5d07235072ec8b12a457fac0f41ce4572c65194c2e000000000000000000000000000000",
+          "decoded": {
+            "message_id": "d4f2936eaba3f08c3de05b14",
+            "expiry": 1798762200,
+            "extensions": [
+              {
+                "type": "0x83",
+                "value": "8f024f5d07235072ec8b12a457fac0f41ce4572c65194c2e"
+              }
+            ]
+          }
+        },
+        {
+          "tcId": 34,
+          "comment": "conversation seed in a not-taken notice",
+          "flags": [
+            "Placement"
+          ],
+          "result": "invalid",
+          "encoded": "00000050d4f2936eaba3f08c3de05b146b36eed8003e820020adf0304104e50cdab0f022a912851d2483a4c4b3f08d42cdc39ead959aa56c8f8300188f024f5d07235072ec8b12a457fac0f41ce4572c65194c2e000000000000000000000000",
+          "error": "unknown-critical-tlv"
         }
       ]
     }

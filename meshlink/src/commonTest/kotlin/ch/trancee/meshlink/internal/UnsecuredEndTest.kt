@@ -38,7 +38,7 @@ class UnsecuredEndTest {
         val send = { to: NodeId, tombstones: List<Tombstone>, _: UInt -> sent += to to tombstones }
         val arrived = { from: NodeId, ids: List<ByteArray> -> delivered += from to ids }
         val reads = reads({ to, ids -> readSent += to to ids }) { from, ids -> read += from to ids }
-        val receipts = Receipts(SchedulerClock(testScheduler), backgroundScope, send, arrived, reads)
+        val receipts = Receipts(SchedulerClock(testScheduler), backgroundScope, receiptSender(send = send), arrived, reads)
         receipts.begin()
         val end = UnsecuredEnd(SodiumCryptoProvider, SchedulerClock(testScheduler), inbox, receipts, {}) {}
         end.begin(nodeId(n).toByteArray())
@@ -143,7 +143,7 @@ class UnsecuredEndTest {
         }
 
     @Test
-    fun aReadReceiptFromTheDestinationReachesTheOriginAndAnInvalidOneDoesNot() =
+    fun aReadReceiptFromTheDestinationReachesTheOriginAndAnInvalidOneOrANotTakenListingDoesNot() =
         runTest {
             // Arrange
             val (alice, bob) = node(1) to node(2)
@@ -151,9 +151,10 @@ class UnsecuredEndTest {
             val outgoing = bob.end.acknowledger.readReceipt(alice.nodeId, listOf(id), (nowSeconds() + 60).toUInt()) {}
 
             // Act
-            alice.end.acknowledger.read(outgoing.frame(3), nowSeconds())
-            alice.end.acknowledger.read(byteArrayOf(ReadReceipt.TYPE.toByte()), nowSeconds())
-            bob.end.acknowledger.read(outgoing.frame(3), nowSeconds())
+            alice.end.acknowledger.listed(outgoing.frame(3), nowSeconds(), Listing.READ_RECEIPT)
+            alice.end.acknowledger.listed(byteArrayOf(ReadReceipt.TYPE.toByte()), nowSeconds(), Listing.READ_RECEIPT)
+            bob.end.acknowledger.listed(outgoing.frame(3), nowSeconds(), Listing.READ_RECEIPT)
+            alice.end.acknowledger.listed(outgoing.frame(3), nowSeconds(), Listing.NOT_TAKEN)
 
             // Assert
             assertEquals(listOf(bob.nodeId), read.map { it.first })
@@ -183,9 +184,9 @@ class UnsecuredEndTest {
             }
 
             // Act
-            alice.end.acknowledger.read(frame(expiry, emptyList()), nowSeconds())
-            alice.end.acknowledger.read(frame(late, listOf(Tlv(MESSAGE_IDS, id))), nowSeconds())
-            alice.end.acknowledger.read(expired, expiry.toLong() + skew + 1)
+            alice.end.acknowledger.listed(frame(expiry, emptyList()), nowSeconds(), Listing.READ_RECEIPT)
+            alice.end.acknowledger.listed(frame(late, listOf(Tlv(MESSAGE_IDS, id))), nowSeconds(), Listing.READ_RECEIPT)
+            alice.end.acknowledger.listed(expired, expiry.toLong() + skew + 1, Listing.READ_RECEIPT)
 
             // Assert
             assertEquals(emptyList(), read)
@@ -201,7 +202,7 @@ class UnsecuredEndTest {
 
 /** Receipts on this test's scheduler that send and hand on nothing. */
 internal fun <K : Any> TestScope.receipts(): Receipts<K> =
-    Receipts<K>(SchedulerClock(testScheduler), backgroundScope, { _, _, _ -> }, { _, _ -> }, reads()).also {
+    Receipts<K>(SchedulerClock(testScheduler), backgroundScope, receiptSender { _, _, _ -> }, { _, _ -> }, reads()).also {
         it.begin()
     }
 

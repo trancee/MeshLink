@@ -271,6 +271,9 @@ public enum class Placement(
 
     /** An `unsecured` `READ_RECEIPT`, kind `0x04`. */
     READ_UNSECURED(Container.UNSECURED, setOf(IDS)),
+
+    /** A `NOT_TAKEN` notice, kind `0x03`. */
+    NOT_TAKEN_TRANSPORT(Container.TRANSPORT, setOf(IDS)),
     ;
 
     /** Whether the plaintext is encrypted, so padded. */

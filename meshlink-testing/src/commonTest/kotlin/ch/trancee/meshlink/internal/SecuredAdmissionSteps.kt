@@ -37,6 +37,25 @@ private class AdmissionScenario(
         line.send(line.id(EVE), text, from = DAVE, settleMillis = settleMillis)
     }
 
+    /** Sends [count] messages of [bytes] each at once, then waits [settleMillis]. */
+    fun sendBacklog(
+        count: Int,
+        bytes: Int,
+        settleMillis: Long,
+    ) {
+        mark = line.messages(EVE).size
+        repeat(count) { index ->
+            line.send(line.id(EVE), "Backlog $index".padEnd(bytes, '.'), from = DAVE, settleMillis = 0)
+        }
+        line.settle(settleMillis)
+    }
+
+    /** Sends [text] too, keeping the frames since the previous [send]. */
+    fun sendNext(
+        text: String,
+        settleMillis: Long,
+    ) = line.send(line.id(EVE), text, from = DAVE, settleMillis = settleMillis)
+
     fun frames() = line.messages(EVE).drop(mark)
 
     fun received(text: String): Int {
@@ -73,6 +92,11 @@ private fun StepsBuilder.admissionGivens(line: SecuredLine) {
 
     given("Eve's app has paused collection") { line.pauseInbox(EVE) }
 
+    given("Eve's app has paused collection and the link between Dave and Eve is slow") {
+        line.pauseInbox(EVE)
+        line.airtime(SLOW_LINK_BYTES_PER_SECOND)
+    }
+
     given("Eve's app has paused collection and Dave's share of her inbox is full") {
         line.pauseInbox(EVE)
         val destination = line.id(EVE)
@@ -107,6 +131,23 @@ private fun StepsBuilder.admissionWhens(scenario: AdmissionScenario) {
     whenever("Dave sends {string} to Eve and the first timed retry passes") { text: String ->
         scenario.send(text, RETRY_ELAPSED_MILLIS)
     }
+
+    whenever("Dave sends {string} to Eve and the second timed retry passes") { text: String ->
+        scenario.send(text, SECOND_RETRY_ELAPSED_MILLIS)
+    }
+
+    whenever("Dave sends {int} messages of {int} bytes to Eve and the second timed retry passes") {
+        count: Int,
+        bytes: Int,
+        ->
+        scenario.sendBacklog(count, bytes, SECOND_RETRY_ELAPSED_MILLIS)
+    }
+
+    whenever("the second timed retry passes") { line.settle(SECOND_RETRY_ELAPSED_MILLIS) }
+
+    whenever("Dave then sends {string} to Eve") { text: String ->
+        scenario.sendNext(text, FIRST_CROSSING_MILLIS + RESEND_SETTLE_MILLIS)
+    }
 }
 
 private fun StepsBuilder.admissionThens(scenario: AdmissionScenario) {
@@ -129,6 +170,35 @@ private fun StepsBuilder.admissionThens(scenario: AdmissionScenario) {
         assertEquals(DeliveryStatus.Delivered, line.latestOf(text))
         assertEquals(1, scenario.received(text))
         assertResealed(scenario.frames())
+    }
+
+    then("Dave sent every copy as a session frame") {
+        scenario.frames().forEach { assertIs<Container.Transport>(it.container) }
+    }
+
+    then("Dave sent every copy as a session frame once his backlog left, and Eve holds {int} messages for her app") { count: Int ->
+        line.settle(BACKLOG_LEFT_MILLIS)
+        scenario.frames().forEach { assertIs<Container.Transport>(it.container) }
+        assertEquals(count, line.inboxDepth())
+    }
+
+    then("Dave sent every copy as a session frame, and Eve holds {int} messages for her app") { count: Int ->
+        scenario.frames().forEach { assertIs<Container.Transport>(it.container) }
+        assertEquals(count, line.inboxDepth())
+    }
+
+    then("Eve receives {string} once in a session frame on Dave's third timed retry after resuming collection") { text: String ->
+        line.resumeInbox(EVE)
+        line.settle(THIRD_RETRY_SETTLE_MILLIS)
+        assertEquals(1, scenario.received(text))
+        assertEquals(DeliveryStatus.Delivered, line.latestOf(text))
+        scenario.frames().forEach { assertIs<Container.Transport>(it.container) }
+    }
+
+    then("Eve receives {string} and {string} once each after resuming collection") { first: String, second: String ->
+        scenario.assertReceivesWhenResumed(first)
+        assertEquals(1, scenario.received(second))
+        assertEquals(DeliveryStatus.Delivered, line.latestOf(second))
     }
 
     then("Dave's message is not Delivered until Eve's app collects it") {
@@ -165,9 +235,21 @@ private const val EVE = 4
 private const val FILLER_BYTES = 131_072
 private const val OPEN_MILLIS = 1_000L
 private const val FILL_MILLIS = 4_000L
+
+// Slow enough that a backlog of a few KiB is still leaving Dave at his second timed retry.
+private const val SLOW_LINK_BYTES_PER_SECOND = 4_000
+
+// Long enough for a copy resealed at the second timed retry to cross the slow link.
+private const val BACKLOG_LEFT_MILLIS = 20_000L
 private const val FIRST_CROSSING_MILLIS = 500L
 
 // A learned route is resent after 1 s. The medium-class timed retries are at 2 s and 6 s.
 private const val RESEND_SETTLE_MILLIS = 1_000L
 private const val FIRST_RETRY_SETTLE_MILLIS = 1_500L
 private const val RETRY_ELAPSED_MILLIS = FIRST_CROSSING_MILLIS + RESEND_SETTLE_MILLIS + FIRST_RETRY_SETTLE_MILLIS
+
+// Between the second timed retry, 6 s after the send, and the third, at 14 s.
+private const val SECOND_RETRY_ELAPSED_MILLIS = 10_000L
+
+// From then until past the third timed retry, a refused message's next copy.
+private const val THIRD_RETRY_SETTLE_MILLIS = 5_000L

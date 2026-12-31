@@ -3,7 +3,7 @@
   "algorithm": "MeshLink/1 routed frames",
   "schema": "routed-frames.schema.json",
   "generatorVersion": "1",
-  "numberOfTests": 59,
+  "numberOfTests": 64,
   "notes": {
     "Placeholder": "Noise messages, ciphertexts, keys and signatures are placeholder bytes: only the framing is tested."
   },
@@ -777,6 +777,65 @@
           "result": "invalid",
           "encoded": "44ff008f024f5d07235072ec8b12a46b36eed8d1a81eaa5b83263e05514919d593747f0a6e4271427fee04f7cf1799b294197d4c58c432a6dbd06865ddc5fe3608d3910099000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
           "error": "out-of-range"
+        },
+        {
+          "tcId": 60,
+          "comment": "NOT_TAKEN, transport",
+          "flags": [
+            "Placeholder"
+          ],
+          "result": "valid",
+          "encoded": "45ff008f024f5d07235072ec8b12a46b36eed83975e4d6e4bc2c0505514919d593747f03000000000000000c00000030c330c73a6ef1d9f5d5184d9e8609c901074a1d06fafb76183b7b006e64019de84dc53b358978f601487602f61cb33d21",
+          "decoded": {
+            "type": "0x45",
+            "hop_limit": 255,
+            "attempt": 0,
+            "message_id": "8f024f5d07235072ec8b12a4",
+            "expiry": 1798762200,
+            "destination_tag": "3975e4d6e4bc2c05",
+            "source_tag": "05514919d593747f",
+            "container": {
+              "kind": "0x03",
+              "nonce": 12,
+              "ciphertext": "c330c73a6ef1d9f5d5184d9e8609c901074a1d06fafb76183b7b006e64019de84dc53b358978f601487602f61cb33d21"
+            }
+          }
+        },
+        {
+          "tcId": 61,
+          "comment": "NOT_TAKEN, transport: last byte missing",
+          "flags": [
+            "Truncated"
+          ],
+          "result": "invalid",
+          "encoded": "45ff008f024f5d07235072ec8b12a46b36eed83975e4d6e4bc2c0505514919d593747f03000000000000000c00000030c330c73a6ef1d9f5d5184d9e8609c901074a1d06fafb76183b7b006e64019de84dc53b358978f601487602f61cb33d",
+          "error": "truncated"
+        },
+        {
+          "tcId": 62,
+          "comment": "NOT_TAKEN, transport: one trailing byte",
+          "flags": [
+            "TrailingBytes"
+          ],
+          "result": "invalid",
+          "encoded": "45ff008f024f5d07235072ec8b12a46b36eed83975e4d6e4bc2c0505514919d593747f03000000000000000c00000030c330c73a6ef1d9f5d5184d9e8609c901074a1d06fafb76183b7b006e64019de84dc53b358978f601487602f61cb33d2100",
+          "error": "trailing-bytes"
+        },
+        {
+          "tcId": 63,
+          "comment": "NOT_TAKEN with IK initiator container",
+          "flags": [],
+          "result": "invalid",
+          "encoded": "45ff008f024f5d07235072ec8b12a46b36eed83975e4d6e4bc2c0505514919d593747f010000000400000000",
+          "error": "unknown-kind"
+        },
+        {
+          "tcId": 64,
+          "comment": "NOT_TAKEN with unsecured container",
+          "flags": [],
+          "result": "invalid",
+          "encoded": "45ff008f024f5d07235072ec8b12a46b36eed83975e4d6e4bc2c0505514919d593747f040000000400000000",
+          "error": "unknown-kind"
         }
       ]
     }

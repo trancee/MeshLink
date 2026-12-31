@@ -369,7 +369,7 @@ class ConversationTest {
             val alice = opened.adopted()
             val bob = opened.first.conversation
             val ids = listOf(ByteArray(ID) { 1 }, ByteArray(ID) { 2 })
-            val read = assertNotNull(bob.readReceipt(ids, EXPIRY))
+            val read = assertNotNull(bob.listing(ids, EXPIRY))
 
             // Act
             val bytes = read.frame(epoch, HOP_LIMIT)
@@ -383,9 +383,9 @@ class ConversationTest {
             assertContentEquals(read.messageId, frame.header.messageId)
             assertEquals(EXPIRY, frame.header.expiry)
             assertIs<Container.Transport>(frame.container)
-            val listed = assertNotNull(alice.read(bytes, NOW), "$profile")
+            val listed = assertNotNull(alice.listed(bytes, NOW), "$profile")
             assertEquals(ids.map { it.toList() }, listed.map { it.toList() })
-            assertNull(alice.read(bytes, NOW), "replayed")
+            assertNull(alice.listed(bytes, NOW), "replayed")
         }
 
     @Test
@@ -412,9 +412,9 @@ class ConversationTest {
                 "unsecured padding" to read(content.encode(secured = false), header),
             )
 
-        flaws.forEach { (flaw, flawed) -> assertNull(alice.read(flawed, NOW), flaw) }
-        assertNull(alice.read(read(content.encode(secured = true), header), EXPIRY.toLong() + SKEW + 1), "expired")
-        assertNotNull(alice.read(read(content.encode(secured = true), header), NOW))
+        flaws.forEach { (flaw, flawed) -> assertNull(alice.listed(flawed, NOW), flaw) }
+        assertNull(alice.listed(read(content.encode(secured = true), header), EXPIRY.toLong() + SKEW + 1), "expired")
+        assertNotNull(alice.listed(read(content.encode(secured = true), header), NOW))
     }
 
     @Test
@@ -427,7 +427,7 @@ class ConversationTest {
 
         assertNull(conversation.draft(SECOND, EXPIRY))
         assertNull(conversation.receipt(listOf(Tombstone(ByteArray(ID), ByteArray(K_LENGTH))), EXPIRY))
-        assertNull(conversation.readReceipt(listOf(ByteArray(ID)), EXPIRY))
+        assertNull(conversation.listing(listOf(ByteArray(ID)), EXPIRY))
         assertEquals(0, conversation.sent)
     }
 
@@ -443,9 +443,9 @@ class ConversationTest {
                 bob.accept(input, NOW)?.let { assertContentEquals(SECOND, it.payload, "$profile") }
             }
             mutationInputs(opened.answer).forEach { Forgery(Opened(profile)).opened.opening.adopt(it, NOW) }
-            val read = assertNotNull(bob.readReceipt(listOf(PAYLOAD_ID), EXPIRY))
+            val read = assertNotNull(bob.listing(listOf(PAYLOAD_ID), EXPIRY))
             mutationInputs(read.frame(epoch, HOP_LIMIT)).forEach { input ->
-                alice.read(input, NOW)?.let { assertEquals(listOf(PAYLOAD_ID.toList()), it.map { id -> id.toList() }) }
+                alice.listed(input, NOW)?.let { assertEquals(listOf(PAYLOAD_ID.toList()), it.map { id -> id.toList() }) }
             }
         }
 

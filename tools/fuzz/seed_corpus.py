@@ -37,6 +37,7 @@ TARGETS = {
     "RouteReply": lambda: encoded("routed-frames.json"),
     "DeliveryReceipt": lambda: encoded("routed-frames.json"),
     "ReadReceipt": lambda: encoded("routed-frames.json"),
+    "NotTaken": lambda: encoded("routed-frames.json"),
     "LookupRequest": lambda: encoded("routed-frames.json"),
     "LookupReply": lambda: encoded("routed-frames.json"),
     "BroadcastFrame": lambda: encoded("routed-frames.json"),

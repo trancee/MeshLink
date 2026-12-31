@@ -515,10 +515,10 @@ class SecuredEndTest {
             val frame = outgoing.frame(5)
 
             // Act
-            bob.end.acknowledger.read(frame.tampered(), nowSeconds())
-            bob.end.acknowledger.read(byteArrayOf(ReadReceipt.TYPE.toByte()), nowSeconds())
-            carol.end.acknowledger.read(frame, nowSeconds())
-            bob.end.acknowledger.read(frame, nowSeconds())
+            bob.end.acknowledger.listed(frame.tampered(), nowSeconds(), Listing.READ_RECEIPT)
+            bob.end.acknowledger.listed(byteArrayOf(ReadReceipt.TYPE.toByte()), nowSeconds(), Listing.READ_RECEIPT)
+            carol.end.acknowledger.listed(frame, nowSeconds(), Listing.READ_RECEIPT)
+            bob.end.acknowledger.listed(frame, nowSeconds(), Listing.READ_RECEIPT)
 
             // Assert
             assertEquals(listOf(alice.nodeId to listOf(ID.toList())), bob.read)
@@ -544,8 +544,8 @@ class SecuredEndTest {
             bob.end.deliver(alice.end.frame(draft, hopLimit = 5), nowSeconds())
             bob.end.acknowledger.readReceipt(alice.nodeId, listOf(ID), expiry()) {}
             val confirmed = bob.replies.last()
-            alice.end.acknowledger.read(unconfirmed.frame(5), nowSeconds())
-            alice.end.acknowledger.read(confirmed.frame(5), nowSeconds())
+            alice.end.acknowledger.listed(unconfirmed.frame(5), nowSeconds(), Listing.READ_RECEIPT)
+            alice.end.acknowledger.listed(confirmed.frame(5), nowSeconds(), Listing.READ_RECEIPT)
 
             // Assert
             val kinds =
@@ -567,8 +567,8 @@ class SecuredEndTest {
             val frame = outgoing.frame(5)
 
             // Act
-            alice.end.acknowledger.read(frame.tampered(), nowSeconds())
-            alice.end.acknowledger.read(frame, nowSeconds())
+            alice.end.acknowledger.listed(frame.tampered(), nowSeconds(), Listing.READ_RECEIPT)
+            alice.end.acknowledger.listed(frame, nowSeconds(), Listing.READ_RECEIPT)
             runCurrent()
 
             // Assert
@@ -598,7 +598,7 @@ class SecuredEndTest {
         }
 
     @Test
-    fun aSessionMessageLapsesAtItsSecondRetryAndIsDraftedAgainAsAFirstMessageWithItsMessageIdAndTombstone() =
+    fun aSessionMessageLapsesAfterTwoUnansweredSendsAndIsDraftedAgainAsAFirstMessageWithItsMessageIdAndTombstone() =
         runTest {
             // Arrange
             val (alice, bob) = node(1) to node(2)
@@ -610,8 +610,8 @@ class SecuredEndTest {
             entry.draft = draft
 
             // Act
-            val once = alice.end.lapsed(draft, retries = 1)
-            val twice = alice.end.lapsed(draft, retries = 2)
+            val once = alice.end.lapsed(draft, unanswered = 1)
+            val twice = alice.end.lapsed(draft, unanswered = 2)
             val next = assertNotNull(alice.end.draft(entry))
 
             // Assert
@@ -622,7 +622,7 @@ class SecuredEndTest {
             assertFalse(next.sealer is Conversation)
             assertContentEquals(draft.messageId, next.messageId)
             assertContentEquals(draft.commitment, next.commitment)
-            assertFalse(alice.end.lapsed(next, retries = 2))
+            assertFalse(alice.end.lapsed(next, unanswered = 2))
         }
 
     @Test

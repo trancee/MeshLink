@@ -135,7 +135,7 @@ public class FirstMessages(
         return try {
             val extensions =
                 listOf(Tlv(Content.SENDER_CERTIFICATE, keys.certificate.encode()), Tlv(Content.CONVERSATION_SEED, seed))
-            val plaintext = readPlaintext(messageId, expiry, messageIds, extensions, secured = true)
+            val plaintext = readPlaintext(messageId, expiry, messageIds, extensions, Placement.READ_FIRST)
             val (message, replay) = one.write(responder, plaintext) ?: return null
             replay.destroy()
             val secret = tags.conversationSecret(seed, keys.nodeId, derivations.nodeId(responder.ed25519Key))

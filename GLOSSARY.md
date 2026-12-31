@@ -78,6 +78,10 @@ _Avoid_: Ack, routing ack, read receipt
 An optional confirmation, triggered by the receiving application, that a delivered message was read. It is sent only when the sender asked for it and the recipient allows it; the sender cannot tell a refusal from a message not yet read.
 _Avoid_: Delivery receipt, seen
 
+**Not-taken notice**:
+A note a recipient returns in a secured session for a message its application hasn't taken yet, because the inbox holds or refused it. It confirms nothing and delivers nothing; it only tells the sender that the session still works.
+_Avoid_: Held receipt, nack
+
 **Mesh broadcast**:
 A message addressed to every node within a bounded number of hops rather than to one destination.
 _Avoid_: Flood (that names a forwarding technique), multicast, group message

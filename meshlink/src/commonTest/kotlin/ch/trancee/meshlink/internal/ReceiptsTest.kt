@@ -14,6 +14,7 @@ import kotlin.test.assertEquals
 class ReceiptsTest {
     private val sent = mutableListOf<Sent>()
     private val delivered = mutableListOf<Pair<NodeId, Int>>()
+    private val notices = mutableListOf<Sent>()
 
     private class Sent(
         val at: Long,
@@ -24,9 +25,17 @@ class ReceiptsTest {
 
     private fun TestScope.receipts(prompt: (NodeId) -> Boolean = { false }): Receipts<NodeId> {
         val receipts =
-            Receipts(SchedulerClock(testScheduler), backgroundScope, { to, tombstones, expiry ->
-                sent += Sent(testScheduler.currentTime, to, tombstones.map { it.messageId[0].toInt() }, expiry)
-            }, { from, ids -> delivered += from to ids.size }, reads(), prompt)
+            Receipts(
+                SchedulerClock(testScheduler),
+                backgroundScope,
+                receiptSender(prompt, { to, ids, expiry ->
+                    notices += Sent(testScheduler.currentTime, to, ids.map { it[0].toInt() }, expiry)
+                }) { to, tombstones, expiry ->
+                    sent += Sent(testScheduler.currentTime, to, tombstones.map { it.messageId[0].toInt() }, expiry)
+                },
+                { from, ids -> delivered += from to ids.size },
+                reads(),
+            )
         receipts.begin()
         return receipts
     }
@@ -106,6 +115,37 @@ class ReceiptsTest {
         }
 
     @Test
+    fun aLaterCopyOfAMessageNotTakenGoesInOneNoticeWithTheRefusedOnesAndNoReceipt() =
+        runTest {
+            // Arrange
+            val receipts = receipts()
+            receipts.notTaken(PEER, tombstone(1).messageId, expiry(seconds = 30))
+
+            // Act
+            receipts.again(PEER, PEER, tombstone(2), expiry())
+            advanceTimeBy(501)
+
+            // Assert
+            assertEquals(emptyList(), sent.map { it.ids })
+            assertEquals(listOf(Triple(500L, listOf(1, 2), expiry())), notices.map { Triple(it.at, it.ids, it.expiry) })
+        }
+
+    @Test
+    fun aPromptKeySendsNoNotice() =
+        runTest {
+            // Arrange
+            val receipts = receipts { it == PEER }
+
+            // Act
+            receipts.notTaken(PEER, tombstone(1).messageId, expiry())
+            receipts.again(PEER, PEER, tombstone(2), expiry())
+            advanceTimeBy(501)
+
+            // Assert
+            assertEquals(emptyList(), notices.map { it.ids })
+        }
+
+    @Test
     fun aPromptReceiptGoesAloneAtOnceEachTime() =
         runTest {
             // Arrange
@@ -126,7 +166,7 @@ class ReceiptsTest {
         }
 
     @Test
-    fun aStoppedRunSendsNothingAndAReceiptThatArrivesIsHandedOn() =
+    fun aStoppedRunSendsNoReceiptNorNoticeAndAReceiptThatArrivesIsHandedOn() =
         runTest {
             // Arrange
             val receipts = receipts()
@@ -136,11 +176,13 @@ class ReceiptsTest {
             // Act
             receipts.end()
             repeat(DeliveryReceipt.TOMBSTONES_MAX) { receipts.taken(PEER, tombstone(it + 2), expiry()) }
+            receipts.notTaken(PEER, tombstone(1).messageId, expiry())
             advanceTimeBy(1_000)
             receipts.arrived(PEER, listOf(ByteArray(12)))
 
             // Assert
             assertEquals(emptyList(), sent.map { it.ids })
+            assertEquals(emptyList(), notices.map { it.ids })
             assertEquals(listOf(PEER to 1), delivered)
         }
 
@@ -167,3 +209,28 @@ class ReceiptsTest {
         val OTHER = nodeId(2)
     }
 }
+
+/**
+ * A [ReceiptSender] that hands each receipt to [send] and each not-taken notice to [notices], and sends one
+ * alone at once for a [prompted] key.
+ */
+internal fun <K : Any> receiptSender(
+    prompted: (K) -> Boolean = { false },
+    notices: (key: K, messageIds: List<ByteArray>, expiry: UInt) -> Unit = { _, _, _ -> },
+    send: (key: K, tombstones: List<Tombstone>, expiry: UInt) -> Unit,
+): ReceiptSender<K> =
+    object : ReceiptSender<K> {
+        override fun notTaken(
+            key: K,
+            messageIds: List<ByteArray>,
+            expiry: UInt,
+        ) = notices(key, messageIds, expiry)
+
+        override fun receipt(
+            key: K,
+            tombstones: List<Tombstone>,
+            expiry: UInt,
+        ) = send(key, tombstones, expiry)
+
+        override fun prompt(key: K): Boolean = prompted(key)
+    }

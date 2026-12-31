@@ -114,22 +114,28 @@ internal class Outbox(
     }
 
     /**
-     * [from]'s delivery receipt, or its read receipt if [read], arrived for [messageIds]: those of its
-     * messages are `Delivered`, or those that asked for a read receipt `Read`. A message matches by its
-     * kept `message_id`, so a receipt for a copy sent before its session lapsed still counts while its
-     * new draft waits.
+     * [from]'s [answer] arrived for [messageIds]. A delivery receipt makes those of its messages
+     * `Delivered`, a read receipt those that asked for one `Read`; after a not-taken notice no copy of
+     * them written so far is unanswered (spec "Not-taken notices"). A message matches by its kept
+     * `message_id`, so an answer for a copy sent before its session lapsed still counts while its new
+     * draft waits.
      */
-    fun delivered(
+    fun answered(
         from: NodeId,
         messageIds: List<ByteArray>,
-        read: Boolean = false,
+        answer: Answer = Answer.DELIVERED,
     ) {
+        val read = answer == Answer.READ
         val listed =
             entries.mapNotNull { entry ->
                 val tombstone = entry.tombstone ?: return@mapNotNull null
                 val id = tombstone.messageId.takeIf { id -> messageIds.any { it.contentEquals(id) } }
                 id?.takeIf { entry.to == from && (entry.readReceipt || !read) }?.let { entry to it }
             }
+        if (answer == Answer.NOT_TAKEN) {
+            listed.forEach { (entry, _) -> entry.answered() }
+            return
+        }
         listed.forEach { (entry, id) ->
             finish(entry, if (read) DeliveryStatus.Read else DeliveryStatus.Delivered)
             if (entry.readReceipt && !read) reads.track(from, id, entry.status)
@@ -162,6 +168,7 @@ internal class Outbox(
         var doublings = 0
         var retry = false
         while (true) {
+            entry.retried(clock.monotonicMillis())
             transmission.send(entry, retry)
             retry = true
             val interval = retryMillis(density(), doublings)
@@ -192,6 +199,18 @@ internal class Outbox(
         val withdraw: (messageId: ByteArray) -> Unit,
         val send: (entry: Entry, retry: Boolean) -> Unit,
     )
+
+    /** What a peer's answer for its messages says. */
+    enum class Answer {
+        /** A delivery receipt: its app took them. */
+        DELIVERED,
+
+        /** A read receipt: its app read them. */
+        READ,
+
+        /** A not-taken notice: it opened them in their session, but its app hasn't taken them. */
+        NOT_TAKEN,
+    }
 
     /**
      * One message of [payload] to [to], whose bytes are reserved, expiring at Unix second [expiry] and
@@ -241,6 +260,36 @@ internal class Outbox(
         /** [retries] when [draft] was first sealed in its session or as a first message. */
         var draftedAt = 0
 
+        /**
+         * When each send's first copy was written to a link, by the monotonic clock, keyed by its timed
+         * retry, 0 for the first send; only sends since [draft] was drafted or the latest not-taken notice.
+         */
+        private val unanswered = mutableMapOf<Int, Long>()
+
+        /** No copy written so far is unanswered: [draft] is new or a not-taken notice for it arrived. */
+        fun answered() {
+            unanswered.clear()
+        }
+
+        /** When the send before the latest one began, by the monotonic clock; none before the second send. */
+        private var previousSendMillis = Long.MIN_VALUE
+
+        /** When the latest send began, by the monotonic clock. */
+        private var latestSendMillis = Long.MIN_VALUE
+
+        /** A send, the first or a timed retry, begins at [nowMillis]. */
+        fun retried(nowMillis: Long) {
+            previousSendMillis = latestSendMillis
+            latestSendMillis = nowMillis
+        }
+
+        /**
+         * The sends with no answer since whose copy was written before the previous send began, so each had
+         * a whole retry interval to be answered: a copy still queued, on this node or in its link, can't be
+         * answered yet (spec "Sessions").
+         */
+        val unansweredSends: Int get() = unanswered.values.count { it < previousSendMillis }
+
         var done = false
 
         /** The message's retries and deadline; `null` if it never went live. */
@@ -285,8 +334,12 @@ internal class Outbox(
                     0
                 }
 
-        /** A write of this message succeeded. */
-        fun sent() {
+        /** A write at [nowMillis] of this message's copy from timed retry [retry], 0 for the first send, succeeded. */
+        fun sent(
+            retry: Int,
+            nowMillis: Long,
+        ) {
+            unanswered.getOrPut(retry) { nowMillis }
             status.value = status.value.then(DeliveryStatus.Sent)
         }
 

@@ -189,7 +189,7 @@ A relay MAY hold a small unicast or broadcast frame for others. Holding is local
 - At most `hold-messages` frames and `hold-bytes` bytes, and at most 1/`hold-link-share-divisor` of each from one incoming link.
 - Only small frames with at least `hold-min-remaining` of lifetime left that arrived with `hop_limit` 2 or more. `hold-message-max` is the app payload bound that makes a message small (ADR 0015 amendment to ADR 0014).
 - A held message is deleted at its expiry or when a verified tombstone for it arrives ([end-to-end.md](end-to-end.md#tombstones)). A relay checks a `DELIVERY_RECEIPT` against its held copies even when the receipt cannot go on. It does not hold a `MESSAGE` that a tombstone it stores verifies [D-54].
-- MeshLink holds a relayed `MESSAGE`, `DELIVERY_RECEIPT` or `READ_RECEIPT` only when it has no active route to its destination tag, and every `BROADCAST` it relays. It does not hold its own frames; its outbox keeps them.
+- MeshLink holds a relayed `MESSAGE`, `DELIVERY_RECEIPT` or `READ_RECEIPT` only when it has no active route to its destination tag, and every `BROADCAST` it relays. It never holds a `NOT_TAKEN`: a notice is useful only before the sender's next retry. It does not hold its own frames; its outbox keeps them.
 
 A holder runs no timed retries of its own; the origin's retries already cover a reachable destination. It forwards a held unicast again only [D-52]:
 
@@ -433,6 +433,7 @@ Vectors: `routed-frames.json` (placeholder sealed bytes), `derivations.json` der
 | `0x42` | `READ_RECEIPT` | ≥ 40 B | [end-to-end.md](end-to-end.md#read-receipts) |
 | `0x43` | `ROUTE_REPLY` | 48 B | [ROUTE_REPLY](#route_reply) |
 | `0x44` | `LOOKUP_REPLY` | 223 or 1,439 B | [LOOKUP_REPLY](#lookup_reply) |
+| `0x45` | `NOT_TAKEN` | ≥ 96 B | [end-to-end.md](end-to-end.md#not-taken-notices) |
 | `0x80` | `BROADCAST` | ≥ 55 B | [BROADCAST](#broadcast) |
 | `0x81` | `ROUTE_REQUEST` | 43 B | [ROUTE_REQUEST](#route_request) |
 | `0x82` | `LOOKUP_REQUEST` | 66 B | [LOOKUP_REQUEST](#lookup_request) |

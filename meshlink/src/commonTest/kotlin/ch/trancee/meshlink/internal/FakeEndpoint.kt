@@ -1,7 +1,7 @@
 package ch.trancee.meshlink.internal
 
 // An end-to-end layer that owns [own], carries [kinds], takes MESSAGE frames while [accepting], and records them,
-// later copies, delivery and read receipts and found routes.
+// later copies, delivery and read receipts, not-taken notices and found routes.
 internal class FakeEndpoint(
     private val own: ByteArray?,
 ) : Endpoint,
@@ -11,6 +11,7 @@ internal class FakeEndpoint(
     val repeated = mutableListOf<ByteArray>()
     val acknowledged = mutableListOf<ByteArray>()
     val read = mutableListOf<ByteArray>()
+    val notTaken = mutableListOf<ByteArray>()
     var accepting = true
     var kinds = setOf(Container.UNSECURED)
 
@@ -43,11 +44,12 @@ internal class FakeEndpoint(
         acknowledged += frame
     }
 
-    override fun read(
+    override fun listed(
         frame: ByteArray,
         nowSeconds: Long,
+        listing: Listing,
     ) {
-        read += frame
+        if (listing == Listing.NOT_TAKEN) notTaken += frame else read += frame
     }
 
     override fun tag(): ByteArray? = own

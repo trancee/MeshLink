@@ -165,6 +165,7 @@ Every frame starts with a 1 B type. The type's range fixes its class, so a relay
 | 0x42 | READ_RECEIPT | unicast | end-to-end.md |
 | 0x43 | ROUTE_REPLY | unicast | routing.md |
 | 0x44 | LOOKUP_REPLY | unicast | routing.md |
+| 0x45 | NOT_TAKEN | unicast | end-to-end.md |
 | 0x80 | BROADCAST | flood | routing.md |
 | 0x81 | ROUTE_REQUEST | flood | routing.md |
 | 0x82 | LOOKUP_REQUEST | flood | routing.md |

@@ -156,6 +156,7 @@ internal val vectorSets: List<VectorSet> =
                 "0x42" to readReceipt,
                 "0x43" to routeReply,
                 "0x44" to lookupReply,
+                "0x45" to notTaken,
                 "0x7e" to unicastFrame,
                 "0x80" to broadcastFrame,
                 "0x81" to routeRequest,

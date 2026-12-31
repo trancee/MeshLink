@@ -98,7 +98,7 @@ public class UnsecuredMessaging(
         expiry: UInt,
     ): ReadDraft {
         val messageId = crypto.randomBytes(MESSAGE_ID_LENGTH)
-        val plaintext = readPlaintext(messageId, expiry, messageIds, emptyList(), secured = false)
+        val plaintext = readPlaintext(messageId, expiry, messageIds, emptyList(), Placement.READ_UNSECURED)
         return ReadDraft(
             messageId,
             expiry,
@@ -277,37 +277,37 @@ internal fun senderCertificate(content: ReceiptContent): ByteArray? =
     content.extensions.firstOrNull { it.type == Content.SENDER_CERTIFICATE }?.value
 
 /**
- * A read receipt plaintext (spec "Plaintext") of [messageId] and [expiry]: [extensions], then the
- * concatenated [ids] in `MESSAGE_IDS`, padded if [secured].
+ * A read receipt or not-taken notice plaintext (spec "Plaintext") of [messageId] and [expiry] for
+ * [placement]: [extensions], then the concatenated [ids] in `MESSAGE_IDS`, padded if secured.
  */
 internal fun readPlaintext(
     messageId: ByteArray,
     expiry: UInt,
     ids: List<ByteArray>,
     extensions: List<Tlv>,
-    secured: Boolean,
+    placement: Placement,
 ): ByteArray {
-    require(ids.size in 1..ReadReceipt.IDS_MAX) {
-        "a read receipt lists 1 to ${ReadReceipt.IDS_MAX} ids, not ${ids.size}"
-    }
+    val idsMax = Listing.idsMax(placement)
+    require(ids.size in 1..idsMax) { "a receipt lists 1 to $idsMax ids, not ${ids.size}" }
     val listed = Tlv(Content.MESSAGE_IDS, ids.fold(ByteArray(0)) { bytes, id -> bytes + id })
-    return ReceiptContent(messageId, expiry, extensions + listed).encode(secured)
+    return ReceiptContent(messageId, expiry, extensions + listed).encode(placement.secured)
 }
 
 /**
  * The IDs a read receipt with [header] reports read if its opened [content] belongs to it at Unix
  * second [nowSeconds] (spec "Read receipts"), else `null`: it repeats the header's `message_id` and
- * `expiry`, lists 1 to [ReadReceipt.IDS_MAX] whole IDs in `MESSAGE_IDS`, and its expiry lies within
+ * `expiry`, lists 1 to [idsMax] whole IDs in `MESSAGE_IDS`, and its expiry lies within
  * `message-lifetime-max` of now, allowing `clock-skew` either way.
  */
 internal fun readIds(
     header: UnicastHeader,
     content: ReceiptContent,
     nowSeconds: Long,
+    idsMax: Int = ReadReceipt.IDS_MAX,
 ): List<ByteArray>? {
     val listed = (content.extensions.firstOrNull { it.type == Content.MESSAGE_IDS } ?: return null).value
     val matches =
-        listed.size in MESSAGE_ID_LENGTH..Protocol.MESSAGE_ID_LENGTH * ReadReceipt.IDS_MAX &&
+        listed.size in MESSAGE_ID_LENGTH..Protocol.MESSAGE_ID_LENGTH * idsMax &&
             listed.size % MESSAGE_ID_LENGTH == 0 &&
             content.messageId.contentEquals(header.messageId) &&
             content.expiry == header.expiry &&
@@ -325,8 +325,8 @@ internal fun readIds(
 }
 
 /**
- * A drafted `READ_RECEIPT`: everything its frames keep across epochs. It writes its own routing tags
- * for each epoch ([destination], [source]).
+ * A drafted `READ_RECEIPT`, or another [listing]: everything its frames keep across
+ * epochs. It writes its own routing tags for each epoch ([destination], [source]).
  */
 public class ReadDraft internal constructor(
     public val messageId: ByteArray,
@@ -334,6 +334,7 @@ public class ReadDraft internal constructor(
     public val container: Container,
     private val destinationTag: (UInt) -> ByteArray,
     private val sourceTag: (UInt) -> ByteArray,
+    private val listing: Listing = Listing.READ_RECEIPT,
 ) {
     /** The destination routing tag for [epoch]. */
     public fun destination(epoch: UInt): ByteArray = destinationTag(epoch)
@@ -341,13 +342,13 @@ public class ReadDraft internal constructor(
     /** The source routing tag for [epoch]. */
     public fun source(epoch: UInt): ByteArray = sourceTag(epoch)
 
-    /** The `READ_RECEIPT` bytes, tagged for [epoch] with [hopLimit]. */
+    /** The `READ_RECEIPT` or `NOT_TAKEN` bytes, tagged for [epoch] with [hopLimit]. */
     public fun frame(
         epoch: UInt,
         hopLimit: Int,
     ): ByteArray {
         val header = UnicastHeader(hopLimit, messageId, expiry, destination(epoch), source(epoch))
-        return ReadReceipt(header, container).encode()
+        return listing.encode(header, container)
     }
 }
 

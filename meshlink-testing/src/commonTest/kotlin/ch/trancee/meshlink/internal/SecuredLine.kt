@@ -241,6 +241,11 @@ internal class SecuredLine(
 
     fun settle(millis: Long) = scope.testScheduler.advanceTimeBy(millis)
 
+    /** Makes every link direction take [bytesPerSecond] of airtime, or none for `null`. */
+    fun airtime(bytesPerSecond: Int?) {
+        air.airtimeBytesPerSecond = bytesPerSecond
+    }
+
     /** Puts the nodes at [first] and [second] out of each other's reach, dropping their link, or back in it. */
     fun reach(
         first: Int,

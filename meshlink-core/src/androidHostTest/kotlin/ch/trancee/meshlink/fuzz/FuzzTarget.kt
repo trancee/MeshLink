@@ -50,6 +50,7 @@ val fuzzTargets: List<FuzzTarget> =
         FuzzTarget(RouteReplyFuzzer::class, setOf("RouteReply\$Companion.decode")),
         FuzzTarget(DeliveryReceiptFuzzer::class, setOf("DeliveryReceipt\$Companion.decode")),
         FuzzTarget(ReadReceiptFuzzer::class, setOf("ReadReceipt\$Companion.decode")),
+        FuzzTarget(NotTakenFuzzer::class, setOf("NotTaken\$Companion.decode")),
         FuzzTarget(LookupRequestFuzzer::class, setOf("LookupRequest\$Companion.decode")),
         FuzzTarget(LookupReplyFuzzer::class, setOf("LookupReply\$Companion.decode")),
         FuzzTarget(BroadcastFrameFuzzer::class, setOf("BroadcastFrame\$Companion.decode")),
