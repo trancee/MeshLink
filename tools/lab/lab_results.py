@@ -218,7 +218,7 @@ def stop_details(rows):
 
 def inbox_details(rows):
     """An `inbox-full` phone's cycles: the sender's warm-up, delivered messages and slowest early and late cycle,
-    or the receiver's refusals per drain and the messages it took."""
+    or the receiver's refusals and wait after the first refusal per drain, and the messages it took."""
     fills = [row for row in rows if row.get("event") == "fill_cycle"]
     drains = [row for row in rows if row.get("event") == "drain_cycle"]
     if fills:
@@ -230,7 +230,7 @@ def inbox_details(rows):
                 "slowest_early_ms": slowest(True), "slowest_late_ms": slowest(False)}
     if drains:
         return {"drains": len(drains), "refusals": [row.get("refusals") for row in drains],
-                "taken": sum(row.get("taken", 0) for row in drains)}
+                "waited_ms": [row.get("waited_ms") for row in drains], "taken": sum(row.get("taken", 0) for row in drains)}
     return {}
 
 

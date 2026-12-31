@@ -108,7 +108,7 @@ class LinkPlanTest(unittest.TestCase):
         self.assertNotIn("leaves=1", inbox["pixel6"])
         self.assertIn("leaves=1", inbox["ip12mini"])
         self.assertIn("bearer=gatt", inbox["ip12mini"])
-        self.assertEqual(900, lab_plan.DEFAULT_DURATIONS_S["inbox-full"])
+        self.assertEqual(1200, lab_plan.DEFAULT_DURATIONS_S["inbox-full"])
 
     def test_a_coc_interrupt_run_needs_coc_on_both_phones(self):
         self.assertIsNone(lab_plan.coc_problem("link-coc-interrupt", [None, 29]))
@@ -365,11 +365,14 @@ class InboxDetailsTest(unittest.TestCase):
         self.assertEqual("warm_up=Delivered fills=3 delivered=194/195 slowest_early_ms=5555 slowest_late_ms=15050",
                          lab_results.details("inbox-full", rows))
 
-    def test_the_receiver_reports_its_refusals_per_drain_and_the_messages_taken(self):
-        rows = [{"t_ms": 1, "event": "drain_cycle", "cycle": 0, "early": True, "refusals": 1, "taken": 65},
-                {"t_ms": 2, "event": "drain_cycle", "cycle": 1, "early": False, "refusals": 2, "taken": 65}]
+    def test_the_receiver_reports_its_refusals_and_waits_per_drain_and_the_messages_taken(self):
+        rows = [{"t_ms": 1, "event": "drain_cycle", "cycle": 0, "early": True, "refusals": 1, "waited_ms": 3,
+                 "taken": 65},
+                {"t_ms": 2, "event": "drain_cycle", "cycle": 1, "early": False, "refusals": 1, "waited_ms": 20_000,
+                 "taken": 65}]
 
-        self.assertEqual("drains=2 refusals=[1, 2] taken=130", lab_results.details("inbox-full", rows))
+        self.assertEqual("drains=2 refusals=[1, 1] waited_ms=[3, 20000] taken=130",
+                         lab_results.details("inbox-full", rows))
 
 
 class StopDetailsTest(unittest.TestCase):

@@ -27,7 +27,8 @@ import kotlin.time.Duration.Companion.seconds
  * [InboxRules.FILLERS] messages of [InboxRules.SIZE] bytes, waits until they left, and sends a
  * probe of the same size, so the message that arrives last is refused (`ML7003 InboxFull`). The
  * receiver drains an early cycle at the first refusal and a late one at the coalesced repeat that
- * the refused first retry brings. Fills are recorded as `fill_cycle`, drains as `drain_cycle`; both
+ * a refused retry brings, or [REPEAT_WAIT] after the first refusal without one, and never before
+ * [InboxRules.WINDOW] after it. Fills are recorded as `fill_cycle`, drains as `drain_cycle`; both
  * must pass [InboxRules], and every message must arrive once, intact.
  */
 internal class FullInbox(
@@ -123,11 +124,16 @@ internal class FullInbox(
     private suspend fun drains() {
         repeat(InboxRules.CYCLES) { index ->
             val early = InboxRules.early(index)
-            var refused = withTimeoutOrNull(REFUSAL_WAIT) { refusals.receive() } ?: 0
-            if (!early && refused > 0) refused += withTimeoutOrNull(REPEAT_WAIT) { refusals.receive() } ?: 0
+            val first = withTimeoutOrNull(REFUSAL_WAIT) { refusals.receive() }
+            val refusedAt = recorder.elapsed
+            var refused = first ?: 0
+            if (!early && first != null) {
+                refused += withTimeoutOrNull(REPEAT_WAIT) { refusals.receive() } ?: 0
+                delay(InboxRules.WINDOW - (recorder.elapsed - refusedAt))
+            }
             val drainedAt = recorder.elapsed
             val taken = traffic.drain(InboxRules.MESSAGES, DRAIN_LIMIT)
-            val cycle = DrainCycle(index, early, refused, taken)
+            val cycle = DrainCycle(index, early, refused, taken, first?.let { drainedAt - refusedAt })
             drains += cycle
             record(
                 "drain_cycle",
@@ -135,6 +141,7 @@ internal class FullInbox(
                 "early" to early,
                 "refusals" to refused,
                 "taken" to taken,
+                "waited_ms" to cycle.waited?.inWholeMilliseconds,
                 "drain_ms" to (recorder.elapsed - drainedAt).inWholeMilliseconds,
             )
         }
@@ -144,8 +151,8 @@ internal class FullInbox(
         /** How long the fillers may take to leave; a GATT link can be as slow as 1.5 kB/s. */
         val FILL_LIMIT: Duration = 3.minutes
 
-        /** How long a cycle's messages may take to settle after the probe: past the third retry. */
-        val CYCLE_LIMIT: Duration = 1.minutes
+        /** How long a cycle's messages may take to settle after the probe: past the fourth retry, 75 s after it. */
+        val CYCLE_LIMIT: Duration = 90.seconds
 
         /** Longer than the 10 s window that coalesces InboxFull. */
         val QUIET: Duration = 12.seconds
@@ -153,10 +160,10 @@ internal class FullInbox(
         /** How long the receiver waits for a fill's refusal. */
         val REFUSAL_WAIT: Duration = FILL_LIMIT + 1.minutes
 
-        /** How long a late drain waits for the coalesced repeat, which comes 10 s after the first refusal. */
+        /** How long a late drain waits for the coalesced repeat, which comes [InboxRules.WINDOW] after the first refusal. */
         val REPEAT_WAIT: Duration = 20.seconds
 
-        /** How long a drain may take, the refused message's retry included. */
+        /** How long a drain may take, the refused message's retry included: the retry after 35 s comes 40 s later. */
         val DRAIN_LIMIT: Duration = 1.minutes
     }
 }

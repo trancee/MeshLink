@@ -46,8 +46,8 @@ DEFAULT_DURATIONS_S = {
     LINK_STOP: 1200,
     # 6 interrupt cycles until 600 s, then the owner's cues until 780 s (CocInterruptRules in the lab app).
     LINK_COC_INTERRUPT: 900,
-    # 4 fills of 256 KiB, each up to 3 min on a slow GATT link plus 1 min to settle (InboxRules in the lab app).
-    INBOX_FULL: 900,
+    # 4 fills of 256 KiB, each up to 3 min on a slow GATT link plus 90 s to settle (InboxRules in the lab app).
+    INBOX_FULL: 1200,
     WHOAMI: 60,
     MESH_LINE_UNICAST: 600,
     MESH_LINE_BROADCAST: 600,
