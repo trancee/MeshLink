@@ -68,7 +68,7 @@ def evidence(run_dirs, name, key, today):
             link = first(records_, "link")
             timing = timings(records_)
             cells = " | ".join("–" if value is None else str(value) for value in timing.values())
-            rows.append(f"| `{meta['run']}` | `{alias}` | {link.get('role') if link else '–'} "
+            rows.append(f"| `{meta['run']}` | `{alias}` | {(link or {}).get('role') or '–'} "
                         f"| {outcome(records_)[0]} | {cells} |")
         files = "\n".join(f"- [`raw/{meta['run']}/{path.name}`](raw/{meta['run']}/{path.name})"
                           for path in sorted(raw.iterdir()))
