@@ -1,6 +1,6 @@
 # 0004: libsodium as the crypto provider; Rust only as a test-only reference
 
-Status: accepted (2026-11-01; ticket "Which crypto provider is approved, and is Rust part of it?"). Version: 8 (amended 2026-11-03, iPhone SE (2016) benchmark; 2026-11-14, native gates; 2026-11-14, Swift export list; 2026-11-15, full binding; 2026-11-29, host-test shims; 2026-12-06, MeshLink device benchmark; 2026-12-11, Linux host resource suffix).
+Status: accepted (2026-11-01; ticket "Which crypto provider is approved, and is Rust part of it?"). Version: 9 (amended 2026-11-03, iPhone SE (2016) benchmark; 2026-11-14, native gates; 2026-11-14, Swift export list; 2026-11-15, full binding; 2026-11-29, host-test shims; 2026-12-06, MeshLink device benchmark; 2026-12-11, Linux host resource suffix; 2027-01-01, libsodium 1.0.23).
 
 ## Context
 
@@ -30,10 +30,10 @@ Facts verified 2026-11-01:
 
 ## Decision
 
-- **Shipped provider: libsodium 1.0.22**, through an internal `CryptoProvider` interface in common code.
+- **Shipped provider: libsodium 1.0.23**, through an internal `CryptoProvider` interface in common code.
 - **Binding:** a thin binding of our own: a JNI shim on Android and cinterop on iOS. It exposes only the functions MeshLink calls.
 - **Build:**
-  - Built from the pinned 1.0.22 source, with checksum and signature verification, using the upstream `dist-build` scripts.
+  - Built from the pinned 1.0.23 source, with checksum and signature verification, using the upstream `dist-build` scripts.
   - Linked statically with symbols hidden, so it cannot clash with a host app's own copy of libsodium.
 - **Protocol code in Kotlin common:**
   - Noise (`XX`, `XXpsk3`, `IK`, `XXhfs`, `XXhfspsk3`, `IKhfs`), HPKE base mode and the identity certificate are written once, over `CryptoProvider`.
@@ -131,3 +131,8 @@ Facts verified 2026-11-01:
 - **Problem.** Android Gradle Plugin drops `.so` files from Java resources. The signed Android artifact was missing the Linux host shim even though staging contained it.
 - **Decision.** Package the Linux shim as `libmeshlink_sodium.so.bin` and extract its unchanged bytes to a temporary `.so` for the JVM to load. Keep it a classpath resource, not an Android ABI library. The input filename and macOS resource name stay unchanged.
 - **Migration.** Rebuild and test the paired `meshlink-testing` and `meshlink-crypto-sodium` artifacts before publication. No published versions used the old resource name.
+
+2027-01-01, libsodium 1.0.23 (ADR 0005, 2027-01-01 amendment):
+
+- **Update.** The pin moves to 1.0.23 (`libsodium.properties`). Its minisign signature verifies against the pinned key, and the build still checks the tarball's SHA-256.
+- **No change to MeshLink's primitives.** 1.0.23 adds ML-DSA-44, SLH-DSA and hardware SHA-256, and drops WASI. MeshLink binds none of these, and every provider vector runs on the new build.

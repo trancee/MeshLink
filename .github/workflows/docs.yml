@@ -30,7 +30,7 @@ jobs:
       - uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7 # v25.1.0
         with:
           globs: "**/*.md"
-      - uses: crate-ci/typos@530a344fe896d73d3051f14d9985d10463c95fba # v1.53.0
+      - uses: crate-ci/typos@83ad6785b516791a8063232fa0d4d45a9a58dabb # v1.54.0
       # The runner image's python3; the tool uses the standard library only.
       - name: ADR versions match their amendments
         run: python3 tools/check_adrs.py
@@ -72,7 +72,7 @@ jobs:
         continue-on-error: true
         uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with: &lychee
-          lycheeVersion: v0.24.2
+          lycheeVersion: v0.25.0
           args: >-
             --no-progress
             ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '--max-concurrency 8' || '--offline' }}

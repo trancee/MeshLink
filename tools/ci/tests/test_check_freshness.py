@@ -132,7 +132,6 @@ class CheckFreshnessTest(unittest.TestCase):
                 ("android-compileSdk", "37", "38"),
                 ("actions/cache", "6.1.0", "6.2.0"),
                 ("lychee", "0.24.2", "0.25.0"),
-                ("markdownlint-cli2", "0.24.0", "0.24.2"),
             ],
             [(finding.name, finding.current, finding.latest) for finding in report.findings],
         )
@@ -144,7 +143,8 @@ class CheckFreshnessTest(unittest.TestCase):
             [("kotlin", "2.4.21", "2.4.30", "Maven Central `org.jetbrains.kotlin:kotlin-gradle-plugin`"),
              ("agp", "9.3.3", "9.4.0", "Google Maven `com.android.tools.build:gradle`"),
              ("android-ndk", "30.0.16248370", "30.1.100", "Android SDK repository"),
-             ("Gradle", "9.7.1", "9.9.3", "services.gradle.org")],
+             ("Gradle", "9.7.1", "9.9.3", "services.gradle.org"),
+             ("markdownlint-cli2", "0.24.0", "0.24.2", "npm `markdownlint-cli2`")],
             [(finding.name, finding.current, finding.latest, finding.source) for finding in report.held],
         )
 
