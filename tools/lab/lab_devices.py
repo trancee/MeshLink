@@ -112,8 +112,9 @@ class Lab:
         apps = sorted({ios_app(device) for device in iphones})
         if "LabHost" in apps:
             command([*gradle, ":labapp-shared:linkReleaseFrameworkIosArm64"], timeout=1800)
-        if "SwiftLabHost" in apps:
-            # The Swift lab app links the `swift/` package, whose binary target is this framework.
+        if iphones:
+            # Both apps share one Xcode project, and its `swift/` package (the Swift lab app's) resolves
+            # for either scheme, so its binary target, this framework, must exist for both.
             command([*gradle, ":meshlink:assembleMeshLinkKitReleaseXCFramework"], timeout=1800)
         if iphones:
             command(["xcodegen", "generate", "-q", "--spec", str(IOS_PROJECT / "project.yml")], timeout=120)
