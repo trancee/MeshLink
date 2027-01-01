@@ -465,7 +465,7 @@ Declarations in `ch.trancee.meshlink.internal`: public only so MeshLink's own mo
 | val | `final val ch.trancee.meshlink.internal/LinkChannels.open: kotlin/Int` |
 | val | `final val ch.trancee.meshlink.internal/LinkChannels.published: kotlin/Int` |
 | class | `final class ch.trancee.meshlink.internal/LinkCounts` |
-| constructor | `constructor ch.trancee.meshlink.internal/LinkCounts(kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Long>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Long>, kotlin/Int, kotlin/Int, kotlin/Int, kotlin.collections/Map<ch.trancee.meshlink/NodeId, ch.trancee.meshlink.internal/LinkRefusals>)` |
+| constructor | `constructor ch.trancee.meshlink.internal/LinkCounts(kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Long>, kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Long>, kotlin/Int, kotlin/Int, kotlin/Int, kotlin.collections/Map<ch.trancee.meshlink/NodeId, ch.trancee.meshlink.internal/LinkRefusals>)` |
 | val | `final val ch.trancee.meshlink.internal/LinkCounts.bytesReceived: kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Long>` |
 | val | `final val ch.trancee.meshlink.internal/LinkCounts.bytesSent: kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Long>` |
 | val | `final val ch.trancee.meshlink.internal/LinkCounts.creditedRecords: kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>` |
@@ -476,15 +476,18 @@ Declarations in `ch.trancee.meshlink.internal`: public only so MeshLink's own mo
 | val | `final val ch.trancee.meshlink.internal/LinkCounts.rekeysSent: kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>` |
 | val | `final val ch.trancee.meshlink.internal/LinkCounts.resolvingKeysAnnounced: kotlin/Int` |
 | val | `final val ch.trancee.meshlink.internal/LinkCounts.resolvingKeysLearned: kotlin/Int` |
+| val | `final val ch.trancee.meshlink.internal/LinkCounts.switchWakes: kotlin.collections/Map<ch.trancee.meshlink/NodeId, kotlin/Int>` |
 | class | `final class ch.trancee.meshlink.internal/LinkLab` |
 | fun | `final fun ch.trancee.meshlink.internal/LinkLab.nodeIdOf(kotlin/String): ch.trancee.meshlink/NodeId` |
 | fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.channels(): ch.trancee.meshlink.internal/LinkChannels` |
 | fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.closeCocChannel(ch.trancee.meshlink/NodeId): kotlin/Boolean` |
 | fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.counts(): ch.trancee.meshlink.internal/LinkCounts` |
+| fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.delayBearerSwitch(kotlin/Long)` |
 | fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.dropLink(ch.trancee.meshlink/NodeId): kotlin/Boolean` |
 | fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.hastenResolvingKey(): kotlin/Boolean` |
 | fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.nodeId(): ch.trancee.meshlink/NodeId?` |
 | fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.restrictLinks(kotlin.collections/Set<ch.trancee.meshlink/NodeId>?)` |
+| fun | `final suspend fun ch.trancee.meshlink.internal/LinkLab.withholdCredits(kotlin/Boolean)` |
 | class | `final class ch.trancee.meshlink.internal/LinkRefusals` |
 | constructor | `constructor ch.trancee.meshlink.internal/LinkRefusals(kotlin/Int, kotlin/Long)` |
 | val | `final val ch.trancee.meshlink.internal/LinkRefusals.count: kotlin/Int` |

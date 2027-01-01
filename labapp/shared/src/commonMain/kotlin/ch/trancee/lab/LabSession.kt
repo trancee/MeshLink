@@ -118,6 +118,7 @@ public class LabSession internal constructor(
                 l2capUpgrade = !args.gattOnly
                 diagnostics.debug = true
                 diagnostics.platformLog = true
+                if (args.scenario == LabArgs.LINK_FRAGMENT_BREAK) messageLifetimeSeconds = BreakRules.LIFETIME_SECONDS
             }
         return MeshLink.create(config, platform)
     }
@@ -149,6 +150,7 @@ public class LabSession internal constructor(
                 LabArgs.LINK_STOP to ::LinkStop,
                 LabArgs.LINK_COC_INTERRUPT to ::LinkCocInterrupt,
                 LabArgs.INBOX_FULL to ::FullInbox,
+                LabArgs.LINK_FRAGMENT_BREAK to ::LinkFragmentBreak,
                 LabArgs.SWIFT_TASK_COLLECTION to ::TaskCollection,
             )
     }

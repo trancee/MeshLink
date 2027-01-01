@@ -339,6 +339,7 @@ Total: 1 B.
 - Every profile switches, `unsecured` included. The central switches once its link is open; a central whose channel fails to open stays on GATT and records ML3005 `BearerFallback`, unless the platform has no CoC.
 - A peripheral that receives the central's `BEARER_SWITCH` waits up to `coc-accept-timeout` for the central's channel, then closes with `PROTOCOL_ERROR`. A channel no open link claims, and a second channel from the same peer, are closed.
 - `BEARER_SWITCH` before the link opens, a peripheral's `BEARER_SWITCH` before the central's, and a second `BEARER_SWITCH` from the same peer are protocol errors: the receiver closes with `PROTOCOL_ERROR`.
+- A central whose GATT link ends after its own `BEARER_SWITCH` but before the peer's closes the link and its channel ([D-92](decisions.md#d-92-a-bearer-switch-never-waits-behind-a-record-waiting-for-credit)).
 - If the CoC channel fails, the link ends. The nodes MAY reconnect over GATT; that is a new link with a fresh handshake. A central whose kept link ended this way links again once, as after a transient loss. Routing state is kept by NodeId, and frames lost in flight are recovered by the normal retries ([conflict C-07](decisions.md#c-07)).
 - GATT links use `CREDIT` flow control ([below](#flow-control)) until the switch, and the channel uses it from each end's own `BEARER_SWITCH` with a fresh account. L2CAP's own credits pace packets, not records: a platform's socket buffer accepts whole records the library can no longer withdraw.
 
@@ -441,7 +442,7 @@ A node sends its next resolving key on every link at least `resolving-key-lead` 
 
 ## Flow control
 
-(ADR 0009 decision 7; [D-47], [D-75], [D-85](decisions.md#d-85-an-l2cap-coc-link-keeps-record-credits).)
+(ADR 0009 decision 7; [D-47], [D-75], [D-85](decisions.md#d-85-an-l2cap-coc-link-keeps-record-credits), [D-92](decisions.md#d-92-a-bearer-switch-never-waits-behind-a-record-waiting-for-credit).)
 
 | Offset | Size | Name | Encoding | Notes |
 |---|---|---|---|---|
@@ -454,7 +455,7 @@ On a GATT link, and on the L2CAP CoC channel it switches to, each end grants the
 
 - Each end sends `CREDIT` granting `gatt-credit-window` as soon as the link opens: after the peer's `PLAIN_HELLO` in `unsecured`, after its handshake completes otherwise. Each time it has received half the window in credited records since its last grant, it grants that many again, restoring the peer's outstanding credits to the full window.
 - From the moment its link opens, an end never starts more credited records than it was granted. It takes a credit before a record's first chunk, so a record it starts is always written whole. With none left it queues, never drops, keeps records in the order it sent them, and keeps reading the peer's frames, so a grant behind a waiting reply such as `BUSY` still arrives. Grants add to its outstanding credits.
-- `CREDIT`, `CLOSE`, `BEARER_SWITCH` and `REKEY` need no credit and aren't counted. A `CREDIT` never waits behind a record waiting for credit. An end with none left still sends `CLOSE`, then disconnects.
+- `CREDIT`, `CLOSE`, `BEARER_SWITCH` and `REKEY` need no credit and aren't counted. A `CREDIT`, or an end's own `BEARER_SWITCH`, never waits behind a record waiting for credit; the switch gives that record the channel's fresh credits ([D-92](decisions.md#d-92-a-bearer-switch-never-waits-behind-a-record-waiting-for-credit)). An end with none left still sends `CLOSE`, then disconnects.
 - A grant that raises the outstanding credits above `gatt-credit-window` is a protocol error: the receiver closes with `PROTOCOL_ERROR`.
 - The handshake before the link opens is not credited.
 - A receiver holds at most `unread-chunk-bound` chunks it has not read yet: GATT writes or notifications, or platform reads of a CoC channel. One more means the peer outran it and the stream lost bytes, so it closes the link with `PROTOCOL_ERROR` after the held chunks, without sending `CLOSE`. A MeshLink peer stays far below the bound: VirtualAir's deepest queue was 32 chunks (ADR 0009 amendment of 2026-12-04).

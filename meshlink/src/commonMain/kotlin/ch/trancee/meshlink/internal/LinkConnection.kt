@@ -23,11 +23,13 @@ internal class LinkConnection(
     val selected: Int?,
     /** The link's handshake in a secured profile, or `null` in `unsecured`. */
     val secure: LinkHandshake?,
-    val reassembly: Reassembly,
+    accounts: LinkAccounts,
     private val clock: Clock,
     /** The channel a central's peer offers, or `null`. */
     val offer: ChannelOffer?,
 ) {
+    val reassembly: Reassembly = accounts.reassembly
+
     val central: Boolean get() = selected != null
     var peer: NodeId? = null
 
@@ -72,7 +74,7 @@ internal class LinkConnection(
     val chosen = CompletableDeferred<NodeId>()
 
     /** The link's GATT record credits (spec "Flow control"). */
-    val credits = Credits()
+    val credits: Credits = accounts.credits
 
     /** Where the link's records travel: GATT, then L2CAP CoC once switched (spec "Bearer switch"). */
     val bearer = Bearer(link)
@@ -233,7 +235,8 @@ internal class LinkConnection(
     /**
      * Writes one record unless the link is closing, of [control] if it is a link-layer frame.
      * A record waits for credit holding [ordering], so records keep their send order. A `CREDIT`
-     * goes around [ordering], never waiting behind a writer out of credits. Nothing follows a `CLOSE`.
+     * and this end's `BEARER_SWITCH` go around [ordering], never waiting behind a writer out of
+     * credits (D-92). Nothing follows a `CLOSE`.
      */
     private suspend fun record(
         takesCredit: Boolean,
@@ -249,7 +252,9 @@ internal class LinkConnection(
                 if (credited) credits.spend()
                 put(bytes, control)
             }
-        if (control is LinkFrame.Credit) return putUnlessClosing(credited = false)
+        if (control is LinkFrame.Credit || control is LinkFrame.BearerSwitch) {
+            return putUnlessClosing(credited = false)
+        }
         return ordering.withLock {
             val credited = crediting && takesCredit
             if (credited && !credits.awaitReady()) Settled.FAILED else putUnlessClosing(credited)
@@ -313,12 +318,27 @@ internal class LinkConnection(
 
 private const val SHUTDOWN_WRITE_MILLIS = 5_000L
 
+/**
+ * Sends a `CREDIT` of [credits] earned on the current bearer; it is skipped if this end's own
+ * `BEARER_SWITCH` was written before its turn, since the switch starts a fresh account (D-85).
+ */
+internal suspend fun LinkConnection.grant(credits: Int) {
+    val onChannel = bearer.moved
+    send(LinkFrame.Credit(credits)) { (bearer.channel != null) == onChannel }
+}
+
 /** The stream [id] this link is writing, and whether the peer refused it. */
 internal class OutgoingStream(
     val id: Int,
 ) {
     var refused = false
 }
+
+/** What a link accounts for: the fragments it reassembles against the node's budget, and its GATT credits. */
+internal class LinkAccounts(
+    val reassembly: Reassembly,
+    val credits: Credits,
+)
 
 /** The wall clock as an instant, for a link's [LinkConnection.lastSeen]. */
 internal fun Clock.now(): Instant = Instant.fromEpochMilliseconds(wallClockMillis())

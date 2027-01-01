@@ -21,6 +21,7 @@ public class LinkLab internal constructor(
     private val scanner: Scanner,
     private val identity: () -> NodeId?,
     private val allowlist: LinkAllowlist,
+    private val labControls: LinkLabControls,
 ) {
     private val dispatcher = port.dispatcher
 
@@ -38,6 +39,7 @@ public class LinkLab internal constructor(
                 rekeysReceived = ciphers.associate { (peer, cipher) -> peer to cipher.rekeysReceived },
                 creditsGranted = connections.mapValues { (_, link) -> link.credits.creditsGranted },
                 creditedRecords = connections.mapValues { (_, link) -> link.credits.recordsReceived },
+                switchWakes = connections.mapValues { (_, link) -> link.credits.switchWakes },
                 bytesSent = connections.mapValues { (_, link) -> link.bytesWritten },
                 bytesReceived = connections.mapValues { (_, link) -> link.bytesRead },
                 ownRotations = scanner.rotated,
@@ -70,6 +72,31 @@ public class LinkLab internal constructor(
         withContext(dispatcher) {
             allowlist.allowed = allowed?.toSet()
         }
+
+    /**
+     * Withholds, while [withhold] is set, every credit grant this node owes beyond each link's opening
+     * window, so its peers stall once they spent the window (ticket 140); it holds across restarts.
+     * Clearing it sends each kept link the grants it owes; a bearer switch drops those owed for the
+     * old account (spec "Flow control").
+     */
+    public suspend fun withholdCredits(withhold: Boolean): Unit =
+        withContext(dispatcher) {
+            labControls.withholdingCredits = withhold
+            val current = links.value ?: return@withContext
+            for (connection in current.connections.values) connection.credits.release()?.let { connection.grant(it) }
+        }
+
+    /**
+     * Makes this node, as central, wait [millis] after each link opens before it opens the peer's
+     * L2CAP CoC channel (ticket 140), so its records stay on GATT credits meanwhile; 0 switches at
+     * once. It holds across restarts.
+     *
+     * @throws IllegalArgumentException if [millis] is negative.
+     */
+    public suspend fun delayBearerSwitch(millis: Long) {
+        require(millis >= 0) { "A bearer switch delay is not negative" }
+        withContext(dispatcher) { labControls.bearerSwitchDelayMillis = millis }
+    }
 
     /**
      * The NodeId that prints as [hex], for the lab's launch arguments (ticket 43).
@@ -122,7 +149,8 @@ public class LinkLab internal constructor(
  * A node's link-layer counts for the lab apps. [rekeysSent] and [rekeysReceived] hold each kept
  * link's `REKEY`s, by peer, since it opened; [creditsGranted] and [creditedRecords] hold each kept
  * GATT link's record credits this node granted and the credited records it received, until it
- * switches to CoC (spec "Flow control"); [bytesSent] and [bytesReceived] hold each kept link's
+ * switches to CoC (spec "Flow control"); [switchWakes] holds each kept link's waits for a credit
+ * that its bearer switch ended instead of a grant (ticket 140); [bytesSent] and [bytesReceived] hold each kept link's
  * record bytes this node wrote and read since it connected, handshake included, on either bearer
  * (ticket 62); [ownRotations] counts
  * advertisement rotations since the node was created; the resolving-key counts are the current
@@ -135,6 +163,7 @@ public data class LinkCounts(
     public val rekeysReceived: Map<NodeId, Int>,
     public val creditsGranted: Map<NodeId, Int>,
     public val creditedRecords: Map<NodeId, Int>,
+    public val switchWakes: Map<NodeId, Int>,
     public val bytesSent: Map<NodeId, Long>,
     public val bytesReceived: Map<NodeId, Long>,
     public val ownRotations: Int,

@@ -7,6 +7,7 @@
 `docs/evidence/`. The `link-*` scenarios prove the link layer on two phones (ticket 33); `link-proximity`
 prints when to move the phones and needs `--attended`; `link-coc-interrupt` toggles Bluetooth and backgrounds a
 phone itself and prints `HUMAN NEEDED` when it can't; `inbox-full` fills a phone's inbox until it refuses (ticket 138);
+`link-fragment-break` breaks a link mid-message and lets a broadcast expire behind withheld credits (ticket 140);
 `swift-task-collection` sends to the Swift lab app on an iPhone, which keeps cancelling its SwiftUI `.task` (ticket 139).
 The `mesh-line-*` scenarios force 2-8 phones into a line in `--devices` order
 and send across it (ticket 43); a `whoami` step first records every phone's NodeId. `grant` accepts the iOS Bluetooth alert through the UI-test runner; `stop` stops the lab apps. `clock` checks

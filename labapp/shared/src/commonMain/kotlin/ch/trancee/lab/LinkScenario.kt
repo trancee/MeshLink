@@ -41,6 +41,7 @@ internal abstract class LinkScenario(
             launch { watch.peers() }
             if (collectsInbox) launch { traffic.inbox() }
             node.restrictedLinkRole = args.role
+            prepare()
             node.start()
             var peer: NodeId? = null
             val finished =
@@ -61,6 +62,9 @@ internal abstract class LinkScenario(
         }
         return failures
     }
+
+    /** Sets up the node before it starts; nothing by default. */
+    protected open suspend fun prepare() = Unit
 
     /** Runs the scenario with [peer] until [LinkRules.checkTime] or until it is done. */
     protected abstract suspend fun CoroutineScope.exercise(peer: NodeId)
