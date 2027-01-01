@@ -84,7 +84,7 @@ class SwiftAppTest(unittest.TestCase):
         self.assertTrue(issued[0][-1].endswith("Release-iphoneos/SwiftLabHost.app"))
         self.assertEqual("lab-commit-swift", lab_devices.Lab.stamp_file(lab_devices.Lab(CONFIG), receiver).name)
 
-    def test_the_build_makes_only_the_ios_apps_the_phones_run(self):
+    def test_the_build_makes_only_the_ios_apps_the_phones_run_and_the_package_both_resolve(self):
         def schemes(devices):
             issued = []
             with unittest.mock.patch.object(lab_devices, "command", lambda arguments, **_: issued.append(arguments)), \
@@ -98,7 +98,9 @@ class SwiftAppTest(unittest.TestCase):
         both, tasks = schemes(lab_plan.swift_receiver(SWIFT, phones("ip12mini", "ip15")))
         self.assertEqual(["LabHost", "SwiftLabHost"], both)
         self.assertIn(":labapp-shared:linkReleaseFrameworkIosArm64", tasks)
-        self.assertEqual((["LabHost"], [":labapp-android:assembleDebug", ":labapp-shared:linkReleaseFrameworkIosArm64"]),
+        # Both schemes share one project, whose `swift/` package needs the XCFramework to resolve.
+        self.assertEqual((["LabHost"], [":labapp-android:assembleDebug", ":labapp-shared:linkReleaseFrameworkIosArm64",
+                                        ":meshlink:assembleMeshLinkKitReleaseXCFramework"]),
                          schemes(phones("pixel6", "ip15")))
 
     def test_stop_ends_either_lab_app_on_an_iphone(self):
