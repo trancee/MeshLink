@@ -24,6 +24,8 @@ Android advertised at the platform default, `TX_POWER_MEDIUM` (−7 dBm; `BleAdv
 
 A nearby advertiser at −30 dBm carrying the MESH bit without a payload drew the iPhone's first dial in every baseline run; the Pixel's stack logged no connection. iPhones keep their last scan response on air for at least 26 min after the app stops (`docs/agents/lessons.md`), so it was most likely a lab iPhone used earlier. The stale-address rule handled it as designed.
 
+The cross-device matrix of 2027-01-01 ([evidence](../../../docs/evidence/2027-01-01-android-advertising-power-matrix/README.md)) ran 8 Androids against 5 iPhones, plus the Pixel 6 and iPhone 12 mini pair, at −7 dBm (`0d804ce5`) and +1 dBm (`b5a89a64`), the iPhone as central. At −7 dBm 4 of the 41 pairs linked late or never: Pixel 6 and Pixel 7 Pro with the iPhone 12 mini, Pixel 7 Pro with the iPhone SE (2016), and Xiaomi 12X with the iPhone 12 mini. At +1 dBm every pair linked within 12.2 s, and the median barely moved (5.8 s to 6.2 s). The weak advertisement hurts only some pairs, not the Pixel 6 alone.
+
 Red test: `AndroidRadioAdvertisingTest.advertisesAtHighTransmitPowerSoIPhoneCentralsHearItAsFarAsItHearsThem` failed on the default power before the fix.
 
 ## Decisions
@@ -32,3 +34,4 @@ Red test: `AndroidRadioAdvertisingTest.advertisesAtHighTransmitPowerSoIPhoneCent
 2. Owner 2026-12-31, option A: Android always advertises at `TX_POWER_HIGH` (ADR 0010 amendment of 2026-12-31). Rejected: tying the power to `Power`, and keeping −7 dBm as placement.
 3. Owner 2026-12-31: choosing the power from the density class is ticket 143 (needs-triage); this ticket ships the fixed power.
 4. Owner 2026-12-31, option A: the dead-address dial in `t142-fix-stop-2` is ticket 144 (needs-triage); this ticket ships the power fix. The `link-proximity` rerun waits for the owner to move the phones.
+5. Owner 2027-01-01, option A: after the cross-device matrix, keep the fixed power and ship it; the energy cost stays with ticket 143. The matrix's failures unrelated to power are tickets 145 (OnePlus 6 links to no iPhone), 146 and 147 (Android central never linked to an iPhone SE), and 148 (a Mi 8 and iPhone SE (2016) link ended on GATT), all needs-triage.

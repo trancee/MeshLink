@@ -1,0 +1,43 @@
+{
+  "run": "t142x-b-mi8-ip12mini",
+  "scenario": "link-coc",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 180,
+  "commit": "b5a89a64ca9fb422cb489b9cc14fa634c8d00692",
+  "date": "2026-12-31T19:51:09+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc --devices mi8,ip12mini --profile classical --roles peripheral,central --run-id t142x-b-mi8-ip12mini",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "mi8": {
+      "platform": "android",
+      "model": "MI 8",
+      "os": "Android 10 (API 29)",
+      "args": [
+        "scenario=link-coc",
+        "role=peripheral",
+        "peer=ip12mini",
+        "mesh=lab-t142x-b-mi8-ip12mini",
+        "profile=classical",
+        "run=t142x-b-mi8-ip12mini",
+        "duration=180",
+        "expect=coc"
+      ]
+    },
+    "ip12mini": {
+      "platform": "ios",
+      "model": "iPhone13,1",
+      "os": "iOS 27.2.1",
+      "args": [
+        "scenario=link-coc",
+        "role=central",
+        "peer=mi8",
+        "mesh=lab-t142x-b-mi8-ip12mini",
+        "profile=classical",
+        "run=t142x-b-mi8-ip12mini",
+        "duration=180",
+        "expect=coc"
+      ]
+    }
+  }
+}

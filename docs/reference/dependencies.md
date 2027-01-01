@@ -114,6 +114,8 @@ Used only by `labapp/` and `tools/lab/` ([ADR 0005](../adr/0005-toolchain-and-de
 | Kotlin Compose compiler plugin | 2.4.21 (Kotlin) | `compose-compiler-gradle-plugin` | `:labapp-android` build | Compiles `@Composable` functions | JetBrains, ships with Kotlin | Apache-2.0 | Required by Compose |
 | XcodeGen | 2.46.0 | none | host tool | Generates `labapp/ios/LabHost.xcodeproj` from `project.yml` | Active (release 2026-10) | MIT | A checked-in Xcode project churns and hides its settings |
 | libimobiledevice + ideviceinstaller | 1.4.0 + 1.2.0 | none | host tool (Homebrew) | Installs, launches and reads results on iOS 15 and 16 phones, which `devicectl` can't drive | Active | LGPL-2.1 + GPL-2.0 (run as programs, never linked) | `devicectl` needs iOS 17 |
+| xtool | 1.27.0 | none | host tool (Homebrew tap `xtool-org/tap`), run by hand | Registers the iOS 15 and 16 phones with their free signing team ([lessons](../agents/lessons.md)) | Active (release 2026-12) | MIT (run as a program, never linked) | Xcode 27 can't use an iOS 15 or 16 phone as a build destination, so it can't register one |
+| pymobiledevice3 | 11.85.1 | none | host tool (throwaway venv), run by hand | Mounts the developer disk image `idevicedebug` needs on iOS 15 and 16 phones | Active (release 2026-12) | GPL-3.0 (run as a program, never linked) | Xcode 27 has no disk image for iOS 15 or 16; libimobiledevice can mount one but can't fetch it |
 | adb (Android SDK platform-tools) | 37.0.1 | none | host tool | Installs, launches and reads results on Android phones | Google, stable | Apache-2.0 | Required for Android devices |
 
 ## Vendored test vectors

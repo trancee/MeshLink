@@ -1,0 +1,43 @@
+{
+  "run": "t142x-b-p10lite-se2016",
+  "scenario": "link-coc",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 180,
+  "commit": "b5a89a64ca9fb422cb489b9cc14fa634c8d00692",
+  "date": "2026-12-31T21:57:38+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc --devices p10lite,se2016 --profile classical --roles peripheral,central --run-id t142x-b-p10lite-se2016",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "p10lite": {
+      "platform": "android",
+      "model": "WAS-LX1A",
+      "os": "Android 8.0.0 (API 26)",
+      "args": [
+        "scenario=link-coc",
+        "role=peripheral",
+        "peer=se2016",
+        "mesh=lab-t142x-b-p10lite-se2016",
+        "profile=classical",
+        "run=t142x-b-p10lite-se2016",
+        "duration=180",
+        "expect=gatt"
+      ]
+    },
+    "se2016": {
+      "platform": "ios",
+      "model": "iPhone8,4",
+      "os": "iOS 15.8.8",
+      "args": [
+        "scenario=link-coc",
+        "role=central",
+        "peer=p10lite",
+        "mesh=lab-t142x-b-p10lite-se2016",
+        "profile=classical",
+        "run=t142x-b-p10lite-se2016",
+        "duration=180",
+        "expect=gatt"
+      ]
+    }
+  }
+}

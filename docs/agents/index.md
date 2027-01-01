@@ -93,6 +93,7 @@ Every document with its type, its authority and its status. When two documents d
 | [`docs/evidence/2026-12-31-android-advertising-power/README.md`](../evidence/2026-12-31-android-advertising-power/README.md) | Lab record `android-advertising-power`: `link-coc`, `link-stop` | evidence | 6 | current |
 | [`docs/evidence/2026-12-31-inbox-full/README.md`](../evidence/2026-12-31-inbox-full/README.md) | Lab record `inbox-full`: `inbox-full` | evidence | 6 | current |
 | [`docs/evidence/2026-12-hot-path-profile/README.md`](../evidence/2026-12-hot-path-profile/README.md) | Hot-path allocation and CPU profile of a density run: evidence | evidence | 6 | current |
+| [`docs/evidence/2027-01-01-android-advertising-power-matrix/README.md`](../evidence/2027-01-01-android-advertising-power-matrix/README.md) | Lab record `android-advertising-power-matrix`: `link-coc` | evidence | 6 | current |
 | [`docs/explanation/background-iphone-discovery.md`](../explanation/background-iphone-discovery.md) | Finding iPhones in the background | explanation | 6 | current |
 | [`docs/explanation/threat-model.md`](../explanation/threat-model.md) | Threat model | explanation | 6 | current |
 | [`docs/how-to/broadcast-to-the-mesh.md`](../how-to/broadcast-to-the-mesh.md) | Broadcast to the mesh | how-to | 6 | current |

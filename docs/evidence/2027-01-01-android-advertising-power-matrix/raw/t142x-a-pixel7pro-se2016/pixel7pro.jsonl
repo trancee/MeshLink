@@ -1,0 +1,4 @@
+{"t_ms":1,"event":"start","scenario":"link-coc","run":"t142x-a-pixel7pro-se2016","role":"peripheral","peer":"se2016","mesh":"lab-t142x-a-pixel7pro-se2016","profile":"classical","gated":false,"bearer":"any","duration_s":180}
+{"t_ms":29,"event":"peers","count":0}
+{"t_ms":180103,"event":"error","message":"no peer linked"}
+{"t_ms":180105,"event":"done","result":"fail","failures":["no peer linked"]}

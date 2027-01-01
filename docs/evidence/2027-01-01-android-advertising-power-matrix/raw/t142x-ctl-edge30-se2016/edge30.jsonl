@@ -1,0 +1,4 @@
+{"t_ms":2,"event":"start","scenario":"link-coc","run":"t142x-ctl-edge30-se2016","role":"central","peer":"se2016","mesh":"lab-t142x-ctl-edge30-se2016","profile":"classical","gated":false,"bearer":"any","duration_s":180}
+{"t_ms":42,"event":"peers","count":0}
+{"t_ms":180066,"event":"error","message":"no peer linked"}
+{"t_ms":180068,"event":"done","result":"fail","failures":["no peer linked"]}

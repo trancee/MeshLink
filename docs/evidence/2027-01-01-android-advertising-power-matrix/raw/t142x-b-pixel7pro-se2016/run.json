@@ -1,0 +1,43 @@
+{
+  "run": "t142x-b-pixel7pro-se2016",
+  "scenario": "link-coc",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 180,
+  "commit": "b5a89a64ca9fb422cb489b9cc14fa634c8d00692",
+  "date": "2026-12-31T20:43:17+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc --devices pixel7pro,se2016 --profile classical --roles peripheral,central --run-id t142x-b-pixel7pro-se2016",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "pixel7pro": {
+      "platform": "android",
+      "model": "Pixel 7 Pro",
+      "os": "Android 16 (API 36)",
+      "args": [
+        "scenario=link-coc",
+        "role=peripheral",
+        "peer=se2016",
+        "mesh=lab-t142x-b-pixel7pro-se2016",
+        "profile=classical",
+        "run=t142x-b-pixel7pro-se2016",
+        "duration=180",
+        "expect=coc"
+      ]
+    },
+    "se2016": {
+      "platform": "ios",
+      "model": "iPhone8,4",
+      "os": "iOS 15.8.8",
+      "args": [
+        "scenario=link-coc",
+        "role=central",
+        "peer=pixel7pro",
+        "mesh=lab-t142x-b-pixel7pro-se2016",
+        "profile=classical",
+        "run=t142x-b-pixel7pro-se2016",
+        "duration=180",
+        "expect=coc"
+      ]
+    }
+  }
+}

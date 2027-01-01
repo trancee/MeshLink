@@ -1,0 +1,43 @@
+{
+  "run": "t142x-ctl-oneplus6-ipx",
+  "scenario": "link-coc",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 180,
+  "commit": "0d804ce534ec261b6a53af52ea32d6add571d483",
+  "date": "2026-12-31T23:54:43+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc --devices oneplus6,ipx --profile classical --roles central,peripheral --run-id t142x-ctl-oneplus6-ipx",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "oneplus6": {
+      "platform": "android",
+      "model": "ONEPLUS A6003",
+      "os": "Android 11 (API 30)",
+      "args": [
+        "scenario=link-coc",
+        "role=central",
+        "peer=ipx",
+        "mesh=lab-t142x-ctl-oneplus6-ipx",
+        "profile=classical",
+        "run=t142x-ctl-oneplus6-ipx",
+        "duration=180",
+        "expect=coc"
+      ]
+    },
+    "ipx": {
+      "platform": "ios",
+      "model": "iPhone10,6",
+      "os": "iOS 16.7.16",
+      "args": [
+        "scenario=link-coc",
+        "role=peripheral",
+        "peer=oneplus6",
+        "mesh=lab-t142x-ctl-oneplus6-ipx",
+        "profile=classical",
+        "run=t142x-ctl-oneplus6-ipx",
+        "duration=180",
+        "expect=coc"
+      ]
+    }
+  }
+}

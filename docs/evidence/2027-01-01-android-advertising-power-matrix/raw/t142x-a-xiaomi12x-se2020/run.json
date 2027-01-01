@@ -1,0 +1,43 @@
+{
+  "run": "t142x-a-xiaomi12x-se2020",
+  "scenario": "link-coc",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 180,
+  "commit": "0d804ce534ec261b6a53af52ea32d6add571d483",
+  "date": "2027-01-01T00:04:42+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc --devices xiaomi12x,se2020 --profile classical --roles peripheral,central --run-id t142x-a-xiaomi12x-se2020",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "xiaomi12x": {
+      "platform": "android",
+      "model": "2112123AG",
+      "os": "Android 13 (API 33)",
+      "args": [
+        "scenario=link-coc",
+        "role=peripheral",
+        "peer=se2020",
+        "mesh=lab-t142x-a-xiaomi12x-se2020",
+        "profile=classical",
+        "run=t142x-a-xiaomi12x-se2020",
+        "duration=180",
+        "expect=coc"
+      ]
+    },
+    "se2020": {
+      "platform": "ios",
+      "model": "iPhone12,8",
+      "os": "iOS 18.7.8",
+      "args": [
+        "scenario=link-coc",
+        "role=central",
+        "peer=xiaomi12x",
+        "mesh=lab-t142x-a-xiaomi12x-se2020",
+        "profile=classical",
+        "run=t142x-a-xiaomi12x-se2020",
+        "duration=180",
+        "expect=coc"
+      ]
+    }
+  }
+}
