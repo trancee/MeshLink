@@ -17,8 +17,10 @@ LINK_PROXIMITY = "link-proximity"
 LINK_STOP = "link-stop"
 LINK_COC_INTERRUPT = "link-coc-interrupt"
 INBOX_FULL = "inbox-full"
+# The second phone, an iPhone, runs the Swift lab app (`labapp/ios/SwiftHost`, ticket 139).
+SWIFT_TASK_COLLECTION = "swift-task-collection"
 LINK_SCENARIOS = (LINK_ROTATION, LINK_FRAGMENTS, LINK_REKEY, LINK_COC, LINK_PHY, LINK_CREDIT, LINK_PROXIMITY,
-                  LINK_STOP, LINK_COC_INTERRUPT, INBOX_FULL)
+                  LINK_STOP, LINK_COC_INTERRUPT, INBOX_FULL, SWIFT_TASK_COLLECTION)
 # The scenarios whose second phone gets `leaves=1`.
 LEAVING = (LINK_PROXIMITY, LINK_STOP, LINK_COC_INTERRUPT, INBOX_FULL)
 WHOAMI = "whoami"
@@ -48,6 +50,8 @@ DEFAULT_DURATIONS_S = {
     LINK_COC_INTERRUPT: 900,
     # 4 fills of 256 KiB, each up to 3 min on a slow GATT link plus 90 s to settle (InboxRules in the lab app).
     INBOX_FULL: 1200,
+    # 40 bursts every 3 s end at 117 s; the rest leaves the receipts time to settle (TaskCollection in the lab app).
+    SWIFT_TASK_COLLECTION: 300,
     WHOAMI: 60,
     MESH_LINE_UNICAST: 600,
     MESH_LINE_BROADCAST: 600,
@@ -233,6 +237,26 @@ def coc_problem(scenario, apis):
     if scenario != LINK_COC_INTERRUPT or expected_bearer(apis) == "coc":
         return None
     return f"{LINK_COC_INTERRUPT} needs L2CAP CoC on both phones: Android API {COC_API} or later, or an iPhone"
+
+
+def swift_receiver(scenario, devices):
+    """`devices` with the second phone marked to run the Swift lab app in `swift-task-collection`."""
+    if scenario != SWIFT_TASK_COLLECTION or len(devices) != 2:
+        return devices
+    return [devices[0], {**devices[1], "app": "swift"}]
+
+
+def swift_problem(scenario, platforms, roles):
+    """Why `swift-task-collection` can't run on phones of these `platforms` and `roles`, or `None`: the second
+    phone runs the Swift lab app, an iOS app that takes either link role."""
+    if scenario != SWIFT_TASK_COLLECTION:
+        return None
+    if len(platforms) != 2 or platforms[1] != "ios":
+        return f"{scenario} needs an iPhone second in --devices; it runs the Swift lab app"
+    if roles and len(roles) == 2 and roles[1] != "any":
+        return (f"{scenario}: the Swift lab app can't restrict its link role; restrict the sender's, for example"
+                " --roles central,any")
+    return None
 
 
 def cues(scenario, aliases):

@@ -45,8 +45,8 @@ from lab_devices import Lab, command, require_worktree, runner_command
 from lab_evidence import evidence
 from lab_plan import (BEARERS, DEFAULT_DURATIONS_S, DURATION_S, FLEET_SMOKE, LINK_COC, LINK_PHY, NODE_LISTS, PAIRED,
                       PROFILES, SCENARIOS, WHOAMI, attended_problem, coc_problem, cue_actions, cues, default_run_id,
-                      dropper_problem, expected_bearer, hidden_keys, method, plan)
-from lab_results import app_failures, first, last, node_ids, outcome, records, summary
+                      dropper_problem, expected_bearer, hidden_keys, method, plan, swift_problem, swift_receiver)
+from lab_results import app_failures, delivery_check, first, last, node_ids, outcome, records, summary
 
 DONE_GRACE_S = 120
 POLL_S = 10
@@ -176,8 +176,10 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
     """Runs one scenario on `devices`; returns whether every phone passed. With `hci_snoop` each Android phone's
     HCI trace is pulled after the run: `direct-message` searches it for the message body
     (`hci_trace.failure`), `link-phy` and `link-coc` check its commands and requests (`link_trace`)."""
-    if problem := attended_problem(scenario, attended):
+    if problem := attended_problem(scenario, attended) or swift_problem(
+            scenario, [device["platform"] for device in devices], roles):
         raise LabError(problem)
+    devices = swift_receiver(scenario, devices)
     commit = require_worktree()
     aliases = [device["alias"] for device in devices]
     default_s = DEFAULT_DURATIONS_S[scenario]
@@ -245,8 +247,10 @@ def run(lab, devices, roles, scenario, profile, duration_s, run_id, build, mesh=
     for device in devices:
         lab.stop(device)
     text, passed = summary(results, expect_link=mesh != "mismatched")
-    traces, crashed = record_app_failures(lab, android, launched, out_dir, results)
-    passed &= not crashed
+    traces, delivered = delivery_check(scenario, results)
+    failures, crashed = record_app_failures(lab, android, launched, out_dir, results)
+    traces += failures
+    passed &= delivered and not crashed
     traced = traced_devices(scenario, devices, hci_snoop, results)
     if hci_snoop and scenario == LINK_PHY and not traced:
         passed = False
@@ -306,13 +310,13 @@ def grant_report(output):
     return report
 
 
-def grant(lab, device):
-    """Runs the UI-test runner that accepts the Bluetooth alert by exact button label."""
+def grant(lab, device, app=None):
+    """Runs the UI-test runner that accepts the Bluetooth alert by exact button label, for the Kotlin lab app or,
+    with `app` `swift`, the Swift one."""
     if device["platform"] != "ios":
         raise LabError(f"{device['alias']} is not an iPhone")
-    xctestrun = sorted(lab.products(device).glob("*.xctestrun"))
-    if not xctestrun:
-        raise LabError(f"no .xctestrun in {lab.products(device)}; build with `lab.py run` first")
+    device = {**device, "app": app}
+    xctestrun = lab.xctestrun(device)
     environment = dict(os.environ)
     if device.get("grant_attach"):
         # On some iOS releases XCUIApplication.launch() fails; the host launches the app and the runner attaches.
@@ -320,7 +324,7 @@ def grant(lab, device):
         lab.stop(device)
         lab.launch(device, ["grant=1"])
         time.sleep(3)
-    result = command([*runner_command(xctestrun[0], device["udid"], "GrantBluetoothTests"), "-allowProvisioningUpdates"],
+    result = command([*runner_command(xctestrun, device["udid"], "GrantBluetoothTests", app), "-allowProvisioningUpdates"],
                      timeout=600, check=False, environment=environment)
     output = result.stdout + result.stderr
     for line in grant_report(output):
@@ -362,7 +366,9 @@ def parser():
     evidence.add_argument("--name", help="evidence folder name after the date; defaults to the run id of a single run")
     grant = subparsers.add_parser("grant", help="accept the iOS Bluetooth alert through the UI-test runner")
     grant.add_argument("--devices", required=True, type=split_list)
-    stop = subparsers.add_parser("stop", help="stop the lab app")
+    grant.add_argument("--app", choices=("swift",),
+                       help="grant the Swift lab app (swift-task-collection's receiver) instead of the Kotlin one")
+    stop = subparsers.add_parser("stop", help="stop the lab apps")
     stop.add_argument("--devices", required=True, type=split_list)
     clock = subparsers.add_parser("clock", help="check each phone's clock against the host's and repair it")
     clock.add_argument("--devices", required=True, type=split_list)
@@ -386,7 +392,7 @@ def main(argv=None):
                          not args.no_build, args.mesh, args.hci_snoop, args.bearer, args.attended)
             return 0 if passed else 2
         if args.command == "grant":
-            return 0 if all([grant(lab, device) for device in devices]) else 2
+            return 0 if all([grant(lab, device, args.app) for device in devices]) else 2
         if args.command == "clock":
             lab_clock.check(lab, devices, args.repair)
             return 0

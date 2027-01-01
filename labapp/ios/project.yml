@@ -1,5 +1,6 @@
 # XcodeGen spec for the iOS lab host (ADR 0017 decision 7). `tools/lab/lab.py` generates the project,
-# links the LabKit framework from `:labapp-shared` and signs it per device team.
+# links the LabKit framework from `:labapp-shared` and signs it per device team. SwiftLabHost, the receiver
+# of `swift-task-collection` (ticket 139), links the `swift/` package instead.
 name: LabHost
 options:
   deploymentTarget:
@@ -14,6 +15,11 @@ settings:
     FRAMEWORK_SEARCH_PATHS: $(SRCROOT)/../shared/build/bin/iosArm64/releaseFramework
     OTHER_LDFLAGS: ["-framework", "LabKit"]
     ARCHS: arm64
+packages:
+  MeshLink:
+    path: ../../swift
+  TaskLab:
+    path: TaskLab
 targets:
   LabHost:
     type: application
@@ -48,6 +54,46 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         OTHER_LDFLAGS: []
         FRAMEWORK_SEARCH_PATHS: []
+  SwiftLabHost:
+    type: application
+    platform: iOS
+    sources: [SwiftHost]
+    dependencies:
+      - package: MeshLink
+        product: MeshLink
+      - package: TaskLab
+        product: TaskLab
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LAB_BUNDLE_ID).swift
+        OTHER_LDFLAGS: []
+        FRAMEWORK_SEARCH_PATHS: []
+    info:
+      path: build/SwiftInfo.plist
+      properties:
+        CFBundleDisplayName: MeshLink Swift Lab
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSBluetoothAlwaysUsageDescription: The MeshLink lab app links test phones over Bluetooth to measure the mesh.
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+  # The grant runner of the Swift lab app; the Bluetooth cues stay with the Kotlin app's runner.
+  SwiftGrantUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests/GrantBluetoothTests.swift]
+    dependencies:
+      - target: SwiftLabHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(LAB_BUNDLE_ID).swift.grant
+        TEST_TARGET_NAME: SwiftLabHost
+        GENERATE_INFOPLIST_FILE: YES
+        OTHER_LDFLAGS: []
+        FRAMEWORK_SEARCH_PATHS: []
 schemes:
   LabHost:
     build:
@@ -58,4 +104,12 @@ schemes:
       targets: [LabGrantUITests]
       # Automatic screen recording makes testmanagerd crash on iOS 17.6.1 (`-[FigScreenCaptureConfiguration
       # setDisplayID:]: unrecognized selector`) before any test runs; the grant runner needs no attachments.
+      captureScreenshotsAutomatically: false
+  SwiftLabHost:
+    build:
+      targets:
+        SwiftLabHost: all
+        SwiftGrantUITests: [test]
+    test:
+      targets: [SwiftGrantUITests]
       captureScreenshotsAutomatically: false

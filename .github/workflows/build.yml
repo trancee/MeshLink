@@ -194,6 +194,9 @@ jobs:
       - if: matrix.phase == 'swiftpm'
         run: swift/test.sh
         id: swift_overlay
+      # The Swift lab app's rules (ticket 139); CryptoKit keeps them off the Linux docs job.
+      - if: matrix.phase == 'swiftpm'
+        run: swift test --package-path labapp/ios/TaskLab
       - name: Diagnose unavailable simulators
         if: ${{ failure() && (steps.swiftpm_consumer.outcome == 'failure' || steps.swift_overlay.outcome == 'failure') }}
         run: python3 tools/ci/simulator_diagnostics.py

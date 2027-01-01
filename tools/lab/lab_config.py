@@ -14,7 +14,9 @@ EVIDENCE = ROOT / "docs" / "evidence"
 APK = ROOT / "labapp/android/build/outputs/apk/debug/labapp-android-debug.apk"
 IOS_PROJECT = ROOT / "labapp/ios"
 ANDROID_PACKAGE = "ch.trancee.lab.host"
-IOS_EXECUTABLE = "/LabHost.app/LabHost"
+# The iOS lab apps: the Kotlin one (`LabHost`) and the Swift one (`SwiftLabHost`, ticket 139).
+IOS_EXECUTABLES = ("/LabHost.app/LabHost", "/SwiftLabHost.app/SwiftLabHost")
+SWIFT_BUNDLE_SUFFIX = ".swift"
 TOOLS = ("devicectl", "imd")
 KEY_BYTES = 32
 MAC = re.compile(r"(?<![0-9A-Fa-f:])(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}(?![0-9A-Fa-f:])")
@@ -80,7 +82,13 @@ def resolve(config, aliases):
 def bundle_id(config, device):
     if device["platform"] == "android":
         return ANDROID_PACKAGE
-    return config["teams"][device["team"]]["bundle"]
+    bundle = config["teams"][device["team"]]["bundle"]
+    return bundle + SWIFT_BUNDLE_SUFFIX if device.get("app") == "swift" else bundle
+
+
+def ios_app(device):
+    """The product an iPhone runs: `SwiftLabHost` if it is marked for the Swift lab app, else `LabHost`."""
+    return "SwiftLabHost" if device.get("app") == "swift" else "LabHost"
 
 
 def pseudonym(key, address):

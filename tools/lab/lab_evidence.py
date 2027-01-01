@@ -8,7 +8,7 @@ import bench_evidence
 import lab_config
 from lab_config import LabError, pseudonymize
 from lab_plan import BENCH, LINK_SCENARIOS, MESH_LINES, NODE_LISTS
-from lab_results import details, first, hop_latencies, identities, outcome, summary, timings
+from lab_results import delivery_check, details, first, hop_latencies, identities, outcome, summary, timings
 
 GZIP_ABOVE_BYTES = 64 * 1024
 
@@ -52,6 +52,10 @@ def evidence(run_dirs, name, key, today):
         shutil.copyfile(run_dir / "run.json", raw / "run.json")
         runs.append(results)
         text, run_passed = summary(results, expect_link=meta.get("mesh", "open") != "mismatched")
+        checks, delivered = delivery_check(meta["scenario"], results)
+        if checks:
+            text = "\n".join([*text.splitlines()[:-1], *checks, f"result: {'pass' if run_passed and delivered else 'fail'}"])
+        run_passed &= delivered
         for alias, trace in meta.get("hci_snoop", {}).items():
             run_passed &= trace["failure"] is None
             text += f"\n  {alias:10} hci trace: {trace['failure'] or 'as expected'} ({trace['logs']} logs, {trace['bytes']} B)"
