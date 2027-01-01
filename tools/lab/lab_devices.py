@@ -4,8 +4,8 @@ import json
 import os
 import subprocess
 
-from lab_config import (ANDROID_PACKAGE, APK, IOS_EXECUTABLES, IOS_PROJECT, RESULTS, ROOT, LabError, bundle_id,
-                        ios_app, log)
+from lab_config import (ANDROID_PACKAGE, APK, IOS_EXECUTABLES, IOS_PROJECT, RESULTS, ROOT, SWIFT_BUNDLE_SUFFIX, LabError,
+                        bundle_id, ios_app, log)
 from lab_plan import hidden_keys
 
 NEARBY_DEVICES_API = 31
@@ -167,6 +167,17 @@ class Lab:
             if process.get("executable", "").endswith(IOS_EXECUTABLES):
                 command(["xcrun", "devicectl", "device", "process", "terminate", "--device", device["udid"],
                          "--pid", str(process["processIdentifier"]), "-q"], timeout=60, check=False, quiet=True)
+
+    def remove_runners(self, device):
+        """Uninstalls both lab apps' UI-test runners from an iPhone. A free developer profile allows three apps per
+        phone (0xE8008021), so a leftover runner beside both lab apps blocks the next runner's install."""
+        bundle = self.config["teams"][device["team"]]["bundle"]
+        for runner in (f"{bundle}.grant.xctrunner", f"{bundle}{SWIFT_BUNDLE_SUFFIX}.grant.xctrunner"):
+            if device["tool"] == "devicectl":
+                arguments = ["xcrun", "devicectl", "device", "uninstall", "app", "--device", device["udid"], runner, "-q"]
+            else:
+                arguments = ["ideviceinstaller", "-u", device["udid"], "uninstall", runner]
+            command(arguments, timeout=120, check=False, quiet=True)
 
     def cue(self, device, action, output):
         """Starts a cue action without waiting for it; its output goes to `output`."""
