@@ -7,7 +7,7 @@ import re
 from lab_config import ANDROID_PACKAGE, LabError
 from lab_plan import (FLEET_SMOKE, INBOX_FULL, LINK_COC, LINK_COC_INTERRUPT, LINK_CREDIT, LINK_FRAGMENTS, LINK_PHY,
                       LINK_PROXIMITY, LINK_REKEY, LINK_ROTATION, LINK_STOP, MESH_LINE_CHURN, MESH_LINE_STORE,
-                      MESH_LINES)
+                      MESH_LINES, SWIFT_TASK_COLLECTION)
 
 # The record whose fields sum up a link scenario on one phone; the last one written counts.
 DETAIL_EVENTS = {
@@ -185,6 +185,8 @@ def details(scenario, rows):
         fields.update(interrupt_details(rows))
     if scenario == INBOX_FULL:
         fields.update(inbox_details(rows))
+    if scenario == SWIFT_TASK_COLLECTION:
+        fields.update(task_details(rows))
     if scenario in MESH_LINES:
         line = first(rows, "line") or {}
         fields["position"] = line.get("position")
@@ -201,6 +203,43 @@ def details(scenario, rows):
         if relinks:
             fields["relinked_after_ms"] = [row.get("relinked_after_ms") for row in relinks]
     return " ".join(f"{key}={value}" for key, value in fields.items())
+
+
+def swift_app(rows):
+    """Whether these records come from the Swift lab app, whose `start` record says so."""
+    return (first(rows, "start") or {}).get("app") == "swift"
+
+
+def delivery_check(scenario, results):
+    """The `swift-task-collection` check across both phones: every message the sender saw Delivered or Read reached
+    the Swift app intact. Returns the summary lines and whether it passed; nothing for other scenarios."""
+    if scenario != SWIFT_TASK_COLLECTION:
+        return [], True
+    receivers = [alias for alias, rows in results.items() if swift_app(rows)]
+    if not receivers:
+        return ["  no Swift receiver records"], False
+    receiver = receivers[0]
+    taken = {row.get("seq") for row in results[receiver] if row.get("event") == "received" and row.get("intact")}
+    delivered = {row.get("seq") for alias, rows in results.items() if alias != receiver for row in rows
+                 if row.get("event") == "status" and row.get("status") in DELIVERED}
+    lost = sorted(delivered - taken)
+    if lost:
+        return [f"  {receiver:10} messages {lost} were Delivered but never reached the app"], False
+    return [], True
+
+
+def task_details(rows):
+    """A `swift-task-collection` phone's numbers: the receiver's dismissals while messages arrived, takes
+    cancelled by a dismissal, task cycles, streams that ended while their task ran and messages taken; or the
+    sender's sent and delivered messages."""
+    if not swift_app(rows):
+        return {"sent": sum(1 for row in rows if row.get("event") == "send"),
+                "delivered": sum(1 for row in rows if row.get("event") == "status" and row.get("status") in DELIVERED)}
+    check = last(rows, "task_check") or {}
+    ends = [row for row in rows if row.get("event") == "task_end"]
+    return {"dismissals": check.get("dismissals"), "cancelled_takes": check.get("cancelled_takes"),
+            "cycles": len(ends), "early_ends": sum(1 for row in ends if not row.get("cancelled")),
+            "received": sum(1 for row in rows if row.get("event") == "received")}
 
 
 def stop_details(rows):

@@ -149,6 +149,7 @@ public class LabSession internal constructor(
                 LabArgs.LINK_STOP to ::LinkStop,
                 LabArgs.LINK_COC_INTERRUPT to ::LinkCocInterrupt,
                 LabArgs.INBOX_FULL to ::FullInbox,
+                LabArgs.SWIFT_TASK_COLLECTION to ::TaskCollection,
             )
     }
 }

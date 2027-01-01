@@ -132,6 +132,7 @@ internal class LabArgs private constructor(
         const val LINK_STOP = "link-stop"
         const val LINK_COC_INTERRUPT = "link-coc-interrupt"
         const val INBOX_FULL = "inbox-full"
+        const val SWIFT_TASK_COLLECTION = "swift-task-collection"
         const val WHOAMI = "whoami"
         const val MESH_LINE_UNICAST = "mesh-line-unicast"
         const val MESH_LINE_BROADCAST = "mesh-line-broadcast"
@@ -155,6 +156,7 @@ internal class LabArgs private constructor(
                 LINK_STOP,
                 LINK_COC_INTERRUPT,
                 INBOX_FULL,
+                SWIFT_TASK_COLLECTION,
                 WHOAMI,
             ) + MESH_LINES + FLEET_SMOKE
         private val BEARERS = listOf("any", GATT)

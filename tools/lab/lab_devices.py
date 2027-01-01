@@ -4,8 +4,8 @@ import json
 import os
 import subprocess
 
-from lab_config import (ANDROID_PACKAGE, APK, IOS_EXECUTABLE, IOS_PROJECT, RESULTS, ROOT, LabError, bundle_id,
-                        log)
+from lab_config import (ANDROID_PACKAGE, APK, IOS_EXECUTABLES, IOS_PROJECT, RESULTS, ROOT, LabError, bundle_id,
+                        ios_app, log)
 from lab_plan import hidden_keys
 
 NEARBY_DEVICES_API = 31
@@ -27,10 +27,12 @@ IOS_CUE_TESTS = {"bluetooth_off": "testBluetoothOff", "bluetooth_on": "testBluet
                  "background": "testBackground", "foreground": "testForeground"}
 
 
-def runner_command(xctestrun, udid, test):
-    """Runs one test class or method of the lab's UI-test runner (`labapp/ios/UITests`) on an iPhone."""
+def runner_command(xctestrun, udid, test, app=None):
+    """Runs one test class or method of the lab's UI-test runner (`labapp/ios/UITests`) on an iPhone; the Swift
+    lab app (`app` `swift`) has its own runner target."""
+    target = "SwiftGrantUITests" if app == "swift" else "LabGrantUITests"
     return ["xcodebuild", "test-without-building", "-xctestrun", str(xctestrun), "-destination", f"id={udid}",
-            f"-only-testing:LabGrantUITests/{test}"]
+            f"-only-testing:{target}/{test}"]
 
 
 def cue_command(device, action, bundle, xctestrun):
@@ -85,7 +87,14 @@ class Lab:
         """Holds the commit the app for `device` was built at."""
         if device["platform"] == "android":
             return APK.with_name("lab-commit")
-        return self.products(device) / "lab-commit"
+        return self.products(device) / ("lab-commit-swift" if device.get("app") == "swift" else "lab-commit")
+
+    def xctestrun(self, device):
+        """The UI-test runner file the build wrote for the app `device` runs."""
+        found = sorted(self.products(device).glob(f"{ios_app(device)}_*.xctestrun"))
+        if not found:
+            raise LabError(f"no {ios_app(device)} .xctestrun in {self.products(device)}; build with `lab.py run` first")
+        return found[0]
 
     def stamp(self, device):
         """The commit the app for `device` was built at; `None` if it never was by `build`."""
@@ -99,18 +108,24 @@ class Lab:
         gradle = [str(ROOT / "gradlew"), "-p", str(ROOT), "-q"]
         if "android" in platforms:
             command([*gradle, ":labapp-android:assembleDebug"], timeout=1800)
-        if "ios" in platforms:
+        iphones = [device for device in devices if device["platform"] == "ios"]
+        apps = sorted({ios_app(device) for device in iphones})
+        if "LabHost" in apps:
             command([*gradle, ":labapp-shared:linkReleaseFrameworkIosArm64"], timeout=1800)
+        if "SwiftLabHost" in apps:
+            # The Swift lab app links the `swift/` package, whose binary target is this framework.
+            command([*gradle, ":meshlink:assembleMeshLinkKitReleaseXCFramework"], timeout=1800)
+        if iphones:
             command(["xcodegen", "generate", "-q", "--spec", str(IOS_PROJECT / "project.yml")], timeout=120)
-            for team in sorted({device["team"] for device in devices if device["platform"] == "ios"}):
-                command([
-                    "xcodebuild", "-project", str(IOS_PROJECT / "LabHost.xcodeproj"), "-scheme", "LabHost",
-                    "-configuration", "Release", "-destination", "generic/platform=iOS",
-                    "-derivedDataPath", str(IOS_PROJECT / f"build/dd-{team}"),
-                    f"DEVELOPMENT_TEAM={self.config['teams'][team]['id']}",
-                    f"LAB_BUNDLE_ID={self.config['teams'][team]['bundle']}",
-                    "-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration", "-quiet", "build-for-testing",
-                ], timeout=1800)
+        for team, app in sorted({(device["team"], ios_app(device)) for device in iphones}):
+            command([
+                "xcodebuild", "-project", str(IOS_PROJECT / "LabHost.xcodeproj"), "-scheme", app,
+                "-configuration", "Release", "-destination", "generic/platform=iOS",
+                "-derivedDataPath", str(IOS_PROJECT / f"build/dd-{team}"),
+                f"DEVELOPMENT_TEAM={self.config['teams'][team]['id']}",
+                f"LAB_BUNDLE_ID={self.config['teams'][team]['bundle']}",
+                "-allowProvisioningUpdates", "-allowProvisioningDeviceRegistration", "-quiet", "build-for-testing",
+            ], timeout=1800)
         for device in devices:
             self.stamp_file(device).write_text(commit + "\n")
 
@@ -120,7 +135,7 @@ class Lab:
             for permission in android_permissions(self.api(device)):
                 self.adb(device, "shell", "pm", "grant", ANDROID_PACKAGE, f"android.permission.{permission}", quiet=True)
             return
-        app = self.products(device) / "Release-iphoneos/LabHost.app"
+        app = self.products(device) / f"Release-iphoneos/{ios_app(device)}.app"
         if device["tool"] == "devicectl":
             command(["xcrun", "devicectl", "device", "install", "app", "--device", device["udid"], str(app)], timeout=600)
         else:
@@ -138,27 +153,24 @@ class Lab:
             command(["idevicedebug", "-u", device["udid"], "--detach", "run", bundle, *args], timeout=120)
 
     def stop(self, device):
-        bundle = bundle_id(self.config, device)
+        """Stops the lab app; on an iPhone both the Kotlin and the Swift lab app."""
         if device["platform"] == "android":
-            self.adb(device, "shell", "am", "force-stop", bundle, check=False, quiet=True)
+            self.adb(device, "shell", "am", "force-stop", bundle_id(self.config, device), check=False, quiet=True)
             return
         if device["tool"] == "imd":
-            command(["idevicedebug", "-u", device["udid"], "kill", bundle], timeout=60, check=False, quiet=True)
+            for app in (None, "swift"):
+                command(["idevicedebug", "-u", device["udid"], "kill", bundle_id(self.config, {**device, "app": app})],
+                        timeout=60, check=False, quiet=True)
             return
         processes = self.devicectl_json(device, "info", "processes").get("runningProcesses", [])
         for process in processes:
-            if process.get("executable", "").endswith(IOS_EXECUTABLE):
+            if process.get("executable", "").endswith(IOS_EXECUTABLES):
                 command(["xcrun", "devicectl", "device", "process", "terminate", "--device", device["udid"],
                          "--pid", str(process["processIdentifier"]), "-q"], timeout=60, check=False, quiet=True)
 
     def cue(self, device, action, output):
         """Starts a cue action without waiting for it; its output goes to `output`."""
-        xctestrun = None
-        if device["platform"] == "ios":
-            found = sorted(self.products(device).glob("*.xctestrun"))
-            if not found:
-                raise LabError(f"no .xctestrun in {self.products(device)}; build with `lab.py run` first")
-            xctestrun = found[0]
+        xctestrun = self.xctestrun(device) if device["platform"] == "ios" else None
         environment = dict(os.environ)
         if self.config.get("adb_server"):
             environment["ADB_SERVER_SOCKET"] = self.config["adb_server"]
