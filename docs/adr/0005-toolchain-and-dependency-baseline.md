@@ -1,6 +1,6 @@
 # 0005: Toolchain and dependency baseline
 
-Status: accepted (2026-11-01; ticket "What is the toolchain and dependency baseline?"). Version: 16 (amended 2026-11-08, ADRs 0017 and 0019; 2026-11-13, toolchain refresh; 2026-11-14, quality gates; 2026-11-14, Robolectric proof; 2026-11-14, libsodium build; 2026-11-14, lifecycle opt-ins; 2026-11-15, lab apps; 2026-11-16, Rust reference; 2026-11-21, self-hosted runner; 2026-11-22, Fedora runners; 2026-11-24, security floors; 2026-11-27, dependency refresh; 2026-12-07, release hold; 2026-12-30, Xcode 27.3).
+Status: accepted (2026-11-01; ticket "What is the toolchain and dependency baseline?"). Version: 17 (amended 2026-11-08, ADRs 0017 and 0019; 2026-11-13, toolchain refresh; 2026-11-14, quality gates; 2026-11-14, Robolectric proof; 2026-11-14, libsodium build; 2026-11-14, lifecycle opt-ins; 2026-11-15, lab apps; 2026-11-16, Rust reference; 2026-11-21, self-hosted runner; 2026-11-22, Fedora runners; 2026-11-24, security floors; 2026-11-27, dependency refresh; 2026-12-07, release hold; 2026-12-30, Xcode 27.3; 2027-01-01, dependency refresh).
 
 ## Context
 
@@ -54,14 +54,14 @@ Facts verified 2026-11-01:
 | Xcode / iOS deployment target | 27.2 local, 26.4.1 CI / 15.0 | See the 2026-11-13 amendment |
 | Android NDK | 30.0.16248370 | Used for the libsodium build and the JNI shim |
 | kotlinx-coroutines | 1.11.0 | |
-| SKIE | 0.10.16 | |
+| SKIE | 0.10.17 | Supports Kotlin 2.4.21 and 2.5.0 |
 | Kover | 0.9.11 | |
 | Spotless + ktlint | 8.12.0 + 1.8.0 | |
 | detekt | 2.0.0-alpha.6 | E2 hold |
-| Dokka | 2.3.0 | |
+| Dokka | 2.3.1 | |
 | vanniktech maven-publish | 0.37.0 | |
 | Robolectric / JUnit 4 / androidx.test core | 4.18.1 / 4.13.2 / 1.7.0 | Test only; 4.18 proven on SDK 26 and 37 (2026-11-14 amendment); 4.18.1 loads the same android-all jars |
-| libsodium | 1.0.22 | ADR 0004 |
+| libsodium | 1.0.23 | ADR 0004 |
 | Rust (test-only reference) | 1.100.0 | |
 
 Version rules:
@@ -286,3 +286,9 @@ None: greenfield. Scaffolding the build applies this baseline. Bumping the Const
 - **CI Xcode:** the required Apple phases of pushes, same-repository pull requests and manual dispatches select Xcode 27.3 (build 27C47) at `/Applications/Xcode-27.3.0.app`, a symlink to the App Store's `/Applications/Xcode.app`. Local builds use the same Xcode. Fork pull requests keep Xcode 26.4.1 on `macos-26`, and the release workflow is unchanged.
 - **Proof:** the full local gate (`check` with the iOS simulator tests, `checkKotlinAbi`, the doc checks) passed under Xcode 27.3 on the ticket 141 branch.
 - **Rejected:** pointing the old `Xcode-27.2.0.app` name at 27.3 (the pin would then name the wrong version); selecting `/Applications/Xcode.app` directly (every App Store update would change CI's toolchain unannounced).
+
+2027-01-01, dependency refresh (owner decision, option B: update every release the freshness report found that no decision holds):
+
+- **Updated:** libsodium 1.0.23 (ADR 0004), SKIE 0.10.17, Dokka 2.3.1, `androidx.activity` 1.13.1, `gradle/actions` 6.5.0, `create-github-app-token` 3.5.0, `upload-pages-artifact` 5.0.1, `typos` 1.54.0 and `lychee` 0.25.0. SKIE 0.10.17's support matrix lists Kotlin 2.4.21 and 2.5.0. lychee 0.25.0 removes `--exclude-file` and `--base`, which MeshLink doesn't use.
+- **Held:** `markdownlint-cli2` 0.25.0. CI runs it through `markdownlint-cli2-action`, whose newest release (v25.1.0) bundles 0.24.2; the action's `main` moved to 0.25.0 on 2026-12-19 but no release carries it, and actions are pinned to releases only. Both versions lint with `markdownlint` 0.42.2, so results don't differ; 0.25.0 adds only `--no-modules`, `inherit` in `overrides` and ANSI-free output. `tools/check_freshness.py` lists it as held until an action release bundles it.
+- **Proof scope:** the 0.1.0 device proofs (tickets 26, 33, 43, 61, 62 and 135–140) ran on libsodium 1.0.22 and SKIE 0.10.16. Ticket 63's fleet run is the first on these versions.

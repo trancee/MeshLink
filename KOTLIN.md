@@ -37,7 +37,7 @@ Snapshot=2026-10-05, refreshed 2026-11-01 where noted; review aid, not pins (pin
 
 ### Dokka: API docs (Q1/E7/O1)
 
-- [`org.jetbrains.dokka`](https://plugins.gradle.org/plugin/org.jetbrains.dokka): stable `2.3.0` (2026-11-05; fixes bundled-library CVEs). New builds=stable DGP v2 (default since `2.1.0`).
+- [`org.jetbrains.dokka`](https://plugins.gradle.org/plugin/org.jetbrains.dokka): stable `2.3.1` (2026-12-08). New builds=stable DGP v2 (default since `2.1.0`).
 - Tasks: `dokkaGenerate` all formats; `dokkaGeneratePublicationHtml` HTML output for consumers. `dokkaHtml`/`dokkaHtmlMultiModule` legacy v1, not new-build guidance.
 - Apply every documentable subproject; aggregator `dokka(project(":library"))`.
 - Undocumented API release-blocking => `reportUndocumented=true` + publication `failOnWarning=true`; otherwise advisory.
@@ -83,7 +83,7 @@ Snapshot=2026-10-05, refreshed 2026-11-01 where noted; review aid, not pins (pin
 
 ### SKIE: Apple-framework Swift interop (C2/C9/O3)
 
-- Optional [`co.touchlab.skie`](https://skie.touchlab.co/intro); only framework-producing KMP modules with live Kotlin compatibility. `0.10.16` (tag 2026-10-27) supports Kotlin `2.4.21` (touchlab/SKIE#211); intro page still says `2.4.10` (stale) => verify via release/tag. X assume newer support. Disable analytics upload (`skie { analytics { disableUpload.set(true) } }`). Re-check intro/changelog on version/config change.
+- Optional [`co.touchlab.skie`](https://skie.touchlab.co/intro); only framework-producing KMP modules with live Kotlin compatibility. `0.10.17` supports Kotlin `2.4.21` and `2.5.0`; intro page still says `2.4.10` (stale) => verify via release/tag. X assume newer support. Disable analytics upload (`skie { analytics { disableUpload.set(true) } }`). Re-check intro/changelog on version/config change.
 - Proof host=macOS+Xcode; compile actual Swift consumer + test enum/sealed switches, suspend/Flow cancellation, exported dependencies.
 - Global Gradle defaults; annotations via `co.touchlab.skie:configuration-annotations:<VERSION>`.
 - Existing migration: disable broad features -> enable narrow packages/declarations; X large-consumer all-at-once.
