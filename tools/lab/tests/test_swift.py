@@ -1,5 +1,7 @@
 """Tests of the `swift-task-collection` host side (ticket 139): the Swift receiver app, its checks and details."""
 
+import contextlib
+import io
 import sys
 import unittest
 import unittest.mock
@@ -127,6 +129,33 @@ class SwiftAppTest(unittest.TestCase):
     def test_grant_takes_the_swift_app(self):
         self.assertEqual("swift", lab.parser().parse_args(["grant", "--devices", "ip15", "--app", "swift"]).app)
         self.assertIsNone(lab.parser().parse_args(["grant", "--devices", "ip15"]).app)
+
+    def test_grant_leaves_no_runner_installed_so_both_apps_fit_a_free_profile(self):
+        # A free developer profile allows three apps per phone (0xE8008021): the two lab apps and one runner.
+        issued = []
+
+        def record(arguments, **_):
+            issued.append(arguments)
+            return unittest.mock.Mock(returncode=0, stdout="** TEST EXECUTE SUCCEEDED **", stderr="")
+
+        fake = lab_devices.Lab(CONFIG)
+        with unittest.mock.patch.object(lab_devices, "command", record), \
+                unittest.mock.patch.object(lab, "command", record), \
+                unittest.mock.patch.object(fake, "xctestrun", lambda _: "x.xctestrun"), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertTrue(lab.grant(fake, phones("ip15")[0], "swift"))
+            self.assertTrue(lab.grant(fake, phones("ip12mini")[0]))
+
+        devicectl = [["xcrun", "devicectl", "device", "uninstall", "app", "--device", "u1", f"ch.trancee.lab.host{suffix}",
+                      "-q"] for suffix in (".grant.xctrunner", ".swift.grant.xctrunner")]
+        imd = [["ideviceinstaller", "-u", "u2", "uninstall", f"ch.trancee.lab.host{suffix}"]
+               for suffix in (".grant.xctrunner", ".swift.grant.xctrunner")]
+        self.assertEqual(devicectl, issued[0:2])
+        self.assertEqual("-only-testing:SwiftGrantUITests/GrantBluetoothTests", issued[2][6])
+        self.assertEqual(devicectl, issued[3:5])
+        self.assertEqual(imd, issued[5:7])
+        self.assertEqual("-only-testing:LabGrantUITests/GrantBluetoothTests", issued[7][6])
+        self.assertEqual(imd, issued[8:10])
 
 
 def sender_rows(*delivered, failed=()):

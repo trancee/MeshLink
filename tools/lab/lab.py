@@ -313,7 +313,7 @@ def grant_report(output):
 
 def grant(lab, device, app=None):
     """Runs the UI-test runner that accepts the Bluetooth alert by exact button label, for the Kotlin lab app or,
-    with `app` `swift`, the Swift one."""
+    with `app` `swift`, the Swift one. The permission stays with the app, so no runner is left installed."""
     if device["platform"] != "ios":
         raise LabError(f"{device['alias']} is not an iPhone")
     device = {**device, "app": app}
@@ -325,8 +325,10 @@ def grant(lab, device, app=None):
         lab.stop(device)
         lab.launch(device, ["grant=1"])
         time.sleep(3)
+    lab.remove_runners(device)
     result = command([*runner_command(xctestrun, device["udid"], "GrantBluetoothTests", app), "-allowProvisioningUpdates"],
                      timeout=600, check=False, environment=environment)
+    lab.remove_runners(device)
     output = result.stdout + result.stderr
     for line in grant_report(output):
         print("  " + line)
