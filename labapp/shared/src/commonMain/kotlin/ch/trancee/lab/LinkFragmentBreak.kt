@@ -134,7 +134,7 @@ internal class LinkFragmentBreak(
     }
 
     private suspend fun CoroutineScope.receive(peer: NodeId) {
-        val wakeTaken = if (coc) awaitWake() else 0
+        val (wakeTaken, wakeRecords) = if (coc) awaitWake(peer) else 0 to 0
         val closedBefore = watch.closed
         val start = node.linkLab.counts().bytesReceived[peer] ?: 0
         val dropper = breakLink(peer, { traffic.arrived() }) { (node.linkLab.counts().bytesReceived[peer] ?: 0) - start }
@@ -156,6 +156,7 @@ internal class LinkFragmentBreak(
             BreakReceiver(
                 coc = coc,
                 wakeTaken = wakeTaken,
+                wakeRecords = wakeRecords,
                 brokeFirst = brokeFirst,
                 firstBroadcasts = traffic.received(BreakRules.FIRST_BROADCAST),
                 secondBroadcasts = traffic.received(BreakRules.SECOND_BROADCAST),
@@ -164,19 +165,24 @@ internal class LinkFragmentBreak(
         record(
             "fragment_break",
             "wake_taken" to result.wakeTaken,
+            "wake_records" to result.wakeRecords,
             "broke_first" to result.brokeFirst,
             "first_broadcasts" to result.firstBroadcasts,
             "second_broadcasts" to result.secondBroadcasts,
         )
     }
 
-    /** Waits until the wake messages arrived or [BreakRules.WAKE_LIMIT], releases, and returns how many came. */
-    private suspend fun awaitWake(): Int {
+    /**
+     * Waits until the wake messages arrived or [BreakRules.WAKE_LIMIT], releases, and returns how many
+     * came and the credited records from [peer] counted before the release.
+     */
+    private suspend fun awaitWake(peer: NodeId): Pair<Int, Int> {
         withTimeoutOrNull(BreakRules.WAKE_LIMIT) { while (traffic.wakeTaken() < BreakRules.WAKE_MESSAGES) delay(POLL) }
         val taken = traffic.wakeTaken()
+        val records = node.linkLab.counts().creditedRecords[peer] ?: 0
         node.linkLab.withholdCredits(false)
-        record("wake_received", "taken" to taken)
-        return taken
+        record("wake_received", "taken" to taken, "records" to records)
+        return taken to records
     }
 
     /**
