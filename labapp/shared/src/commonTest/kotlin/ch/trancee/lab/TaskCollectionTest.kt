@@ -71,6 +71,29 @@ class TaskCollectionTest {
             assertTrue(failures.any { "messages sent were not delivered" in it }, failures.toString())
         }
 
+    @Test
+    fun theSenderFailsWhenTheCheckComesBeforeEveryMessageWasSent() =
+        runTest(timeout = 5.minutes) {
+            val mesh = VirtualMesh(this)
+            val sender = mesh.node(config())
+            val receiver = mesh.node(config())
+            mesh.connect(sender, receiver)
+            val collecting = launch { receiver.messages.collect {} }
+            receiver.start()
+            // The check comes at 85 s, before the last of the bursts 3 s apart went out.
+            val args = LabArgs.parse(listOf("scenario=swift-task-collection", "run=r", "duration=100"))
+            val recorder = Recorder({}, testScheduler.timeSource.markNow())
+
+            val failures = TaskCollection(sender, args, recorder).run()
+            collecting.cancel()
+            listOf(sender, receiver).forEach {
+                it.stop()
+                it.close()
+            }
+
+            assertTrue(failures.any { "of ${TaskCollection.MESSAGES} messages were sent" in it }, failures.toString())
+        }
+
     private fun config() =
         meshLinkConfig(Preset.OfflineChat, SecurityProfile.Unsecured) {
             meshId = "lab-task"

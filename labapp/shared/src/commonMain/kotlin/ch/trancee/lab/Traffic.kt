@@ -26,7 +26,10 @@ internal class Traffic(
     private val received = mutableMapOf<Int, Int>()
     private val rejected = mutableListOf<String>()
     private var damaged = 0
-    private var sent = 0
+
+    /** The messages this node sent so far. */
+    var sent = 0
+        private set
 
     /**
      * Sends message [sequence] of [size] bytes to [peer] and, in [scope], waits for its receipt;
