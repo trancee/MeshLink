@@ -1,0 +1,41 @@
+{
+  "run": "t139-nothing2-ip12mini-peripheral-post-quantum",
+  "scenario": "swift-task-collection",
+  "profile": "post-quantum",
+  "mesh": "open",
+  "duration_s": 300,
+  "commit": "931ca3e5651a1cf616f3b0c080ec0468c84624ea",
+  "date": "2027-01-01T13:44:05+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario swift-task-collection --devices nothing2,ip12mini --profile post-quantum --roles peripheral,any --run-id t139-nothing2-ip12mini-peripheral-post-quantum",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "nothing2": {
+      "platform": "android",
+      "model": "A065",
+      "os": "Android 16 (API 36)",
+      "args": [
+        "scenario=swift-task-collection",
+        "role=peripheral",
+        "peer=ip12mini",
+        "mesh=lab-t139-nothing2-ip12mini-peripheral-post-quantum",
+        "profile=post-quantum",
+        "run=t139-nothing2-ip12mini-peripheral-post-quantum",
+        "duration=300"
+      ]
+    },
+    "ip12mini": {
+      "platform": "ios",
+      "model": "iPhone13,1",
+      "os": "iOS 27.2.1",
+      "args": [
+        "scenario=swift-task-collection",
+        "role=any",
+        "peer=nothing2",
+        "mesh=lab-t139-nothing2-ip12mini-peripheral-post-quantum",
+        "profile=post-quantum",
+        "run=t139-nothing2-ip12mini-peripheral-post-quantum",
+        "duration=300"
+      ]
+    }
+  }
+}

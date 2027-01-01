@@ -1,6 +1,6 @@
 # Add the lab scenario for Swift `.task` collection (#267, #272)
 
-Status: claimed (branch feat/swift-task-collection-scenario)
+Status: done
 Type: AFK
 
 ## Behavior
@@ -10,7 +10,7 @@ Ticket 63 needs a scenario for #267 and #272: a Swift host app collects `receive
 ## Acceptance criteria
 
 - [x] The iOS lab host gains the SwiftUI collection mode; its pass rules are tested.
-- [ ] It passes on an iPhone receiving from an Android and from an iPhone sender, in both roles, under `Classical` and `PostQuantum`.
+- [x] It passes on an iPhone receiving from an Android and from an iPhone sender, in both roles, under `Classical` and `PostQuantum`.
 - [x] `tools/lab/README.md` names it.
 
 ## Blocked by
@@ -29,3 +29,4 @@ None.
 - 2027-01-01: scenario, `SwiftLabHost`, rules (17 XCTests, Kotlin sender test, Python host tests) and docs in the first PR. Device runs follow at the merge commit; their evidence closes the second criterion.
 - 2027-01-01: device run `t139-nothing2-ip12mini-central-classical` at 6a8a75ce failed, and showed two lab defects. The Swift node reached `running` only after 280 s (the new app had not been granted Bluetooth, so its start waited on the alert); the link came up at 283 s, the sender sent 3 messages before the check, all `Delivered`, and still passed. Fixed: the sender fails unless all 120 messages went out before the check; the summary omits the receiver's role, which Swift cannot see, instead of printing `role=None`. Run `lab.py grant --app swift` on each receiving iPhone before its first run.
 - 2027-01-01: `lab.py grant --app swift` on ip12mini timed out: iOS refused the Swift grant runner with `ApplicationVerificationFailed` `0xE8008021`, the free developer profile limit of three apps per phone (LabHost, its grant runner and SwiftLabHost were installed). Owner chose A: `grant` uninstalls both lab runners before and after it runs.
+- 2027-01-01: all eight cells pass at `931ca3e5`: `ip12mini` runs `SwiftLabHost` and receives from `nothing2` and from `ip15`, each sender as central and as peripheral, under `Classical` and `PostQuantum`. Every sender sent and saw `Delivered` all 120 messages; the receiver took all 120 while dismissing its view 47 to 54 times per run. The failed cell was rerun as `t139-nothing2-ip12mini-central-classical-2`. No grant was needed: `SwiftLabHost` already had Bluetooth, and its node reached `running` 14 ms after `starting`. The evidence table now shows `–` instead of `None` for the Swift receiver's role. Evidence: [`docs/evidence/2027-01-01-swift-task-collection`](../../../docs/evidence/2027-01-01-swift-task-collection/README.md), 8 runs, all pass.

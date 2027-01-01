@@ -141,6 +141,21 @@ class EvidenceTest(unittest.TestCase):
                           "raw/r-2/se2016.jsonl", "**Result:** pass"):
                 self.assertIn(field, readme)
 
+    def test_a_link_without_a_role_shows_a_dash_not_none(self):
+        with tempfile.TemporaryDirectory() as folder:
+            run_dir, _ = write_run(Path(folder), "r-1", {"pixel6": PIXEL6, "ip15": IP15})
+            for alias in ("pixel6", "ip15"):
+                rows = [{"t_ms": 5, "event": "link", "peer_node": "node", "role": None},
+                        {"t_ms": 9, "event": "done", "result": "pass", "failures": []}]
+                (run_dir / f"{alias}.jsonl").write_text("\n".join(json.dumps(row) for row in rows) + "\n")
+
+            with mock.patch.object(lab_config, "EVIDENCE", Path(folder) / "evidence"):
+                record = lab_evidence.evidence([run_dir], None, KEY, "2027-01-01")
+
+            readme = (record / "README.md").read_text()
+            self.assertIn("| `r-1` | `ip15` | – | pass |", readme)
+            self.assertNotIn("None", readme)
+
     def test_an_android_only_run_names_no_xcode(self):
         with tempfile.TemporaryDirectory() as folder:
             run_dir, _ = write_run(Path(folder), "r-1", {"pixel6": PIXEL6, "pixel6b": PIXEL6})
