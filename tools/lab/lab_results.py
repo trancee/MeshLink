@@ -58,7 +58,7 @@ def summary(results, expect_link=True):
         if not expect_link and result != "incomplete":
             result, failures = ("linked", ["linked despite mismatched mesh keys"]) if link else ("no link", [])
         passed &= result in ("pass", "no link")
-        role = f" role={link.get('role')}" if link else ""
+        role = f" role={link['role']}" if link and link.get("role") else ""
         lines.append(f"  {alias:10} {result:10}{role} {'; '.join(failures)}".rstrip())
     lines.append(f"result: {'pass' if passed else 'fail'}")
     return "\n".join(lines), passed

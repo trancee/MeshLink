@@ -9,7 +9,7 @@ import kotlin.time.Duration.Companion.seconds
 /**
  * The sender of `swift-task-collection` (ticket 139): sends [MESSAGES] numbered messages to the Swift lab
  * app on the other phone, [BURST] at a time every [INTERVAL], while that app keeps cancelling the SwiftUI
- * `.task` that collects them. Passes once every message is delivered; `lab.py` then checks each one the
+ * `.task` that collects them. Passes once every message is sent and delivered; `lab.py` then checks each one the
  * sender saw delivered reached the receiving app.
  */
 internal class TaskCollection(
@@ -25,6 +25,7 @@ internal class TaskCollection(
     }
 
     override suspend fun check(peer: NodeId) {
+        if (traffic.sent < MESSAGES) failures += "only ${traffic.sent} of $MESSAGES messages were sent before the check"
         failures += traffic.failures(expected = 0)
     }
 

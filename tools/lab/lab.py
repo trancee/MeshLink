@@ -6,9 +6,10 @@
 `build/lab/<run>/` and prints a pass or fail summary. `evidence` turns a run folder into a T9 record under
 `docs/evidence/`. The `link-*` scenarios prove the link layer on two phones (ticket 33); `link-proximity`
 prints when to move the phones and needs `--attended`; `link-coc-interrupt` toggles Bluetooth and backgrounds a
-phone itself and prints `HUMAN NEEDED` when it can't; `inbox-full` fills a phone's inbox until it refuses (ticket 138).
+phone itself and prints `HUMAN NEEDED` when it can't; `inbox-full` fills a phone's inbox until it refuses (ticket 138);
+`swift-task-collection` sends to the Swift lab app on an iPhone, which keeps cancelling its SwiftUI `.task` (ticket 139).
 The `mesh-line-*` scenarios force 2-8 phones into a line in `--devices` order
-and send across it (ticket 43); a `whoami` step first records every phone's NodeId. `grant` accepts the iOS Bluetooth alert through the UI-test runner; `stop` stops the app. `clock` checks
+and send across it (ticket 43); a `whoami` step first records every phone's NodeId. `grant` accepts the iOS Bluetooth alert through the UI-test runner; `stop` stops the lab apps. `clock` checks
 each phone's clock against the host's and repairs an Android phone's; `run` does the same before it installs.
 
 Phones are named by lab alias only. Aliases resolve through the local, untracked file

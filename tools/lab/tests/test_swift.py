@@ -164,6 +164,12 @@ class CrossCheckTest(unittest.TestCase):
     def test_other_scenarios_have_no_cross_check(self):
         self.assertEqual(([], True), lab_results.delivery_check(lab_plan.PAIRED, {"pixel6": sender_rows(0)}))
 
+    def test_the_summary_names_no_role_for_the_swift_app_which_cannot_see_it(self):
+        rows = receiver_rows(0) + [{"event": "link", "peer_node": "ab", "role": None},
+                                   {"event": "done", "result": "pass", "failures": []}]
+
+        self.assertEqual("  ip15       pass\nresult: pass", lab_results.summary({"ip15": rows})[0])
+
 
 class DetailsTest(unittest.TestCase):
     def test_the_receiver_reports_its_dismissals_cancelled_takes_and_early_ends(self):
