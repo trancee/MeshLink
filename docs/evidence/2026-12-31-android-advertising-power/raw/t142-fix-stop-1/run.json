@@ -1,0 +1,42 @@
+{
+  "run": "t142-fix-stop-1",
+  "scenario": "link-stop",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 1200,
+  "commit": "504c7622d6112009b805e69a3bf3bced17a52121",
+  "date": "2026-12-31T18:13:44+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-stop --devices pixel6,ip12mini --profile classical --roles peripheral,central --run-id t142-fix-stop-1 --no-build",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "pixel6": {
+      "platform": "android",
+      "model": "Pixel 6",
+      "os": "Android 17 (API 37)",
+      "args": [
+        "scenario=link-stop",
+        "role=peripheral",
+        "peer=ip12mini",
+        "mesh=lab-t142-fix-stop-1",
+        "profile=classical",
+        "run=t142-fix-stop-1",
+        "duration=1200"
+      ]
+    },
+    "ip12mini": {
+      "platform": "ios",
+      "model": "iPhone13,1",
+      "os": "iOS 27.2.1",
+      "args": [
+        "scenario=link-stop",
+        "role=central",
+        "peer=pixel6",
+        "mesh=lab-t142-fix-stop-1",
+        "profile=classical",
+        "run=t142-fix-stop-1",
+        "duration=1200",
+        "leaves=1"
+      ]
+    }
+  }
+}

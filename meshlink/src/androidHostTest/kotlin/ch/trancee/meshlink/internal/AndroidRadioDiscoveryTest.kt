@@ -2,13 +2,11 @@ package ch.trancee.meshlink.internal
 
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
-import android.bluetooth.le.AdvertisingSetCallback
 import android.bluetooth.le.ScanCallback
 import android.bluetooth.le.ScanRecord
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.Context
-import android.os.ParcelUuid
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -57,109 +55,6 @@ class AndroidRadioDiscoveryTest {
 
     @Before
     fun clearShadows() = resetRadioShadows()
-
-    @Test
-    fun advertisesThePayloadAsALegacyConnectableSetOn1M() =
-        runTest {
-            // Arrange
-            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
-
-            // Act
-            val result = radio.startAdvertising(payload)
-
-            // Assert
-            assertIs<RadioResult.Ok<Unit>>(result)
-            val started = ShadowMeshAdvertiser.started.single()
-            assertTrue(started.parameters.isLegacy)
-            assertTrue(started.parameters.isConnectable)
-            assertTrue(started.parameters.isScannable)
-            assertEquals(BluetoothDevice.PHY_LE_1M, started.parameters.primaryPhy)
-            assertEquals(BluetoothDevice.PHY_LE_1M, started.parameters.secondaryPhy)
-            val payloadUuid = ParcelUuid(MeshGatt.uuidOf(payload))
-            assertEquals(listOf(MeshGatt.MESH_PARCEL, payloadUuid), started.data.serviceUuids)
-            assertEquals(false, started.data.includeDeviceName)
-            assertEquals(false, started.data.includeTxPowerLevel)
-            assertNull(started.scanResponse)
-        }
-
-    @Test
-    fun advertisingAgainStopsTheEarlierSetFirst() =
-        runTest {
-            // Arrange
-            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
-            radio.startAdvertising(payload)
-
-            // Act
-            radio.startAdvertising(payload.reversedArray())
-
-            // Assert
-            assertEquals(2, ShadowMeshAdvertiser.started.size)
-            assertEquals(listOf(ShadowMeshAdvertiser.started.first().callback), ShadowMeshAdvertiser.stopped)
-        }
-
-    @Test
-    fun stoppingAdvertisingStopsTheSetOnce() =
-        runTest {
-            // Arrange
-            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
-            radio.startAdvertising(payload)
-
-            // Act
-            radio.stopAdvertising()
-            radio.stopAdvertising()
-
-            // Assert
-            assertEquals(listOf(ShadowMeshAdvertiser.started.single().callback), ShadowMeshAdvertiser.stopped)
-        }
-
-    @Test
-    fun aPayloadThatIsNot16BytesIsRefused() =
-        runTest {
-            // Arrange
-            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
-
-            // Act
-            val result = radio.startAdvertising(ByteArray(RadioPort.ADVERTISEMENT_LENGTH - 1))
-
-            // Assert
-            assertEquals(RadioFailure.INVALID_ARGUMENT, assertIs<RadioResult.Failed>(result).reason)
-            assertTrue(ShadowMeshAdvertiser.started.isEmpty())
-        }
-
-    @Test
-    fun advertisingWithBluetoothOffFails() =
-        runTest {
-            // Arrange
-            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
-            shadowOf(adapter).apply {
-                setEnabled(false)
-                setBleScanAlwaysAvailable(false)
-            }
-
-            // Act
-            val result = radio.startAdvertising(payload)
-
-            // Assert
-            assertEquals(RadioFailure.RADIO_ERROR, assertIs<RadioResult.Failed>(result).reason)
-        }
-
-    @Test
-    fun advertisingWhenBluetoothTurnsOffDuringTheStartFails() =
-        runTest {
-            // Arrange
-            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
-            ShadowMeshAdvertiser.adapterOff = true
-
-            // Act
-            val result = radio.startAdvertising(payload)
-            ShadowMeshAdvertiser.adapterOff = false
-            val again = radio.startAdvertising(payload)
-
-            // Assert
-            assertEquals(RadioFailure.RADIO_ERROR, assertIs<RadioResult.Failed>(result).reason)
-            assertIs<RadioResult.Ok<Unit>>(again)
-            assertTrue(ShadowMeshAdvertiser.stopped.isEmpty())
-        }
 
     @Test
     fun scanningWhenBluetoothTurnsOffDuringTheStartFailsAndALaterStartScans() =
@@ -214,27 +109,6 @@ class AndroidRadioDiscoveryTest {
 
             // Assert
             assertEquals(RadioFailure.RADIO_ERROR, assertIs<RadioEvent.ScanFailed>(events.single()).reason)
-        }
-
-    @Test
-    fun onlyAFailedStartOfTheCurrentSetIsReported() =
-        runTest {
-            // Arrange
-            val radio = AndroidRadio(context, manager, adapter, backgroundScope)
-            val events = collect(radio)
-            radio.startAdvertising(payload)
-            radio.startAdvertising(payload)
-            val (stale, current) = ShadowMeshAdvertiser.started.map { it.callback }
-
-            // Act
-            stale.onAdvertisingSetStarted(null, 0, AdvertisingSetCallback.ADVERTISE_FAILED_INTERNAL_ERROR)
-            current.onAdvertisingSetStarted(null, 0, AdvertisingSetCallback.ADVERTISE_SUCCESS)
-            current.onAdvertisingSetStarted(null, 0, AdvertisingSetCallback.ADVERTISE_FAILED_TOO_MANY_ADVERTISERS)
-
-            // Assert
-            val failed = assertIs<RadioEvent.AdvertisingFailed>(events.single())
-            val expected = RadioFailure.RADIO_ERROR to AdvertisingSetCallback.ADVERTISE_FAILED_TOO_MANY_ADVERTISERS
-            assertEquals(expected, failed.reason to failed.platformCode)
         }
 
     @Test

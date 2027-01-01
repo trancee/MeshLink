@@ -1,0 +1,43 @@
+{
+  "run": "t142x-ctl-mi8-se2020-r2",
+  "scenario": "link-coc",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 180,
+  "commit": "0d804ce534ec261b6a53af52ea32d6add571d483",
+  "date": "2027-01-01T01:18:22+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc --devices mi8,se2020 --profile classical --roles central,peripheral --run-id t142x-ctl-mi8-se2020-r2",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "mi8": {
+      "platform": "android",
+      "model": "MI 8",
+      "os": "Android 10 (API 29)",
+      "args": [
+        "scenario=link-coc",
+        "role=central",
+        "peer=se2020",
+        "mesh=lab-t142x-ctl-mi8-se2020-r2",
+        "profile=classical",
+        "run=t142x-ctl-mi8-se2020-r2",
+        "duration=180",
+        "expect=coc"
+      ]
+    },
+    "se2020": {
+      "platform": "ios",
+      "model": "iPhone12,8",
+      "os": "iOS 18.7.8",
+      "args": [
+        "scenario=link-coc",
+        "role=peripheral",
+        "peer=mi8",
+        "mesh=lab-t142x-ctl-mi8-se2020-r2",
+        "profile=classical",
+        "run=t142x-ctl-mi8-se2020-r2",
+        "duration=180",
+        "expect=coc"
+      ]
+    }
+  }
+}

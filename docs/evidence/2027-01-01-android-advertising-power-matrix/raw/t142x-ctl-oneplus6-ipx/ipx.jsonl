@@ -1,0 +1,4 @@
+{"t_ms":0,"event":"start","scenario":"link-coc","run":"t142x-ctl-oneplus6-ipx","role":"peripheral","peer":"oneplus6","mesh":"lab-t142x-ctl-oneplus6-ipx","profile":"classical","gated":false,"bearer":"any","duration_s":180}
+{"t_ms":9,"event":"peers","count":0}
+{"t_ms":180028,"event":"error","message":"no peer linked"}
+{"t_ms":180030,"event":"done","result":"fail","failures":["no peer linked"]}

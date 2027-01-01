@@ -1,0 +1,29 @@
+{"t_ms":1,"event":"start","scenario":"link-coc","run":"t142x-a-pixel7pro-ip12mini","role":"peripheral","peer":"ip12mini","mesh":"lab-t142x-a-pixel7pro-ip12mini","profile":"classical","gated":false,"bearer":"any","duration_s":180}
+{"t_ms":30,"event":"peers","count":0}
+{"t_ms":83746,"event":"diagnostic","code":"ML3001","detail":"ML3001 LinkOpened(peer=peer-6846eb48, role=Peripheral, mtu=517) x1"}
+{"t_ms":83771,"event":"peers","count":1}
+{"t_ms":83775,"event":"link","peer_node":"dd64e167f1f78232","role":"peripheral"}
+{"t_ms":83824,"event":"peers","count":1}
+{"t_ms":83826,"event":"peers","count":1}
+{"t_ms":83895,"event":"diagnostic","code":"ML3010","detail":"ML3010 BearerSwitched(peer=peer-6846eb48) x1"}
+{"t_ms":83898,"event":"peers","count":1}
+{"t_ms":84052,"event":"diagnostic","code":"ML3002","detail":"ML3002 LinkClosed(peer=peer-6846eb48, reason=ConnectionLost, byPeer=false) x1"}
+{"t_ms":84057,"event":"peers","count":0}
+{"t_ms":90934,"event":"peers","count":1}
+{"t_ms":90965,"event":"peers","count":1}
+{"t_ms":90967,"event":"peers","count":1}
+{"t_ms":91036,"event":"peers","count":1}
+{"t_ms":93772,"event":"diagnostic","code":"ML3001","detail":"ML3001 LinkOpened(peer=peer-6846eb48, role=Peripheral, mtu=517) x1"}
+{"t_ms":93910,"event":"diagnostic","code":"ML3010","detail":"ML3010 BearerSwitched(peer=peer-6846eb48) x1"}
+{"t_ms":100110,"event":"peers","count":1}
+{"t_ms":110097,"event":"peers","count":1}
+{"t_ms":120103,"event":"peers","count":1}
+{"t_ms":130084,"event":"peers","count":1}
+{"t_ms":130151,"event":"peers","count":1}
+{"t_ms":140128,"event":"peers","count":1}
+{"t_ms":150099,"event":"peers","count":1}
+{"t_ms":160137,"event":"peers","count":1}
+{"t_ms":165160,"event":"bearer","bearer":"L2capCoc","opened":2,"switched":2,"role":"peripheral"}
+{"t_ms":170119,"event":"peers","count":1}
+{"t_ms":170230,"event":"peers","count":1}
+{"t_ms":180090,"event":"done","result":"pass","failures":[]}

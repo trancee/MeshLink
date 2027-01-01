@@ -1,0 +1,4 @@
+{"t_ms":2,"event":"start","scenario":"link-coc","run":"t142x-a-xiaomi12x-ip12mini","role":"peripheral","peer":"ip12mini","mesh":"lab-t142x-a-xiaomi12x-ip12mini","profile":"classical","gated":false,"bearer":"any","duration_s":180}
+{"t_ms":52,"event":"peers","count":0}
+{"t_ms":180065,"event":"error","message":"no peer linked"}
+{"t_ms":180066,"event":"done","result":"fail","failures":["no peer linked"]}

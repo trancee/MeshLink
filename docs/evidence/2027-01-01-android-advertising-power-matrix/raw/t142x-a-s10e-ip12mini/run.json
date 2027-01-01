@@ -1,0 +1,43 @@
+{
+  "run": "t142x-a-s10e-ip12mini",
+  "scenario": "link-coc",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 180,
+  "commit": "0d804ce534ec261b6a53af52ea32d6add571d483",
+  "date": "2026-12-31T23:00:33+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc --devices s10e,ip12mini --profile classical --roles peripheral,central --run-id t142x-a-s10e-ip12mini",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "s10e": {
+      "platform": "android",
+      "model": "SM-G970U1",
+      "os": "Android 12 (API 31)",
+      "args": [
+        "scenario=link-coc",
+        "role=peripheral",
+        "peer=ip12mini",
+        "mesh=lab-t142x-a-s10e-ip12mini",
+        "profile=classical",
+        "run=t142x-a-s10e-ip12mini",
+        "duration=180",
+        "expect=coc"
+      ]
+    },
+    "ip12mini": {
+      "platform": "ios",
+      "model": "iPhone13,1",
+      "os": "iOS 27.2.1",
+      "args": [
+        "scenario=link-coc",
+        "role=central",
+        "peer=s10e",
+        "mesh=lab-t142x-a-s10e-ip12mini",
+        "profile=classical",
+        "run=t142x-a-s10e-ip12mini",
+        "duration=180",
+        "expect=coc"
+      ]
+    }
+  }
+}

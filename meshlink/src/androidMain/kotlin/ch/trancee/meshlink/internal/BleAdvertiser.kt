@@ -12,7 +12,9 @@ import android.os.ParcelUuid
 /**
  * Advertises the MESH service as ADR 0010 decision 1 specifies: legacy, connectable and scannable
  * on 1M, with exactly the 32-bit MESH UUID and the payload as a 128-bit service UUID, no name, no
- * TX power and no scan response. Each payload is a new advertising set, never a data update, so the
+ * TX power and no scan response. It transmits at `TX_POWER_HIGH`, not Android's −7 dBm default, so
+ * an iPhone central hears it about as far as it hears the iPhone (ADR 0010 amendment of
+ * 2026-12-31). Each payload is a new advertising set, never a data update, so the
  * address and payload change together (ADR 0010 decision 3).
  */
 internal class BleAdvertiser(
@@ -81,4 +83,5 @@ private val PARAMETERS: AdvertisingSetParameters =
         .setScannable(true)
         .setPrimaryPhy(BluetoothDevice.PHY_LE_1M)
         .setSecondaryPhy(BluetoothDevice.PHY_LE_1M)
+        .setTxPowerLevel(AdvertisingSetParameters.TX_POWER_HIGH)
         .build()

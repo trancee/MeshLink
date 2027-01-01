@@ -1,0 +1,4 @@
+{"t_ms":0,"event":"start","scenario":"link-coc","run":"t142x-b-p10lite-ipx","role":"central","peer":"p10lite","mesh":"lab-t142x-b-p10lite-ipx","profile":"classical","gated":false,"bearer":"any","duration_s":180}
+{"t_ms":6,"event":"peers","count":0}
+{"t_ms":180024,"event":"error","message":"no peer linked"}
+{"t_ms":180025,"event":"done","result":"fail","failures":["no peer linked"]}

@@ -1,0 +1,43 @@
+{
+  "run": "t142x-a-edge30-se2016",
+  "scenario": "link-coc",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 180,
+  "commit": "0d804ce534ec261b6a53af52ea32d6add571d483",
+  "date": "2026-12-31T21:19:44+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc --devices edge30,se2016 --profile classical --roles peripheral,central --run-id t142x-a-edge30-se2016",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "edge30": {
+      "platform": "android",
+      "model": "motorola edge 30 fusion",
+      "os": "Android 14 (API 34)",
+      "args": [
+        "scenario=link-coc",
+        "role=peripheral",
+        "peer=se2016",
+        "mesh=lab-t142x-a-edge30-se2016",
+        "profile=classical",
+        "run=t142x-a-edge30-se2016",
+        "duration=180",
+        "expect=coc"
+      ]
+    },
+    "se2016": {
+      "platform": "ios",
+      "model": "iPhone8,4",
+      "os": "iOS 15.8.8",
+      "args": [
+        "scenario=link-coc",
+        "role=central",
+        "peer=edge30",
+        "mesh=lab-t142x-a-edge30-se2016",
+        "profile=classical",
+        "run=t142x-a-edge30-se2016",
+        "duration=180",
+        "expect=coc"
+      ]
+    }
+  }
+}

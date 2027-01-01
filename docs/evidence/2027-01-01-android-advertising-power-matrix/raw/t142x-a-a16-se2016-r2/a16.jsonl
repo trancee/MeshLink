@@ -1,0 +1,41 @@
+{"t_ms":2,"event":"start","scenario":"link-coc","run":"t142x-a-a16-se2016-r2","role":"peripheral","peer":"se2016","mesh":"lab-t142x-a-a16-se2016-r2","profile":"classical","gated":false,"bearer":"any","duration_s":180}
+{"t_ms":54,"event":"peers","count":0}
+{"t_ms":4616,"event":"diagnostic","code":"ML3001","detail":"ML3001 LinkOpened(peer=peer-5910ca3f, role=Peripheral, mtu=185) x1"}
+{"t_ms":4625,"event":"peers","count":1}
+{"t_ms":4629,"event":"link","peer_node":"b763df2b3c763e22","role":"peripheral"}
+{"t_ms":4725,"event":"peers","count":1}
+{"t_ms":4728,"event":"peers","count":1}
+{"t_ms":4784,"event":"diagnostic","code":"ML3010","detail":"ML3010 BearerSwitched(peer=peer-5910ca3f) x1"}
+{"t_ms":4788,"event":"peers","count":1}
+{"t_ms":4967,"event":"diagnostic","code":"ML3002","detail":"ML3002 LinkClosed(peer=peer-5910ca3f, reason=ConnectionLost, byPeer=false) x1"}
+{"t_ms":4972,"event":"peers","count":0}
+{"t_ms":10577,"event":"peers","count":1}
+{"t_ms":10611,"event":"peers","count":1}
+{"t_ms":10614,"event":"peers","count":1}
+{"t_ms":10679,"event":"peers","count":1}
+{"t_ms":14626,"event":"diagnostic","code":"ML3001","detail":"ML3001 LinkOpened(peer=peer-5910ca3f, role=Peripheral, mtu=185) x1"}
+{"t_ms":14793,"event":"diagnostic","code":"ML3010","detail":"ML3010 BearerSwitched(peer=peer-5910ca3f) x1"}
+{"t_ms":19853,"event":"peers","count":1}
+{"t_ms":29870,"event":"peers","count":1}
+{"t_ms":39864,"event":"peers","count":1}
+{"t_ms":49852,"event":"peers","count":1}
+{"t_ms":49910,"event":"peers","count":1}
+{"t_ms":59839,"event":"peers","count":1}
+{"t_ms":69887,"event":"peers","count":1}
+{"t_ms":79858,"event":"peers","count":1}
+{"t_ms":89887,"event":"peers","count":1}
+{"t_ms":89996,"event":"peers","count":1}
+{"t_ms":99900,"event":"peers","count":1}
+{"t_ms":109908,"event":"peers","count":1}
+{"t_ms":119877,"event":"peers","count":1}
+{"t_ms":129873,"event":"peers","count":1}
+{"t_ms":129950,"event":"peers","count":1}
+{"t_ms":139886,"event":"peers","count":1}
+{"t_ms":149898,"event":"peers","count":1}
+{"t_ms":159886,"event":"peers","count":1}
+{"t_ms":165237,"event":"bearer","bearer":"L2capCoc","opened":2,"switched":2,"role":"peripheral"}
+{"t_ms":169891,"event":"peers","count":1}
+{"t_ms":169969,"event":"peers","count":1}
+{"t_ms":179823,"event":"diagnostic","code":"ML3002","detail":"ML3002 LinkClosed(peer=peer-5910ca3f, reason=ConnectionLost, byPeer=false) x1"}
+{"t_ms":179825,"event":"peers","count":0}
+{"t_ms":180019,"event":"done","result":"pass","failures":[]}

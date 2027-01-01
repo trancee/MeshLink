@@ -1,0 +1,43 @@
+{
+  "run": "t142x-b-pixel4a-ip15",
+  "scenario": "link-coc",
+  "profile": "classical",
+  "mesh": "open",
+  "duration_s": 180,
+  "commit": "b5a89a64ca9fb422cb489b9cc14fa634c8d00692",
+  "date": "2026-12-31T22:11:07+01:00",
+  "method": "python3 tools/lab/lab.py run --scenario link-coc --devices pixel4a,ip15 --profile classical --roles peripheral,central --run-id t142x-b-pixel4a-ip15",
+  "xcode": "Xcode 27.3",
+  "devices": {
+    "pixel4a": {
+      "platform": "android",
+      "model": "Pixel 4a",
+      "os": "Android 13 (API 33)",
+      "args": [
+        "scenario=link-coc",
+        "role=peripheral",
+        "peer=ip15",
+        "mesh=lab-t142x-b-pixel4a-ip15",
+        "profile=classical",
+        "run=t142x-b-pixel4a-ip15",
+        "duration=180",
+        "expect=coc"
+      ]
+    },
+    "ip15": {
+      "platform": "ios",
+      "model": "iPhone15,4",
+      "os": "iOS 17.6.1",
+      "args": [
+        "scenario=link-coc",
+        "role=central",
+        "peer=pixel4a",
+        "mesh=lab-t142x-b-pixel4a-ip15",
+        "profile=classical",
+        "run=t142x-b-pixel4a-ip15",
+        "duration=180",
+        "expect=coc"
+      ]
+    }
+  }
+}
