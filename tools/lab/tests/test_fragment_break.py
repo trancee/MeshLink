@@ -23,12 +23,12 @@ class FragmentBreakTest(unittest.TestCase):
     def test_each_phone_of_a_fragment_break_run_reports_its_summary(self):
         sender = [{"t_ms": 1, "event": "fragment_break", "role": "central", "switch_wakes": 1, "broke": True,
                    "resent_bytes": 40_000, "first_broadcast": "Queued-Expired"}]
-        receiver = [{"t_ms": 1, "event": "fragment_break", "role": "peripheral", "wake_taken": 10,
-                     "broke_first": True, "first_broadcasts": 0, "second_broadcasts": 1}]
+        receiver = [{"t_ms": 1, "event": "fragment_break", "role": "peripheral", "wake_taken": 8,
+                     "wake_records": 16, "broke_first": True, "first_broadcasts": 0, "second_broadcasts": 1}]
 
         self.assertEqual("switch_wakes=1 broke=True resent_bytes=40000 first_broadcast=Queued-Expired",
                          lab_results.details("link-fragment-break", sender))
-        self.assertEqual("wake_taken=10 broke_first=True first_broadcasts=0 second_broadcasts=1",
+        self.assertEqual("wake_taken=8 wake_records=16 broke_first=True first_broadcasts=0 second_broadcasts=1",
                          lab_results.details("link-fragment-break", receiver))
 
 

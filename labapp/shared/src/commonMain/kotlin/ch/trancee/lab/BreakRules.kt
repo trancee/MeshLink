@@ -19,12 +19,14 @@ internal data class BreakSender(
 
 /**
  * What the receiver of a `link-fragment-break` run saw: on a CoC run ([coc]) the wake messages it
- * took while withholding its credits ([wakeTaken]); whether a link closed before the large message
- * arrived ([brokeFirst]); and how often broadcasts B1 and B2 arrived.
+ * took ([wakeTaken]) and the credited records it counted ([wakeRecords]) while withholding its
+ * credits; whether a link closed before the large message arrived ([brokeFirst]); and how often
+ * broadcasts B1 and B2 arrived.
  */
 internal data class BreakReceiver(
     val coc: Boolean,
     val wakeTaken: Int,
+    val wakeRecords: Int,
     val brokeFirst: Boolean,
     val firstBroadcasts: Int,
     val secondBroadcasts: Int,
@@ -42,8 +44,9 @@ internal object BreakRules {
     const val CREDIT_WINDOW = 8
 
     /**
-     * More than the [CREDIT_WINDOW], so the sender waits on GATT, yet room in the channel's fresh
-     * window for a post-quantum session's first message, which takes several records.
+     * More than the [CREDIT_WINDOW], so the sender waits on GATT. A post-quantum session's first
+     * message takes about as many records as the window, so under `PostQuantum` the writer also
+     * spends the channel's fresh window and waits again until the receiver releases.
      */
     const val WAKE_MESSAGES = 10
     const val WAKE_SIZE = 100
@@ -103,8 +106,11 @@ internal object BreakRules {
     /** Why the receiver's run failed, empty if it passed. */
     fun receiverFailures(receiver: BreakReceiver): List<String> =
         buildList {
-            if (receiver.coc && receiver.wakeTaken < WAKE_MESSAGES) {
-                add("took ${receiver.wakeTaken} of $WAKE_MESSAGES wake messages while withholding")
+            // Granting nothing, the receiver counts records beyond the window only on the switch's fresh one.
+            if (receiver.coc && receiver.wakeRecords <= CREDIT_WINDOW) {
+                add(
+                    "counted ${receiver.wakeRecords} credited records while withholding, none beyond the $CREDIT_WINDOW-record window",
+                )
             }
             if (!receiver.brokeFirst) add("the $BREAK_SIZE B message arrived before the link broke")
             if (receiver.firstBroadcasts > 0) {

@@ -16,7 +16,6 @@ class BreakRulesTest {
     fun theFillersOutlastEveryCreditASenderCanHoldWhileTheReceiverWithholds() {
         assertTrue(BreakRules.FILLERS > BreakRules.CREDIT_WINDOW)
         assertTrue(BreakRules.WAKE_MESSAGES > BreakRules.CREDIT_WINDOW)
-        assertTrue(BreakRules.WAKE_MESSAGES < 2 * BreakRules.CREDIT_WINDOW)
     }
 
     @Test
@@ -70,20 +69,20 @@ class BreakRulesTest {
     }
 
     @Test
-    fun aReceiverThatTookTheWakeBrokeAndGotOnlyTheSecondBroadcastPasses() {
+    fun aReceiverThatCountedRecordsBeyondTheWindowBrokeAndGotOnlyTheSecondBroadcastPasses() {
         assertEquals(emptyList(), BreakRules.receiverFailures(receiver()))
     }
 
     @Test
-    fun aGattReceiverTakesNoWakeMessages() {
-        assertEquals(emptyList(), BreakRules.receiverFailures(receiver().copy(coc = false, wakeTaken = 0)))
+    fun aGattReceiverCountsNoWakeRecords() {
+        assertEquals(emptyList(), BreakRules.receiverFailures(receiver().copy(coc = false, wakeTaken = 0, wakeRecords = 0)))
     }
 
     @Test
     fun aReceiverThatMissedTheWakeOrTheBreakFails() {
         assertEquals(
-            listOf("took 7 of 10 wake messages while withholding"),
-            BreakRules.receiverFailures(receiver().copy(wakeTaken = 7)),
+            listOf("counted 8 credited records while withholding, none beyond the 8-record window"),
+            BreakRules.receiverFailures(receiver().copy(wakeRecords = BreakRules.CREDIT_WINDOW)),
         )
         assertEquals(
             listOf("the 32768 B message arrived before the link broke"),
@@ -111,7 +110,8 @@ class BreakRulesTest {
     private fun receiver() =
         BreakReceiver(
             coc = true,
-            wakeTaken = BreakRules.WAKE_MESSAGES,
+            wakeTaken = 8,
+            wakeRecords = 2 * BreakRules.CREDIT_WINDOW,
             brokeFirst = true,
             firstBroadcasts = 0,
             secondBroadcasts = 1,
