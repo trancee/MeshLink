@@ -2,6 +2,7 @@ package ch.trancee.meshlink.internal
 
 import ch.trancee.meshlink.DiagnosticEvent
 import ch.trancee.meshlink.NodeId
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.takeWhile
@@ -17,6 +18,7 @@ internal class BearerChannels(
     private val inbound: LinkInbound,
     private val isBusy: (PeerHandle) -> Boolean,
     private val isKept: (LinkConnection) -> Boolean,
+    private val labControls: LinkLabControls,
 ) {
     // The channels peers opened that no link has claimed yet, by peer.
     private val opened = MutableStateFlow<Map<PeerHandle, RadioStream>>(emptyMap())
@@ -33,13 +35,14 @@ internal class BearerChannels(
 
     /**
      * Opens the channel [offer] names for central [connection] and switches to it, or reports why it
-     * stayed on GATT.
+     * stayed on GATT; after the delay [labControls] may set.
      */
     suspend fun upgrade(
         connection: LinkConnection,
         id: NodeId,
         offer: ChannelOffer,
     ) {
+        delay(labControls.bearerSwitchDelayMillis)
         when (val result = offer.link.openChannel(offer.psm)) {
             is RadioResult.Ok -> {
                 switchTo(connection, result.value)

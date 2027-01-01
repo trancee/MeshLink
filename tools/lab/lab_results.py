@@ -5,9 +5,9 @@ import math
 import re
 
 from lab_config import ANDROID_PACKAGE, LabError
-from lab_plan import (FLEET_SMOKE, INBOX_FULL, LINK_COC, LINK_COC_INTERRUPT, LINK_CREDIT, LINK_FRAGMENTS, LINK_PHY,
-                      LINK_PROXIMITY, LINK_REKEY, LINK_ROTATION, LINK_STOP, MESH_LINE_CHURN, MESH_LINE_STORE,
-                      MESH_LINES, SWIFT_TASK_COLLECTION)
+from lab_plan import (FLEET_SMOKE, INBOX_FULL, LINK_COC, LINK_COC_INTERRUPT, LINK_CREDIT, LINK_FRAGMENT_BREAK,
+                      LINK_FRAGMENTS, LINK_PHY, LINK_PROXIMITY, LINK_REKEY, LINK_ROTATION, LINK_STOP, MESH_LINE_CHURN,
+                      MESH_LINE_STORE, MESH_LINES, SWIFT_TASK_COLLECTION)
 
 # The record whose fields sum up a link scenario on one phone; the last one written counts.
 DETAIL_EVENTS = {
@@ -17,6 +17,7 @@ DETAIL_EVENTS = {
     LINK_PHY: "phy",
     LINK_CREDIT: "credits",
     LINK_PROXIMITY: "phases",
+    LINK_FRAGMENT_BREAK: "fragment_break",
 }
 DELIVERED = ("Delivered", "Read")
 # The messages of an `inbox-full` fill: 64 fillers and the probe (InboxRules.MESSAGES in the lab app).

@@ -109,6 +109,20 @@ class CreditsTest {
         }
 
     @Test
+    fun aWaivedWriterSpendsNoCredit() {
+        // Arrange
+        val credits = Credits()
+        credits.grant(Credits.WINDOW)
+        credits.waive()
+
+        // Act
+        repeat(Credits.WINDOW) { credits.spend() }
+
+        // Assert
+        assertFalse(credits.grant(1))
+    }
+
+    @Test
     fun aClosingLinkEndsTheWaitWithoutACredit() =
         runTest {
             // Arrange
@@ -121,5 +135,98 @@ class CreditsTest {
 
             // Assert
             assertFalse(next.await())
+        }
+
+    @Test
+    fun aWithholdingReceiverOwesItsGrantsUntilItIsReleased() {
+        // Arrange
+        val controls = LinkLabControls()
+        val credits = Credits(controls)
+        credits.opening()
+        controls.withholdingCredits = true
+
+        // Act
+        val grants = List(Credits.WINDOW) { credits.received() }
+        val heldCount = credits.creditsGranted
+        controls.withholdingCredits = false
+        val released = credits.release()
+        val again = credits.release()
+
+        // Assert
+        assertEquals(List(Credits.WINDOW) { null }, grants)
+        assertEquals(Credits.WINDOW, heldCount)
+        assertEquals(Credits.WINDOW, released)
+        assertEquals(null, again)
+        assertEquals(2 * Credits.WINDOW, credits.creditsGranted)
+    }
+
+    @Test
+    fun aWithholdingReceiverReleasesNothingWhileItStillWithholds() {
+        // Arrange
+        val controls = LinkLabControls()
+        val credits = Credits(controls)
+        controls.withholdingCredits = true
+        repeat(Credits.HALF) { credits.received() }
+
+        // Act
+        val released = credits.release()
+
+        // Assert
+        assertEquals(null, released)
+    }
+
+    @Test
+    fun aReceiverThatOwesNothingReleasesNothing() {
+        // Arrange
+        val credits = Credits(LinkLabControls())
+        credits.opening()
+
+        // Act
+        val released = credits.release()
+
+        // Assert
+        assertEquals(null, released)
+    }
+
+    @Test
+    fun aSwitchDropsTheGrantsOwedForTheOldAccount() {
+        // Arrange
+        val controls = LinkLabControls()
+        val receiving = Credits(controls)
+        val sending = Credits(controls)
+        controls.withholdingCredits = true
+        repeat(Credits.HALF) {
+            receiving.received()
+            sending.received()
+        }
+
+        // Act
+        receiving.receiving()
+        sending.sending()
+        controls.withholdingCredits = false
+
+        // Assert
+        assertEquals(null, receiving.release())
+        assertEquals(null, sending.release())
+    }
+
+    @Test
+    fun aWaitTheSwitchEndsCountsAsASwitchWakeAndAWaitAGrantEndsDoesNot() =
+        runTest {
+            // Arrange
+            val granted = Credits()
+            val written = Credits()
+            val waived = Credits()
+            val waits = listOf(granted, written, waived).map { async { it.awaitReady() } }
+            runCurrent()
+
+            // Act
+            granted.grant(Credits.HALF)
+            written.sending()
+            waived.waive()
+            waits.forEach { it.await() }
+
+            // Assert
+            assertEquals(listOf(0, 1, 1), listOf(granted, written, waived).map { it.switchWakes })
         }
 }

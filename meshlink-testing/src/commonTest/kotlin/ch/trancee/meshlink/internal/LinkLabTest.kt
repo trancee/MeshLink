@@ -204,6 +204,7 @@ class LinkLabTest {
                     emptyMap(),
                     emptyMap(),
                     emptyMap(),
+                    emptyMap(),
                     counts.ownRotations,
                     0,
                     0,

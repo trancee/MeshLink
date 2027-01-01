@@ -67,13 +67,7 @@ internal class LinkInbound(
                 }
                 val bearer = connection.bearer
                 val counted = connection.crediting && (bearer.moved || bearer.channel == null)
-                if (counted && Credits.credited(opened.bytes)) {
-                    // A grant for GATT records is dropped once this end's own switch is written.
-                    val onChannel = bearer.moved
-                    connection.credits.received()?.let {
-                        connection.send(LinkFrame.Credit(it)) { (bearer.channel != null) == onChannel }
-                    }
-                }
+                if (counted && Credits.credited(opened.bytes)) connection.credits.received()?.let { connection.grant(it) }
                 dispatch(connection, opened.bytes)
             }
 

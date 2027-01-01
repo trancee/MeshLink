@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 @OptIn(ExperimentalCoroutinesApi::class, InternalMeshLinkApi::class)
 class ReleasedLinkTest {
     @Test
-    fun aBearerSwitchWaitingBehindAWriterOutOfCreditsWhenTheLinkIsLostLeavesItsChannelUnused() =
+    fun aCentralThatLosesItsLinkAfterItsBearerSwitchBeforeThePeersDisconnectsItsChannel() =
         runTest {
             // Arrange
             val air = air()
@@ -58,6 +58,7 @@ class ReleasedLinkTest {
             // A first message sets up the end-to-end session, so the next one goes out at once.
             val first = assertIs<SendResult.Accepted>(nodes[0].send(bob, byteArrayOf(1))).message
             while (first.status.value != DeliveryStatus.Delivered) advanceTimeBy(1)
+            // Muted, the central never reads the peer's BEARER_SWITCH, and its writer runs out of credits.
             link.muted = true
             nodes[0].send(bob, Random(SEED).nextBytes(MESSAGE_BYTES))
             advanceTimeBy(SETTLE_MILLIS)

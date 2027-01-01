@@ -9,12 +9,22 @@ import kotlinx.coroutines.channels.Channel
  * of one. Not thread-safe: the node's serial dispatcher owns it, with one writer at a time waiting
  * in [awaitReady] and spending its credit.
  */
-internal class Credits {
+internal class Credits(
+    private val controls: LinkLabControls = LinkLabControls(),
+) {
     private var available = 0
     private var stopped = false
     private var waived = false
     private val granted = Channel<Unit>(Channel.CONFLATED)
     private var unacknowledged = 0
+    private var waiting = false
+
+    // The grants this end owes its peer while [hold] withholds them.
+    private var owed = 0
+
+    /** This end's waits for a credit that its bearer switch ended instead of a grant (lab counts, ticket 140). */
+    var switchWakes: Int = 0
+        private set
 
     /** The credits this end granted its peer, the opening window included (lab counts, ticket 33). */
     var creditsGranted: Int = 0
@@ -39,6 +49,7 @@ internal class Credits {
      * grants no more there, so its records until its own switch go uncredited (D-49).
      */
     fun waive() {
+        wakeBySwitch()
         waived = true
         granted.trySend(Unit)
     }
@@ -48,6 +59,8 @@ internal class Credits {
      * which its peer grants without a `CREDIT` (D-85).
      */
     fun sending() {
+        wakeBySwitch()
+        owed = 0
         waived = false
         available = WINDOW
         granted.trySend(Unit)
@@ -56,6 +69,7 @@ internal class Credits {
     /** The peer's `BEARER_SWITCH` arrived: its records on the channel count toward fresh grants (D-85). */
     fun receiving() {
         unacknowledged = 0
+        owed = 0
     }
 
     /** This end's first grant, the full [WINDOW], sent as the link opens. */
@@ -75,7 +89,9 @@ internal class Credits {
      * The record may still be dropped before [spend], which leaves the credit available.
      */
     suspend fun awaitReady(): Boolean {
+        waiting = available == 0 && !stopped && !waived
         while (available == 0 && !stopped && !waived) granted.receive()
+        waiting = false
         return !stopped
     }
 
@@ -89,8 +105,30 @@ internal class Credits {
         recordsReceived++
         unacknowledged = (unacknowledged + 1) % HALF
         val grant = HALF.takeIf { unacknowledged == 0 }
+        if (grant != null && controls.withholdingCredits) {
+            owed += grant
+            return null
+        }
         creditsGranted += grant ?: 0
         return grant
+    }
+
+    /**
+     * The grants this end owes its peer, to send now that [LinkLabControls] no longer withholds them; `null`
+     * if it owes none or still withholds. A switch drops the grants owed for the old account, as a
+     * `CREDIT` for it would no longer be sent.
+     */
+    fun release(): Int? {
+        if (controls.withholdingCredits || owed == 0) return null
+        val grant = owed
+        owed = 0
+        creditsGranted += grant
+        return grant
+    }
+
+    private fun wakeBySwitch() {
+        if (waiting) switchWakes++
+        waiting = false
     }
 
     companion object {

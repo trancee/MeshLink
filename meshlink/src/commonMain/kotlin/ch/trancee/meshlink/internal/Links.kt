@@ -63,6 +63,7 @@ internal class Links(
     private val limits = LinkLimits(port.radio, diagnostics)
     private val coc = admission.coc
     private val allowlist = admission.allowlist
+    private val labControls = admission.labControls
 
     private val mutableRoles = MutableStateFlow<Map<NodeId, LinkRole>>(emptyMap())
 
@@ -105,7 +106,7 @@ internal class Links(
     private val slots = LinkSlots(scope, views) { connectTo(candidates, vet) }
     private val passive = PassiveView(port.random, neighbors, links, linked)
     private val inbound = LinkInbound(clock, admission, mail, neighbors, passive, host)
-    private val channels = BearerChannels(diagnostics, inbound, { it in slots }, host::isKept)
+    private val channels = BearerChannels(diagnostics, inbound, { it in slots }, host::isKept, labControls)
 
     init {
         scope.launch { passive.shuffle(::post) }
@@ -253,7 +254,8 @@ internal class Links(
         offer: ChannelOffer?,
     ) = coroutineScope {
         val secure = handshakes?.link(link.peer, versions)
-        val connection = LinkConnection(link, selected, secure, Reassembly(budget, clock), clock, offer)
+        val accounts = LinkAccounts(Reassembly(budget, clock), Credits(labControls))
+        val connection = LinkConnection(link, selected, secure, accounts, clock, offer)
         opening++
         val timer =
             launch {
@@ -285,7 +287,14 @@ internal class Links(
                 !connection.reading || connection.bearer.moved
             }
             val channel = connection.bearer.incoming
-            if (connection.reading && channel != null) channels.read(connection, channel)
+            when {
+                !connection.reading -> Unit
+
+                channel != null -> channels.read(connection, channel)
+
+                // GATT ended after this end's BEARER_SWITCH but before the peer's: nothing reads the channel.
+                connection.bearer.channel != null -> connection.close(null)
+            }
         } catch (_: StreamOverflowException) {
             // The peer outran the radio's unread-chunk bound, so the stream lost bytes (Constitution Q15).
             connection.close(null, CloseReason.PROTOCOL_ERROR)
